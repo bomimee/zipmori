@@ -1,0 +1,12 @@
+node_modules/
+.expo/
+dist/
+coverage/
+reports/
+.npm-cache/
+.scaffold/
+.env*
+!.env.example
+*.tsbuildinfo
+supabase/.temp/
+supabase/.branches/

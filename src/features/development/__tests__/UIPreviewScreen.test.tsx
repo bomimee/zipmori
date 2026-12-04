@@ -1,0 +1,27 @@
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { UIPreviewScreen } from '../UIPreviewScreen';
+
+test('validation preserves invalid input and recovers after correction', async () => {
+  await render(<UIPreviewScreen />);
+  await fireEvent.press(screen.getByRole('button', { name: '빈 상태 보기' }));
+  const field = screen.getByLabelText('가족 공간 이름');
+  await fireEvent.changeText(field, '   ');
+  await fireEvent.press(screen.getByRole('button', { name: '미리보기' }));
+  expect(screen.getByRole('alert')).toBeTruthy();
+  expect(field.props.value).toBe('   ');
+  expect(field.props.accessibilityHint).toBe('이름을 1~50자로 입력해 주세요.');
+  await fireEvent.changeText(field, ' 우리 가족 ');
+  await fireEvent.press(screen.getByRole('button', { name: '미리보기' }));
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.getByText('우리 가족의 공간이에요.')).toBeTruthy();
+});
+
+test('gallery retry changes an announced error into an empty state', async () => {
+  await render(<UIPreviewScreen />);
+  expect(screen.getByRole('alert')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: '다시 시도' }));
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.getByText('아직 등록된 내용이 없어요.')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: '로딩 보기' }));
+  expect(screen.getByRole('progressbar', { name: '불러오는 중' }).props.accessibilityState.busy).toBe(true);
+});

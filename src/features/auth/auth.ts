@@ -1,0 +1,102 @@
+import { createURL } from 'expo-linking';
+import type { Session } from '@supabase/supabase-js';
+import { supabase, updateRecoveryPassword } from '@/lib/supabase';
+import { recoveryRedirectUrl, type RecoveryCallback } from './recoveryLinks';
+
+export type AuthMode = 'login' | 'signup' | 'reset';
+
+export function authErrorMessage(error: unknown): string {
+  const message = error instanceof Error ? error.message.toLowerCase() : '';
+  if (message === 'supabase is not configured' || (!supabase && !message)) return '인증 서버 설정이 아직 준비되지 않았어요.';
+  if (message.includes('invalid login credentials')) return '이메일 또는 비밀번호를 확인해 주세요.';
+  if (message.includes('already registered') || message.includes('user already registered')) return '이미 가입된 이메일이에요. 로그인해 주세요.';
+  if (message.includes('password')) return '비밀번호는 6자 이상 입력해 주세요.';
+  if (message.includes('rate limit')) return '요청이 너무 많아요. 잠시 후 다시 시도해 주세요.';
+  if (message.includes('network') || message.includes('fetch')) return '네트워크를 확인하고 다시 시도해 주세요.';
+  return '요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.';
+}
+
+export async function signIn(email: string, password: string) {
+  if (!supabase) throw new Error('Supabase is not configured');
+  return supabase.auth.signInWithPassword({ email: email.trim(), password });
+}
+
+export async function signUp(email: string, password: string, displayName: string) {
+  if (!supabase) throw new Error('Supabase is not configured');
+  return supabase.auth.signUp({ email: email.trim(), password, options: { data: { display_name: displayName.trim() } } });
+}
+
+export async function sendPasswordReset(email: string) {
+  if (!supabase) throw new Error('Supabase is not configured');
+  return supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: recoveryRedirectUrl(createURL('reset-password')) });
+}
+
+export async function openRecoverySession(callback: RecoveryCallback): Promise<string> {
+  if (!supabase) throw new Error('Supabase is not configured');
+  if (callback.kind === 'invalid') throw new Error('Invalid recovery link');
+  const { data, error } = callback.kind === 'code'
+    ? await supabase.auth.exchangeCodeForSession(callback.code)
+    : await supabase.auth.setSession({ access_token: callback.accessToken, refresh_token: callback.refreshToken });
+  if (error) throw error;
+  if (!data.session) throw new Error('Invalid recovery session');
+  const verified = await supabase.auth.getUser();
+  if (verified.error) throw verified.error;
+  if (!verified.data.user || verified.data.user.id !== data.session.user.id) throw new Error('Invalid recovery session');
+  return verified.data.user.id;
+}
+
+export async function saveRecoveredPassword(password: string, userId: string): Promise<void> {
+  if (!supabase) throw new Error('Supabase is not configured');
+  // Recheck immediately before the command: an account switch must never target a different user.
+  const current = await supabase.auth.getSession();
+  if (current.error) throw current.error;
+  if (!current.data.session || current.data.session.user.id !== userId) throw new Error('Recovery session changed');
+  const updatedId = await updateRecoveryPassword(password, current.data.session.access_token);
+  if (updatedId !== userId) throw new Error('Recovery session changed');
+}
+
+export async function closeRecoverySession(userId: string): Promise<void> {
+  if (!supabase) throw new Error('Supabase is not configured');
+  const current = await supabase.auth.getSession();
+  if (current.error) throw current.error;
+  if (!current.data.session) return;
+  if (current.data.session.user.id !== userId) throw new Error('Recovery session changed');
+  let failure: unknown;
+  try {
+    // This SDK removes the local session before attempting server revocation.
+    // Do not sign out the user's other devices just to finish password recovery.
+    const result = await supabase.auth.signOut({ scope: 'local' });
+    failure = result.error;
+  } catch (error) { failure = error; }
+  const remaining = await supabase.auth.getSession();
+  if (remaining.error) throw remaining.error;
+  // A server/network error is safe to leave behind only after local removal is confirmed.
+  if (remaining.data.session) throw failure ?? new Error('Recovery session was not cleared');
+}
+
+export function recoveryErrorMessage(error: unknown, opening = false): string {
+  const detail = error as { code?: string; message?: string; status?: number } | null;
+  const code = detail?.code ?? '';
+  const message = detail?.message?.toLowerCase() ?? '';
+  if (message.includes('not configured')) return '인증 서버 설정이 아직 준비되지 않았어요.';
+  if (code === 'same_password') return '기존 비밀번호와 같아요. 다른 비밀번호를 입력해 주세요.';
+  if (code === 'weak_password') return '더 안전한 비밀번호를 입력해 주세요. 6자 이상이어야 해요.';
+  if (code.includes('rate_limit') || detail?.status === 429) return '요청이 너무 많아요. 잠시 후 다시 시도해 주세요.';
+  if (message.includes('network') || message.includes('fetch')) return '네트워크를 확인하고 다시 시도해 주세요.';
+  if (opening || recoverySessionInvalid(error)) return '복구 링크가 만료됐거나 세션이 바뀌었어요. 재설정 메일을 다시 요청해 주세요.';
+  return '저장 결과를 확인하지 못했어요. 같은 비밀번호로 다시 저장하거나 로그인해 확인해 주세요.';
+}
+
+export async function getInitialSession(): Promise<Session | null> {
+  if (!supabase) return null;
+  const { data, error } = await supabase.auth.getSession();
+  if (error) throw error;
+  return data.session;
+}
+
+
+export function recoverySessionInvalid(error: unknown): boolean {
+  const detail = error as { code?: string; message?: string; status?: number } | null;
+  const code = detail?.code ?? '';
+  return detail?.status === 401 || detail?.status === 403 || code.includes('expired') || code.includes('session') || code.includes('token') || !!detail?.message?.toLowerCase().includes('recovery session');
+}

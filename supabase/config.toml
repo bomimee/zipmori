@@ -1,0 +1,4 @@
+project_id = "zipmori"
+
+[db.seed]
+enabled = false

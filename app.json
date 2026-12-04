@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "name": "집모리",
+    "slug": "zipmori",
+    "scheme": "zipmori",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "plugins": ["expo-router"],
+    "web": { "bundler": "metro", "output": "single" }
+  }
+}
