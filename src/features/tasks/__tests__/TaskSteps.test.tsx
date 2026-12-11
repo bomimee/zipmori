@@ -24,7 +24,7 @@ const task = (extra: Partial<Task> = {}): Task => ({
   occurrence_id: 'occ', task_id: 'task-occ', title: '분리수거', priority: 'NORMAL', due_date: '2026-12-11', due_time: null, status: 'READY',
   overdue: false, assignees: ['me-account'], item_id: null, version: 1, updated_at: '2026-12-11T00:00:00Z', description: null, notify: true,
   item_name: null, started_at: null, started_by: null, completed_at: null, completed_by: null, created_by: 'me-account',
-  created_at: '2026-12-11T00:00:00Z', step_count: 0, done_step_count: 0, ...extra,
+  created_at: '2026-12-11T00:00:00Z', step_count: 0, done_step_count: 0, repeating: false, repeat: null, ...extra,
 });
 const step = (id: string, title: string, extra: Partial<TaskStep> = {}): TaskStep => ({
   id, title, description: null, assignee_id: null, step_position: 0, completed_at: null, completed_by: null, version: 1, ...extra,

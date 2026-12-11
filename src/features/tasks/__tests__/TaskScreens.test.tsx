@@ -29,13 +29,13 @@ const member = (user_id: string, role: HouseholdMember['role'], joined_at: strin
 const members = [member('other-account-id', 'ADMIN', '2026-01-01T00:00:00Z'), member('me-account', 'MEMBER', '2026-02-01T00:00:00Z')];
 const summary = (id: string, title: string, extra: Partial<TaskSummary> = {}): TaskSummary => ({
   occurrence_id: id, task_id: `task-${id}`, title, priority: 'NORMAL', due_date: today, due_time: null, status: 'READY', overdue: false,
-  assignees: ['me-account'], item_id: null, version: 1, updated_at: '2026-12-11T00:00:00Z', total_count: 2, step_count: 0, done_step_count: 0, ...extra,
+  assignees: ['me-account'], item_id: null, version: 1, updated_at: '2026-12-11T00:00:00Z', total_count: 2, step_count: 0, done_step_count: 0, repeating: false, ...extra,
 });
 const task = (extra: Partial<Task> = {}): Task => ({
   occurrence_id: 'occ', task_id: 'task-occ', title: '분리수거', priority: 'NORMAL', due_date: '2026-12-11', due_time: null, status: 'READY',
   overdue: false, assignees: ['me-account'], item_id: null, version: 1, updated_at: '2026-12-11T00:00:00Z', description: null, notify: true,
   item_name: null, started_at: null, started_by: null, completed_at: null, completed_by: null, created_by: 'me-account',
-  created_at: '2026-12-11T00:00:00Z', step_count: 0, done_step_count: 0, ...extra,
+  created_at: '2026-12-11T00:00:00Z', step_count: 0, done_step_count: 0, repeating: false, repeat: null, ...extra,
 });
 const show = (element: ReactElement) => render(<SafeAreaProvider initialMetrics={{
   frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, bottom: 0, left: 0, right: 0 },

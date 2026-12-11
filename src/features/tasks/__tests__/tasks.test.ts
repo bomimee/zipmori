@@ -12,13 +12,13 @@ jest.mock('expo-crypto', () => ({ randomUUID: jest.fn() }));
 const rpc = () => jest.mocked(supabase!.rpc);
 const summary = (id: string, extra: Partial<TaskSummary> = {}): TaskSummary => ({
   occurrence_id: id, task_id: `task-${id}`, title: id, priority: 'NORMAL', due_date: '2026-12-11', due_time: null, status: 'READY',
-  overdue: false, assignees: ['me'], item_id: null, version: 1, updated_at: '2026-12-11T00:00:00Z', total_count: 60, step_count: 0, done_step_count: 0, ...extra,
+  overdue: false, assignees: ['me'], item_id: null, version: 1, updated_at: '2026-12-11T00:00:00Z', total_count: 60, step_count: 0, done_step_count: 0, repeating: false, ...extra,
 });
 const task = (extra: Partial<Task> = {}): Task => {
   const { total_count: _ignored, ...base } = summary('occ');
   return {
     ...base, title: '분리수거', description: null, notify: true, item_name: null, started_at: null, started_by: null,
-    completed_at: null, completed_by: null, created_by: 'me', created_at: '2026-12-11T00:00:00Z', ...extra,
+    completed_at: null, completed_by: null, created_by: 'me', created_at: '2026-12-11T00:00:00Z', repeat: null, ...extra,
   };
 };
 

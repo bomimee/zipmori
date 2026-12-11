@@ -71,7 +71,7 @@ beforeEach(() => {
       due_time: input.dueTime ? `${input.dueTime}:00` : null, status: 'READY', overdue: false, assignees: [...input.assignees].sort(),
       item_id: input.item?.id ?? null, item_name: input.item?.name ?? null, version: 1, updated_at: '2026-12-11T01:00:00Z',
       description: input.description.trim() || null, notify: input.notify, started_at: null, started_by: null, completed_at: null,
-      completed_by: null, created_by: 'synthetic-account', created_at: '2026-12-11T01:00:00Z', step_count: 0, done_step_count: 0,
+      completed_by: null, created_by: 'synthetic-account', created_at: '2026-12-11T01:00:00Z', step_count: 0, done_step_count: 0, repeating: false, repeat: null,
     });
     return { household_id: input.householdId, task_id: 'task-1', occurrence_id: 'occ-1', version: 1 };
   });
@@ -150,7 +150,7 @@ test('TSK003_BTN_Steps opens the steps of the task and the detail shows the new 
     occurrence_id: 'occ-1', task_id: 'task-1', title: '대청소', priority: 'NORMAL', due_date: null, due_time: null, status: 'READY', overdue: false,
     assignees: ['synthetic-account'], item_id: null, item_name: null, version: 1, updated_at: '2026-12-11T01:00:00Z', description: null, notify: true,
     started_at: null, started_by: null, completed_at: null, completed_by: null, created_by: 'synthetic-account', created_at: '2026-12-11T01:00:00Z',
-    step_count: 0, done_step_count: 0,
+    step_count: 0, done_step_count: 0, repeating: false, repeat: null,
   });
   await renderRouter(routes, { initialUrl: '/tasks/occ-1', wrapper: Providers });
   expect(await screen.findByText('진행률: 단계 없음')).toBeTruthy();

@@ -3,8 +3,9 @@ import { supabase } from '@/lib/supabase';
 import { commonErrorMessage, errorCode, errorText } from '@/shared/errors';
 import { addDays, householdMoment, householdToday, isCalendarDate, isClockTime } from '@/shared/dates';
 import { memberLabel } from '@/features/household/members';
+import { describeRepeat, type RepeatFrequency, type TaskRepeat } from './repeat';
 
-// S09: single tasks with assignees (TSK-001~003); S10: steps and progress (TSK-004). Recurrence (S11) comes later.
+// S09: single tasks with assignees (TSK-001~003); S10: steps and progress (TSK-004); S11: repeat rules (TSK-005, ./repeat).
 export const taskViews = ['MY', 'SHARED', 'ALL'] as const;
 export type TaskView = (typeof taskViews)[number];
 export const taskViewLabels: Record<TaskView, string> = { MY: '내 할 일', SHARED: '공동 할 일', ALL: '전체' };
@@ -32,14 +33,19 @@ export type TaskSummary = {
   total_count: number;
   /** Live steps; 0 means progress N/A (P-03). */
   step_count: number; done_step_count: number;
+  /** The series has an active repeat rule (S11). */
+  repeating: boolean;
 };
 export type Task = Omit<TaskSummary, 'total_count'> & {
   description: string | null; notify: boolean; item_name: string | null;
   started_at: string | null; started_by: string | null; completed_at: string | null; completed_by: string | null;
   created_by: string | null; created_at: string;
+  /** S11: null for a task that never repeated. */
+  repeat: TaskRepeat | null;
 };
 export type TaskEventKind = 'CREATED' | 'UPDATED' | 'STARTED' | 'COMPLETED' | 'REOPENED' | 'DELETED' | 'UNASSIGNED'
-  | 'STEP_ADDED' | 'STEP_UPDATED' | 'STEP_COMPLETED' | 'STEP_REOPENED' | 'STEP_DELETED' | 'STEPS_REORDERED';
+  | 'STEP_ADDED' | 'STEP_UPDATED' | 'STEP_COMPLETED' | 'STEP_REOPENED' | 'STEP_DELETED' | 'STEPS_REORDERED'
+  | 'REPEAT_SET' | 'REPEAT_STOPPED';
 export type TaskEvent = { id: number; actor_id: string | null; kind: TaskEventKind; detail: Record<string, unknown>; created_at: string };
 export type TaskFilters = { view: TaskView; period: TaskPeriod; status: TaskStatusFilter; assignee: string | null; query: string };
 export const defaultTaskFilters: TaskFilters = { view: 'ALL', period: 'ALL', status: 'ALL', assignee: null, query: '' };
@@ -131,7 +137,7 @@ export const stepsRemaining = (task: Pick<TaskSummary, 'step_count' | 'done_step
 
 /** TSK-001 row: due, status (with overdue), step progress, assignees and a high priority. */
 export const taskRowDetail = (task: TaskSummary, actorId: string | undefined, today: string) => [
-  formatDue(task.due_date, task.due_time, today), statusText(task), progressText(task),
+  formatDue(task.due_date, task.due_time, today), statusText(task), task.repeating && '반복', progressText(task),
   task.assignees.length ? `담당 ${assigneeSummary(task.assignees, actorId)}` : '담당자 없음',
   task.priority === 'HIGH' && '우선순위 높음',
 ].filter(Boolean).join(' · ');
@@ -139,7 +145,7 @@ export const taskRowDetail = (task: TaskSummary, actorId: string | undefined, to
 export const taskEventLabels: Record<TaskEventKind, string> = {
   CREATED: '등록', UPDATED: '수정', STARTED: '시작', COMPLETED: '완료', REOPENED: '완료 취소', DELETED: '삭제', UNASSIGNED: '담당 해제',
   STEP_ADDED: '단계 추가', STEP_UPDATED: '단계 수정', STEP_COMPLETED: '단계 완료', STEP_REOPENED: '단계 완료 취소', STEP_DELETED: '단계 삭제',
-  STEPS_REORDERED: '단계 순서 변경',
+  STEPS_REORDERED: '단계 순서 변경', REPEAT_SET: '반복 설정', REPEAT_STOPPED: '반복 중지',
 };
 const taskFieldLabels: Record<string, string> = {
   title: '이름', description: '설명', priority: '우선순위', notify: '알림', item: '관련 물건', due: '기한', assignees: '담당자', assignee: '담당',
@@ -153,6 +159,17 @@ export function describeTaskEvent(event: TaskEvent, actorId: string | undefined)
     what = fields.length ? `${what} (${fields.map((field) => taskFieldLabels[String(field)] ?? String(field)).join('·')})` : `${what} (바뀐 내용 없음)`;
   }
   if (event.kind === 'STARTED' && stepId) what = `${what} (첫 단계 완료)`;
+  if (event.kind === 'REPEAT_SET' && typeof event.detail.frequency === 'string') {
+    const { frequency, interval, weekdays: days, day_of_month: day, end_date: end } = event.detail;
+    what = `${what} (${describeRepeat({
+      frequency: frequency as RepeatFrequency, interval: Number(interval), weekdays: Array.isArray(days) ? days.map(Number) : null,
+      day_of_month: typeof day === 'number' ? day : null, end_date: typeof end === 'string' ? end : null,
+    })})`;
+  }
+  if (event.kind === 'REPEAT_STOPPED' && typeof event.detail.after === 'string') {
+    const after = event.detail.after;
+    what = `${what} (${Number(after.slice(5, 7))}월 ${Number(after.slice(8, 10))}일 회차까지)`;
+  }
   if (event.kind === 'UNASSIGNED' && typeof userId === 'string') {
     what = `${memberLabel(userId, actorId)} ${stepId ? '단계 ' : ''}${what} (가족 공간에서 나감)`;
   }
@@ -179,6 +196,10 @@ export function taskErrorMessage(error: unknown): string {
   if (message === 'STEPS_CHANGED') return '다른 가족이 단계를 추가하거나 삭제했어요. 최신 순서를 불러왔으니 다시 바꿔 주세요.';
   if (message === 'STEP_LIMIT') return `단계는 ${maxTaskSteps}개까지 만들 수 있어요.`;
   if (message === 'STEP_NOT_FOUND') return '단계를 찾을 수 없어요. 삭제됐거나 더 이상 접근할 수 없어요.';
+  if (message === 'WEEKDAYS_REQUIRED') return '매주 반복은 요일을 1개 이상 골라 주세요.';
+  if (message === 'END_BEFORE_START') return '종료일은 이 회차 날짜 이후로 골라 주세요.';
+  if (message === 'DUE_DATE_REQUIRED') return '반복하려면 기한 날짜가 있어야 해요. 할 일 수정에서 기한을 먼저 정해 주세요.';
+  if (message === 'NOT_REPEATING') return '이미 반복하지 않는 할 일이에요. 최신 상태를 확인해 주세요.';
   if (message === 'TASK_CHANGED' || code === 'PT409') return '다른 가족이 먼저 이 할 일을 바꿨어요. 최신 내용을 불러온 뒤 다시 시도해 주세요.';
   if (code === 'PT404') return '할 일을 찾을 수 없어요. 삭제됐거나 더 이상 접근할 수 없어요.';
   if (code === '42501') return '이 가족 공간의 할 일에 접근할 권한이 없어요. 가족 정보를 새로 확인해 주세요.';
@@ -259,6 +280,7 @@ export async function changeTaskStatus(input: { householdId: string; occurrenceI
   return data as { household_id: string; occurrence_id: string; status: TaskStatus; version: number };
 }
 
+/** A single task is deleted with its occurrence; a repeating occurrence is deleted on its own and the series goes on (S11). */
 export async function deleteTask(input: { householdId: string; occurrenceId: string; expectedVersion: number }, requestId: string) {
   const client = requireSupabase();
   const { data, error } = await client.rpc('delete_task', {
