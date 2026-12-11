@@ -8,8 +8,8 @@
 | npm.cmd run typecheck | 앱·공통 UI·테스트 TypeScript |
 | npm.cmd run lint | 소스·설정·검사 스크립트 ESLint, 경고도 실패 |
 | npm.cmd test / run test:watch | jest-expo·React Native Testing Library |
-| npm.cmd run test:harness | 검사 실패·중단·오래된 보고서·타임아웃 검증, [추적표](QA_TRACE.md)의 행 수(필드 204·이벤트 170)·ID 중복·상태·근거 파일 존재·요약 수 검사(`scripts/qa-trace.test.mjs`) |
-| npm.cmd run test:db | 빈 PostgreSQL 엔진에 마이그레이션 적용 후 가구 권한·초대·롤백, 장소 계층·권한·롤백, 물건 권한·버전·필터·롤백, 사진 예약·Storage 정책·5장 제한·정리 작업, 상자 일괄 등록 경계·원자성·재시도, 할 일 담당자·상태·목록·공개 범위, 세부 단계·완료 제한, 반복 규칙·회차 생성, 소모품 교체·알림 예약, 만료일 공개 범위·갱신·준비 할 일, 홈 집계·캘린더 조회의 공개 범위·날짜 경계, 통합 검색·최근 검색어와 가족 활동의 공개 범위·철회·삭제·날짜 경계·페이지, 알림 예약·처리·발송 직전 재확인·재시도·영수증·worker 모듈, 알림함 목록·읽음·미루기·알림 설정·기기 토큰 확인, 물건 연관 할 일의 한 줄 선택·정렬·공개 범위, 연결 시나리오, QA seed 넣기·확인·정리(공통 준비 `scripts/db-harness.mjs`, 백필 검사용 `setupBefore`) |
+| npm.cmd run test:harness | 검사 실패·중단·오래된 보고서·타임아웃 검증, [추적표](QA_TRACE.md)의 행 수(필드 204·이벤트 170)·ID 중복·상태·근거 파일 존재·요약 수 검사(`scripts/qa-trace.test.mjs`), [배포 절차](RELEASE.md)의 서버 적용 순서가 모든 마이그레이션·점검 SQL과 맞고 함수·비밀·앱 변수를 빠짐없이 적는지 검사(`scripts/release-doc.test.mjs`) |
+| npm.cmd run test:db | 빈 PostgreSQL 엔진에 마이그레이션 적용 후 가구 권한·초대·롤백, 장소 계층·권한·롤백, 물건 권한·버전·필터·롤백, 사진 예약·Storage 정책·5장 제한·정리 작업, 상자 일괄 등록 경계·원자성·재시도, 할 일 담당자·상태·목록·공개 범위, 세부 단계·완료 제한, 반복 규칙·회차 생성, 소모품 교체·알림 예약, 만료일 공개 범위·갱신·준비 할 일, 홈 집계·캘린더 조회의 공개 범위·날짜 경계, 통합 검색·최근 검색어와 가족 활동의 공개 범위·철회·삭제·날짜 경계·페이지, 알림 예약·처리·발송 직전 재확인·재시도·영수증·worker 모듈, 알림함 목록·읽음·미루기·알림 설정·기기 토큰 확인, 물건 연관 할 일의 한 줄 선택·정렬·공개 범위, 연결 시나리오, QA seed 넣기·확인·정리, 전체 마이그레이션 뒤 점검 SQL 전부 true(`release-db`)(공통 준비 `scripts/db-harness.mjs`, 백필 검사용 `setupBefore`) |
 | npm.cmd run check:deps | 공식 Expo SDK 의존성 호환 확인, 네트워크 필요 |
 | npm.cmd run export:all | Android·iOS·웹 배포용 JS/에셋 번들, worker 2개 |
 | npm.cmd run export:web | 웹 미리보기 번들만 생성 |
@@ -70,6 +70,7 @@ React Native Reusables + NativeWind 4를 사용한다. 설치된 요소·경로�
 - S19-B: [추적표](QA_TRACE.md)는 원본 화면 정의를 화면 단위로 코드·테스트와 대조해 만든 문서다. 화면을 고치면 해당 행의 상태·근거·비고를 함께 고친다. `scripts/qa-trace.test.mjs`(하네스)가 30화면·필드 204·이벤트 170 행, ID 중복과 화면 접두사, 상태(구현·변경·미완료), 근거 링크 파일 존재, 요약·미완료 표와 행의 일치를 검사한다(근거 파일을 옮기거나 지우면 실패). 추적에서 찾은 QA-03(가입 규칙: `auth/__tests__/auth.test.ts`·`AuthScreen.test.tsx`·`reset-password-route`), QA-04(알림 문구: 소모품·만료일 화면 테스트), QA-05(구성원 목록: `FamilyAccount`, `ActivityView`의 시작 구성원, `search-activity-routes`의 `?member=` 경로)를 앱 테스트로 확인한다.
 - S19-C: [QA seed](QA_SEED.md)의 SQL(`supabase/seed/`)은 `scripts/qa-seed-db.test.mjs`가 PGlite에서 실행한다. 넣기 뒤 확인 16행이 모두 ok인지와 세션 역할·JWT subject 복원, 계정 거절 네 가지(`SEED_ACCOUNTS_*`), 늦은 실패(마지막 만료일에 임시 트리거) 때 가족·물건·닉네임이 하나도 남지 않는지, 여권을 가족 전체 공개로 바꾸면 확인이 정확히 세 행을, 물건 연결을 끊으면 16번 행만 실패로 보고하는지(S19-D), 정리가 QA 가족만 닫고 같은 계정으로 다시 넣을 수 있는지를 본다. seed 파일을 고치면 확인 SQL의 기대값과 [QA seed](QA_SEED.md)의 데이터 표를 함께 고친다.
 - S19-D: `scripts/item-task-db.test.mjs`(test:db)가 `list_item_tasks`를 검사한다: 할 일마다 한 줄(반복은 가장 가까운 미완료 회차, 완료하면 다음 회차), 미완료 기한순 뒤 완료 최근순, 다른 물건·삭제된 할 일 제외, limit·`total_count`, 연결 변경 반영, 구성원 외 `42501`·anon·service_role 실행 불가, 다른 가구·삭제된 물건 `PT404`, 비공개 만료일의 준비 할 일은 관리자에게도 안 보이고 수에도 안 셈, 나간 구성원 거절. 함수를 고장 낸 변형 12개 중 11개를 잡는다(anon 허용은 실행 권한 검사를 더해 잡음). 남은 하나(물건 삭제 조건 제거)는 물건 RLS가 이미 삭제를 숨겨 결과가 같다. 점검 SQL은 PGlite에서 리허설했다.
+- S20-A: `scripts/release-db.test.mjs`(test:db)는 마이그레이션을 모두 적용한 PGlite에 이력(LF 원문)을 넣고 `supabase/verification/`의 점검 SQL 15개가 모두 true인지 본다. 마이그레이션마다 그것을 덮는 점검이 정확히 하나인지, 이력 원문 하나를 바꾸면 그 점검만 false가 되는지도 본다. 그래서 적용·점검을 마친 마이그레이션 파일을 고치거나 뒤 마이그레이션이 앞 점검을 깨면 실패한다(마이그레이션은 새 파일로 고친다). `scripts/release-doc.test.mjs`(test:harness)는 [배포 절차](RELEASE.md)의 순서 표·점검 연결·함수·비밀·`.env.example` 변수를 저장소와 대조하고, 행 빠짐·순서 바뀜·틀린 점검·비밀 이름 빠짐·변수 빠짐·토큰 값 6가지 변형을 모두 잡는 것을 확인했다.
 - S11~S13: 월말·윤년·회차, 동시 교체/갱신, 비공개 원본→준비 작업의 ACL과 담당자 완료 권한.
 - S16~S17: 알림→원본→완료 흐름, 예약 무효화·재시도·권한 철회, 실제 푸시와 오래된 링크.
 
