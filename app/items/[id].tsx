@@ -12,6 +12,7 @@ export default function ItemDetailRoute() {
   const close = () => (router.canGoBack() ? router.back() : router.replace('/items'));
   return <HouseholdStackRoute title="물건 상세">{(household) => <ItemDetail key={`${household.id}:${id}`} householdId={household.id} itemId={id} refreshSignal={signal}
     onEdit={(item) => router.push(`/items/edit?id=${item.id}`)}
+    onAddTask={(item) => router.push(`/tasks/new?item=${item.id}`)}
     onOpenLocation={(locationId) => router.push(`/locations/${locationId}`)}
     onClose={close}
     renderPhotos={(item, photoSignal) => <PhotoSection householdId={household.id} target={{ kind: 'ITEM', id: item.id }} signal={photoSignal} />} />}</HouseholdStackRoute>;

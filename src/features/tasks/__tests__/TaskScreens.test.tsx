@@ -1,0 +1,326 @@
+import type { ReactElement } from 'react';
+import { AppState } from 'react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { listHouseholdMembers, type HouseholdMember } from '@/features/household/household';
+import { listItems, type ItemSummary } from '@/features/items/items';
+import { householdToday } from '@/shared/dates';
+import { TaskDetail } from '../TaskDetail';
+import { TaskForm } from '../TaskForm';
+import { TaskList } from '../TaskList';
+import {
+  changeTaskStatus, createTask, createTaskRequestId, defaultTaskFilters, deleteTask, getTask, listTaskEvents, listTasks, updateTask,
+  type Task, type TaskSummary,
+} from '../tasks';
+
+// Real Reusables components; only the Supabase API boundary is replaced.
+jest.setTimeout(30_000);
+jest.mock('@/features/auth/AuthProvider', () => ({ useAuth: () => ({ session: { user: { id: 'me-account' } }, loading: false }) }));
+jest.mock('../tasks', () => ({
+  ...jest.requireActual('../tasks'),
+  listTasks: jest.fn(), getTask: jest.fn(), listTaskEvents: jest.fn(), createTask: jest.fn(), updateTask: jest.fn(),
+  changeTaskStatus: jest.fn(), deleteTask: jest.fn(), createTaskRequestId: jest.fn(),
+}));
+jest.mock('@/features/household/household', () => ({ ...jest.requireActual('@/features/household/household'), listHouseholdMembers: jest.fn() }));
+jest.mock('@/features/items/items', () => ({ ...jest.requireActual('@/features/items/items'), listItems: jest.fn() }));
+
+const today = householdToday();
+const member = (user_id: string, role: HouseholdMember['role'], joined_at: string): HouseholdMember => ({ household_id: 'home', user_id, role, joined_at });
+const members = [member('other-account-id', 'ADMIN', '2026-01-01T00:00:00Z'), member('me-account', 'MEMBER', '2026-02-01T00:00:00Z')];
+const summary = (id: string, title: string, extra: Partial<TaskSummary> = {}): TaskSummary => ({
+  occurrence_id: id, task_id: `task-${id}`, title, priority: 'NORMAL', due_date: today, due_time: null, status: 'READY', overdue: false,
+  assignees: ['me-account'], item_id: null, version: 1, updated_at: '2026-12-11T00:00:00Z', total_count: 2, ...extra,
+});
+const task = (extra: Partial<Task> = {}): Task => ({
+  occurrence_id: 'occ', task_id: 'task-occ', title: '분리수거', priority: 'NORMAL', due_date: '2026-12-11', due_time: null, status: 'READY',
+  overdue: false, assignees: ['me-account'], item_id: null, version: 1, updated_at: '2026-12-11T00:00:00Z', description: null, notify: true,
+  item_name: null, started_at: null, started_by: null, completed_at: null, completed_by: null, created_by: 'me-account',
+  created_at: '2026-12-11T00:00:00Z', ...extra,
+});
+const show = (element: ReactElement) => render(<SafeAreaProvider initialMetrics={{
+  frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, bottom: 0, left: 0, right: 0 },
+}}>{element}</SafeAreaProvider>);
+
+beforeEach(() => {
+  jest.resetAllMocks();
+  jest.spyOn(AppState, 'addEventListener').mockReturnValue({ remove: jest.fn() });
+  let request = 0;
+  jest.mocked(createTaskRequestId).mockImplementation(() => `request-${++request}`);
+  jest.mocked(listHouseholdMembers).mockResolvedValue(members);
+  jest.mocked(listTaskEvents).mockResolvedValue([]);
+});
+afterEach(() => { jest.restoreAllMocks(); });
+
+test('TSK-001 lists in due order with status and assignees, and filters by view, period, status, assignee and keyword', async () => {
+  const onOpen = jest.fn();
+  const onAdd = jest.fn();
+  jest.mocked(listTasks).mockResolvedValue({ rows: [
+    summary('a', '분리수거', { due_time: '09:30:00', assignees: ['me-account', 'other-account-id'] }),
+    summary('b', '화분 물 주기', { status: 'DONE', due_date: null, assignees: ['other-account-id'] }),
+  ], next: null });
+  await show(<TaskList householdId="home" onOpen={onOpen} onAdd={onAdd} />);
+  expect(await screen.findByRole('button', { name: '분리수거, 오늘 09:30 · 예정 · 담당 나 외 1명' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '화분 물 주기, 기한 없음 · 완료 · 담당 구성원 other-ac' })).toBeTruthy();
+  expect(screen.getByText('전체 · 할 일 2개')).toBeTruthy();
+  expect(screen.getByRole('button', { name: '분리수거 바로 완료' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: '화분 물 주기 바로 완료' })).toBeNull();
+  expect(listTasks).toHaveBeenCalledWith({ householdId: 'home', filters: defaultTaskFilters, after: null });
+
+  await fireEvent.press(screen.getByRole('radio', { name: '내 할 일' }));
+  await fireEvent.press(screen.getByRole('button', { name: '필터' }));
+  await fireEvent.press(screen.getByRole('radio', { name: '오늘' }));
+  expect(screen.getByText('오늘·7일 안을 고르면 기한이 지난 할 일도 함께 보여요.')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('radio', { name: '기한 지남' }));
+  const assigneeChoices = (await screen.findAllByRole('radio')).map((choice) => choice.props.accessibilityLabel);
+  expect(assigneeChoices.slice(-3)).toEqual(['모든 담당자', '나', '구성원 other-ac']);
+  await fireEvent.press(screen.getByRole('radio', { name: '구성원 other-ac' }));
+  await fireEvent.changeText(screen.getByLabelText('할 일 검색'), ' 분리 ');
+  await fireEvent.press(screen.getByRole('button', { name: '검색' }));
+  const narrowed = { view: 'MY', period: 'TODAY', status: 'OVERDUE', assignee: 'other-account-id', query: '분리' };
+  await waitFor(() => expect(listTasks).toHaveBeenLastCalledWith({ householdId: 'home', filters: narrowed, after: null }));
+  expect(await screen.findByText("내 할 일 · 오늘 · 기한 지남 · 담당 구성원 other-ac · '분리' 검색 · 할 일 2개")).toBeTruthy();
+
+  await fireEvent.press(screen.getByRole('button', { name: '검색·필터 초기화' }));
+  await waitFor(() => expect(listTasks).toHaveBeenLastCalledWith({ householdId: 'home', filters: { ...defaultTaskFilters, view: 'MY' }, after: null }));
+  expect(screen.getByLabelText('할 일 검색').props.value).toBe('');
+  await fireEvent.press(await screen.findByRole('button', { name: '분리수거, 오늘 09:30 · 예정 · 담당 나 외 1명' }));
+  expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ occurrence_id: 'a' }));
+  await fireEvent.press(screen.getByRole('button', { name: '할 일 추가' }));
+  expect(onAdd).toHaveBeenCalled();
+});
+
+test('TSK-001 explains empty views and pages on', async () => {
+  jest.mocked(listTasks).mockImplementation(async ({ filters, after }) => {
+    if (filters.view === 'SHARED') return { rows: [], next: null };
+    return after
+      ? { rows: [summary('b', '다음 장', { total_count: 51 })], next: null }
+      : { rows: [summary('a', '첫 장', { total_count: 51 })], next: { dueDate: today, dueTime: '24:00', id: 'a' } };
+  });
+  await show(<TaskList householdId="home" onOpen={jest.fn()} onAdd={jest.fn()} />);
+  await fireEvent.press(await screen.findByRole('button', { name: '더 보기' }));
+  expect(await screen.findByRole('button', { name: /^다음 장, / })).toBeTruthy();
+  expect(listTasks).toHaveBeenLastCalledWith({ householdId: 'home', filters: defaultTaskFilters, after: { dueDate: today, dueTime: '24:00', id: 'a' } });
+  await fireEvent.press(screen.getByRole('radio', { name: '공동 할 일' }));
+  expect(await screen.findByText('담당자가 2명 이상인 공동 할 일이 없어요.')).toBeTruthy();
+});
+
+test('TSK001_BTN_Complete completes from the list once, and a task completed elsewhere is reported and re-read', async () => {
+  jest.mocked(listTasks).mockResolvedValue({ rows: [summary('a', '분리수거')], next: null });
+  let finish: (value: never) => void = () => undefined;
+  jest.mocked(changeTaskStatus)
+    .mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }))
+    .mockRejectedValueOnce({ code: 'PT409', message: 'ALREADY_DONE' });
+  await show(<TaskList householdId="home" onOpen={jest.fn()} onAdd={jest.fn()} />);
+  const complete = await screen.findByRole('button', { name: '분리수거 바로 완료' });
+  await fireEvent.press(complete);
+  await fireEvent.press(complete);
+  expect(changeTaskStatus).toHaveBeenCalledTimes(1);
+  expect(changeTaskStatus).toHaveBeenCalledWith({ householdId: 'home', occurrenceId: 'a', action: 'COMPLETE' }, 'request-1');
+  const reads = jest.mocked(listTasks).mock.calls.length;
+  finish({ status: 'DONE' } as never);
+  expect(await screen.findByText("'분리수거'을(를) 완료했어요.")).toBeTruthy();
+  await waitFor(() => expect(jest.mocked(listTasks).mock.calls.length).toBeGreaterThan(reads));
+
+  await fireEvent.press(await screen.findByRole('button', { name: '분리수거 바로 완료' }));
+  expect(await screen.findByText('이미 완료된 할 일이에요. 최신 상태를 확인해 주세요.')).toBeTruthy();
+  expect(changeTaskStatus).toHaveBeenLastCalledWith(expect.anything(), 'request-2');
+});
+
+test('TSK-002 starts due today with me assigned, requires a title and an assignee, and retries with the same request', async () => {
+  const onSaved = jest.fn();
+  jest.mocked(createTask).mockRejectedValueOnce(new Error('Network request failed'))
+    .mockResolvedValueOnce({ household_id: 'home', task_id: 'task-new', occurrence_id: 'occ-new', version: 1 });
+  await show(<TaskForm householdId="home" onSaved={onSaved} onCancel={jest.fn()} />);
+  expect((await screen.findByLabelText('기한 (선택, 예: 2026-03-01)')).props.value).toBe(today);
+  const me = await screen.findByRole('checkbox', { name: '나', checked: true });
+  expect(screen.getByRole('checkbox', { name: '구성원 other-ac', checked: false })).toBeTruthy();
+  await fireEvent.press(me);
+  await fireEvent.press(screen.getByRole('button', { name: '저장' }));
+  expect(screen.getByText('할 일 이름은 1~100자로 입력해 주세요.')).toBeTruthy();
+  expect(screen.getByText('담당자를 1명 이상 선택해 주세요.')).toBeTruthy();
+  expect(createTask).not.toHaveBeenCalled();
+
+  await fireEvent.changeText(screen.getByLabelText('할 일 이름'), '분리수거');
+  await fireEvent.press(screen.getByRole('checkbox', { name: '나' }));
+  await fireEvent.press(screen.getByRole('checkbox', { name: '구성원 other-ac' }));
+  await fireEvent.changeText(screen.getByLabelText('시간 (선택, 예: 09:30)'), '7:30');
+  await fireEvent.press(screen.getByRole('button', { name: '저장' }));
+  expect(screen.getByText('시간은 09:30처럼 00:00~23:59로 입력해 주세요.')).toBeTruthy();
+  await fireEvent.changeText(screen.getByLabelText('시간 (선택, 예: 09:30)'), '07:30');
+  await fireEvent.press(screen.getByRole('radio', { name: '높음' }));
+  await fireEvent.press(screen.getByRole('radio', { name: '받지 않기' }));
+  await fireEvent.press(screen.getByRole('button', { name: '저장' }));
+  expect(await screen.findByText('네트워크를 확인하고 다시 시도해 주세요.')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: '저장' }));
+  await waitFor(() => expect(onSaved).toHaveBeenCalledWith('occ-new'));
+  const sent = {
+    householdId: 'home', title: '분리수거', description: '', priority: 'HIGH', dueDate: today, dueTime: '07:30',
+    assignees: ['me-account', 'other-account-id'], item: null, notify: false,
+  };
+  expect(jest.mocked(createTask).mock.calls).toEqual([[sent, 'request-1'], [sent, 'request-1']]);
+});
+
+test('TSK-002 links an item from the item list, unlinks it, and asks before discarding', async () => {
+  const purifier: ItemSummary = {
+    id: 'purifier', location_id: 'living', name: '공기청정기', category: 'APPLIANCE', quantity: 1, tags: [], version: 1,
+    updated_at: '2026-12-11T00:00:00Z', location_path: [{ id: 'living', name: '거실' }], total_count: 1,
+  };
+  jest.mocked(listItems).mockResolvedValue({ rows: [purifier], next: null });
+  const onCancel = jest.fn();
+  await show(<TaskForm householdId="home" onSaved={jest.fn()} onCancel={onCancel} />);
+  await fireEvent.changeText(await screen.findByLabelText('할 일 이름'), '필터 교체');
+  expect(screen.getByText('관련 물건 없음')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: '관련 물건 선택 (선택)' }));
+  expect(await screen.findByRole('header', { name: '물건 선택' })).toBeTruthy();
+  await fireEvent.press(await screen.findByRole('button', { name: /^공기청정기, / }));
+  expect(await screen.findByText('관련 물건: 공기청정기')).toBeTruthy();
+  expect(screen.getByLabelText('할 일 이름').props.value).toBe('필터 교체');
+  await fireEvent.press(screen.getByRole('button', { name: '물건 연결 해제' }));
+  expect(screen.getByText('관련 물건 없음')).toBeTruthy();
+
+  await fireEvent.press(screen.getByRole('button', { name: '취소' }));
+  expect(screen.getByRole('header', { name: '작성 중인 내용을 버릴까요?' })).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: '계속 작성' }));
+  expect(onCancel).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByRole('button', { name: '취소' }));
+  await fireEvent.press(screen.getByRole('button', { name: '버리고 나가기' }));
+  expect(onCancel).toHaveBeenCalled();
+});
+
+test('TSK-002 shows a member who left as departed once the server refuses them', async () => {
+  jest.mocked(listHouseholdMembers).mockResolvedValueOnce(members).mockResolvedValue([members[1]]);
+  jest.mocked(createTask).mockRejectedValueOnce({ code: '22023', message: 'ASSIGNEE_NOT_MEMBER' });
+  await show(<TaskForm householdId="home" onSaved={jest.fn()} onCancel={jest.fn()} />);
+  await fireEvent.changeText(await screen.findByLabelText('할 일 이름'), '분리수거');
+  await fireEvent.press(await screen.findByRole('checkbox', { name: '구성원 other-ac' }));
+  await fireEvent.press(screen.getByRole('button', { name: '저장' }));
+  expect(await screen.findByText('선택한 담당자 중 지금 가족 구성원이 아닌 사람이 있어요. 담당자를 다시 골라 주세요.')).toBeTruthy();
+  const departed = await screen.findByRole('checkbox', { name: '구성원 other-ac (가족 공간에서 나감)', checked: true });
+  await fireEvent.press(departed);
+  expect(screen.queryByRole('checkbox', { name: '구성원 other-ac (가족 공간에서 나감)' })).toBeNull();
+  expect(listHouseholdMembers).toHaveBeenCalledTimes(2);
+});
+
+test('TSK-002 edit sends the stored version and requires reloading after a conflict', async () => {
+  const onReload = jest.fn();
+  jest.mocked(updateTask).mockRejectedValueOnce({ code: 'PT409', message: 'TASK_CHANGED' });
+  await show(<TaskForm householdId="home" task={task({ version: 3, due_time: '09:30:00', description: '화요일', assignees: ['me-account', 'other-account-id'] })}
+    onSaved={jest.fn()} onCancel={jest.fn()} onReload={onReload} />);
+  expect((await screen.findByLabelText('할 일 이름')).props.value).toBe('분리수거');
+  expect(screen.getByLabelText('시간 (선택, 예: 09:30)').props.value).toBe('09:30');
+  expect(screen.getByLabelText('설명 (선택)').props.value).toBe('화요일');
+  await fireEvent.press(await screen.findByRole('checkbox', { name: '구성원 other-ac', checked: true }));
+  await fireEvent.press(screen.getByRole('button', { name: '저장' }));
+  expect(await screen.findByText('다른 가족이 먼저 이 할 일을 바꿨어요. 최신 내용을 불러온 뒤 다시 시도해 주세요.')).toBeTruthy();
+  expect(updateTask).toHaveBeenCalledWith(expect.objectContaining({ occurrenceId: 'occ', expectedVersion: 3, assignees: ['me-account'] }), 'request-1');
+  expect(screen.getByRole('button', { name: '저장' })).toBeDisabled();
+  await fireEvent.press(screen.getByRole('button', { name: '최신 내용 다시 불러오기' }));
+  expect(onReload).toHaveBeenCalled();
+});
+
+test('TSK-003 shows status, due date, assignees and history, then starts, completes and reopens', async () => {
+  let current = task({
+    due_date: today, due_time: '09:30:00', assignees: ['me-account', 'other-account-id'], description: '화요일 밤',
+    item_id: 'purifier', item_name: '공기청정기',
+  });
+  jest.mocked(getTask).mockImplementation(async () => current);
+  jest.mocked(listTaskEvents).mockResolvedValue([
+    { id: 2, actor_id: 'other-account-id', kind: 'UPDATED', detail: { fields: ['due'] }, created_at: '2026-12-11T00:30:00Z' },
+    { id: 1, actor_id: 'me-account', kind: 'CREATED', detail: {}, created_at: '2026-12-11T00:00:00Z' },
+  ]);
+  jest.mocked(changeTaskStatus).mockImplementation(async ({ action }) => {
+    const status = action === 'START' ? 'IN_PROGRESS' : action === 'COMPLETE' ? 'DONE' : 'IN_PROGRESS';
+    current = {
+      ...current, status, version: current.version + 1,
+      started_at: action === 'START' ? '2026-12-11T00:40:00Z' : current.started_at, started_by: action === 'START' ? 'me-account' : current.started_by,
+      completed_at: status === 'DONE' ? '2026-12-11T01:00:00Z' : null, completed_by: status === 'DONE' ? 'me-account' : null,
+    };
+    return { household_id: 'home', occurrence_id: 'occ', status, version: current.version };
+  });
+  const onOpenItem = jest.fn();
+  await show(<TaskDetail householdId="home" occurrenceId="occ" onEdit={jest.fn()} onOpenItem={onOpenItem} onClose={jest.fn()} />);
+  expect(await screen.findByRole('header', { name: '분리수거' })).toBeTruthy();
+  for (const text of ['상태: 예정', '기한: 오늘 09:30', '우선순위: 보통', '담당: 나, 구성원 other-ac', '화요일 밤']) expect(screen.getByText(text)).toBeTruthy();
+  expect(await screen.findByText('수정 (기한) · 구성원 other-ac · 12월 11일 09:30')).toBeTruthy();
+  expect(screen.getByText('등록 · 나 · 12월 11일 09:00')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: '관련 물건: 공기청정기' }));
+  expect(onOpenItem).toHaveBeenCalledWith('purifier');
+  expect(screen.queryByRole('button', { name: '완료 취소' })).toBeNull();
+
+  let started: (value: never) => void = () => undefined;
+  const settle = jest.mocked(changeTaskStatus).getMockImplementation()!;
+  jest.mocked(changeTaskStatus).mockImplementationOnce((input, request) => new Promise((resolve) => {
+    started = () => resolve(settle(input, request));
+  }));
+  await fireEvent.press(screen.getByRole('button', { name: '시작' }));
+  expect(screen.getByRole('button', { name: '시작하는 중…' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: '완료' })).toBeDisabled();
+  started(undefined as never);
+  expect(await screen.findByText('상태: 진행 중')).toBeTruthy();
+  expect(screen.getByText("'분리수거'을(를) 시작했어요.")).toBeTruthy();
+  expect(screen.getByText('시작: 12월 11일 09:40 · 나')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: '시작' })).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: '완료' }));
+  expect(await screen.findByText('상태: 완료')).toBeTruthy();
+  expect(screen.getByText('완료: 12월 11일 10:00 · 나')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: '완료 취소' }));
+  expect(await screen.findByText('상태: 진행 중')).toBeTruthy();
+  expect(jest.mocked(changeTaskStatus).mock.calls.map(([input, request]) => [input.action, request]))
+    .toEqual([['START', 'request-1'], ['COMPLETE', 'request-2'], ['REOPEN', 'request-3']]);
+  expect(jest.mocked(listTaskEvents).mock.calls.length).toBeGreaterThanOrEqual(4);
+});
+
+test('TSK-003 reports a completion made elsewhere, re-reads it, and leaves a task deleted elsewhere', async () => {
+  let current = task();
+  jest.mocked(getTask).mockImplementation(async () => current);
+  jest.mocked(changeTaskStatus).mockImplementationOnce(async () => {
+    current = { ...current, status: 'DONE', version: 2, completed_at: '2026-12-11T01:00:00Z', completed_by: 'other-account-id' };
+    throw { code: 'PT409', message: 'ALREADY_DONE' };
+  }).mockRejectedValueOnce({ code: 'PT404', message: 'NOT_FOUND' });
+  const onClose = jest.fn();
+  await show(<TaskDetail householdId="home" occurrenceId="occ" onEdit={jest.fn()} onOpenItem={jest.fn()} onClose={onClose} />);
+  await fireEvent.press(await screen.findByRole('button', { name: '완료' }));
+  expect(await screen.findByText('이미 완료된 할 일이에요. 최신 상태를 확인해 주세요.')).toBeTruthy();
+  expect(await screen.findByText('완료: 12월 11일 10:00 · 구성원 other-ac')).toBeTruthy();
+
+  jest.mocked(getTask).mockRejectedValue({ code: 'PT404', message: 'NOT_FOUND' });
+  await fireEvent.press(screen.getByRole('button', { name: '완료 취소' }));
+  expect(await screen.findByText('할 일을 찾을 수 없어요. 삭제됐거나 더 이상 접근할 수 없어요.')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: '할 일 목록으로' }));
+  expect(onClose).toHaveBeenCalled();
+});
+
+test('TSK003_BTN_Assignee changes only the assignees with the stored version; delete asks first', async () => {
+  let current = task({ version: 4, due_time: '09:30:00', item_id: 'purifier', item_name: '공기청정기' });
+  jest.mocked(getTask).mockImplementation(async () => current);
+  jest.mocked(updateTask).mockImplementation(async (input) => {
+    current = { ...current, assignees: input.assignees, version: 5 };
+    return { household_id: 'home', task_id: 'task-occ', occurrence_id: 'occ', version: 5 };
+  });
+  jest.mocked(deleteTask).mockResolvedValue({ household_id: 'home', occurrence_id: 'occ', deleted: true });
+  const onClose = jest.fn();
+  await show(<TaskDetail householdId="home" occurrenceId="occ" onEdit={jest.fn()} onOpenItem={jest.fn()} onClose={onClose} />);
+  await fireEvent.press(await screen.findByRole('button', { name: '담당 변경' }));
+  await fireEvent.press(await screen.findByRole('checkbox', { name: '구성원 other-ac' }));
+  await fireEvent.press(screen.getByRole('button', { name: '담당자 저장' }));
+  expect(await screen.findByText('담당자를 바꿨어요.')).toBeTruthy();
+  expect(updateTask).toHaveBeenCalledWith({
+    householdId: 'home', occurrenceId: 'occ', expectedVersion: 4, title: '분리수거', description: '', priority: 'NORMAL', dueDate: '2026-12-11',
+    dueTime: '09:30', assignees: ['me-account', 'other-account-id'], item: { id: 'purifier', name: '공기청정기' }, notify: true,
+  }, 'request-1');
+  expect(await screen.findByText('담당: 나, 구성원 other-ac')).toBeTruthy();
+
+  await fireEvent.press(screen.getByRole('button', { name: '담당 변경' }));
+  await fireEvent.press(await screen.findByRole('checkbox', { name: '나' }));
+  await fireEvent.press(screen.getByRole('checkbox', { name: '구성원 other-ac' }));
+  await fireEvent.press(screen.getByRole('button', { name: '담당자 저장' }));
+  expect(screen.getByText('담당자를 1명 이상 선택해 주세요.')).toBeTruthy();
+  expect(updateTask).toHaveBeenCalledTimes(1);
+  await fireEvent.press(screen.getByRole('button', { name: '담당 변경 취소' }));
+
+  await fireEvent.press(screen.getByRole('button', { name: '할 일 삭제' }));
+  expect(screen.getByText("'분리수거'을(를) 삭제할까요? 삭제하면 할 일 목록에서 사라져요.")).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: '삭제 확정' }));
+  await waitFor(() => expect(onClose).toHaveBeenCalled());
+  expect(deleteTask).toHaveBeenCalledWith({ householdId: 'home', occurrenceId: 'occ', expectedVersion: 5 }, 'request-2');
+});

@@ -1,0 +1,137 @@
+import type { PropsWithChildren } from 'react';
+import { Text } from 'react-native';
+import { Stack } from 'expo-router';
+import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import TabLayout from '../../../../app/(tabs)/_layout';
+import Home from '../../../../app/(tabs)';
+import Tasks from '../../../../app/(tabs)/tasks';
+import TaskDetailRoute from '../../../../app/tasks/[id]';
+import NewTaskRoute from '../../../../app/tasks/new';
+import EditTaskRoute from '../../../../app/tasks/edit';
+import ItemDetailRoute from '../../../../app/items/[id]';
+import { getInitialSession } from '@/features/auth/auth';
+import { AuthProvider } from '@/features/auth/AuthProvider';
+import { HouseholdProvider } from '@/features/household/HouseholdProvider';
+import { getItem, type Item } from '@/features/items/items';
+import { changeTaskStatus, createTask, getTask, listTasks, updateTask, type Task } from '../tasks';
+
+jest.setTimeout(30_000);
+jest.mock('@/features/auth/auth', () => ({ getInitialSession: jest.fn() }));
+jest.mock('@/lib/supabase', () => ({ supabase: { auth: { onAuthStateChange: jest.fn(() => ({ data: { subscription: { unsubscribe: jest.fn() } } })) } } }));
+jest.mock('@/features/household/household', () => ({
+  ...jest.requireActual('@/features/household/household'),
+  listHouseholds: jest.fn().mockResolvedValue([{ id: 'synthetic-home', name: '우리 가족', version: 1 }]),
+  listHouseholdMembers: jest.fn().mockResolvedValue([
+    { household_id: 'synthetic-home', user_id: 'synthetic-account', role: 'ADMIN', joined_at: '2026-01-01T00:00:00Z' },
+    { household_id: 'synthetic-home', user_id: 'partner-account', role: 'MEMBER', joined_at: '2026-02-01T00:00:00Z' },
+  ]),
+}));
+jest.mock('@/features/household/selectionStorage', () => ({ readHouseholdSelection: jest.fn().mockResolvedValue(null), writeHouseholdSelection: jest.fn().mockResolvedValue(undefined) }));
+jest.mock('@/features/photos/photos', () => ({ ...jest.requireActual('@/features/photos/photos'), listPhotos: jest.fn(async () => []) }));
+jest.mock('@/features/items/items', () => ({ ...jest.requireActual('@/features/items/items'), getItem: jest.fn() }));
+jest.mock('../tasks', () => ({
+  ...jest.requireActual('../tasks'),
+  listTasks: jest.fn(), getTask: jest.fn(), listTaskEvents: jest.fn(async () => []), createTask: jest.fn(), updateTask: jest.fn(),
+  changeTaskStatus: jest.fn(), createTaskRequestId: jest.fn(() => 'request'),
+}));
+
+const purifier: Item = {
+  id: 'purifier', location_id: 'living', name: '공기청정기', category: 'APPLIANCE', quantity: 1, tags: [], version: 1,
+  updated_at: '2026-12-11T01:00:00Z', location_path: [{ id: 'living', name: '거실' }], description: null, brand: null, model_name: null,
+  purchase_date: null, created_at: '2026-12-11T01:00:00Z', last_verified_at: '2026-12-11T01:00:00Z', last_verified_by: 'synthetic-account',
+};
+// A minimal stand-in for the server: what was saved is what the next read returns.
+let stored: Task[] = [];
+beforeEach(() => {
+  stored = [];
+  jest.mocked(getInitialSession).mockResolvedValue({ user: { id: 'synthetic-account' } } as never);
+  jest.mocked(getItem).mockImplementation(async (_household, id) => {
+    if (id !== 'purifier') throw { code: 'PT404', message: 'NOT_FOUND' };
+    return purifier;
+  });
+  jest.mocked(listTasks).mockImplementation(async () => ({ rows: stored.map((row) => ({ ...row, total_count: stored.length })), next: null }));
+  jest.mocked(getTask).mockImplementation(async (_household, id) => {
+    const row = stored.find((entry) => entry.occurrence_id === id);
+    if (!row) throw { code: 'PT404', message: 'NOT_FOUND' };
+    return row;
+  });
+  jest.mocked(createTask).mockImplementation(async (input) => {
+    stored.push({
+      occurrence_id: 'occ-1', task_id: 'task-1', title: input.title.trim(), priority: input.priority, due_date: input.dueDate || null,
+      due_time: input.dueTime ? `${input.dueTime}:00` : null, status: 'READY', overdue: false, assignees: [...input.assignees].sort(),
+      item_id: input.item?.id ?? null, item_name: input.item?.name ?? null, version: 1, updated_at: '2026-12-11T01:00:00Z',
+      description: input.description.trim() || null, notify: input.notify, started_at: null, started_by: null, completed_at: null,
+      completed_by: null, created_by: 'synthetic-account', created_at: '2026-12-11T01:00:00Z',
+    });
+    return { household_id: input.householdId, task_id: 'task-1', occurrence_id: 'occ-1', version: 1 };
+  });
+  jest.mocked(updateTask).mockImplementation(async (input) => {
+    stored = stored.map((row) => (row.occurrence_id === input.occurrenceId ? { ...row, title: input.title.trim(), version: row.version + 1 } : row));
+    return { household_id: input.householdId, task_id: 'task-1', occurrence_id: input.occurrenceId, version: input.expectedVersion + 1 };
+  });
+  jest.mocked(changeTaskStatus).mockImplementation(async (input) => {
+    stored = stored.map((row) => (row.occurrence_id === input.occurrenceId
+      ? { ...row, status: 'DONE', completed_at: '2026-12-11T02:00:00Z', completed_by: 'synthetic-account', version: row.version + 1 } : row));
+    return { household_id: input.householdId, occurrence_id: input.occurrenceId, status: 'DONE', version: 2 };
+  });
+});
+
+function Providers({ children }: PropsWithChildren) {
+  return <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, right: 0, bottom: 0, left: 0 } }}>
+    <AuthProvider><HouseholdProvider>{children}</HouseholdProvider></AuthProvider>
+  </SafeAreaProvider>;
+}
+const routes = {
+  _layout: () => <Stack screenOptions={{ headerShown: false }} />,
+  '(tabs)/_layout': TabLayout, '(tabs)/index': Home, '(tabs)/tasks': Tasks,
+  'tasks/[id]': TaskDetailRoute, 'tasks/new': NewTaskRoute, 'tasks/edit': EditTaskRoute, 'items/[id]': ItemDetailRoute,
+  start: () => <Text>시작 화면</Text>, households: () => <Text>가족 공간 선택</Text>,
+};
+
+test('the tasks tab adds a task, opens it, completes it and returns to it after an edit', async () => {
+  await renderRouter(routes, { initialUrl: '/tasks', wrapper: Providers });
+  expect(await screen.findByText('아직 할 일이 없어요. 할 일을 추가하고 담당자를 정해 보세요.')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: '할 일 추가' }));
+  await waitFor(() => expect(screen).toHavePathname('/tasks/new'));
+  await fireEvent.changeText(await screen.findByLabelText('할 일 이름'), '분리수거');
+  await fireEvent.press(await screen.findByRole('checkbox', { name: '구성원 partner-' }));
+  await fireEvent.press(screen.getByRole('button', { name: '저장' }));
+  await waitFor(() => expect(screen).toHavePathname('/tasks/occ-1'));
+  expect(createTask).toHaveBeenCalledWith(expect.objectContaining({ householdId: 'synthetic-home', assignees: ['synthetic-account', 'partner-account'] }), 'request');
+  expect(await screen.findByRole('header', { name: '분리수거' })).toBeTruthy();
+  expect(screen.getByText('담당: 나, 구성원 partner-')).toBeTruthy();
+
+  await fireEvent.press(screen.getByRole('button', { name: '완료' }));
+  expect(await screen.findByText('상태: 완료')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: '수정' }));
+  await waitFor(() => expect(screen).toHavePathname('/tasks/edit'));
+  expect(screen).toHaveSearchParams({ id: 'occ-1' });
+  const title = await screen.findByLabelText('할 일 이름');
+  expect(title.props.value).toBe('분리수거');
+  await fireEvent.changeText(title, '분리수거 (화요일)');
+  await fireEvent.press(screen.getByRole('button', { name: '저장' }));
+  await waitFor(() => expect(screen).toHavePathname('/tasks/occ-1'));
+  expect(updateTask).toHaveBeenCalledWith(expect.objectContaining({ occurrenceId: 'occ-1', expectedVersion: 2, title: '분리수거 (화요일)' }), 'request');
+  expect(await screen.findByRole('header', { name: '분리수거 (화요일)' })).toBeTruthy();
+});
+
+test('ITM003_BTN_AddTask opens a new task linked to the item; a missing item can be left out', async () => {
+  await renderRouter(routes, { initialUrl: '/items/purifier', wrapper: Providers });
+  await fireEvent.press(await screen.findByRole('button', { name: '이 물건 관련 할 일 추가' }));
+  await waitFor(() => expect(screen).toHavePathname('/tasks/new'));
+  expect(screen).toHaveSearchParams({ item: 'purifier' });
+  expect(await screen.findByText('관련 물건: 공기청정기')).toBeTruthy();
+  await fireEvent.changeText(screen.getByLabelText('할 일 이름'), '필터 교체');
+  await fireEvent.press(screen.getByRole('button', { name: '저장' }));
+  await waitFor(() => expect(screen).toHavePathname('/tasks/occ-1'));
+  expect(createTask).toHaveBeenCalledWith(expect.objectContaining({ title: '필터 교체', item: { id: 'purifier', name: '공기청정기' } }), 'request');
+  expect(await screen.findByRole('button', { name: '관련 물건: 공기청정기' })).toBeTruthy();
+});
+
+test('a task link to an item that is gone offers to continue without it', async () => {
+  await renderRouter(routes, { initialUrl: '/tasks/new?item=gone', wrapper: Providers });
+  expect(await screen.findByText('물건을 찾을 수 없어요. 삭제됐거나 더 이상 접근할 수 없어요.')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: '물건 없이 할 일 만들기' }));
+  expect(await screen.findByText('관련 물건 없음')).toBeTruthy();
+});

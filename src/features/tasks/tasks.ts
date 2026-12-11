@@ -1,7 +1,8 @@
 import { randomUUID } from 'expo-crypto';
 import { supabase } from '@/lib/supabase';
 import { commonErrorMessage, errorCode, errorText } from '@/shared/errors';
-import { addDays, householdToday, isCalendarDate, isClockTime } from '@/shared/dates';
+import { addDays, householdMoment, householdToday, isCalendarDate, isClockTime } from '@/shared/dates';
+import { memberLabel } from '@/features/household/members';
 
 // S09: single tasks with assignees (TSK-001~003). Recurrence (S11) and steps (S10) come later.
 export const taskViews = ['MY', 'SHARED', 'ALL'] as const;
@@ -102,6 +103,37 @@ export function formatDue(dueDate: string | null, dueTime: string | null, today 
 /** OVERDUE is shown beside the status, never instead of it. */
 export const statusText = (task: Pick<TaskSummary, 'status' | 'overdue'>) =>
   task.overdue ? `${taskStatusLabels[task.status]} · 기한 지남` : taskStatusLabels[task.status];
+
+/** "나", "나 외 1명" or "구성원 1a2b3c4d 외 2명", naming me first when I am one of them. */
+export function assigneeSummary(assignees: readonly string[], actorId: string | undefined) {
+  if (!assignees.length) return '담당자 없음';
+  const first = actorId && assignees.includes(actorId) ? actorId : assignees[0];
+  const others = assignees.length - 1;
+  return others ? `${memberLabel(first, actorId)} 외 ${others}명` : memberLabel(first, actorId);
+}
+/** TSK-001 row: due, status (with overdue), assignees and a high priority. */
+export const taskRowDetail = (task: TaskSummary, actorId: string | undefined, today: string) => [
+  formatDue(task.due_date, task.due_time, today), statusText(task),
+  task.assignees.length ? `담당 ${assigneeSummary(task.assignees, actorId)}` : '담당자 없음',
+  task.priority === 'HIGH' && '우선순위 높음',
+].filter(Boolean).join(' · ');
+
+export const taskEventLabels: Record<TaskEventKind, string> = {
+  CREATED: '등록', UPDATED: '수정', STARTED: '시작', COMPLETED: '완료', REOPENED: '완료 취소', DELETED: '삭제', UNASSIGNED: '담당 해제',
+};
+const taskFieldLabels: Record<string, string> = {
+  title: '이름', description: '설명', priority: '우선순위', notify: '알림', item: '관련 물건', due: '기한', assignees: '담당자',
+};
+/** TSK003_History line: what happened, by whom and when (household time). */
+export function describeTaskEvent(event: TaskEvent, actorId: string | undefined) {
+  let what = taskEventLabels[event.kind];
+  const { fields, user_id: userId } = event.detail;
+  if (event.kind === 'UPDATED' && Array.isArray(fields)) {
+    what = fields.length ? `${what} (${fields.map((field) => taskFieldLabels[String(field)] ?? String(field)).join('·')})` : `${what} (바뀐 내용 없음)`;
+  }
+  if (event.kind === 'UNASSIGNED' && typeof userId === 'string') what = `${memberLabel(userId, actorId)} ${what} (가족 공간에서 나감)`;
+  return `${what} · ${memberLabel(event.actor_id, actorId)} · ${householdMoment(event.created_at)}`;
+}
 
 export function taskErrorMessage(error: unknown): string {
   const common = commonErrorMessage(error);

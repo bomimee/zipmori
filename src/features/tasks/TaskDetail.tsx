@@ -1,0 +1,200 @@
+import { useRef, useState } from 'react';
+import { Text } from 'react-native';
+import { useAuth } from '@/features/auth/AuthProvider';
+import { memberLabel, orderMembers } from '@/features/household/members';
+import { useHouseholdMembers } from '@/features/household/useMembers';
+import { useCommand, type PendingRequest } from '@/shared/commands';
+import { householdMoment, householdToday } from '@/shared/dates';
+import { Body, Button, Card, Feedback, Heading, MultiChoiceGroup, StatusMessage } from '@/shared/ui/components';
+import {
+  changeTaskStatus, deleteTask, describeTaskEvent, draftOfTask, formatDue, isStaleTaskError, statusText, taskErrorMessage,
+  taskPriorityLabels, updateTask, validateTaskDraft, type Task, type TaskAction,
+} from './tasks';
+import { requestFor, useTaskDetail, useTaskEvents } from './useTasks';
+
+type Props = {
+  householdId: string;
+  occurrenceId: string;
+  refreshSignal?: number;
+  onEdit: (task: Task) => void;
+  onOpenItem: (itemId: string) => void;
+  /** Leave the screen: the task was deleted here or is no longer available. */
+  onClose: () => void;
+};
+
+const actionLabels: Record<TaskAction, { button: string; busy: string; done: string }> = {
+  START: { button: '시작', busy: '시작하는 중…', done: '시작했어요.' },
+  COMPLETE: { button: '완료', busy: '완료하는 중…', done: '완료했어요.' },
+  REOPEN: { button: '완료 취소', busy: '되돌리는 중…', done: '완료를 취소했어요.' },
+};
+const actionsFor = (task: Task): TaskAction[] =>
+  task.status === 'READY' ? ['START', 'COMPLETE'] : task.status === 'IN_PROGRESS' ? ['COMPLETE'] : ['REOPEN'];
+
+/** TSK-003: status, due date and assignees, with start, complete, reopen, reassign, edit, history and delete. */
+export function TaskDetail({ householdId, occurrenceId, refreshSignal = 0, onEdit, onOpenItem, onClose }: Props) {
+  const { session } = useAuth();
+  const me = session?.user.id;
+  const [reload, setReload] = useState(0);
+  const signal = refreshSignal + reload;
+  const detail = useTaskDetail(householdId, occurrenceId, signal);
+  const events = useTaskEvents(householdId, occurrenceId, signal);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const [reassigning, setReassigning] = useState(false);
+  const [running, setRunning] = useState<TaskAction | null>(null);
+  const [busy, run] = useCommand();
+  const pending = useRef<PendingRequest>(null);
+  const refresh = () => setReload((value) => value + 1);
+  const task = detail.task;
+
+  if (detail.status === 'loading') return <Feedback state="loading" />;
+  if (!task) {
+    return <Card>
+      <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{detail.error}</Text>
+      {detail.missing ? <Button label="할 일 목록으로" onPress={onClose} /> : <Button label="다시 시도" onPress={detail.retry} />}
+    </Card>;
+  }
+
+  const start = () => { setMessage(''); setError(''); };
+  const report = (nextError: unknown) => {
+    setError(taskErrorMessage(nextError));
+    if (isStaleTaskError(nextError)) refresh();
+  };
+  const change = (action: TaskAction) => run(async () => {
+    start();
+    setRunning(action);
+    const input = { householdId, occurrenceId: task.occurrence_id, action };
+    try {
+      await changeTaskStatus(input, requestFor(pending, input));
+      pending.current = null;
+      setMessage(`'${task.title}'을(를) ${actionLabels[action].done}`);
+      refresh();
+    } catch (nextError) {
+      report(nextError);
+    } finally {
+      setRunning(null);
+    }
+  });
+
+  // Me first, as in the list rows.
+  const assignees = task.assignees.length
+    ? [...task.assignees].sort((a, b) => Number(b === me) - Number(a === me)).map((id) => memberLabel(id, me)).join(', ')
+    : '담당자 없음';
+  const facts = [
+    `상태: ${statusText(task)}`,
+    `기한: ${formatDue(task.due_date, task.due_time, householdToday())}`,
+    `우선순위: ${taskPriorityLabels[task.priority]}`,
+    `담당: ${assignees}`,
+    task.started_at && `시작: ${householdMoment(task.started_at)} · ${memberLabel(task.started_by, me)}`,
+    task.completed_at && `완료: ${householdMoment(task.completed_at)} · ${memberLabel(task.completed_by, me)}`,
+  ].filter((fact): fact is string => !!fact);
+
+  return <>
+    <Card>
+      <Heading>{task.title}</Heading>
+      {facts.map((fact) => <Body key={fact}>{fact}</Body>)}
+      {actionsFor(task).map((action) => <Button key={action} variant={action === 'START' ? 'outline' : 'primary'}
+        label={running === action ? actionLabels[action].busy : actionLabels[action].button} disabled={busy} onPress={() => void change(action)} />)}
+      {!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{error}</Text>}
+      {!!message && <StatusMessage>{message}</StatusMessage>}
+    </Card>
+    {reassigning
+      ? <Reassign key={task.version} householdId={householdId} task={task} onDone={(text) => { setReassigning(false); start(); setMessage(text); refresh(); }}
+        onStale={(text) => { setReassigning(false); start(); setError(text); refresh(); }} onCancel={() => setReassigning(false)} />
+      : <Card>
+        <Heading>할 일 정보</Heading>
+        {task.description ? <Body>{task.description}</Body> : <Body>설명 없음</Body>}
+        {task.item_id && (task.item_name
+          ? <Button variant="outline" label={`관련 물건: ${task.item_name}`} onPress={() => onOpenItem(task.item_id!)} />
+          : <Body>연결했던 물건이 삭제됐어요.</Body>)}
+        <Body>{task.notify ? '알림: 받기 (알림 보내기는 준비 중이에요)' : '알림: 받지 않기'}</Body>
+        <Button variant="outline" label="담당 변경" disabled={busy} onPress={() => { start(); setReassigning(true); }} />
+        <Button variant="outline" label="수정" disabled={busy} onPress={() => onEdit(task)} />
+      </Card>}
+    <Card>
+      <Heading>이력</Heading>
+      {events.status === 'loading' && <Body>이력을 불러오고 있어요.</Body>}
+      {events.status === 'error' && <>
+        <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{events.error}</Text>
+        <Button variant="outline" label="이력 다시 불러오기" onPress={events.retry} />
+      </>}
+      {events.events.map((event) => <Body key={event.id}>{describeTaskEvent(event, me)}</Body>)}
+    </Card>
+    <TaskDelete key={task.version} householdId={householdId} task={task} onDeleted={onClose} onStale={(text) => { start(); setError(text); refresh(); }} />
+  </>;
+}
+
+// TSK003_BTN_Assignee: the same edit as TSK-002 with only the assignees changed.
+function Reassign({ householdId, task, onDone, onStale, onCancel }: {
+  householdId: string; task: Task; onDone: (message: string) => void; onStale: (message: string) => void; onCancel: () => void;
+}) {
+  const { session } = useAuth();
+  const me = session?.user.id;
+  const members = useHouseholdMembers(householdId);
+  const [assignees, setAssignees] = useState(task.assignees);
+  const [error, setError] = useState('');
+  const [busy, run] = useCommand();
+  const pending = useRef<PendingRequest>(null);
+  const active = orderMembers(members.members, me);
+  const departed = assignees.filter((id) => !active.some((member) => member.user_id === id));
+  const choices = [
+    ...active.map((member) => ({ value: member.user_id, label: memberLabel(member.user_id, me) })),
+    ...departed.map((id) => ({ value: id, label: `${memberLabel(id, me)} (가족 공간에서 나감)` })),
+  ];
+  const save = () => run(async () => {
+    const draft = { ...draftOfTask(task), assignees };
+    const invalid = validateTaskDraft(draft).assignees;
+    setError(invalid ?? '');
+    if (invalid) return;
+    const input = { householdId, occurrenceId: task.occurrence_id, expectedVersion: task.version, ...draft };
+    try {
+      await updateTask(input, requestFor(pending, input));
+      pending.current = null;
+      onDone('담당자를 바꿨어요.');
+    } catch (nextError) {
+      if (isStaleTaskError(nextError)) onStale(taskErrorMessage(nextError));
+      else setError(taskErrorMessage(nextError));
+    }
+  });
+  return <Card>
+    <Heading>담당 변경</Heading>
+    {members.status === 'loading' && <Body>가족 목록을 불러오고 있어요.</Body>}
+    {members.status === 'error' && <>
+      <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{members.error}</Text>
+      <Button variant="outline" label="가족 목록 다시 불러오기" onPress={members.retry} />
+    </>}
+    {members.status === 'ready' && <MultiChoiceGroup label="담당자 (1명 이상)" options={choices} values={assignees} onChange={setAssignees} disabled={busy} />}
+    {!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{error}</Text>}
+    <Button label={busy ? '저장하는 중…' : '담당자 저장'} disabled={busy || members.status !== 'ready'} onPress={() => void save()} />
+    <Button variant="outline" label="담당 변경 취소" disabled={busy} onPress={onCancel} />
+  </Card>;
+}
+
+// A stale copy is reported to the detail, which re-reads it (this card then restarts).
+function TaskDelete({ householdId, task, onDeleted, onStale }: { householdId: string; task: Task; onDeleted: () => void; onStale: (message: string) => void }) {
+  const [confirming, setConfirming] = useState(false);
+  const [error, setError] = useState('');
+  const [busy, run] = useCommand();
+  const pending = useRef<PendingRequest>(null);
+  const remove = () => run(async () => {
+    const input = { householdId, occurrenceId: task.occurrence_id, expectedVersion: task.version };
+    setError('');
+    try {
+      await deleteTask(input, requestFor(pending, input));
+      pending.current = null;
+      onDeleted();
+    } catch (nextError) {
+      if (isStaleTaskError(nextError)) onStale(taskErrorMessage(nextError));
+      else setError(taskErrorMessage(nextError));
+    }
+  });
+  return <Card>
+    <Heading>할 일 삭제</Heading>
+    {confirming ? <>
+      <Body>{`'${task.title}'을(를) 삭제할까요? 삭제하면 할 일 목록에서 사라져요.`}</Body>
+      <Button variant="danger" label={busy ? '삭제하는 중…' : '삭제 확정'} disabled={busy} onPress={() => void remove()} />
+      <Button variant="outline" label="삭제 취소" disabled={busy} onPress={() => { setConfirming(false); setError(''); }} />
+    </> : <Button variant="danger" label="할 일 삭제" onPress={() => setConfirming(true)} />}
+    {!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{error}</Text>}
+  </Card>;
+}

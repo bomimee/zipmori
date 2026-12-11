@@ -1,7 +1,7 @@
 import { supabase } from '@/lib/supabase';
-import { householdToday } from '@/shared/dates';
+import { householdMoment, householdToday } from '@/shared/dates';
 import {
-  changeTaskStatus, createTask, defaultTaskFilters, deleteTask, draftOfTask, formatDue, getTask, isStaleTaskError, listTaskEvents,
+  assigneeSummary, changeTaskStatus, describeTaskEvent, taskRowDetail, createTask, defaultTaskFilters, deleteTask, draftOfTask, formatDue, getTask, isStaleTaskError, listTaskEvents,
   listTasks, newTaskDraft, statusText, taskErrorMessage, updateTask, validateTaskDraft, type Task, type TaskSummary,
 } from '../tasks';
 
@@ -120,4 +120,23 @@ test('task errors read as next steps; stale copies are told apart from a missing
   expect(taskErrorMessage({ code: 'PGRST202', message: 'x' })).toBe('서버에 이 기능이 아직 준비되지 않았어요. 서버 업데이트 후 다시 시도해 주세요.');
   expect([{ code: 'PT409', message: 'ALREADY_DONE' }, { code: 'PT404', message: 'NOT_FOUND' }, { code: 'PT404', message: 'ITEM_NOT_FOUND' },
     { code: '22023', message: 'ASSIGNEE_REQUIRED' }].map(isStaleTaskError)).toEqual([true, true, false, false]);
+});
+
+test('rows and history name me first and read in household time', () => {
+  expect(householdMoment('2026-12-10T15:05:00Z')).toBe('12월 11일 00:05');
+  expect(assigneeSummary(['b-account', 'me'], 'me')).toBe('나 외 1명');
+  expect(assigneeSummary(['abcdefgh-1234'], 'me')).toBe('구성원 abcdefgh');
+  expect(assigneeSummary([], 'me')).toBe('담당자 없음');
+  expect(taskRowDetail(summary('o', { due_time: '09:30:00', overdue: true, assignees: ['b-account', 'me', 'c-account'], priority: 'HIGH' }), 'me', '2026-12-11'))
+    .toBe('오늘 09:30 · 예정 · 기한 지남 · 담당 나 외 2명 · 우선순위 높음');
+  expect(taskRowDetail(summary('o', { assignees: [], due_date: null, status: 'DONE' }), 'me', '2026-12-11')).toBe('기한 없음 · 완료 · 담당자 없음');
+  const at = '2026-12-11T00:30:00Z';
+  expect(describeTaskEvent({ id: 1, actor_id: 'me', kind: 'CREATED', detail: {}, created_at: at }, 'me')).toBe('등록 · 나 · 12월 11일 09:30');
+  expect(describeTaskEvent({ id: 2, actor_id: 'abcdefgh-x', kind: 'UPDATED', detail: { fields: ['title', 'due', 'assignees'] }, created_at: at }, 'me'))
+    .toBe('수정 (이름·기한·담당자) · 구성원 abcdefgh · 12월 11일 09:30');
+  expect(describeTaskEvent({ id: 3, actor_id: null, kind: 'UPDATED', detail: { fields: [] }, created_at: at }, 'me'))
+    .toBe('수정 (바뀐 내용 없음) · 알 수 없는 구성원 · 12월 11일 09:30');
+  expect(describeTaskEvent({ id: 4, actor_id: 'admin-123456', kind: 'UNASSIGNED', detail: { user_id: 'leaver-12345', reason: 'MEMBER_REMOVED' }, created_at: at }, 'me'))
+    .toBe('구성원 leaver-1 담당 해제 (가족 공간에서 나감) · 구성원 admin-12 · 12월 11일 09:30');
+  expect(describeTaskEvent({ id: 5, actor_id: 'me', kind: 'REOPENED', detail: { from: 'DONE', to: 'READY' }, created_at: at }, 'me')).toBe('완료 취소 · 나 · 12월 11일 09:30');
 });

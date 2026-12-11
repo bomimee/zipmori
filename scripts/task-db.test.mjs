@@ -303,3 +303,22 @@ test('one visibility hook hides a task from every read and every command (the se
   const stored = (await db.query('select status, version from public.task_occurrences where id = $1', [hidden.occurrence_id])).rows[0];
   assert.deepEqual(stored, { status: 'READY', version: 1 }, 'the hidden task is untouched');
 });
+
+test('a linked item is named while it lives; once deleted the task keeps working without it', async (t) => {
+  const { db, home } = await family(t);
+  await asUser(db, owner, async () => {
+    const place = (await rpc(db, 'select public.create_location($1, $2, null, $3, $4, null) as result', [randomUUID(), home, '거실', 'ROOM'])).location_id;
+    const item = (await rpc(db, 'select public.create_item($1, $2, $3, $4, $5, 1, null, null, null, null, $6) as result',
+      [randomUUID(), home, place, '공기청정기', 'APPLIANCE', []])).item_id;
+    const { occurrence_id: occurrence } = await create(db, home, '필터 교체', [owner], { item });
+    assert.deepEqual([(await get(db, home, occurrence)).item_id, (await get(db, home, occurrence)).item_name], [item, '공기청정기']);
+
+    await rpc(db, 'select public.delete_item($1, $2, $3, $4) as result', [randomUUID(), home, item, 1]);
+    const orphaned = await get(db, home, occurrence);
+    assert.deepEqual([orphaned.item_id, orphaned.item_name], [item, null], 'the link stays as history but no deleted name is shown');
+    await assert.rejects(update(db, home, occurrence, 1, '필터 교체', [owner], { item }), code('PT404', 'ITEM_NOT_FOUND'));
+    assert.equal((await update(db, home, occurrence, 1, '필터 교체', [owner, member])).version, 2);
+    assert.equal((await get(db, home, occurrence)).item_id, null);
+    assert.equal((await status(db, home, occurrence, 'COMPLETE')).status, 'DONE');
+  });
+});

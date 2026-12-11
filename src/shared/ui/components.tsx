@@ -21,8 +21,9 @@ export function StatusMessage({ children }: { children: ReactNode }) {
   return <Text role="status" accessibilityLiveRegion="polite">{children}</Text>;
 }
 type ButtonVariant = 'primary' | 'outline' | 'danger';
-export function Button({ label, onPress, disabled = false, variant = 'primary' }: { label: string; onPress: () => void; disabled?: boolean; variant?: ButtonVariant }) {
-  return <ReusableButton variant={variant === 'outline' ? 'outline' : variant === 'danger' ? 'destructive' : 'default'} accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
+// `accessibilityLabel` names a short visible label in full, e.g. "완료" read as "분리수거 바로 완료".
+export function Button({ label, onPress, disabled = false, variant = 'primary', accessibilityLabel }: { label: string; onPress: () => void; disabled?: boolean; variant?: ButtonVariant; accessibilityLabel?: string }) {
+  return <ReusableButton variant={variant === 'outline' ? 'outline' : variant === 'danger' ? 'destructive' : 'default'} accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
     style={[styles.button, variant === 'outline' && styles.outlineButton, variant === 'danger' && styles.dangerButton, disabled && { opacity: 0.45 }]}>
     <ReusableText style={[styles.buttonText, variant === 'outline' && { color: colors.primary }]}>{label}</ReusableText>
   </ReusableButton>;
@@ -53,7 +54,26 @@ export function ChoiceGroup<T extends string>({ label, options, value, onChange,
     {!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>{error}</Text>}
   </View>;
 }
-export type FieldProps = ComponentProps<typeof Input> & { label: string; error?: string; endAdornment?: ReactNode };
+// Several choices from a short list, exposed as checkboxes; a check mark shows the choice besides the fill.
+export function MultiChoiceGroup<T extends string>({ label, options, values, onChange, error, disabled = false }: {
+  label: string; options: readonly Choice<T>[]; values: readonly T[]; onChange: (values: T[]) => void; error?: string; disabled?: boolean;
+}) {
+  return <View style={styles.field}>
+    <Text style={styles.label}>{label}</Text>
+    <View role="group" accessibilityLabel={label} style={styles.choices}>
+      {options.map((option) => {
+        const checked = values.includes(option.value);
+        const toggle = () => onChange(checked ? values.filter((value) => value !== option.value) : [...values, option.value]);
+        return <ReusableButton key={option.value} variant={checked ? 'default' : 'outline'} role="checkbox" accessibilityLabel={option.label} accessibilityState={{ checked, disabled }} disabled={disabled} onPress={toggle}
+          style={[styles.choice, checked ? undefined : styles.outlineButton, disabled && { opacity: 0.45 }]}>
+          <ReusableText style={[styles.buttonText, !checked && { color: colors.primary }]}>{checked ? `✓ ${option.label}` : option.label}</ReusableText>
+        </ReusableButton>;
+      })}
+    </View>
+    {!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>{error}</Text>}
+  </View>;
+}
+export type FieldProps =ComponentProps<typeof Input> & { label: string; error?: string; endAdornment?: ReactNode };
 export function Field({ label, error, endAdornment, style, ...inputProps }: FieldProps) {
   return <View style={styles.field}><Text style={styles.label}>{label}</Text><View>
     <Input {...inputProps} accessibilityLabel={label} accessibilityHint={error} style={[styles.input, endAdornment ? { paddingRight: 60 } : undefined, error ? { borderColor: colors.danger } : undefined, style]} />

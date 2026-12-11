@@ -3,6 +3,7 @@ import { Text } from 'react-native';
 import { Body, Button, Card, Feedback, Heading, StatusMessage } from '@/shared/ui/components';
 import { useCommand, type PendingRequest } from '@/shared/commands';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { memberLabel } from '@/features/household/members';
 import { LocationBrowser } from '@/features/locations/LocationBrowser';
 import {
   deleteItem, formatItemPlace, getItem, isStaleItemError, itemCategoryLabels, itemErrorMessage, moveItem,
@@ -15,6 +16,8 @@ type Props = {
   itemId: string;
   refreshSignal?: number;
   onEdit: (item: Item) => void;
+  /** ITM003_BTN_AddTask: a new task linked to this item (TSK-002). */
+  onAddTask?: (item: Item) => void;
   onOpenLocation: (locationId: string) => void;
   /** Leave the screen: the item was deleted here or is no longer available. */
   onClose: () => void;
@@ -22,12 +25,10 @@ type Props = {
   renderPhotos?: (item: Item, signal: number) => ReactNode;
 };
 
-export const verifierLabel = (userId: string | null, actorId: string | undefined) =>
-  !userId ? '알 수 없는 구성원' : userId === actorId ? '나' : `구성원 ${userId.slice(0, 8)}`;
 const formatTime = (value: string) => new Date(value).toLocaleString('ko-KR');
 
 /** ITM-003: where the item is, who last checked it, and edit, move, verify and delete. */
-export function ItemDetail({ householdId, itemId, refreshSignal = 0, onEdit, onOpenLocation, onClose, renderPhotos }: Props) {
+export function ItemDetail({ householdId, itemId, refreshSignal = 0, onEdit, onAddTask, onOpenLocation, onClose, renderPhotos }: Props) {
   const { session } = useAuth();
   const [reload, setReload] = useState(0);
   const signal = refreshSignal + reload;
@@ -106,7 +107,7 @@ export function ItemDetail({ householdId, itemId, refreshSignal = 0, onEdit, onO
     <Card>
       <Heading>{item.name}</Heading>
       <Body>{`위치: ${formatItemPlace(item.location_path)}`}</Body>
-      <Body>{`마지막 확인: ${formatTime(item.last_verified_at)} · ${verifierLabel(item.last_verified_by, session?.user.id)}`}</Body>
+      <Body>{`마지막 확인: ${formatTime(item.last_verified_at)} · ${memberLabel(item.last_verified_by, session?.user.id)}`}</Body>
       <Button label={busy ? '확인하는 중…' : '이 위치에 있어요'} disabled={busy} onPress={() => void verify()} />
       <Button variant="outline" label={busy ? '처리하는 중…' : '위치 이동'} disabled={busy} onPress={() => { start(); setMoving(true); }} />
       <Button variant="outline" label="보관 장소 보기" disabled={busy} onPress={() => onOpenLocation(item.location_id)} />
@@ -119,6 +120,7 @@ export function ItemDetail({ householdId, itemId, refreshSignal = 0, onEdit, onO
       {facts.map((fact) => <Body key={fact}>{fact}</Body>)}
       {!!item.description && <Body>{item.description}</Body>}
       <Button variant="outline" label="수정" disabled={busy} onPress={() => onEdit(item)} />
+      {onAddTask && <Button variant="outline" label="이 물건 관련 할 일 추가" disabled={busy} onPress={() => onAddTask(item)} />}
     </Card>
     <ItemDelete key={item.version} householdId={householdId} item={item} onDeleted={onClose} onStale={(text) => { start(); setError(text); refresh(); }} />
   </>;

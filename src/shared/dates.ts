@@ -24,3 +24,10 @@ export function isCalendarDate(value: string) {
 
 /** A wall-clock time written as HH:MM (00:00~23:59). */
 export const isClockTime = (value: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+
+/** A moment in the household time zone, such as "12월 11일 09:30". */
+export function householdMoment(iso: string) {
+  const local = new Date(new Date(iso).getTime() + householdOffsetMs);
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${local.getUTCMonth() + 1}월 ${local.getUTCDate()}일 ${pad(local.getUTCHours())}:${pad(local.getUTCMinutes())}`;
+}
