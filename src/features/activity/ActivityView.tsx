@@ -17,18 +17,20 @@ type Props = {
   refreshSignal?: number;
   /** FAM003_EVT_Select: the source's detail, when it still exists. */
   onOpen: (row: Activity, path: string) => void;
+  /** FAM001_EVT_SelectMember: start filtered to this member's activity. */
+  member?: string | null;
 };
 type Params = { householdId: string; filters: ActivityFilters };
 const fetchActivity = (params: Params, after: ActivityCursor | null) => listFamilyActivity({ ...params, after });
 const everyone = 'ALL';
 
 /** FAM-003: the family's recent activity, filtered by kind, member and dates, a page at a time. */
-export function ActivityView({ householdId, refreshSignal = 0, onOpen }: Props) {
+export function ActivityView({ householdId, refreshSignal = 0, onOpen, member = null }: Props) {
   const { session } = useAuth();
   const me = session?.user.id;
   const names = useMemberNames();
   const today = householdToday();
-  const [applied, setApplied] = useState<ActivityFilters>(() => defaultActivityFilters(today));
+  const [applied, setApplied] = useState<ActivityFilters>(() => ({ ...defaultActivityFilters(today), member }));
   const [draft, setDraft] = useState<ActivityFilters>(applied);
   const [errors, setErrors] = useState<{ from?: string; to?: string }>({});
   const members = useHouseholdMembers(householdId);

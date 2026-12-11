@@ -46,6 +46,7 @@
 
 - `src/features/profile/profile.ts`가 위 명령과 사진 올리기·서명 링크·이전 파일 정리를 감싼다. 사진은 S07-C와 같은 형식·크기 검사(`readCheckedPhoto`)를 먼저 한다. 서버가 거절한 사진은 올린 파일을 지우고, 응답을 받지 못한 경우는 이미 지금 사진일 수 있어 남긴다.
 - `MemberNamesProvider`가 고른 가구의 닉네임을 읽어 모든 화면의 구성원 표시(`memberLabel`)에 쓴다. 닉네임을 저장하면 다시 읽는다. 못 읽으면 이전처럼 `구성원 앞 8자리`로 보인다. 나는 늘 `나`다.
+- S19-B(QA-05): 같은 조회의 사진 이름(`useMemberPhotos`)으로 가족 탭 구성원 목록에 지금 프로필 사진을 보인다(`MemberPhoto`, 1시간 서명 링크, 없거나 못 읽으면 이름 첫 글자). 가구를 함께 쓰지 않게 되면 Storage 정책이 서명을 거절한다.
 - 계정 화면(`/settings`, `/settings/profile`, `/notifications/settings`)은 로그인만 있으면 열린다(가구가 없어도 됨).
 
 ## 검증 범위

@@ -6,5 +6,6 @@ export default function Family() {
   const router = useRouter();
   const { session } = useAuth();
   return <FamilyScreen key={session?.user.id ?? ''} onOpenActivity={() => router.push('/activity')}
+    onOpenMemberActivity={(member) => router.push({ pathname: '/activity', params: { member } })}
     onOpenProfile={() => router.push('/settings/profile')} onOpenSettings={() => router.push('/settings')} />;
 }

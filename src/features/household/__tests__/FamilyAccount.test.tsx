@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppState } from 'react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
-import { leaveHousehold, listMemberProfiles } from '@/features/profile/profile';
+import { leaveHousehold, listMemberProfiles, profilePhotoUrl } from '@/features/profile/profile';
 import { FamilyScreen } from '../FamilyScreen';
 import { HouseholdProvider } from '../HouseholdProvider';
 import { MemberNamesProvider } from '../MemberNames';
@@ -14,7 +14,7 @@ import { createHouseholdRequestId, listHouseholdMembers, listHouseholds, type Ho
 jest.setTimeout(30_000);
 jest.mock('@/features/auth/AuthProvider', () => ({ useAuth: jest.fn() }));
 jest.mock('@/features/profile/profile', () => ({
-  ...jest.requireActual('@/features/profile/profile'), leaveHousehold: jest.fn(), listMemberProfiles: jest.fn(),
+  ...jest.requireActual('@/features/profile/profile'), leaveHousehold: jest.fn(), listMemberProfiles: jest.fn(), profilePhotoUrl: jest.fn(),
 }));
 jest.mock('../household', () => ({
   ...jest.requireActual('../household'), createHouseholdRequestId: jest.fn(), listHouseholds: jest.fn(), listHouseholdMembers: jest.fn(),
@@ -71,6 +71,25 @@ test('FAM-002 names members by nickname and opens my profile and account setting
   await press('계정 설정');
   expect(onOpenProfile).toHaveBeenCalledTimes(1);
   expect(onOpenSettings).toHaveBeenCalledTimes(1);
+});
+
+test('FAM-001 shows the member count, current photos and join dates, and opens a member\'s activity', async () => {
+  jest.mocked(listMemberProfiles).mockResolvedValue([
+    { user_id: owner, display_name: '엄마', avatar_path: `${owner}/photo.jpg` }, { user_id: member, display_name: '아빠', avatar_path: null },
+  ]);
+  jest.mocked(profilePhotoUrl).mockResolvedValue('https://example.test/signed/owner.jpg');
+  const onOpenMemberActivity = jest.fn();
+  await openScreen({ onOpenMemberActivity });
+  expect(await screen.findByRole('header', { name: '구성원 2명' })).toBeTruthy();
+  expect(await screen.findByLabelText('엄마 프로필 사진')).toHaveProp('source', { uri: 'https://example.test/signed/owner.jpg' });
+  expect(profilePhotoUrl).toHaveBeenCalledWith(`${owner}/photo.jpg`);
+  expect(profilePhotoUrl).toHaveBeenCalledTimes(1);
+  expect(screen.queryByLabelText('아빠 프로필 사진')).toBeNull();
+  // Joined 00:00 and 00:01 UTC on 19 November: the household (KST) date.
+  expect(screen.getAllByText('2026-11-19 가입')).toHaveLength(2);
+  await press('내 활동 보기');
+  await press('아빠님 활동 보기');
+  expect(onOpenMemberActivity.mock.calls).toEqual([[owner], [member]]);
 });
 
 test('without nicknames, or when they cannot be read, members keep their short labels and there is no account card', async () => {

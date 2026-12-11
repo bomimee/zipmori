@@ -139,7 +139,7 @@ export function TaskForm({ householdId, task, initialItem = null, deadline, init
     <Field label="설명 (선택)" value={draft.description} onChangeText={(description) => edit({ description })} error={errors.description}
       multiline numberOfLines={4} maxLength={1000} textAlignVertical="top" style={{ height: 'auto', minHeight: 96 }} />
     <ChoiceGroup label="알림" options={notifyChoices} value={draft.notify ? 'ON' : 'OFF'} onChange={(value) => edit({ notify: value === 'ON' })} disabled={busy} />
-    <Body>알림 보내기는 준비 중이에요. 지금 고른 설정은 저장돼요.</Body>
+    <Body>알림을 받으면 기한 시각(시각이 없으면 그날 오전 9시)에 담당자에게, 담당자가 없으면 등록한 사람에게 보내요. 기한이 없으면 보내지 않아요.</Body>
     {!task && !deadline && <>
       <ChoiceGroup label="반복" options={repeatChoices} value={repeatAfter ? 'REPEAT' : 'ONCE'} disabled={busy}
         onChange={(value) => { setRepeatAfter(value === 'REPEAT'); setConfirmDiscard(false); }} />

@@ -150,7 +150,7 @@ export function DeadlineForm({ householdId, deadline, onSaved, onCancel, onDelet
       </>}
       <MultiChoiceGroup label={`알림 시점 (${maxDeadlineReminders}개까지)`} options={reminderOptions} values={draft.reminders.map(String)} disabled={busy}
         error={errors.reminders} onChange={(values) => edit({ reminders: values.map(Number).sort((a, b) => a - b) })} />
-      <Body>{draft.reminders.length ? '알림은 고른 날 오전 9시예요. 알림 보내기는 준비 중이고, 고른 시점은 저장돼요.' : '알림을 고르지 않으면 목록에서만 만료 시기를 보여 줘요.'}</Body>
+      <Body>{draft.reminders.length ? '알림은 고른 날 오전 9시에 알림 받는 사람에게 보내요.' : '알림을 고르지 않으면 목록에서만 만료 시기를 보여 줘요.'}</Body>
       <Field label="메모 (선택)" value={draft.description} onChangeText={(description) => edit({ description })} error={errors.description}
         multiline numberOfLines={4} maxLength={1000} textAlignVertical="top" style={{ height: 'auto', minHeight: 96 }} />
     </Card>

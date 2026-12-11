@@ -68,7 +68,7 @@ export function ConsumableDetail({ householdId, consumableId, refreshSignal = 0,
     `보관 위치: ${formatItemPlace(consumable.location_path)}`,
     `담당: ${consumable.assignee_id ? memberLabel(consumable.assignee_id, me, names) : '지정 안 함'}`,
     `알림 받는 사람: ${describeReminderTo(consumable, me, names)}`,
-    `알림: ${describeReminders(consumable.reminders)} 오전 9시 (알림 보내기는 준비 중이에요)`,
+    consumable.reminders.length ? `알림: ${describeReminders(consumable.reminders)} 오전 9시` : '알림: 없음',
     consumable.model_number && `규격: ${consumable.model_number}`,
   ].filter((fact): fact is string => !!fact);
 

@@ -59,7 +59,7 @@ export function DeadlineDetail({ householdId, deadlineId, refreshSignal = 0, onE
     `대상: ${deadline.target_member_id ? label(deadline.target_member_id) : '지정 안 함'}`,
     `갱신 담당: ${deadline.assignee_id ? label(deadline.assignee_id) : '지정 안 함'}`,
     `알림 받는 사람: ${describeDeadlineReminderTo(deadline, me, names)}`,
-    `알림: ${describeReminders(deadline.reminders)} 오전 9시 (알림 보내기는 준비 중이에요)`,
+    deadline.reminders.length ? `알림: ${describeReminders(deadline.reminders)} 오전 9시` : '알림: 없음',
     `반복: ${describeRepeat(deadline.repeat_value, deadline.repeat_unit)}`,
     `공개 범위: ${visibilityLabels[deadline.visibility]}${deadline.visibility === 'SELECTED'
       ? ` (${[deadline.owner_id, ...deadline.members].map(label).join(', ')})` : ''}`,

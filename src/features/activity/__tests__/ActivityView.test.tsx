@@ -104,6 +104,17 @@ test('FAM003_BTN_Filter applies kind, member and dates together; reversed or unr
   expect(await screen.findByText('이 조건에 맞는 활동이 없어요. 기간이나 유형을 바꿔 보세요.')).toBeTruthy();
 });
 
+test('FAM001_EVT_SelectMember opens FAM-003 already filtered to that member; reset shows everyone again', async () => {
+  await show(<ActivityView householdId="home" member={other} onOpen={jest.fn()} />);
+  expect(await screen.findByText(/활동 1건/)).toBeTruthy();
+  expect(listFamilyActivity).toHaveBeenCalledTimes(1);
+  expect(lastFilters()).toEqual({ type: 'ALL', member: other, from: addDays(today, -30), to: today });
+  expect(within(await screen.findByLabelText('구성원')).getByRole('radio', { name: '구성원 other-ac', checked: true })).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: '초기화' }));
+  await waitFor(() => expect(lastFilters()).toEqual({ type: 'ALL', member: null, from: addDays(today, -30), to: today }));
+  expect(await screen.findByText(/활동 25건/)).toBeTruthy();
+});
+
 test('a failed read or page can be retried, and the list reads again when shown', async () => {
   const onOpen = jest.fn();
   jest.mocked(listFamilyActivity).mockRejectedValueOnce(new Error('offline'));

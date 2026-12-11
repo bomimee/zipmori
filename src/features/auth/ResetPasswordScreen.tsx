@@ -4,7 +4,7 @@ import { Body, Button, Card, Screen, StatusMessage } from '@/shared/ui/component
 import { PasswordField } from '@/shared/ui/PasswordField';
 import { AuthScreen } from './AuthScreen';
 import { useAuth } from './AuthProvider';
-import { closeRecoverySession, openRecoverySession, recoveryErrorMessage, recoverySessionInvalid, saveRecoveredPassword } from './auth';
+import { closeRecoverySession, openRecoverySession, recoveryErrorMessage, recoverySessionInvalid, passwordRule, saveRecoveredPassword, validateNewPassword } from './auth';
 import type { RecoveryCallback } from './recoveryLinks';
 
 const savedNotice = '비밀번호를 변경했어요. 새 비밀번호로 다시 로그인해 주세요.';
@@ -59,7 +59,8 @@ export function ResetPasswordScreen({ callback, onClose }: { callback: RecoveryC
   const submit = async () => {
     if (command.current || status !== 'ready' || changed || !userId) return;
     setError('');
-    if (password.length < 6) return setError('비밀번호는 6자 이상 입력해 주세요.');
+    const rule = validateNewPassword(password);
+    if (rule) return setError(rule);
     if (password !== confirmation) return setError('두 비밀번호가 같지 않아요. 다시 확인해 주세요.');
     command.current = true;
     setBusy(true);
@@ -95,7 +96,7 @@ export function ResetPasswordScreen({ callback, onClose }: { callback: RecoveryC
       <Button label="재설정 메일 다시 요청" onPress={() => setAuthMode('reset')} />
     </>}
     {status === 'ready' && !changed && <>
-      <Body>새 비밀번호를 두 번 입력해 주세요.</Body>
+      <Body>{`새 비밀번호를 두 번 입력해 주세요. ${passwordRule}`}</Body>
       <PasswordField label="새 비밀번호" value={password} onChangeText={setPassword} autoComplete="new-password" editable={!busy} />
       <PasswordField label="새 비밀번호 확인" value={confirmation} onChangeText={setConfirmation} autoComplete="new-password" editable={!busy} />
       {!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{error}</Text>}

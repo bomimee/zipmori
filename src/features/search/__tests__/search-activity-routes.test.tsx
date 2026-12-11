@@ -107,3 +107,12 @@ test('the family tab opens FAM-003; an activity opens its source, a deleted one 
   await backTo('/activity');
   await waitFor(() => expect(listFamilyActivity).toHaveBeenCalledTimes(2), { timeout: 5000 });
 });
+
+test('FAM001_EVT_SelectMember: a member row opens FAM-003 filtered to that member', async () => {
+  await renderRouter(routes, { initialUrl: '/family', wrapper: Providers });
+  await fireEvent.press(await screen.findByRole('button', { name: '내 활동 보기' }));
+  await waitFor(() => expect(screen).toHavePathname('/activity'));
+  expect(screen).toHaveSearchParams({ member: 'synthetic-account' });
+  await waitFor(() => expect(jest.mocked(listFamilyActivity).mock.lastCall?.[0].filters.member).toBe('synthetic-account'));
+  expect(listFamilyActivity).toHaveBeenCalledTimes(1);
+});
