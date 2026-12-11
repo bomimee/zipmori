@@ -17,7 +17,7 @@ declare
   guest_items integer; owner_rooms text; owner_consumables text; owner_tasks text;
   owner_deadlines text; member_deadlines text; guest_deadlines text; license text;
   owner_passport integer; member_passport integer; guest_passport integer; guest_contract integer;
-  member_home text;
+  member_home text; guest_item_tasks text;
 begin
   if owner_id is null or member_id is null or guest_id is null then
     raise exception 'SEED_ACCOUNTS_REQUIRED' using hint = 'zipmori_seed.owner·member·guest를 먼저 정한다.';
@@ -66,6 +66,8 @@ begin
   select string_agg(d.title, ',' order by d.title collate "C") into guest_deadlines from public.list_deadlines(home) d;
   select count(*)::integer into guest_passport from public.search_household(home, '여권');
   select count(*)::integer into guest_contract from public.search_household(home, '전월세');
+  select string_agg(t.title || ':' || t.status, ',' order by t.title collate "C") into guest_item_tasks
+    from public.list_item_tasks(home, (select i.id from public.items i where i.household_id = home and i.name = '공기청정기')) t;
   reset role;
 
   insert into zipmori_seed_check values
@@ -75,7 +77,7 @@ begin
     (3, 'box of ten (ITM-004, TC-006)', box_items = 10, coalesce(box_items, 0)::text),
     (4, 'items seen by guest (ITM-001)', guest_items = 13, coalesce(guest_items, 0)::text),
     (5, 'consumables due and late (CNS-001)', owner_consumables = '공기청정기 필터:DUE_SOON,정수기 필터:OVERDUE', coalesce(owner_consumables, '-')),
-    (6, 'tasks (TSK-001)', owner_tasks = '거실 정리:READY,대청소:IN_PROGRESS,보험 갱신 견적 비교:READY,분리수거:READY,분리수거 봉투 사기:READY,전구 교체:DONE',
+    (6, 'tasks (TSK-001)', owner_tasks = '거실 정리:READY,공기청정기 필터 청소:READY,대청소:IN_PROGRESS,보험 갱신 견적 비교:READY,분리수거:READY,분리수거 봉투 사기:READY,전구 교체:DONE',
       coalesce(owner_tasks, '-')),
     (7, 'two assignees (TC-011)', shared = 2, shared::text),
     (8, 'steps and progress (TC-012)', steps = '3 steps, 1 done', coalesce(steps, '-')),
@@ -86,7 +88,8 @@ begin
     (13, 'past date saved as expired (TC-015)', license = 'EXPIRED', coalesce(license, '-')),
     (14, 'private deadline not searchable by others (COM-003)', member_passport = 1 and owner_passport = 0 and guest_passport = 0
       and guest_contract = 0, format('여권 member %s owner %s guest %s, 전월세 guest %s', member_passport, owner_passport, guest_passport, guest_contract)),
-    (15, 'home counts today/late/replace/expiry (HOM-001)', member_home = '1/1/2/2', coalesce(member_home, '-'));
+    (15, 'home counts today/late/replace/expiry (HOM-001)', member_home = '1/1/2/2', coalesce(member_home, '-')),
+    (16, 'tasks linked to an item (ITM-003, QA-02)', coalesce(guest_item_tasks = '공기청정기 필터 청소:READY', false), coalesce(guest_item_tasks, '-'));
 end
 $check$;
 

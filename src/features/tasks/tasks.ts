@@ -43,6 +43,10 @@ export type Task = Omit<TaskSummary, 'total_count'> & {
   /** S11: null for a task that never repeated. */
   repeat: TaskRepeat | null;
 };
+/** ITM003_LinkedTasks: one row a task linked to an item, its nearest open occurrence or else its last done one. */
+export type ItemTask = Pick<TaskSummary, 'occurrence_id' | 'task_id' | 'title' | 'status' | 'due_date' | 'due_time' | 'overdue'
+  | 'assignees' | 'repeating' | 'total_count'> & { completed_at: string | null };
+export const itemTaskLimit = 20;
 export type TaskEventKind = 'CREATED' | 'UPDATED' | 'STARTED' | 'COMPLETED' | 'REOPENED' | 'DELETED' | 'UNASSIGNED'
   | 'STEP_ADDED' | 'STEP_UPDATED' | 'STEP_COMPLETED' | 'STEP_REOPENED' | 'STEP_DELETED' | 'STEPS_REORDERED'
   | 'REPEAT_SET' | 'REPEAT_STOPPED';
@@ -209,6 +213,9 @@ export function taskErrorMessage(error: unknown): string {
   return '할 일 요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.';
 }
 /** The stored copy is outdated or gone: reload before trying again. */
+/** ITM003_LinkedTasks: a missing target here is the item, not a task. */
+export const itemTaskErrorMessage = (error: unknown) =>
+  errorCode(error) === 'PT404' ? '물건을 찾을 수 없어요. 삭제됐거나 더 이상 접근할 수 없어요.' : taskErrorMessage(error);
 export const isStaleTaskError = (error: unknown) => ['PT409', 'PT404'].includes(errorCode(error)) && errorText(error) !== 'ITEM_NOT_FOUND';
 
 const nullable = (value: string) => value.trim() || null;
@@ -239,6 +246,14 @@ export async function getTask(householdId: string, occurrenceId: string): Promis
   const [row] = (data ?? []) as Task[];
   if (!row) throw { code: 'PT404', message: 'NOT_FOUND' };
   return row;
+}
+
+/** ITM003_LinkedTasks: open ones first by due date, then done ones, the latest completion first (S19-D). */
+export async function listItemTasks(householdId: string, itemId: string): Promise<ItemTask[]> {
+  const client = requireSupabase();
+  const { data, error } = await client.rpc('list_item_tasks', { p_household_id: householdId, p_item_id: itemId, p_limit: itemTaskLimit });
+  if (error) throw error;
+  return (data ?? []) as ItemTask[];
 }
 
 export async function listTaskEvents(householdId: string, occurrenceId: string): Promise<TaskEvent[]> {
