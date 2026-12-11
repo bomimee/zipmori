@@ -1,5 +1,6 @@
 import { randomUUID } from 'expo-crypto';
 import { supabase } from '@/lib/supabase';
+import { commonErrorMessage, errorCode, errorText } from '@/shared/errors';
 
 export const locationKinds = ['ROOM', 'FURNITURE', 'SHELF', 'BOX', 'OTHER'] as const;
 export type LocationKind = (typeof locationKinds)[number];
@@ -20,6 +21,9 @@ export type Location = {
   description: string | null;
   version: number;
   child_count: number;
+  /** Live items stored directly here, and including everything inside (S07). */
+  item_count: number;
+  total_item_count: number;
   /** Ancestors from the top level down to the direct parent. */
   path: LocationPathEntry[];
 };
@@ -63,25 +67,19 @@ export function isInsideLocation(candidate: Pick<Location, 'id' | 'path'>, movin
   return !!movingId && (candidate.id === movingId || candidate.path.some((entry) => entry.id === movingId));
 }
 
-const errorCode = (error: unknown) =>
-  typeof error === 'object' && error !== null && 'code' in error ? String(error.code) : '';
-const errorText = (error: unknown) =>
-  typeof error === 'object' && error !== null && 'message' in error ? String(error.message) : '';
-
 export function locationErrorMessage(error: unknown): string {
+  const common = commonErrorMessage(error);
+  if (common) return common;
   const code = errorCode(error);
   const message = errorText(error);
-  if (message === 'Supabase is not configured') return '가족 공간 서버 설정이 아직 준비되지 않았어요.';
   if (message === 'LOCATION_CYCLE') return '옮길 장소 안에 있는 곳으로는 옮길 수 없어요. 다른 상위 장소를 선택해 주세요.';
   if (message === 'LOCATION_TOO_DEEP') return `장소는 최상위를 포함해 ${maxLocationDepth}단계까지 둘 수 있어요. 더 위쪽 장소를 선택해 주세요.`;
-  if (message === 'LOCATION_NOT_EMPTY') return '하위 장소가 있어 삭제할 수 없어요. 하위 장소를 먼저 옮기거나 삭제해 주세요.';
+  if (message === 'LOCATION_NOT_EMPTY') return '하위 장소나 물건이 있어 삭제할 수 없어요. 먼저 다른 곳으로 옮기거나 삭제해 주세요.';
   if (message === 'PARENT_NOT_FOUND') return '선택한 상위 장소가 삭제됐거나 접근할 수 없어요. 상위 장소를 다시 선택해 주세요.';
   if (code === 'PT409') return '다른 가족이 먼저 이 장소를 바꿨어요. 최신 내용을 불러온 뒤 다시 시도해 주세요.';
   if (code === 'PT404') return '장소를 찾을 수 없어요. 삭제됐거나 더 이상 접근할 수 없어요.';
   if (code === '42501') return '이 가족 공간의 장소에 접근할 권한이 없어요. 가족 정보를 새로 확인해 주세요.';
-  if (code === '28000') return '로그인이 만료됐어요. 다시 로그인해 주세요.';
   if (code === '22023') return '입력값을 다시 확인해 주세요.';
-  if (/network|fetch/i.test(message)) return '네트워크를 확인하고 다시 시도해 주세요.';
   return '장소 요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.';
 }
 

@@ -9,7 +9,7 @@ npm.cmd run web
 npm.cmd run android
 ```
 
-PowerShell은 npm.cmd/npx.cmd, macOS/Linux는 npm/npx를 사용한다. 홈·물건·할 일·일정·가족 탭을 제공하며, 홈은 선택한 가족 공간과 오늘 업무·다가오는 일정 영역의 초기 상태다. 물건 탭에서 보관 장소 계층(S06)을 탐색·추가·수정·이동·삭제할 수 있다. 장소 마이그레이션은 2026-12-11 실제 서버에 적용했으며 실제 계정 기반 검증은 남아 있다([장소 계약](docs/LOCATION_DB.md)). 나머지 업무 데이터는 후속 세션에서 연결한다. 입력·오류 예제는 개발용 `/ui-preview`에서만 확인한다. 서버 변수 이름은 [.env.example](.env.example), 실제 서비스 준비 상태는 [S05 검증 기록](docs/S05_SERVICE_VERIFICATION.md)을 따른다.
+PowerShell은 npm.cmd/npx.cmd, macOS/Linux는 npm/npx를 사용한다. 홈·물건·할 일·일정·가족 탭을 제공하며, 홈은 선택한 가족 공간과 오늘 업무·다가오는 일정 영역의 초기 상태다. 물건 탭에서 이름과 보관 장소만으로 물건을 등록하고 검색·필터·상세·위치 이동·위치 확인을 할 수 있다(S07). 보관 장소 계층(S06)도 탐색·추가·수정·이동·삭제할 수 있다. 장소 마이그레이션은 2026-12-11 실제 서버에 적용했으며 실제 계정 기반 검증은 남아 있다([장소 계약](docs/LOCATION_DB.md)). 물건 마이그레이션은 로컬 검증만 마쳤고 실제 서버에는 아직 적용하지 않았다. 적용 전에는 연결된 앱의 물건 화면이 서버 준비 안내를 표시한다([물건 계약](docs/ITEM_DB.md)). 물건·장소 사진은 S07-C에서 추가한다. 나머지 업무 데이터는 후속 세션에서 연결한다. 입력·오류 예제는 개발용 `/ui-preview`에서만 확인한다. 서버 변수 이름은 [.env.example](.env.example), 실제 서비스 준비 상태는 [S05 검증 기록](docs/S05_SERVICE_VERIFICATION.md)을 따른다.
 
 `npm.cmd run check`는 타입·린트·앱 테스트·하네스·DB 테스트, `npm.cmd run export:all`은 Android·iOS·웹 번들을 확인한다. 번들 성공은 실기기 동작이나 네이티브 빌드 성공을 뜻하지 않는다.
 

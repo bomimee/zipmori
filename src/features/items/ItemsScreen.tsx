@@ -1,14 +1,20 @@
 import { useRouter } from 'expo-router';
-import { Body, Button, Card, Heading, Screen } from '@/shared/ui/components';
+import { useHousehold } from '@/features/household/HouseholdProvider';
+import { useFocusSignal } from '@/navigation/useFocusSignal';
+import { Screen } from '@/shared/ui/components';
+import { ItemList } from './ItemList';
 
-/** Items tab. S06 provides the storage hierarchy; the item list (ITM-001) arrives in S07. */
+/** Items tab (ITM-001). The tab layout already requires a selected household. */
 export function ItemsScreen() {
   const router = useRouter();
+  const signal = useFocusSignal();
+  const { selected } = useHousehold();
   return <Screen title="물건">
-    <Card>
-      <Heading>보관 장소</Heading>
-      <Body>집·방·가구·상자를 계층으로 정리해 두면 물건이 어디 있는지 가족 모두 빠르게 찾을 수 있어요.</Body>
-      <Button label="보관 장소 보기" onPress={() => router.push('/locations')} />
-    </Card>
+    {selected && <ItemList key={selected.id} householdId={selected.id} refreshSignal={signal} mode={{
+      kind: 'browse',
+      onOpen: (item) => router.push(`/items/${item.id}`),
+      onAdd: (place) => router.push(place ? `/items/new?location=${place.id}` : '/items/new'),
+      onLocations: () => router.push('/locations'),
+    }} />}
   </Screen>;
 }

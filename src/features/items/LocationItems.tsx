@@ -1,0 +1,36 @@
+import { Text } from 'react-native';
+import { Body, Button, Card, Feedback, Heading, ListRow } from '@/shared/ui/components';
+import { trailOf, type Location } from '@/features/locations/locations';
+import { defaultItemFilters, itemCategoryLabels, type ItemPlace, type ItemSummary } from './items';
+import { useItemList } from './useItems';
+
+type Props = {
+  householdId: string;
+  location: Location;
+  signal: number;
+  onOpen: (item: ItemSummary) => void;
+  onAdd: (place: ItemPlace) => void;
+};
+
+/** LOC003_Items: items stored directly in this location, and the total including everything inside. */
+export function LocationItems({ householdId, location, signal, onOpen, onAdd }: Props) {
+  const place: ItemPlace = { id: location.id, trail: trailOf(location) };
+  const list = useItemList({ householdId, signal, filters: { ...defaultItemFilters, location: place, includeChildren: false, sort: 'NAME' } });
+  const inside = location.total_item_count - location.item_count;
+  return <Card>
+    <Heading>물건</Heading>
+    <Body>{inside > 0 ? `이곳에 ${location.item_count}개, 하위 장소까지 모두 ${location.total_item_count}개` : `이곳에 ${location.item_count}개`}</Body>
+    <Button label="물건 추가" onPress={() => onAdd(place)} />
+    {list.status === 'loading' && <Feedback state="loading" />}
+    {list.status === 'error' && <>
+      <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{list.error}</Text>
+      <Button variant="outline" label="물건 다시 불러오기" onPress={list.retry} />
+    </>}
+    {list.status === 'ready' && list.rows.length === 0 && <Body>이 장소에 바로 둔 물건이 없어요.</Body>}
+    {list.rows.map((item) => <ListRow key={item.id} title={item.name}
+      detail={[itemCategoryLabels[item.category], item.quantity === 1 ? '' : `${item.quantity}개`].filter(Boolean).join(' · ')}
+      onPress={() => onOpen(item)} />)}
+    {list.hasMore && <Button variant="outline" label={list.loadingMore ? '불러오는 중…' : '더 보기'} disabled={list.loadingMore} onPress={list.loadMore} />}
+    {!!list.moreError && <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{list.moreError}</Text>}
+  </Card>;
+}

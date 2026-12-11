@@ -8,7 +8,7 @@ jest.mock('@/lib/supabase', () => ({ supabase: { rpc: jest.fn() } }));
 jest.mock('expo-crypto', () => ({ randomUUID: jest.fn() }));
 
 const row = (id: string, name: string, path: Location['path'] = []): Location => ({
-  id, parent_id: path.at(-1)?.id ?? null, name, kind: 'ROOM', description: null, version: 1, child_count: 0, path,
+  id, parent_id: path.at(-1)?.id ?? null, name, kind: 'ROOM', description: null, version: 1, child_count: 0, item_count: 0, total_item_count: 0, path,
 });
 
 test('create and update send trimmed values, null empty descriptions and keep the supplied request UUID', async () => {
@@ -57,7 +57,7 @@ test('a missing location and server errors become safe Korean messages', async (
 
   expect(locationErrorMessage({ code: '22023', message: 'LOCATION_CYCLE' })).toContain('안에 있는 곳으로는 옮길 수 없어요');
   expect(locationErrorMessage({ code: '22023', message: 'LOCATION_TOO_DEEP' })).toContain('6단계');
-  expect(locationErrorMessage({ code: '22023', message: 'LOCATION_NOT_EMPTY' })).toContain('하위 장소가 있어');
+  expect(locationErrorMessage({ code: '22023', message: 'LOCATION_NOT_EMPTY' })).toContain('하위 장소나 물건이 있어');
   expect(locationErrorMessage({ code: 'PT404', message: 'PARENT_NOT_FOUND' })).toContain('상위 장소를 다시 선택');
   expect(isStaleLocationError({ code: 'PT404', message: 'PARENT_NOT_FOUND' })).toBe(false);
   expect(locationErrorMessage({ code: 'PT409', message: 'LOCATION_CHANGED' })).toContain('최신 내용');

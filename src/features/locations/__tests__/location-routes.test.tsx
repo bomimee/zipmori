@@ -23,6 +23,11 @@ jest.mock('@/features/household/household', () => ({
   listHouseholds: jest.fn().mockResolvedValue([{ id: 'synthetic-home', name: '우리 가족', version: 1 }]),
 }));
 jest.mock('@/features/household/selectionStorage', () => ({ readHouseholdSelection: jest.fn().mockResolvedValue(null), writeHouseholdSelection: jest.fn().mockResolvedValue(undefined) }));
+// The items tab and LOC-003 also list items; none exist in these scenarios.
+jest.mock('@/features/items/items', () => ({
+  ...jest.requireActual('@/features/items/items'),
+  listItems: jest.fn(async () => ({ rows: [], next: null })),
+}));
 jest.mock('../locations', () => ({
   ...jest.requireActual('../locations'),
   listLocations: jest.fn(), getLocation: jest.fn(), createLocation: jest.fn(), updateLocation: jest.fn(), createLocationRequestId: jest.fn(() => 'request'),
@@ -31,7 +36,7 @@ jest.mock('../locations', () => ({
 // A minimal stand-in for the server: what was saved is what the next read returns.
 let stored: Location[] = [];
 beforeEach(() => {
-  stored = [{ id: 'house', parent_id: null, name: '집', kind: 'OTHER', description: null, version: 1, child_count: 0, path: [] }];
+  stored = [{ id: 'house', parent_id: null, name: '집', kind: 'OTHER', description: null, version: 1, child_count: 0, item_count: 0, total_item_count: 0, path: [] }];
   jest.mocked(getInitialSession).mockResolvedValue({ user: { id: 'synthetic-account' } } as never);
   jest.mocked(listLocations).mockImplementation(async ({ parentId }) => ({ rows: stored.filter((row) => row.parent_id === (parentId ?? null)), next: null }));
   jest.mocked(getLocation).mockImplementation(async (_household, id) => {
@@ -40,7 +45,7 @@ beforeEach(() => {
     return row;
   });
   jest.mocked(createLocation).mockImplementation(async (input) => {
-    stored.push({ id: 'living', parent_id: input.parentId, name: input.name, kind: input.kind as Location['kind'], description: null, version: 1, child_count: 0, path: [] });
+    stored.push({ id: 'living', parent_id: input.parentId, name: input.name, kind: input.kind as Location['kind'], description: null, version: 1, child_count: 0, item_count: 0, total_item_count: 0, path: [] });
     return { household_id: input.householdId, location_id: 'living', version: 1 };
   });
   jest.mocked(updateLocation).mockImplementation(async (input) => {
@@ -64,7 +69,8 @@ const routes = {
 
 test('the items tab opens storage locations; a new location opens its detail and an edit returns to the re-read detail', async () => {
   await renderRouter(routes, { initialUrl: '/items', wrapper: Providers });
-  await fireEvent.press(await screen.findByRole('button', { name: '보관 장소 보기' }));
+  expect(await screen.findByText('아직 등록된 물건이 없어요. 이름과 보관 장소만으로 첫 물건을 등록해 보세요.')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: '보관 장소' }));
   await waitFor(() => expect(screen).toHavePathname('/locations'));
   expect(await screen.findByRole('button', { name: '집, 기타' })).toBeTruthy();
 

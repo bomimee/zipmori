@@ -1,4 +1,5 @@
 // Shared in-memory PostgreSQL setup for the DB test suites. Synthetic users only.
+import { randomBytes, randomUUID } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
@@ -38,4 +39,14 @@ export const code = (expected, message) => (message ? { code: expected, message 
 export async function rpc(db, sql, params) {
   const { rows } = await db.query(sql, params);
   return rows[0].result;
+}
+
+export const createHousehold = (db, name) =>
+  rpc(db, 'select public.create_household($1, $2) as result', [randomUUID(), name]);
+
+// Adds `user` to `household` as a MEMBER through the real invite commands (`admin` issues it).
+export async function addMember(db, household, user, admin = owner) {
+  const token = randomBytes(32).toString('hex');
+  await asUser(db, admin, () => rpc(db, 'select public.issue_household_invite($1, $2, $3) as result', [randomUUID(), household, token]));
+  await asUser(db, user, () => rpc(db, 'select public.join_household($1, $2) as result', [randomUUID(), token]));
 }

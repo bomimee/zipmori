@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Text } from 'react-native';
 import { Body, Button, Card, Feedback, Heading, ListRow, StatusMessage } from '@/shared/ui/components';
 import { LocationBrowser } from './LocationBrowser';
@@ -18,10 +18,12 @@ type Props = {
   onEdit: (location: Location) => void;
   /** Leave the screen: the location was deleted here or is no longer available. */
   onClose: () => void;
+  /** LOC003_Items: the items stored here, re-read whenever this screen reloads. */
+  renderItems?: (location: Location, signal: number) => ReactNode;
 };
 
-/** LOC-003: path, type, description and direct child locations, with move and delete. */
-export function LocationDetail({ householdId, locationId, refreshSignal = 0, onOpen, onAddChild, onEdit, onClose }: Props) {
+/** LOC-003: path, type, description, child locations and items, with move and delete. */
+export function LocationDetail({ householdId, locationId, refreshSignal = 0, onOpen, onAddChild, onEdit, onClose, renderItems }: Props) {
   const [reload, setReload] = useState(0);
   // Both counters only grow, so their sum changes whenever either one does.
   const signal = refreshSignal + reload;
@@ -91,11 +93,13 @@ export function LocationDetail({ householdId, locationId, refreshSignal = 0, onO
       </>}
       {children.status === 'ready' && children.rows.length === 0 && <Body>아직 하위 장소가 없어요.</Body>}
       {children.rows.map((child) => <ListRow key={child.id} title={child.name}
-        detail={[locationKindLabels[child.kind], child.child_count ? `하위 ${child.child_count}곳` : ''].filter(Boolean).join(' · ')}
+        detail={[locationKindLabels[child.kind], child.child_count ? `하위 ${child.child_count}곳` : '',
+          child.total_item_count ? `물건 ${child.total_item_count}개` : ''].filter(Boolean).join(' · ')}
         onPress={() => onOpen(child)} />)}
       {children.hasMore && <Button variant="outline" label={children.loadingMore ? '불러오는 중…' : '더 보기'} disabled={children.loadingMore} onPress={children.loadMore} />}
       {!!children.moreError && <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{children.moreError}</Text>}
     </Card>
+    {renderItems?.(location, signal)}
     <LocationDelete key={location.version} householdId={householdId} location={location} onDeleted={onClose} onStale={refresh} />
   </>;
 }

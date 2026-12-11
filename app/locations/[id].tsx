@@ -1,6 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { LocationItems } from '@/features/items/LocationItems';
 import { LocationDetail } from '@/features/locations/LocationDetail';
-import { LocationRoute } from '@/features/locations/LocationRoute';
+import { HouseholdStackRoute } from '@/features/household/HouseholdStackRoute';
 import { useFocusSignal } from '@/navigation/useFocusSignal';
 
 // LOC-003
@@ -9,9 +10,11 @@ export default function LocationDetailRoute() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const signal = useFocusSignal();
   const close = () => (router.canGoBack() ? router.back() : router.replace('/locations'));
-  return <LocationRoute title="장소 상세">{(household) => <LocationDetail key={`${household.id}:${id}`} householdId={household.id} locationId={id} refreshSignal={signal}
+  return <HouseholdStackRoute title="장소 상세">{(household) => <LocationDetail key={`${household.id}:${id}`} householdId={household.id} locationId={id} refreshSignal={signal}
     onOpen={(location) => router.push(`/locations/${location.id}`)}
     onAddChild={(parent) => router.push(parent ? `/locations/new?parent=${parent.id}` : '/locations/new')}
     onEdit={(location) => router.push(`/locations/edit?id=${location.id}`)}
-    onClose={close} />}</LocationRoute>;
+    onClose={close}
+    renderItems={(location, itemSignal) => <LocationItems householdId={household.id} location={location} signal={itemSignal}
+      onOpen={(item) => router.push(`/items/${item.id}`)} onAdd={(place) => router.push(`/items/new?location=${place.id}`)} />} />}</HouseholdStackRoute>;
 }

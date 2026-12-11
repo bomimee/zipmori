@@ -1,0 +1,16 @@
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { HouseholdStackRoute } from '@/features/household/HouseholdStackRoute';
+import { ItemDetail } from '@/features/items/ItemDetail';
+import { useFocusSignal } from '@/navigation/useFocusSignal';
+
+// ITM-003
+export default function ItemDetailRoute() {
+  const router = useRouter();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const signal = useFocusSignal();
+  const close = () => (router.canGoBack() ? router.back() : router.replace('/items'));
+  return <HouseholdStackRoute title="물건 상세">{(household) => <ItemDetail key={`${household.id}:${id}`} householdId={household.id} itemId={id} refreshSignal={signal}
+    onEdit={(item) => router.push(`/items/edit?id=${item.id}`)}
+    onOpenLocation={(locationId) => router.push(`/locations/${locationId}`)}
+    onClose={close} />}</HouseholdStackRoute>;
+}

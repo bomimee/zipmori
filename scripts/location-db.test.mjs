@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
-import { asUser, code, member, outsider, owner, rpc, setup } from './db-harness.mjs';
+import { addMember, asUser, code, createHousehold, member, outsider, owner, rpc, setup } from './db-harness.mjs';
 
-const createHousehold = (db, name) => rpc(db, 'select public.create_household($1, $2) as result', [randomUUID(), name]);
 const create = (db, request, household, parent, name, kind = 'ROOM', description = null) =>
   rpc(db, 'select public.create_location($1, $2, $3, $4, $5, $6) as result', [request, household, parent, name, kind, description]);
 const update = (db, request, household, location, version, parent, name, kind = 'ROOM', description = null) =>
@@ -17,13 +16,6 @@ const list = async (db, household, { parent = null, query = null, afterName = nu
 const get = async (db, household, location) =>
   (await db.query('select * from public.get_location($1, $2)', [household, location])).rows[0];
 const names = (rows) => rows.map((row) => row.name);
-
-// Adds `user` to `household` as a MEMBER through the real invite commands.
-async function addMember(db, household, user) {
-  const token = randomBytes(32).toString('hex');
-  await asUser(db, owner, () => rpc(db, 'select public.issue_household_invite($1, $2, $3) as result', [randomUUID(), household, token]));
-  await asUser(db, user, () => rpc(db, 'select public.join_household($1, $2) as result', [randomUUID(), token]));
-}
 
 // Creates a chain of locations, each under the previous one, and returns their ids.
 async function chain(db, household, parent, labels) {
@@ -132,7 +124,8 @@ test('edits check versions, retries return receipts and non-empty locations cann
     assert.deepEqual(await create(db, request, home, null, '작은 방', 'ROOM', null), room);
     await assert.rejects(create(db, request, home, null, '다른 방'), code('PT409'));
     assert.deepEqual({ ...(await get(db, home, room.location_id)) }, {
-      id: room.location_id, parent_id: null, name: '작은 방', kind: 'ROOM', description: null, version: 1, child_count: 0, path: [],
+      id: room.location_id, parent_id: null, name: '작은 방', kind: 'ROOM', description: null, version: 1, child_count: 0,
+      item_count: 0, total_item_count: 0, path: [],
     });
 
     for (const [name, kind, description] of [['', 'ROOM', null], ['   ', 'ROOM', null], ['가'.repeat(101), 'ROOM', null],

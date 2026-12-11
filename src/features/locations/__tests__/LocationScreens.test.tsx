@@ -21,7 +21,7 @@ jest.mock('../locations', () => ({
 const household = 'home';
 const entry = (location: Location): LocationPathEntry => ({ id: location.id, name: location.name });
 function loc(id: string, name: string, path: LocationPathEntry[] = [], extra: Partial<Location> = {}): Location {
-  return { id, parent_id: path.at(-1)?.id ?? null, name, kind: 'ROOM', description: null, version: 1, child_count: 0, path, ...extra };
+  return { id, parent_id: path.at(-1)?.id ?? null, name, kind: 'ROOM', description: null, version: 1, child_count: 0, item_count: 0, total_item_count: 0, path, ...extra };
 }
 const house = loc('house', '집', [], { kind: 'OTHER', child_count: 1 });
 const room = loc('room', '안방', [entry(house)], { child_count: 1 });
@@ -224,7 +224,7 @@ test('LOC-003 blocks deleting a location with children, confirms other deletes a
   const onClose = jest.fn();
   jest.mocked(getLocation).mockResolvedValueOnce(room);
   const first = await show(<LocationDetail householdId={household} locationId="room" onOpen={jest.fn()} onAddChild={jest.fn()} onEdit={jest.fn()} onClose={onClose} />);
-  expect(await screen.findByText('하위 장소가 있어 지금은 삭제할 수 없어요. 하위 장소를 먼저 옮기거나 삭제해 주세요.')).toBeTruthy();
+  expect(await screen.findByText('하위 장소나 물건이 있어 지금은 삭제할 수 없어요. 먼저 다른 곳으로 옮기거나 삭제해 주세요.')).toBeTruthy();
   expect(screen.queryByRole('button', { name: '장소 삭제' })).toBeNull();
   expect(await screen.findByRole('button', { name: '옷장, 가구' })).toBeTruthy();
   await first.unmount();
