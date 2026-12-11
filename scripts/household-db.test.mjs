@@ -1,38 +1,8 @@
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { readFile, readdir } from 'node:fs/promises';
 import { test } from 'node:test';
-import { PGlite } from '@electric-sql/pglite';
-import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
+import { asUser, code, guest, member, outsider, owner, rpc, setup } from './db-harness.mjs';
 
-const fixtures = new URL('../supabase/fixtures/', import.meta.url);
-const migrations = new URL('../supabase/migrations/', import.meta.url);
-const [owner, outsider, member, guest] = [1, 2, 3, 4].map(
-  (i) => `00000000-0000-4000-8000-00000000000${i}`
-);
-
-async function setup(t) {
-  const db = new PGlite({ extensions: { pgcrypto } });
-  t.after(() => db.close());
-  await db.exec(await readFile(new URL('platform.sql', fixtures), 'utf8'));
-  for (const file of (await readdir(migrations)).filter((name) => name.endsWith('.sql')).sort()) {
-    await db.exec(await readFile(new URL(file, migrations), 'utf8'));
-  }
-  await db.exec(await readFile(new URL('households.sql', fixtures), 'utf8'));
-  return db;
-}
-
-async function asUser(db, user, run) {
-  await db.exec(user ? 'set role authenticated' : 'set role anon');
-  await db.query("select set_config('request.jwt.claim.sub', $1, false)", [user ?? '']);
-  try {
-    return await run();
-  } finally {
-    await db.exec('reset role');
-  }
-}
-
-const code = (expected) => ({ code: expected });
 const newToken = () => randomBytes(32).toString('hex');
 const create = (db, request, name) => rpc(db, 'select public.create_household($1, $2) as result', [request, name]);
 const issue = (db, request, id, token) => rpc(db, 'select public.issue_household_invite($1, $2, $3) as result', [request, id, token]);
@@ -43,11 +13,6 @@ const rename = (db, request, id, name) => rpc(db, 'select public.rename_househol
 const revoke = (db, request, id, invite) => rpc(db, 'select public.revoke_household_invite($1, $2, $3) as result', [request, id, invite]);
 const remove = (db, request, id, user) => rpc(db, 'select public.remove_household_member($1, $2, $3) as result', [request, id, user]);
 const transfer = (db, request, id, user, version = 1) => rpc(db, 'select public.transfer_household_admin($1, $2, $3, $4) as result', [request, id, user, version]);
-
-async function rpc(db, sql, params) {
-  const { rows } = await db.query(sql, params);
-  return rows[0].result;
-}
 
 test('profiles, two-household isolation, membership revocation and private cover policies', async (t) => {
   const db = await setup(t);
