@@ -21,7 +21,7 @@ with expected_functions(signature, security_definer, authenticated_execute) as (
   select e.signature,
     p.oid is not null
       and p.prosecdef = e.security_definer
-      and 'search_path=""' = any(p.proconfig)
+      and coalesce('search_path=""' = any(p.proconfig), false)
       and has_function_privilege('authenticated', p.oid, 'EXECUTE') = e.authenticated_execute
       and not has_function_privilege('anon', p.oid, 'EXECUTE')
       and not exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
