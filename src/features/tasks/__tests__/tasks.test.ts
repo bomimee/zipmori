@@ -1,0 +1,123 @@
+import { supabase } from '@/lib/supabase';
+import { householdToday } from '@/shared/dates';
+import {
+  changeTaskStatus, createTask, defaultTaskFilters, deleteTask, draftOfTask, formatDue, getTask, isStaleTaskError, listTaskEvents,
+  listTasks, newTaskDraft, statusText, taskErrorMessage, updateTask, validateTaskDraft, type Task, type TaskSummary,
+} from '../tasks';
+
+jest.mock('@/lib/supabase', () => ({ supabase: { rpc: jest.fn() } }));
+jest.mock('expo-crypto', () => ({ randomUUID: jest.fn() }));
+
+const rpc = () => jest.mocked(supabase!.rpc);
+const summary = (id: string, extra: Partial<TaskSummary> = {}): TaskSummary => ({
+  occurrence_id: id, task_id: `task-${id}`, title: id, priority: 'NORMAL', due_date: '2026-12-11', due_time: null, status: 'READY',
+  overdue: false, assignees: ['me'], item_id: null, version: 1, updated_at: '2026-12-11T00:00:00Z', total_count: 60, ...extra,
+});
+const task = (extra: Partial<Task> = {}): Task => {
+  const { total_count: _ignored, ...base } = summary('occ');
+  return {
+    ...base, title: '분리수거', description: null, notify: true, item_name: null, started_at: null, started_by: null,
+    completed_at: null, completed_by: null, created_by: 'me', created_at: '2026-12-11T00:00:00Z', ...extra,
+  };
+};
+
+beforeEach(() => rpc().mockReset());
+
+test('the household day is Asia/Seoul: it turns at 15:00 UTC', () => {
+  expect(householdToday(new Date('2026-12-10T14:59:59Z'))).toBe('2026-12-10');
+  expect(householdToday(new Date('2026-12-10T15:00:00Z'))).toBe('2026-12-11');
+});
+
+test('TSK-002: a title and one assignee are required; due date defaults to today, time needs a date', () => {
+  const draft = newTaskDraft('2026-12-11', 'me');
+  expect(draft).toEqual({ title: '', description: '', priority: 'NORMAL', dueDate: '2026-12-11', dueTime: '', assignees: ['me'], item: null, notify: true });
+  expect(validateTaskDraft(draft)).toEqual({ title: '할 일 이름은 1~100자로 입력해 주세요.' });
+  expect(validateTaskDraft({ ...draft, title: '📌'.repeat(100), dueTime: '23:59' })).toEqual({});
+  expect(validateTaskDraft({ ...draft, title: '📌'.repeat(101), description: '가'.repeat(1001), dueDate: '2026-02-30', dueTime: '24:00', assignees: [] })).toEqual({
+    title: '할 일 이름은 1~100자로 입력해 주세요.', description: '설명은 1000자 이하로 입력해 주세요.',
+    dueDate: '기한은 2026-03-01처럼 실제 날짜로 입력해 주세요.', dueTime: '시간은 09:30처럼 00:00~23:59로 입력해 주세요.',
+    assignees: '담당자를 1명 이상 선택해 주세요.',
+  });
+  expect(validateTaskDraft({ ...draft, title: '할 일', dueDate: '', dueTime: '09:00' })).toEqual({ dueTime: '시간을 정하려면 기한 날짜도 입력해 주세요.' });
+  expect(validateTaskDraft({ ...draft, title: '할 일', dueDate: '' })).toEqual({});
+  expect(validateTaskDraft({ ...draft, title: '할 일', assignees: Array.from({ length: 21 }, (_, i) => `m${i}`) }))
+    .toEqual({ assignees: '담당자는 20명까지 선택할 수 있어요.' });
+  expect(newTaskDraft('2026-12-11', null).assignees).toEqual([]);
+  expect(draftOfTask(task({ due_time: '09:30:00', description: '화요일', item_id: 'item', item_name: '공기청정기', assignees: ['a', 'b'] }))).toEqual({
+    title: '분리수거', description: '화요일', priority: 'NORMAL', dueDate: '2026-12-11', dueTime: '09:30', assignees: ['a', 'b'],
+    item: { id: 'item', name: '공기청정기' }, notify: true,
+  });
+});
+
+test('due dates read relative to today; OVERDUE is shown beside the status', () => {
+  const today = '2026-12-11';
+  expect(formatDue(null, null, today)).toBe('기한 없음');
+  expect(formatDue('2026-12-11', '09:30:00', today)).toBe('오늘 09:30');
+  expect(formatDue('2026-12-12', null, today)).toBe('내일');
+  expect(formatDue('2026-12-10', null, today)).toBe('어제');
+  expect(formatDue('2026-12-24', '18:00:00', today)).toBe('12월 24일 (목) 18:00');
+  expect(formatDue('2027-01-01', null, today)).toBe('2027년 1월 1일 (금)');
+  expect(statusText({ status: 'READY', overdue: true })).toBe('예정 · 기한 지남');
+  expect(statusText({ status: 'DONE', overdue: false })).toBe('완료');
+});
+
+test('TSK-001 sends the filters and pages on due date, time and id with sentinels for missing values', async () => {
+  const rows = Array.from({ length: 50 }, (_, i) => summary(`o${i}`));
+  rows[49] = summary('last', { due_date: null, due_time: null });
+  rpc().mockResolvedValueOnce({ data: rows, error: null } as never);
+  const filters = { ...defaultTaskFilters, view: 'MY' as const, period: 'TODAY' as const, status: 'OVERDUE' as const, assignee: 'a', query: ' 우유 ' };
+  const page = await listTasks({ householdId: 'home', filters });
+  expect(page.next).toEqual({ dueDate: 'infinity', dueTime: '24:00', id: 'last' });
+  expect(rpc()).toHaveBeenCalledWith('list_tasks', {
+    p_household_id: 'home', p_view: 'MY', p_period: 'TODAY', p_status: 'OVERDUE', p_assignee: 'a', p_query: '우유',
+    p_after_due_date: null, p_after_due_time: null, p_after_id: null, p_limit: 50,
+  });
+  rpc().mockResolvedValueOnce({ data: [summary('x', { due_time: '09:00:00' })], error: null } as never);
+  const more = await listTasks({ householdId: 'home', filters: defaultTaskFilters, after: page.next });
+  expect(more.next).toBeNull();
+  expect(rpc()).toHaveBeenLastCalledWith('list_tasks', expect.objectContaining({
+    p_query: null, p_after_due_date: 'infinity', p_after_due_time: '24:00', p_after_id: 'last',
+  }));
+  rpc().mockResolvedValueOnce({ data: [], error: null } as never);
+  await expect(getTask('home', 'gone')).rejects.toEqual({ code: 'PT404', message: 'NOT_FOUND' });
+  rpc().mockResolvedValueOnce({ data: [{ id: 1, kind: 'CREATED' }], error: null } as never);
+  await expect(listTaskEvents('home', 'occ')).resolves.toEqual([{ id: 1, kind: 'CREATED' }]);
+  expect(rpc()).toHaveBeenLastCalledWith('list_task_events', { p_household_id: 'home', p_occurrence_id: 'occ', p_limit: 50 });
+});
+
+test('task commands send trimmed values, sorted assignees and the request id', async () => {
+  const receipt = { household_id: 'home', task_id: 't', occurrence_id: 'o', version: 1 };
+  rpc().mockResolvedValue({ data: receipt, error: null } as never);
+  const draft = {
+    title: ' 분리수거 ', description: '  ', priority: 'HIGH' as const, dueDate: '2026-12-11', dueTime: '', assignees: ['b', 'a'],
+    item: { id: 'item', name: '봉투' }, notify: false,
+  };
+  await expect(createTask({ householdId: 'home', ...draft }, 'create-request')).resolves.toEqual(receipt);
+  expect(rpc()).toHaveBeenLastCalledWith('create_task', {
+    p_request_id: 'create-request', p_household_id: 'home', p_title: '분리수거', p_description: null, p_priority: 'HIGH',
+    p_due_date: '2026-12-11', p_due_time: null, p_assignees: ['a', 'b'], p_item_id: 'item', p_notify: false,
+  });
+  expect(draft.assignees).toEqual(['b', 'a']);
+  await updateTask({ householdId: 'home', occurrenceId: 'o', expectedVersion: 3, ...draft, dueTime: '07:30', item: null }, 'update-request');
+  expect(rpc()).toHaveBeenLastCalledWith('update_task', expect.objectContaining({
+    p_request_id: 'update-request', p_occurrence_id: 'o', p_expected_version: 3, p_due_time: '07:30', p_item_id: null,
+  }));
+  await changeTaskStatus({ householdId: 'home', occurrenceId: 'o', action: 'COMPLETE' }, 'status-request');
+  expect(rpc()).toHaveBeenLastCalledWith('change_task_status', { p_request_id: 'status-request', p_household_id: 'home', p_occurrence_id: 'o', p_action: 'COMPLETE' });
+  await deleteTask({ householdId: 'home', occurrenceId: 'o', expectedVersion: 4 }, 'delete-request');
+  expect(rpc()).toHaveBeenLastCalledWith('delete_task', { p_request_id: 'delete-request', p_household_id: 'home', p_occurrence_id: 'o', p_expected_version: 4 });
+  rpc().mockResolvedValueOnce({ data: null, error: { code: 'PT409', message: 'ALREADY_DONE' } } as never);
+  await expect(changeTaskStatus({ householdId: 'home', occurrenceId: 'o', action: 'COMPLETE' }, 'r')).rejects.toEqual({ code: 'PT409', message: 'ALREADY_DONE' });
+});
+
+test('task errors read as next steps; stale copies are told apart from a missing item', () => {
+  expect(taskErrorMessage({ code: '22023', message: 'ASSIGNEE_REQUIRED' })).toBe('담당자를 1명 이상 선택해 주세요.');
+  expect(taskErrorMessage({ code: '22023', message: 'ASSIGNEE_NOT_MEMBER' })).toBe('선택한 담당자 중 지금 가족 구성원이 아닌 사람이 있어요. 담당자를 다시 골라 주세요.');
+  expect(taskErrorMessage({ code: 'PT404', message: 'ITEM_NOT_FOUND' })).toBe('연결한 물건이 삭제됐거나 접근할 수 없어요. 물건 연결을 해제하거나 다시 골라 주세요.');
+  expect(taskErrorMessage({ code: 'PT409', message: 'ALREADY_DONE' })).toBe('이미 완료된 할 일이에요. 최신 상태를 확인해 주세요.');
+  expect(taskErrorMessage({ code: 'PT409', message: 'TASK_CHANGED' })).toBe('다른 가족이 먼저 이 할 일을 바꿨어요. 최신 내용을 불러온 뒤 다시 시도해 주세요.');
+  expect(taskErrorMessage({ code: 'PT404', message: 'NOT_FOUND' })).toBe('할 일을 찾을 수 없어요. 삭제됐거나 더 이상 접근할 수 없어요.');
+  expect(taskErrorMessage({ code: 'PGRST202', message: 'x' })).toBe('서버에 이 기능이 아직 준비되지 않았어요. 서버 업데이트 후 다시 시도해 주세요.');
+  expect([{ code: 'PT409', message: 'ALREADY_DONE' }, { code: 'PT404', message: 'NOT_FOUND' }, { code: 'PT404', message: 'ITEM_NOT_FOUND' },
+    { code: '22023', message: 'ASSIGNEE_REQUIRED' }].map(isStaleTaskError)).toEqual([true, true, false, false]);
+});

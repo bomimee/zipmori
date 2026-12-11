@@ -1,0 +1,55 @@
+# 할 일 데이터 계약 (S09)
+
+기준: `supabase/migrations/20261211000500_tasks.sql`. 화면 TSK-001~003과 TC-011이 대상이다. 정책은 [DECISIONS.md](DECISIONS.md)의 P-02·P-03·P-07·P-08·D-04·D-10·D-11과 S09 개발 기준을 따른다. **로컬 구현·검증 기준이며 실제 Supabase 서버에는 아직 적용하지 않았다.** 물건 연결이 `public.items`를 참조하므로 S07 물건 마이그레이션 뒤에 적용한다.
+
+## 구조
+
+원본(`tasks`)과 회차(`task_occurrences`)를 나눈다(P-07). 단일 할 일은 원본 1개·회차 1개다. 반복(S11)은 원본에 규칙을 더하고 회차를 늘리며 이 계약은 바꾸지 않는다. 화면과 명령은 **회차 id**로 할 일을 가리킨다.
+
+| 테이블 | 내용 |
+| --- | --- |
+| `public.tasks` | 원본: `title`(1~100자), `description`(≤1000), `priority`(`LOW`·`NORMAL`·`HIGH`), `notify`(S16에서 사용), `item_id`(같은 가구 물건, 복합 FK), 작성·수정자, `deleted_at` |
+| `public.task_occurrences` | 회차: `due_date`(가구 날짜), `due_time`(가구 현지 시각, 날짜 없이 불가), `status`(`READY`·`IN_PROGRESS`·`DONE`), 시작·완료 시각과 사람, `version`, `deleted_at`. `DONE`과 `completed_at`은 항상 함께 있다 |
+| `public.task_assignees` | 회차별 담당자. `(household_id, user_id)` 복합 FK로 같은 가구 구성원만 들어간다 |
+| `public.task_events` | 상태 이력(TSK003_History): `CREATED`·`UPDATED`·`STARTED`·`COMPLETED`·`REOPENED`·`DELETED`·`UNASSIGNED`와 `detail` |
+
+- RLS는 조회만 허용하며 직접 INSERT/UPDATE/DELETE 권한은 없다. 쓰기는 RPC만 사용한다. 삭제는 논리 삭제다(P-08).
+- **공개 범위 한 곳**: 원본·회차 정책과 모든 쓰기의 회차 잠금(`lock_task_occurrence`)은 `zipmori_private.task_visible(household, task)`만 거친다. 담당자·이력 정책은 보이는 회차를 통해 따라온다. 지금은 활성 구성원 전체가 본다(P-02). S13 민감 원본(D-10·D-11)은 이 함수만 좁히면 읽기·명령에 함께 적용된다. 테스트가 이 함수를 바꿔 숨긴 할 일의 조회·이력·상태 변경·수정·삭제가 모두 `PT404`인지 확인한다.
+- **기한 지남(OVERDUE)은 저장하지 않는다.** `task_overdue`가 가구 시간대(D-04, 기본 Asia/Seoul)로 계산한다. 완료가 아니고, 기한 날짜가 오늘 전이거나 오늘이면서 시각이 지난 경우다. 상태와 별도 표시로만 쓴다.
+
+## RPC
+
+| RPC | 보안 | 동작 |
+| --- | --- | --- |
+| `create_task(request, household, title, description, priority, due_date, due_time, assignees uuid[], item, notify)` | DEFINER | 담당자 중복 제거·정렬 후 원본·회차·담당자·`CREATED` 이력 저장. `{household_id, task_id, occurrence_id, version:1}` |
+| `update_task(request, household, occurrence, expected_version, …같은 필드)` | DEFINER | 버전 확인 후 전체 값 교체. `UPDATED` 이력에 바뀐 필드와 추가·제외 담당자 기록 |
+| `change_task_status(request, household, occurrence, START\|COMPLETE\|REOPEN)` | DEFINER | 버전이 아니라 현재 상태로 판단한다. 다른 곳의 수정이 완료를 막지 않고 버전은 올린다. 완료 취소는 시작 기록이 있으면 진행 중, 없으면 예정으로 돌린다. S10이 미완료 단계 차단을 이곳에 더한다(P-03) |
+| `delete_task(request, household, occurrence, expected_version)` | DEFINER | 회차와 원본을 함께 논리 삭제하고 `DELETED` 이력을 남긴다 |
+| `list_tasks(household, view, period, status, assignee, query, after_due_date, after_due_time, after_id, limit)` | INVOKER | 아래 목록 규칙 |
+| `get_task(household, occurrence)` | INVOKER | 상세 필드, 연결 물건 이름, 담당자, 기한 지남, 시작·완료 기록 |
+| `list_task_events(household, occurrence, limit≤50)` | INVOKER | 최신 이력부터 |
+
+목록 규칙(TSK-001):
+
+- `view`: `MY`(내가 담당), `SHARED`(담당자 2명 이상), `ALL`. `assignee`로 특정 담당자를 더 거른다.
+- `period`: `TODAY`(오늘 기한)·`WEEK`(오늘~6일 뒤)는 **기한 지난 미완료를 항상 포함**한다. `ALL`은 기한 없는 할 일도 포함한다.
+- `status`: `ALL`·`READY`·`IN_PROGRESS`·`DONE`·`OVERDUE`(기한 지남만).
+- 검색은 제목·설명 부분 일치(대소문자 무시)다.
+- 정렬은 `(기한 날짜, 시각, id)`이며 날짜 없음은 `infinity`, 시각 없음은 `24:00`으로 본다. 그래서 같은 날 시각 있는 일이 앞에 오고 기한 없는 일은 끝에 온다. 커서도 같은 키를 쓴다. 행마다 필터 기준 `total_count`를 준다.
+
+쓰기는 S06~S08과 같이 가구 행 잠금 → 권한 → 영수증 재시도 → 회차 잠금 → 버전·상태 → 담당자·물건 확인 순서다. 같은 요청 UUID는 같은 영수증을 돌려주고, 다른 입력이면 `PT409 CONFLICT`다. 오류: `22023 VALIDATION_ERROR`·`ASSIGNEE_REQUIRED`·`ASSIGNEE_NOT_MEMBER`, `PT404 NOT_FOUND`·`ITEM_NOT_FOUND`, `PT409 TASK_CHANGED`·`ALREADY_STARTED`·`ALREADY_DONE`·`NOT_DONE`, `42501`, `28000`.
+
+구성원 제거: `household_memberships.removed_at`이 채워지면 트리거가 그 사람을 **완료되지 않은** 회차의 담당자에서 한 번에 빼고, 회차 버전을 올리며 `UNASSIGNED` 이력(`reason: MEMBER_REMOVED`)을 남긴다. 완료 회차의 담당 기록은 이력으로 남긴다. 담당자가 0명이 된 할 일은 목록에 남고, 수정하려면 담당자를 다시 골라야 한다.
+
+## 앱
+
+- API·검증: `src/features/tasks/tasks.ts`. 가구 날짜 계산은 `src/shared/dates.ts`(`householdToday`·`addDays`·`isCalendarDate`·`isClockTime`)를 물건과 함께 쓴다.
+- 입력 기본값(개발 채택): 기한 날짜는 오늘, 담당자는 작성자 본인이다. 시각은 비워 둘 수 있다.
+- 기한 표시: `오늘 09:30`·`내일`·`어제`·`12월 24일 (목)`, 다른 해는 연도를 붙인다. 기한 지남은 `예정 · 기한 지남`처럼 상태 옆에 붙인다.
+- 화면(TSK-001~003)은 S09-B에서 연결한다.
+
+## 검증과 서버 적용 전 조건
+
+로컬: `scripts/task-db.test.mjs`(PGlite)와 `src/features/tasks/__tests__/`. 결과는 [상태 파일](../PROJECT_STATE.md)을 따른다. PGlite는 단일 세션이라 **별도 세션의 동시 완료 경쟁은 검증하지 않았다.** 두 번째 완료 거절(`ALREADY_DONE`)과 오래된 버전 수정 거절은 순차 실행으로 확인했다.
+
+서버 적용은 외부 반영이라 사용자 승인 후 진행한다. S07 물건 마이그레이션 다음에 적용하고 실제 객체·이력을 먼저 대조한다. 적용 후 [점검 SQL](../supabase/verification/s09_task_check.sql)이 `s09_catalog_ok=true`를 반환해야 한다. 기준은 함수 14/14(DEFINER 여부·`search_path`·authenticated 실행·anon/PUBLIC 불가), 테이블 4/4(RLS·SELECT 전용·정책 1개), 복합 FK·검사 제약 7개, 구성원 제거 트리거, 이력 1건·로컬 MD5 `015c58ba5d7dc9dce6114b05a5c28328`·30926바이트 일치다. 실제 JWT·PostgREST 경로, 서버 시계 기준 기한 지남, 두 계정 격리는 별도 확인이 필요하다.
