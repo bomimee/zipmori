@@ -16,7 +16,7 @@ export function HomeScreen() {
         ? `/consumables/${entry.consumable.consumable_id}` : `/deadlines/${entry.deadline.deadline_id}`)}
       onAddTask={() => router.push('/tasks/new')} onAddItem={() => router.push('/items/new')} onAddDeadline={() => router.push('/deadlines/new')}
       onViewTasks={() => router.push('/tasks')} onViewCalendar={() => router.push('/calendar')}
-      onSearch={() => router.push('/search')} />
+      onSearch={() => router.push('/search')} onNotifications={() => router.push('/notifications')} />
       : <Card>
         <Heading>함께 관리할 가족 공간</Heading>
         <Body>가족 탭에서 공간을 선택하고 함께할 가족을 초대할 수 있어요.</Body>

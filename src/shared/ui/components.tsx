@@ -1,6 +1,7 @@
 import { Button as ReusableButton } from '@/components/ui/button';
 import { Card as ReusableCard } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { Switch } from '@/components/ui/switch';
 import { Text as ReusableText } from '@/components/ui/text';
 import type { ComponentProps, ReactNode } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -73,6 +74,16 @@ export function MultiChoiceGroup<T extends string>({ label, options, values, onC
     {!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>{error}</Text>}
   </View>;
 }
+// An on/off setting: the label (and detail) name the switch, which reads as on or off; a wide touch area.
+export function ToggleRow({ label, detail, value, onChange, disabled = false }: {
+  label: string; detail?: string; value: boolean; onChange: (value: boolean) => void; disabled?: boolean;
+}) {
+  return <View style={styles.toggle}>
+    <View style={styles.rowText}><Text style={styles.label}>{label}</Text>{!!detail && <Text style={styles.rowDetail}>{detail}</Text>}</View>
+    <Switch checked={value} onCheckedChange={onChange} disabled={disabled} hitSlop={14}
+      accessibilityLabel={detail ? `${label}, ${detail}` : label} accessibilityState={{ checked: value, disabled }} />
+  </View>;
+}
 export type FieldProps =ComponentProps<typeof Input> & { label: string; error?: string; endAdornment?: ReactNode };
 export function Field({ label, error, endAdornment, style, ...inputProps }: FieldProps) {
   return <View style={styles.field}><Text style={styles.label}>{label}</Text><View>
@@ -99,5 +110,6 @@ const styles = StyleSheet.create({
   row: { height: 'auto', minHeight: 56, justifyContent: 'flex-start', paddingVertical: 12, paddingHorizontal: 16, borderRadius: 12, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
   rowText: { flexShrink: 1, gap: 2 }, rowTitle: { fontSize: 16, fontWeight: '600', color: colors.text }, rowDetail: { fontSize: 14, color: colors.muted },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.small },
+  toggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.medium, minHeight: 48 },
   choice: { minHeight: 44, paddingHorizontal: 16, borderRadius: 22 },
 });

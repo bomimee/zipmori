@@ -1,5 +1,7 @@
 import { Text, View } from 'react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { countUnreadNotifications, notificationErrorMessage } from '@/features/notifications/notifications';
+import { useLoaded } from '@/shared/data';
 import { householdToday } from '@/shared/dates';
 import { Body, Button, Card, Heading, ListRow } from '@/shared/ui/components';
 import { homeTaskRowDetail, upcomingDetail, upcomingTitle, type HomeTask, type HomeTaskView, type UpcomingEntry } from './home';
@@ -21,12 +23,15 @@ type Props = {
   onViewCalendar: () => void;
   /** HOM001_BTN_Search (COM-003). */
   onSearch: () => void;
+  /** HOM001_BTN_Notification (COM-004). */
+  onNotifications: () => void;
 };
 
 const taskCards: Record<HomeTaskView, { title: string; empty: string }> = {
   MY: { title: '내 할 일', empty: '나에게 맡겨진 남은 할 일이 없어요.' },
   SHARED: { title: '공동 작업', empty: '두 명 이상이 함께 맡은 남은 할 일이 없어요.' },
 };
+const fetchUnread = ({ householdId }: { householdId: string }) => countUnreadNotifications(householdId);
 const failedTexts: Record<UpcomingEntry['kind'], string> = {
   CONSUMABLE: '소모품 교체 일정을 불러오지 못했어요.',
   DEADLINE: '만료일을 불러오지 못했어요.',
@@ -42,7 +47,7 @@ function Failure({ error, retry, label }: { error: string; retry: () => void; la
 /** HOM-001: today's work and what comes next for the selected household. Each card loads and fails on its own. */
 export function HomeDashboard({
   householdId, householdName, refreshSignal = 0, onOpenTask, onOpenUpcoming, onAddTask, onAddItem, onAddDeadline, onViewTasks, onViewCalendar,
-  onSearch,
+  onSearch, onNotifications,
 }: Props) {
   const { session } = useAuth();
   const me = session?.user.id;
@@ -51,6 +56,9 @@ export function HomeDashboard({
   const mine = useHomeTasks(householdId, 'MY', refreshSignal);
   const shared = useHomeTasks(householdId, 'SHARED', refreshSignal);
   const upcoming = useUpcoming(householdId, refreshSignal);
+  // The badge is a hint: when it cannot load, the button still opens the inbox without a number.
+  const unread = useLoaded(fetchUnread, { householdId }, notificationErrorMessage, refreshSignal);
+  const unreadCount = unread.status === 'ready' ? unread.value ?? 0 : null;
   const counts = summary.summary;
 
   const taskCard = (view: HomeTaskView, state: typeof mine) => <Card>
@@ -66,6 +74,8 @@ export function HomeDashboard({
 
   return <>
     <Button variant="outline" label="검색" accessibilityLabel="물건·장소·할 일·만료일 검색" onPress={onSearch} />
+    <Button variant="outline" label={unreadCount ? `알림 ${unreadCount}` : '알림'}
+      accessibilityLabel={unreadCount === null ? '알림함' : `알림함, 안 읽은 알림 ${unreadCount}개`} onPress={onNotifications} />
     <Card>
       <Heading>{householdName}</Heading>
       {summary.status === 'loading' && <Body>오늘 현황을 불러오고 있어요.</Body>}
