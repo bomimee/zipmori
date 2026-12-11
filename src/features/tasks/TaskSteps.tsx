@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { useMemberNames } from '@/features/household/MemberNames';
 import { memberLabel, orderMembers } from '@/features/household/members';
 import { useHouseholdMembers } from '@/features/household/useMembers';
 import { useCommand, type PendingRequest } from '@/shared/commands';
@@ -37,6 +38,7 @@ function deleteImpact(steps: readonly TaskStep[], step: TaskStep) {
 export function TaskSteps({ householdId, occurrenceId, refreshSignal = 0, onBack, onClose }: Props) {
   const { session } = useAuth();
   const me = session?.user.id;
+  const names = useMemberNames();
   const [reload, setReload] = useState(0);
   const signal = refreshSignal + reload;
   const detail = useTaskDetail(householdId, occurrenceId, signal);
@@ -68,7 +70,7 @@ export function TaskSteps({ householdId, occurrenceId, refreshSignal = 0, onBack
   const steps = list.steps;
   const done = steps.filter((step) => step.completed_at).length;
   const frozen = task.status === 'DONE';
-  const parentAssignees = assigneeSummary(task.assignees, me);
+  const parentAssignees = assigneeSummary(task.assignees, me, names);
   const start = () => { setMessage(''); setError(''); };
   const finish = (text: string) => { setEditing(null); setDeleting(null); setMessage(text); refresh(); };
   const fail = (nextError: unknown) => {
@@ -102,7 +104,7 @@ export function TaskSteps({ householdId, occurrenceId, refreshSignal = 0, onBack
     const input = { householdId, occurrenceId, action: 'COMPLETE' as const };
     return command(() => changeTaskStatus(input, requestFor(pending, input)), `'${task.title}'을(를) 완료했어요.`);
   };
-  const stepAssignee = (step: TaskStep) => (step.assignee_id ? memberLabel(step.assignee_id, me) : `상위 담당 (${parentAssignees})`);
+  const stepAssignee = (step: TaskStep) => (step.assignee_id ? memberLabel(step.assignee_id, me, names) :`상위 담당 (${parentAssignees})`);
 
   return <>
     <Card>
@@ -124,7 +126,7 @@ export function TaskSteps({ householdId, occurrenceId, refreshSignal = 0, onBack
         onSaved={finish} onStale={(text) => { setError(text); setEditing(null); refresh(); }} onCancel={() => setEditing(null)} />
       : <Card key={step.id}>
         <Heading>{`${index + 1}. ${step.title}`}</Heading>
-        <Body>{`${step.completed_at ? `완료 · ${householdMoment(step.completed_at)} · ${memberLabel(step.completed_by, me)}` : '진행 전'} · 담당: ${stepAssignee(step)}`}</Body>
+        <Body>{`${step.completed_at ? `완료 · ${householdMoment(step.completed_at)} · ${memberLabel(step.completed_by, me, names)}` : '진행 전'} · 담당: ${stepAssignee(step)}`}</Body>
         {!!step.description && <Body>{step.description}</Body>}
         {!frozen && <>
           <Button variant={step.completed_at ? 'outline' : 'primary'} label={step.completed_at ? '완료 취소' : '완료'}
@@ -165,6 +167,7 @@ function StepForm({ householdId, occurrenceId, step, parentAssignees, onSaved, o
 }) {
   const { session } = useAuth();
   const me = session?.user.id;
+  const names = useMemberNames();
   const members = useHouseholdMembers(householdId);
   const [draft, setDraft] = useState<StepDraft>({ title: step?.title ?? '', description: step?.description ?? '', assignee: step?.assignee_id ?? null });
   const [errors, setErrors] = useState<StepFieldErrors>({});
@@ -175,8 +178,8 @@ function StepForm({ householdId, occurrenceId, step, parentAssignees, onSaved, o
   const departed = draft.assignee && members.status === 'ready' && !active.some((member) => member.user_id === draft.assignee) ? draft.assignee : null;
   const choices = [
     { value: parentChoice, label: `상위 담당과 같음 (${parentAssignees})` },
-    ...active.map((member) => ({ value: member.user_id, label: memberLabel(member.user_id, me) })),
-    ...(departed ? [{ value: departed, label: `${memberLabel(departed, me)} (가족 공간에서 나감)` }] : []),
+    ...active.map((member) => ({ value: member.user_id, label: memberLabel(member.user_id, me, names) })),
+    ...(departed ? [{ value: departed, label: `${memberLabel(departed, me, names)} (가족 공간에서 나감)` }] : []),
   ];
   const save = () => run(async () => {
     const fieldErrors = validateStepDraft(draft);

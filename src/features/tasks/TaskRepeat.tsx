@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { useMemberNames } from '@/features/household/MemberNames';
 import { useCommand, type PendingRequest } from '@/shared/commands';
 import { householdToday } from '@/shared/dates';
 import { Body, Button, Card, ChoiceGroup, Feedback, Field, Heading, MultiChoiceGroup } from '@/shared/ui/components';
@@ -63,6 +64,7 @@ function RepeatForm({ householdId, task, start, notice, startEnabled, onSaved, o
 }) {
   const { session } = useAuth();
   const me = session?.user.id;
+  const names = useMemberNames();
   const [draft, setDraft] = useState<RepeatDraft>(() => {
     const initial = repeatDraftOf(task.repeat, start);
     return startEnabled ? { ...initial, enabled: true } : initial;
@@ -135,7 +137,7 @@ function RepeatForm({ householdId, task, start, notice, startEnabled, onSaved, o
       {draft.endType === 'ON_DATE' && <>
         <Field label="종료일 (예: 2027-12-31)" value={draft.endDate} maxLength={10} error={errors.endDate} onChangeText={(endDate) => edit({ endDate })} />
       </>}
-      <Body>{`배정 방식: 고정 · 담당 ${assigneeSummary(task.assignees, me)}${task.due_time ? ` · ${task.due_time.slice(0, 5)}` : ''}`}</Body>
+      <Body>{`배정 방식: 고정 · 담당 ${assigneeSummary(task.assignees, me, names)}${task.due_time ? ` · ${task.due_time.slice(0, 5)}` : ''}`}</Body>
       <Body>이 회차의 담당·시각·세부 단계가 앞으로 만들 회차에 그대로 들어가요. 나중에 바꾸면 반복을 다시 저장해 주세요.</Body>
       <Field label="미리 알림 (며칠 전, 0~30)" value={draft.notifyBefore} keyboardType="number-pad" maxLength={2} error={errors.notifyBefore}
         onChangeText={(notifyBefore) => edit({ notifyBefore })} />

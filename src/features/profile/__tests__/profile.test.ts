@@ -1,0 +1,134 @@
+import { randomUUID } from 'expo-crypto';
+import { supabase } from '@/lib/supabase';
+import {
+  changeProfilePhoto, getMyProfile, leaveHousehold, listMemberProfiles, maxNicknameLength, policyLinks, profileErrorMessage,
+  profilePhotoUrl, removeProfilePhoto, updateMyProfile, validateNickname,
+} from '../profile';
+
+const bucket = { upload: jest.fn(), remove: jest.fn(), createSignedUrl: jest.fn() };
+jest.mock('@/lib/supabase', () => ({ supabase: { rpc: jest.fn(), storage: { from: jest.fn() } } }));
+jest.mock('expo-crypto', () => ({ randomUUID: jest.fn() }));
+
+const me = '11111111-1111-4111-8111-111111111111';
+const rpc = () => jest.mocked(supabase!.rpc);
+const answer = (data: unknown) => ({ data, error: null }) as never;
+const refusal = (code: string, message: string) => ({ data: null, error: { code, message } }) as never;
+const photo = { uri: 'file:///me.png', mimeType: 'image/png', fileSize: 2048 };
+
+beforeEach(() => {
+  for (const mock of [rpc(), bucket.upload, bucket.remove, bucket.createSignedUrl]) mock.mockReset();
+  jest.mocked(supabase!.storage.from).mockReturnValue(bucket as never);
+  jest.mocked(randomUUID).mockReturnValue('new-photo');
+  bucket.upload.mockResolvedValue({ data: {}, error: null });
+  bucket.remove.mockResolvedValue({ data: [], error: null });
+  globalThis.fetch = jest.fn(async () => ({ arrayBuffer: async () => new ArrayBuffer(2048) })) as never;
+});
+
+test('SET001_Nickname accepts 1~30 characters after trimming and no line breaks or tabs', () => {
+  expect(validateNickname('  엄마  ')).toBeUndefined();
+  expect(validateNickname('가'.repeat(maxNicknameLength))).toBeUndefined();
+  // Characters, not UTF-16 units: 30 emoji fit like the server's char_length.
+  expect(validateNickname('🏠'.repeat(maxNicknameLength))).toBeUndefined();
+  expect(validateNickname('   ')).toBe('닉네임을 입력해 주세요.');
+  expect(validateNickname('가'.repeat(maxNicknameLength + 1))).toBe('닉네임은 30자 이하로 입력해 주세요.');
+  expect(validateNickname('엄\n마')).toBe('닉네임에는 줄바꿈이나 탭을 넣을 수 없어요.');
+  expect(validateNickname('엄\t마')).toBe('닉네임에는 줄바꿈이나 탭을 넣을 수 없어요.');
+});
+
+test('SET003 policy pages open only https addresses set at build time', () => {
+  expect(policyLinks({ terms: ' https://zipmori.example/terms ', privacy: 'https://zipmori.example/privacy' }))
+    .toEqual({ terms: 'https://zipmori.example/terms', privacy: 'https://zipmori.example/privacy' });
+  expect(policyLinks({ terms: 'http://zipmori.example/terms', privacy: 'javascript:alert(1)' })).toEqual({ terms: null, privacy: null });
+  expect(policyLinks({ terms: '', privacy: undefined })).toEqual({ terms: null, privacy: null });
+  expect(policyLinks({ terms: 'https://a b', privacy: 'https://' })).toEqual({ terms: null, privacy: null });
+});
+
+test('the profile is read and saved through the RPCs with a trimmed nickname', async () => {
+  const saved = { display_name: '엄마', avatar_path: null, created_at: 'c', updated_at: 'u' };
+  rpc().mockResolvedValueOnce(answer([saved])).mockResolvedValueOnce(answer([saved])).mockResolvedValueOnce(answer([]));
+  await expect(getMyProfile()).resolves.toEqual(saved);
+  await expect(updateMyProfile('  엄마 ')).resolves.toEqual(saved);
+  await expect(getMyProfile()).resolves.toBeNull();
+  expect(rpc().mock.calls).toEqual([['get_my_profile'], ['update_my_profile', { p_display_name: '엄마' }], ['get_my_profile']]);
+
+  rpc().mockResolvedValueOnce(answer([{ user_id: me, display_name: '엄마', avatar_path: null }]));
+  await expect(listMemberProfiles('home')).resolves.toEqual([{ user_id: me, display_name: '엄마', avatar_path: null }]);
+  expect(rpc()).toHaveBeenLastCalledWith('list_member_profiles', { p_household_id: 'home' });
+  rpc().mockResolvedValueOnce(refusal('42501', 'NOT_MEMBER'));
+  await expect(listMemberProfiles('home')).rejects.toEqual({ code: '42501', message: 'NOT_MEMBER' });
+});
+
+test('SET001_BTN_EditPhoto uploads into my folder without overwriting, makes it current, then removes the old file', async () => {
+  rpc().mockResolvedValueOnce(answer(`${me}/old.jpg`));
+  await expect(changeProfilePhoto(me, photo)).resolves.toBe(`${me}/new-photo.png`);
+  expect(supabase!.storage.from).toHaveBeenCalledWith('profile-photos');
+  expect(bucket.upload).toHaveBeenCalledWith(`${me}/new-photo.png`, expect.any(ArrayBuffer), { contentType: 'image/png', upsert: false });
+  expect(rpc()).toHaveBeenCalledWith('set_profile_photo', { p_object_name: `${me}/new-photo.png` });
+  expect(bucket.remove).toHaveBeenCalledWith([`${me}/old.jpg`]);
+
+  // No previous photo, or a failed clean-up of it, still succeeds.
+  bucket.remove.mockClear();
+  rpc().mockResolvedValueOnce(answer(null));
+  await expect(changeProfilePhoto(me, photo)).resolves.toBe(`${me}/new-photo.png`);
+  expect(bucket.remove).not.toHaveBeenCalled();
+  rpc().mockResolvedValueOnce(answer(`${me}/old.jpg`));
+  bucket.remove.mockRejectedValueOnce(new Error('offline'));
+  await expect(changeProfilePhoto(me, photo)).resolves.toBe(`${me}/new-photo.png`);
+});
+
+test('a refused photo is removed again, but one whose reply was lost is kept since it may already be current', async () => {
+  rpc().mockResolvedValueOnce(refusal('PT404', 'PHOTO_NOT_UPLOADED'));
+  await expect(changeProfilePhoto(me, photo)).rejects.toEqual({ code: 'PT404', message: 'PHOTO_NOT_UPLOADED' });
+  expect(bucket.remove).toHaveBeenCalledWith([`${me}/new-photo.png`]);
+
+  bucket.remove.mockClear();
+  rpc().mockResolvedValueOnce({ data: null, error: { code: '', message: 'TypeError: Network request failed' } } as never);
+  await expect(changeProfilePhoto(me, photo)).rejects.toMatchObject({ message: 'TypeError: Network request failed' });
+  expect(bucket.remove).not.toHaveBeenCalled();
+
+  // A failed upload never reaches the RPC; a wrong type is refused before any upload.
+  rpc().mockClear();
+  bucket.upload.mockClear();
+  bucket.upload.mockResolvedValueOnce({ data: null, error: { message: 'mime type image/gif is not supported' } });
+  await expect(changeProfilePhoto(me, photo)).rejects.toMatchObject({ message: 'mime type image/gif is not supported' });
+  await expect(changeProfilePhoto(me, { uri: 'file:///me.gif', mimeType: 'image/gif' })).rejects.toEqual({ code: '22023', message: 'PHOTO_TYPE' });
+  expect(rpc()).not.toHaveBeenCalled();
+  expect(bucket.upload).toHaveBeenCalledTimes(1);
+});
+
+test('removing the photo clears it first and then deletes the old file; links are signed for an hour', async () => {
+  rpc().mockResolvedValueOnce(answer(`${me}/old.jpg`));
+  await removeProfilePhoto();
+  expect(rpc()).toHaveBeenCalledWith('set_profile_photo', { p_object_name: null });
+  expect(bucket.remove).toHaveBeenCalledWith([`${me}/old.jpg`]);
+
+  await expect(profilePhotoUrl(null)).resolves.toBeNull();
+  bucket.createSignedUrl.mockResolvedValueOnce({ data: { signedUrl: 'https://signed/me' }, error: null });
+  await expect(profilePhotoUrl(`${me}/a.jpg`)).resolves.toBe('https://signed/me');
+  expect(bucket.createSignedUrl).toHaveBeenCalledWith(`${me}/a.jpg`, 3600);
+  bucket.createSignedUrl.mockResolvedValueOnce({ data: null, error: { message: 'Object not found' } });
+  await expect(profilePhotoUrl(`${me}/gone.jpg`)).resolves.toBeNull();
+  bucket.createSignedUrl.mockRejectedValueOnce(new Error('offline'));
+  await expect(profilePhotoUrl(`${me}/a.jpg`)).resolves.toBeNull();
+});
+
+test('leaving sends the confirmation request ID, so a retry gets the first receipt (D-08)', async () => {
+  rpc().mockResolvedValueOnce(answer({ household_id: 'home', left: true, closed: false }));
+  await expect(leaveHousehold('home', 'request')).resolves.toEqual({ household_id: 'home', left: true, closed: false });
+  expect(rpc()).toHaveBeenCalledWith('leave_household', { p_request_id: 'request', p_household_id: 'home' });
+  rpc().mockResolvedValueOnce(refusal('22023', 'TRANSFER_ADMIN_FIRST'));
+  await expect(leaveHousehold('home', 'request')).rejects.toEqual({ code: '22023', message: 'TRANSFER_ADMIN_FIRST' });
+});
+
+test('profile errors explain what to do next', () => {
+  expect(profileErrorMessage({ code: '22023', message: 'TRANSFER_ADMIN_FIRST' })).toBe('다른 구성원이 있으면 관리자를 먼저 넘겨야 나갈 수 있어요.');
+  expect(profileErrorMessage({ code: '42501', message: 'NOT_MEMBER' })).toBe('이미 이 가족 공간의 구성원이 아니에요. 가족 정보를 새로 확인해 주세요.');
+  expect(profileErrorMessage({ code: '22023', message: 'CAMERA_DENIED' })).toMatch(/카메라 권한이 없어요/);
+  expect(profileErrorMessage({ code: '22023', message: 'PHOTO_TOO_LARGE' })).toMatch(/10MB/);
+  expect(profileErrorMessage({ code: '42501', message: 'NOT_SIGNED_IN' })).toBe('로그인이 필요해요. 다시 로그인해 주세요.');
+  expect(profileErrorMessage({ code: '22023', message: 'VALIDATION_ERROR' })).toBe('입력한 값을 다시 확인해 주세요.');
+  expect(profileErrorMessage({ code: 'PT409', message: 'CONFLICT' })).toBe('다른 요청과 겹쳤어요. 화면을 새로 확인해 주세요.');
+  expect(profileErrorMessage({ code: 'PGRST202', message: 'x' })).toMatch(/서버에 이 기능이 아직 준비되지 않았어요/);
+  expect(profileErrorMessage(new Error('Network request failed'))).toBe('네트워크를 확인하고 다시 시도해 주세요.');
+  expect(profileErrorMessage({ code: 'XX000', message: 'boom' })).toBe('요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.');
+});

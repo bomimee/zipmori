@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { useMemberNames } from '@/features/household/MemberNames';
 import { memberLabel, orderMembers } from '@/features/household/members';
 import { useHouseholdMembers } from '@/features/household/useMembers';
 import { useCommand, type PendingRequest } from '@/shared/commands';
@@ -31,6 +32,7 @@ const emptyTexts = {
 export function TaskList({ householdId, refreshSignal = 0, onOpen, onAdd, onAddRepeating }: Props) {
   const { session } = useAuth();
   const me = session?.user.id;
+  const names = useMemberNames();
   const [filters, setFilters] = useState<TaskFilters>(defaultTaskFilters);
   const [searchInput, setSearchInput] = useState('');
   const [showFilters, setShowFilters] = useState(false);
@@ -51,7 +53,7 @@ export function TaskList({ householdId, refreshSignal = 0, onOpen, onAdd, onAddR
   const narrowed = filters.period !== 'ALL' || filters.status !== 'ALL' || !!filters.assignee || !!filters.query;
   const assigneeChoices = [
     { value: 'ALL', label: '모든 담당자' },
-    ...orderMembers(members.members, me).map((member) => ({ value: member.user_id, label: memberLabel(member.user_id, me) })),
+    ...orderMembers(members.members, me).map((member) => ({ value: member.user_id, label: memberLabel(member.user_id, me, names) })),
   ];
 
   // TSK001_BTN_Complete: only for tasks without steps; steps are finished on TSK-004 first (P-03).
@@ -74,7 +76,7 @@ export function TaskList({ householdId, refreshSignal = 0, onOpen, onAdd, onAddR
     taskViewLabels[filters.view],
     filters.period !== 'ALL' && taskPeriodLabels[filters.period],
     filters.status !== 'ALL' && taskStatusFilterLabels[filters.status],
-    filters.assignee && `담당 ${memberLabel(filters.assignee, me)}`,
+    filters.assignee && `담당 ${memberLabel(filters.assignee, me, names)}`,
     filters.query && `'${filters.query}' 검색`,
     `할 일 ${list.total}개`,
   ].filter(Boolean).join(' · ');
@@ -116,7 +118,7 @@ export function TaskList({ householdId, refreshSignal = 0, onOpen, onAdd, onAddR
       <Body>{narrowed ? '조건에 맞는 할 일이 없어요. 기간·상태·담당자나 검색어를 바꿔 보세요.' : emptyTexts[filters.view]}</Body>
     </Card>}
     {list.rows.map((task) => <View key={task.occurrence_id} style={{ flexDirection: 'row', gap: 8 }}>
-      <View style={{ flex: 1 }}><ListRow title={task.title} detail={taskRowDetail(task, me, today)} onPress={() => onOpen(task)} /></View>
+      <View style={{ flex: 1 }}><ListRow title={task.title} detail={taskRowDetail(task, me, today, names)} onPress={() => onOpen(task)} /></View>
       {task.status !== 'DONE' && task.step_count === 0 && <View style={{ width: 84, justifyContent: 'center' }}>
         <Button variant="outline" label="완료" accessibilityLabel={`${task.title} 바로 완료`} disabled={busy} onPress={() => void complete(task)} />
       </View>}
