@@ -1,5 +1,6 @@
 import { Text } from 'react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { useMemberNames } from '@/features/household/MemberNames';
 import { householdToday } from '@/shared/dates';
 import { Body, Button, Card, Heading, ListRow } from '@/shared/ui/components';
 import { consumableRowDetail, defaultConsumableFilters, describeCycle } from './consumables';
@@ -17,6 +18,7 @@ type Props = {
 /** ITM003_LinkedConsumables: the item's managed consumables, soonest first. */
 export function ItemConsumables({ householdId, itemId, signal = 0, onOpen, onAdd }: Props) {
   const { session } = useAuth();
+  const names = useMemberNames();
   const list = useConsumableList({ householdId, filters: defaultConsumableFilters, itemId, signal });
   const today = householdToday();
   return <Card>
@@ -28,7 +30,7 @@ export function ItemConsumables({ householdId, itemId, signal = 0, onOpen, onAdd
     </>}
     {list.status === 'ready' && !list.rows.length && <Body>교체 주기를 관리하는 소모품이 없어요. 필터처럼 갈아 줘야 하는 부품을 등록해 보세요.</Body>}
     {list.rows.map((row) => <ListRow key={row.consumable_id} title={row.name}
-      detail={`${consumableRowDetail(row, session?.user.id, today)} · ${describeCycle(row.cycle_value, row.cycle_unit)}`} onPress={() => onOpen(row.consumable_id)} />)}
+      detail={`${consumableRowDetail(row, session?.user.id, today, names)} · ${describeCycle(row.cycle_value, row.cycle_unit)}`} onPress={() => onOpen(row.consumable_id)} />)}
     {list.hasMore && <Button variant="outline" label={list.loadingMore ? '불러오는 중…' : '더 보기'} disabled={list.loadingMore} onPress={list.loadMore} />}
     {!!list.moreError && <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{list.moreError}</Text>}
     <Button variant="outline" label="이 물건의 소모품 등록" onPress={onAdd} />

@@ -78,7 +78,7 @@ test('a cold link validates and saves explicitly, then requires a new password l
   expect(screen.getByLabelText('새 비밀번호')).toHaveProp('secureTextEntry', true);
   expect(screen.getByLabelText('새 비밀번호 확인')).toHaveProp('secureTextEntry', true);
   await fireEvent.press(screen.getByRole('button', { name: '비밀번호 저장' }));
-  await screen.findByText('비밀번호는 6자 이상 입력해 주세요.');
+  await screen.findByText('비밀번호는 10~128자로 입력해 주세요.');
   await input('new-example-password', 'different-password');
   await fireEvent.press(screen.getByRole('button', { name: '비밀번호 저장' }));
   await screen.findByText('두 비밀번호가 같지 않아요. 다시 확인해 주세요.');
