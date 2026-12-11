@@ -19,16 +19,20 @@ type Props = {
   /** Edit mode when present (TSK-002 EDIT); otherwise a new task, optionally linked to `initialItem`. */
   task?: Task;
   initialItem?: TaskItemLink | null;
-  onSaved: (occurrenceId: string) => void;
+  /** Create mode: start with `저장 후 반복 설정` chosen (TSK001_BTN_Repeat). */
+  initialRepeat?: boolean;
+  /** `REPEAT`: create mode with `저장 후 반복 설정` chosen, so TSK-005 comes next. */
+  onSaved: (occurrenceId: string, next?: 'REPEAT') => void;
   onCancel: () => void;
   /** Edit mode: replace the form with the latest stored copy. */
   onReload?: () => void;
 };
 
 const notifyChoices = [{ value: 'ON', label: '받기' }, { value: 'OFF', label: '받지 않기' }] as const;
+const repeatChoices = [{ value: 'ONCE', label: '한 번만' }, { value: 'REPEAT', label: '저장 후 반복 설정' }] as const;
 
 /** TSK-002: a title and at least one assignee; due date (today by default), time, priority, item and notify are optional. */
-export function TaskForm({ householdId, task, initialItem = null, onSaved, onCancel, onReload }: Props) {
+export function TaskForm({ householdId, task, initialItem = null, initialRepeat = false, onSaved, onCancel, onReload }: Props) {
   const { session } = useAuth();
   const me = session?.user.id;
   const [baseline] = useState<TaskDraft>(() => (task ? draftOfTask(task) : { ...newTaskDraft(householdToday(), me ?? null), item: initialItem }));
@@ -38,10 +42,12 @@ export function TaskForm({ householdId, task, initialItem = null, onSaved, onCan
   const [error, setError] = useState('');
   const [stale, setStale] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  // Create mode only: a rule is saved from a stored occurrence (S11), so TSK-005 opens after this save.
+  const [repeatAfter, setRepeatAfter] = useState(!task && initialRepeat);
   const [busy, run] = useCommand();
   const pending = useRef<PendingRequest>(null);
   const members = useHouseholdMembers(householdId);
-  const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
+  const dirty = repeatAfter !== (!task && initialRepeat) || JSON.stringify(draft) !== JSON.stringify(baseline);
   const edit = (changes: Partial<TaskDraft>) => {
     setDraft((current) => ({ ...current, ...changes }));
     setConfirmDiscard(false);
@@ -56,6 +62,7 @@ export function TaskForm({ householdId, task, initialItem = null, onSaved, onCan
 
   const save = () => run(async () => {
     const fieldErrors = validateTaskDraft(draft);
+    if (!task && repeatAfter && !fieldErrors.dueDate && !draft.dueDate.trim()) fieldErrors.dueDate = '반복하려면 기한 날짜를 정해 주세요. 그날부터 반복해요.';
     setErrors(fieldErrors);
     setError('');
     if (Object.keys(fieldErrors).length) return;
@@ -70,7 +77,8 @@ export function TaskForm({ householdId, task, initialItem = null, onSaved, onCan
       }
       const receipt = await createTask(values, requestFor(pending, values));
       pending.current = null;
-      onSaved(receipt.occurrence_id);
+      if (repeatAfter) onSaved(receipt.occurrence_id, 'REPEAT');
+      else onSaved(receipt.occurrence_id);
     } catch (nextError) {
       setError(taskErrorMessage(nextError));
       const reason = errorText(nextError);
@@ -89,6 +97,7 @@ export function TaskForm({ householdId, task, initialItem = null, onSaved, onCan
   }
 
   return <Card>
+    {task?.repeat && <Body>반복 할 일의 한 회차예요. 기한·시간·담당 변경은 이 회차에만, 이름·설명·우선순위·관련 물건·알림은 반복 전체에 적용돼요. 앞으로의 담당·시간은 반복 설정에서 바꿔 주세요.</Body>}
     <Field label="할 일 이름" value={draft.title} onChangeText={(title) => edit({ title })} error={errors.title} maxLength={100} />
     {members.status === 'ready' && <MultiChoiceGroup label="담당자 (1명 이상)" options={assigneeChoices} values={draft.assignees}
       onChange={(assignees) => edit({ assignees })} error={errors.assignees} disabled={busy} />}
@@ -108,6 +117,11 @@ export function TaskForm({ householdId, task, initialItem = null, onSaved, onCan
       multiline numberOfLines={4} maxLength={1000} textAlignVertical="top" style={{ height: 'auto', minHeight: 96 }} />
     <ChoiceGroup label="알림" options={notifyChoices} value={draft.notify ? 'ON' : 'OFF'} onChange={(value) => edit({ notify: value === 'ON' })} disabled={busy} />
     <Body>알림 보내기는 준비 중이에요. 지금 고른 설정은 저장돼요.</Body>
+    {!task && <>
+      <ChoiceGroup label="반복" options={repeatChoices} value={repeatAfter ? 'REPEAT' : 'ONCE'} disabled={busy}
+        onChange={(value) => { setRepeatAfter(value === 'REPEAT'); setConfirmDiscard(false); }} />
+      {repeatAfter && <Body>저장하면 반복 설정으로 이어져요. 기한 날짜부터 반복하고, 담당·시간은 이 할 일과 같게 만들어요.</Body>}
+    </>}
     <Button label={busy ? '저장하는 중…' : '저장'} disabled={busy || stale} onPress={() => void save()} />
     {!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{error}</Text>}
     {stale && onReload && <Button variant="outline" label="최신 내용 다시 불러오기" onPress={onReload} />}

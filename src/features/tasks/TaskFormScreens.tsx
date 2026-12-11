@@ -5,14 +5,14 @@ import { useItemDetail } from '@/features/items/useItems';
 import { TaskForm } from './TaskForm';
 import { useTaskDetail } from './useTasks';
 
-type Shared = { householdId: string; onSaved: (occurrenceId: string) => void; onCancel: () => void };
+type Shared = { householdId: string; onSaved: (occurrenceId: string, next?: 'REPEAT') => void; onCancel: () => void };
 
 /** TSK-002 create. A requested item (ITM003_BTN_AddTask) is read first so its name is shown. */
-export function NewTask({ itemId, ...props }: Shared & { itemId?: string }) {
-  return itemId ? <NewTaskFor itemId={itemId} {...props} /> : <TaskForm {...props} />;
+export function NewTask({ itemId, repeat = false, ...props }: Shared & { itemId?: string; repeat?: boolean }) {
+  return itemId ? <NewTaskFor itemId={itemId} initialRepeat={repeat} {...props} /> : <TaskForm initialRepeat={repeat} {...props} />;
 }
 
-function NewTaskFor({ itemId, ...props }: Shared & { itemId: string }) {
+function NewTaskFor({ itemId, ...props }: Shared & { itemId: string; initialRepeat: boolean }) {
   const item = useItemDetail(props.householdId, itemId);
   const [withoutItem, setWithoutItem] = useState(false);
   if (withoutItem) return <TaskForm {...props} />;

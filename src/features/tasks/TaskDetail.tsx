@@ -10,6 +10,7 @@ import {
   changeTaskStatus, deleteTask, describeTaskEvent, draftOfTask, formatDue, isStaleTaskError, statusText, stepsRemaining, taskErrorMessage,
   taskPriorityLabels, updateTask, validateTaskDraft, type Task, type TaskAction,
 } from './tasks';
+import { describeRepeat } from './repeat';
 import { requestFor, useTaskDetail, useTaskEvents } from './useTasks';
 
 type Props = {
@@ -20,6 +21,8 @@ type Props = {
   /** TSK003_BTN_SubTasks: TSK-004. */
   onSteps: (task: Task) => void;
   onOpenItem: (itemId: string) => void;
+  /** TSK003_BTN_Repeat: TSK-005 from this occurrence. */
+  onRepeat: (task: Task) => void;
   /** Leave the screen: the task was deleted here or is no longer available. */
   onClose: () => void;
 };
@@ -33,7 +36,7 @@ const actionsFor = (task: Task): TaskAction[] =>
   task.status === 'READY' ? ['START', 'COMPLETE'] : task.status === 'IN_PROGRESS' ? ['COMPLETE'] : ['REOPEN'];
 
 /** TSK-003: status, due date and assignees, with start, complete, reopen, reassign, edit, history and delete. */
-export function TaskDetail({ householdId, occurrenceId, refreshSignal = 0, onEdit, onSteps, onOpenItem, onClose }: Props) {
+export function TaskDetail({ householdId, occurrenceId, refreshSignal = 0, onEdit, onSteps, onOpenItem, onRepeat, onClose }: Props) {
   const { session } = useAuth();
   const me = session?.user.id;
   const [reload, setReload] = useState(0);
@@ -89,6 +92,7 @@ export function TaskDetail({ householdId, occurrenceId, refreshSignal = 0, onEdi
     `우선순위: ${taskPriorityLabels[task.priority]}`,
     task.step_count ? `진행률: ${task.done_step_count}/${task.step_count} 단계 완료` : '진행률: 단계 없음',
     `담당: ${assignees}`,
+    task.repeat ? (task.repeat.active ? `반복: ${describeRepeat(task.repeat)}` : '반복: 중지됨') : '반복: 안 함',
     task.started_at && `시작: ${householdMoment(task.started_at)} · ${memberLabel(task.started_by, me)}`,
     task.completed_at && `완료: ${householdMoment(task.completed_at)} · ${memberLabel(task.completed_by, me)}`,
   ].filter((fact): fact is string => !!fact);
@@ -102,11 +106,12 @@ export function TaskDetail({ householdId, occurrenceId, refreshSignal = 0, onEdi
         disabled={busy || (action === 'COMPLETE' && remaining > 0)} onPress={() => void change(action)} />)}
       {task.status !== 'DONE' && remaining > 0 && <Body>{`남은 단계 ${remaining}개를 모두 끝내야 할 일을 완료할 수 있어요.`}</Body>}
       <Button variant="outline" label="세부 단계" disabled={busy} onPress={() => onSteps(task)} />
+      <Button variant="outline" label="반복 설정" disabled={busy} onPress={() => onRepeat(task)} />
       {!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{error}</Text>}
       {!!message && <StatusMessage>{message}</StatusMessage>}
     </Card>
     {reassigning
-      ? <Reassign key={task.version} householdId={householdId} task={task} onDone={(text) => { setReassigning(false); start(); setMessage(text); refresh(); }}
+      ? <Reassign key={`reassign-${task.version}`} householdId={householdId} task={task} onDone={(text) => { setReassigning(false); start(); setMessage(text); refresh(); }}
         onStale={(text) => { setReassigning(false); start(); setError(text); refresh(); }} onCancel={() => setReassigning(false)} />
       : <Card>
         <Heading>할 일 정보</Heading>
@@ -127,7 +132,7 @@ export function TaskDetail({ householdId, occurrenceId, refreshSignal = 0, onEdi
       </>}
       {events.events.map((event) => <Body key={event.id}>{describeTaskEvent(event, me)}</Body>)}
     </Card>
-    <TaskDelete key={task.version} householdId={householdId} task={task} onDeleted={onClose} onStale={(text) => { start(); setError(text); refresh(); }} />
+    <TaskDelete key={`delete-${task.version}`} householdId={householdId} task={task} onDeleted={onClose} onStale={(text) => { start(); setError(text); refresh(); }} />
   </>;
 }
 
@@ -198,7 +203,9 @@ function TaskDelete({ householdId, task, onDeleted, onStale }: { householdId: st
   return <Card>
     <Heading>할 일 삭제</Heading>
     {confirming ? <>
-      <Body>{`'${task.title}'을(를) 삭제할까요? 삭제하면 할 일 목록에서 사라져요.`}</Body>
+      <Body>{task.repeat
+        ? `'${task.title}'의 이 회차만 삭제할까요? 다른 회차와 완료 기록은 그대로 남아요.${task.repeat.active ? ' 반복은 계속돼요. 반복을 멈추려면 반복 설정에서 꺼 주세요.' : ''}`
+        : `'${task.title}'을(를) 삭제할까요? 삭제하면 할 일 목록에서 사라져요.`}</Body>
       <Button variant="danger" label={busy ? '삭제하는 중…' : '삭제 확정'} disabled={busy} onPress={() => void remove()} />
       <Button variant="outline" label="삭제 취소" disabled={busy} onPress={() => { setConfirming(false); setError(''); }} />
     </> : <Button variant="danger" label="할 일 삭제" onPress={() => setConfirming(true)} />}

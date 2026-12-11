@@ -12,7 +12,11 @@ import {
 } from './tasks';
 import { requestFor, useTaskList } from './useTasks';
 
-type Props = { householdId: string; refreshSignal?: number; onOpen: (task: TaskSummary) => void; onAdd: () => void };
+type Props = {
+  householdId: string; refreshSignal?: number; onOpen: (task: TaskSummary) => void; onAdd: () => void;
+  /** TSK001_BTN_Repeat: TSK-002 with `저장 후 반복 설정` chosen, then TSK-005. */
+  onAddRepeating: () => void;
+};
 
 const viewChoices = taskViews.map((value) => ({ value, label: taskViewLabels[value] }));
 const periodChoices = taskPeriods.map((value) => ({ value, label: taskPeriodLabels[value] }));
@@ -24,7 +28,7 @@ const emptyTexts = {
 } as const;
 
 /** TSK-001: my, shared or all tasks by period, status, assignee and keyword, in due order. */
-export function TaskList({ householdId, refreshSignal = 0, onOpen, onAdd }: Props) {
+export function TaskList({ householdId, refreshSignal = 0, onOpen, onAdd, onAddRepeating }: Props) {
   const { session } = useAuth();
   const me = session?.user.id;
   const [filters, setFilters] = useState<TaskFilters>(defaultTaskFilters);
@@ -77,6 +81,7 @@ export function TaskList({ householdId, refreshSignal = 0, onOpen, onAdd }: Prop
 
   return <>
     <Button label="할 일 추가" onPress={onAdd} />
+    <Button variant="outline" label="반복 할 일 추가" onPress={onAddRepeating} />
     <ChoiceGroup label="목록 구분" options={viewChoices} value={filters.view} onChange={(view) => change({ view })} />
     <Field label="할 일 검색" value={searchInput} onChangeText={setSearchInput} maxLength={100} returnKeyType="search" onSubmitEditing={search} />
     <View style={{ flexDirection: 'row', gap: 8 }}>

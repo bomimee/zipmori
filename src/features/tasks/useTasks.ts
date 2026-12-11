@@ -4,10 +4,21 @@ import { useLoaded, usePagedList } from '@/shared/data';
 import {
   createTaskRequestId, getTask, listTaskEvents, listTaskSteps, listTasks, taskErrorMessage, type TaskCursor, type TaskFilters,
 } from './tasks';
+import { fillTaskOccurrences } from './repeat';
 
 type ListParams = { householdId: string; filters: TaskFilters };
 type OccurrenceParams = { householdId: string; occurrenceId: string };
-const fetchTasks = (params: ListParams, after: TaskCursor | null) => listTasks({ ...params, after });
+// D-06: the first page fills due repeat occurrences first. A failed fill still lists what exists; the next read fills again.
+const fetchTasks = async (params: ListParams, after: TaskCursor | null) => {
+  if (!after) {
+    try {
+      await fillTaskOccurrences(params.householdId);
+    } catch {
+      // Listed anyway; nothing is lost.
+    }
+  }
+  return listTasks({ ...params, after });
+};
 const fetchTask = ({ householdId, occurrenceId }: OccurrenceParams) => getTask(householdId, occurrenceId);
 const fetchEvents = ({ householdId, occurrenceId }: OccurrenceParams) => listTaskEvents(householdId, occurrenceId);
 const fetchSteps = ({ householdId, occurrenceId }: OccurrenceParams) => listTaskSteps(householdId, occurrenceId);
