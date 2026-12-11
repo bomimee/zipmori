@@ -7,7 +7,7 @@ import { useCommand, type PendingRequest } from '@/shared/commands';
 import { householdMoment, householdToday } from '@/shared/dates';
 import { Body, Button, Card, Feedback, Heading, MultiChoiceGroup, StatusMessage } from '@/shared/ui/components';
 import {
-  changeTaskStatus, deleteTask, describeTaskEvent, draftOfTask, formatDue, isStaleTaskError, statusText, taskErrorMessage,
+  changeTaskStatus, deleteTask, describeTaskEvent, draftOfTask, formatDue, isStaleTaskError, statusText, stepsRemaining, taskErrorMessage,
   taskPriorityLabels, updateTask, validateTaskDraft, type Task, type TaskAction,
 } from './tasks';
 import { requestFor, useTaskDetail, useTaskEvents } from './useTasks';
@@ -17,6 +17,8 @@ type Props = {
   occurrenceId: string;
   refreshSignal?: number;
   onEdit: (task: Task) => void;
+  /** TSK003_BTN_SubTasks: TSK-004. */
+  onSteps: (task: Task) => void;
   onOpenItem: (itemId: string) => void;
   /** Leave the screen: the task was deleted here or is no longer available. */
   onClose: () => void;
@@ -31,7 +33,7 @@ const actionsFor = (task: Task): TaskAction[] =>
   task.status === 'READY' ? ['START', 'COMPLETE'] : task.status === 'IN_PROGRESS' ? ['COMPLETE'] : ['REOPEN'];
 
 /** TSK-003: status, due date and assignees, with start, complete, reopen, reassign, edit, history and delete. */
-export function TaskDetail({ householdId, occurrenceId, refreshSignal = 0, onEdit, onOpenItem, onClose }: Props) {
+export function TaskDetail({ householdId, occurrenceId, refreshSignal = 0, onEdit, onSteps, onOpenItem, onClose }: Props) {
   const { session } = useAuth();
   const me = session?.user.id;
   const [reload, setReload] = useState(0);
@@ -77,6 +79,7 @@ export function TaskDetail({ householdId, occurrenceId, refreshSignal = 0, onEdi
   });
 
   // Me first, as in the list rows.
+  const remaining = stepsRemaining(task);
   const assignees = task.assignees.length
     ? [...task.assignees].sort((a, b) => Number(b === me) - Number(a === me)).map((id) => memberLabel(id, me)).join(', ')
     : '담당자 없음';
@@ -84,6 +87,7 @@ export function TaskDetail({ householdId, occurrenceId, refreshSignal = 0, onEdi
     `상태: ${statusText(task)}`,
     `기한: ${formatDue(task.due_date, task.due_time, householdToday())}`,
     `우선순위: ${taskPriorityLabels[task.priority]}`,
+    task.step_count ? `진행률: ${task.done_step_count}/${task.step_count} 단계 완료` : '진행률: 단계 없음',
     `담당: ${assignees}`,
     task.started_at && `시작: ${householdMoment(task.started_at)} · ${memberLabel(task.started_by, me)}`,
     task.completed_at && `완료: ${householdMoment(task.completed_at)} · ${memberLabel(task.completed_by, me)}`,
@@ -94,7 +98,10 @@ export function TaskDetail({ householdId, occurrenceId, refreshSignal = 0, onEdi
       <Heading>{task.title}</Heading>
       {facts.map((fact) => <Body key={fact}>{fact}</Body>)}
       {actionsFor(task).map((action) => <Button key={action} variant={action === 'START' ? 'outline' : 'primary'}
-        label={running === action ? actionLabels[action].busy : actionLabels[action].button} disabled={busy} onPress={() => void change(action)} />)}
+        label={running === action ? actionLabels[action].busy : actionLabels[action].button}
+        disabled={busy || (action === 'COMPLETE' && remaining > 0)} onPress={() => void change(action)} />)}
+      {task.status !== 'DONE' && remaining > 0 && <Body>{`남은 단계 ${remaining}개를 모두 끝내야 할 일을 완료할 수 있어요.`}</Body>}
+      <Button variant="outline" label="세부 단계" disabled={busy} onPress={() => onSteps(task)} />
       {!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{error}</Text>}
       {!!message && <StatusMessage>{message}</StatusMessage>}
     </Card>

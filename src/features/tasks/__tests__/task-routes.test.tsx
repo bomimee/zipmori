@@ -9,12 +9,13 @@ import Tasks from '../../../../app/(tabs)/tasks';
 import TaskDetailRoute from '../../../../app/tasks/[id]';
 import NewTaskRoute from '../../../../app/tasks/new';
 import EditTaskRoute from '../../../../app/tasks/edit';
+import TaskStepsRoute from '../../../../app/tasks/steps';
 import ItemDetailRoute from '../../../../app/items/[id]';
 import { getInitialSession } from '@/features/auth/auth';
 import { AuthProvider } from '@/features/auth/AuthProvider';
 import { HouseholdProvider } from '@/features/household/HouseholdProvider';
 import { getItem, type Item } from '@/features/items/items';
-import { changeTaskStatus, createTask, getTask, listTasks, updateTask, type Task } from '../tasks';
+import { addTaskStep, changeTaskStatus, createTask, getTask, listTaskSteps, listTasks, updateTask, type Task, type TaskStep } from '../tasks';
 
 jest.setTimeout(30_000);
 jest.mock('@/features/auth/auth', () => ({ getInitialSession: jest.fn() }));
@@ -33,7 +34,7 @@ jest.mock('@/features/items/items', () => ({ ...jest.requireActual('@/features/i
 jest.mock('../tasks', () => ({
   ...jest.requireActual('../tasks'),
   listTasks: jest.fn(), getTask: jest.fn(), listTaskEvents: jest.fn(async () => []), createTask: jest.fn(), updateTask: jest.fn(),
-  changeTaskStatus: jest.fn(), createTaskRequestId: jest.fn(() => 'request'),
+  changeTaskStatus: jest.fn(), createTaskRequestId: jest.fn(() => 'request'), listTaskSteps: jest.fn(), addTaskStep: jest.fn(),
 }));
 
 const purifier: Item = {
@@ -43,8 +44,10 @@ const purifier: Item = {
 };
 // A minimal stand-in for the server: what was saved is what the next read returns.
 let stored: Task[] = [];
+let steps: TaskStep[] = [];
 beforeEach(() => {
   stored = [];
+  steps = [];
   jest.mocked(getInitialSession).mockResolvedValue({ user: { id: 'synthetic-account' } } as never);
   jest.mocked(getItem).mockImplementation(async (_household, id) => {
     if (id !== 'purifier') throw { code: 'PT404', message: 'NOT_FOUND' };
@@ -54,7 +57,13 @@ beforeEach(() => {
   jest.mocked(getTask).mockImplementation(async (_household, id) => {
     const row = stored.find((entry) => entry.occurrence_id === id);
     if (!row) throw { code: 'PT404', message: 'NOT_FOUND' };
-    return row;
+    return { ...row, step_count: steps.length, done_step_count: steps.filter((step) => step.completed_at).length };
+  });
+  jest.mocked(listTaskSteps).mockImplementation(async () => steps);
+  jest.mocked(addTaskStep).mockImplementation(async (input) => {
+    steps = [...steps, { id: `step-${steps.length + 1}`, title: input.title.trim(), description: null, assignee_id: input.assignee,
+      step_position: steps.length + 1, completed_at: null, completed_by: null, version: 1 }];
+    return { step_id: `step-${steps.length}` } as never;
   });
   jest.mocked(createTask).mockImplementation(async (input) => {
     stored.push({
@@ -62,7 +71,7 @@ beforeEach(() => {
       due_time: input.dueTime ? `${input.dueTime}:00` : null, status: 'READY', overdue: false, assignees: [...input.assignees].sort(),
       item_id: input.item?.id ?? null, item_name: input.item?.name ?? null, version: 1, updated_at: '2026-12-11T01:00:00Z',
       description: input.description.trim() || null, notify: input.notify, started_at: null, started_by: null, completed_at: null,
-      completed_by: null, created_by: 'synthetic-account', created_at: '2026-12-11T01:00:00Z',
+      completed_by: null, created_by: 'synthetic-account', created_at: '2026-12-11T01:00:00Z', step_count: 0, done_step_count: 0,
     });
     return { household_id: input.householdId, task_id: 'task-1', occurrence_id: 'occ-1', version: 1 };
   });
@@ -85,7 +94,7 @@ function Providers({ children }: PropsWithChildren) {
 const routes = {
   _layout: () => <Stack screenOptions={{ headerShown: false }} />,
   '(tabs)/_layout': TabLayout, '(tabs)/index': Home, '(tabs)/tasks': Tasks,
-  'tasks/[id]': TaskDetailRoute, 'tasks/new': NewTaskRoute, 'tasks/edit': EditTaskRoute, 'items/[id]': ItemDetailRoute,
+  'tasks/[id]': TaskDetailRoute, 'tasks/new': NewTaskRoute, 'tasks/edit': EditTaskRoute, 'tasks/steps': TaskStepsRoute, 'items/[id]': ItemDetailRoute,
   start: () => <Text>시작 화면</Text>, households: () => <Text>가족 공간 선택</Text>,
 };
 
@@ -134,4 +143,27 @@ test('a task link to an item that is gone offers to continue without it', async 
   expect(await screen.findByText('물건을 찾을 수 없어요. 삭제됐거나 더 이상 접근할 수 없어요.')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: '물건 없이 할 일 만들기' }));
   expect(await screen.findByText('관련 물건 없음')).toBeTruthy();
+});
+
+test('TSK003_BTN_Steps opens the steps of the task and the detail shows the new progress on return', async () => {
+  stored.push({
+    occurrence_id: 'occ-1', task_id: 'task-1', title: '대청소', priority: 'NORMAL', due_date: null, due_time: null, status: 'READY', overdue: false,
+    assignees: ['synthetic-account'], item_id: null, item_name: null, version: 1, updated_at: '2026-12-11T01:00:00Z', description: null, notify: true,
+    started_at: null, started_by: null, completed_at: null, completed_by: null, created_by: 'synthetic-account', created_at: '2026-12-11T01:00:00Z',
+    step_count: 0, done_step_count: 0,
+  });
+  await renderRouter(routes, { initialUrl: '/tasks/occ-1', wrapper: Providers });
+  expect(await screen.findByText('진행률: 단계 없음')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: '세부 단계' }));
+  await waitFor(() => expect(screen).toHavePathname('/tasks/steps'));
+  expect(screen).toHaveSearchParams({ id: 'occ-1' });
+  await fireEvent.changeText(await screen.findByLabelText('새 단계 이름'), '창문 닦기');
+  await fireEvent.press(screen.getByRole('button', { name: '단계 추가' }));
+  expect(await screen.findByText('진행률: 0/1 단계 완료')).toBeTruthy();
+  expect(addTaskStep).toHaveBeenCalledWith(expect.objectContaining({ householdId: 'synthetic-home', occurrenceId: 'occ-1', title: '창문 닦기' }), 'request');
+  await fireEvent.press(screen.getByRole('button', { name: '할 일 상세로 돌아가기' }));
+  await waitFor(() => expect(screen).toHavePathname('/tasks/occ-1'));
+  expect(await screen.findByText('진행률: 0/1 단계 완료')).toBeTruthy();
+  expect(screen.getByText('남은 단계 1개를 모두 끝내야 할 일을 완료할 수 있어요.')).toBeTruthy();
+  expect(screen.getByRole('button', { name: '완료' })).toBeDisabled();
 });

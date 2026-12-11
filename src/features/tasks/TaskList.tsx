@@ -50,7 +50,7 @@ export function TaskList({ householdId, refreshSignal = 0, onOpen, onAdd }: Prop
     ...orderMembers(members.members, me).map((member) => ({ value: member.user_id, label: memberLabel(member.user_id, me) })),
   ];
 
-  // TSK001_BTN_Complete: tasks have no steps yet (S10 limits this to tasks without steps).
+  // TSK001_BTN_Complete: only for tasks without steps; steps are finished on TSK-004 first (P-03).
   const complete = (task: TaskSummary) => run(async () => {
     setMessage('');
     setError('');
@@ -112,7 +112,7 @@ export function TaskList({ householdId, refreshSignal = 0, onOpen, onAdd }: Prop
     </Card>}
     {list.rows.map((task) => <View key={task.occurrence_id} style={{ flexDirection: 'row', gap: 8 }}>
       <View style={{ flex: 1 }}><ListRow title={task.title} detail={taskRowDetail(task, me, today)} onPress={() => onOpen(task)} /></View>
-      {task.status !== 'DONE' && <View style={{ width: 84, justifyContent: 'center' }}>
+      {task.status !== 'DONE' && task.step_count === 0 && <View style={{ width: 84, justifyContent: 'center' }}>
         <Button variant="outline" label="완료" accessibilityLabel={`${task.title} 바로 완료`} disabled={busy} onPress={() => void complete(task)} />
       </View>}
     </View>)}

@@ -29,13 +29,13 @@ const member = (user_id: string, role: HouseholdMember['role'], joined_at: strin
 const members = [member('other-account-id', 'ADMIN', '2026-01-01T00:00:00Z'), member('me-account', 'MEMBER', '2026-02-01T00:00:00Z')];
 const summary = (id: string, title: string, extra: Partial<TaskSummary> = {}): TaskSummary => ({
   occurrence_id: id, task_id: `task-${id}`, title, priority: 'NORMAL', due_date: today, due_time: null, status: 'READY', overdue: false,
-  assignees: ['me-account'], item_id: null, version: 1, updated_at: '2026-12-11T00:00:00Z', total_count: 2, ...extra,
+  assignees: ['me-account'], item_id: null, version: 1, updated_at: '2026-12-11T00:00:00Z', total_count: 2, step_count: 0, done_step_count: 0, ...extra,
 });
 const task = (extra: Partial<Task> = {}): Task => ({
   occurrence_id: 'occ', task_id: 'task-occ', title: '분리수거', priority: 'NORMAL', due_date: '2026-12-11', due_time: null, status: 'READY',
   overdue: false, assignees: ['me-account'], item_id: null, version: 1, updated_at: '2026-12-11T00:00:00Z', description: null, notify: true,
   item_name: null, started_at: null, started_by: null, completed_at: null, completed_by: null, created_by: 'me-account',
-  created_at: '2026-12-11T00:00:00Z', ...extra,
+  created_at: '2026-12-11T00:00:00Z', step_count: 0, done_step_count: 0, ...extra,
 });
 const show = (element: ReactElement) => render(<SafeAreaProvider initialMetrics={{
   frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, bottom: 0, left: 0, right: 0 },
@@ -238,9 +238,9 @@ test('TSK-003 shows status, due date, assignees and history, then starts, comple
     return { household_id: 'home', occurrence_id: 'occ', status, version: current.version };
   });
   const onOpenItem = jest.fn();
-  await show(<TaskDetail householdId="home" occurrenceId="occ" onEdit={jest.fn()} onOpenItem={onOpenItem} onClose={jest.fn()} />);
+  await show(<TaskDetail householdId="home" occurrenceId="occ" onEdit={jest.fn()} onSteps={jest.fn()} onOpenItem={onOpenItem} onClose={jest.fn()} />);
   expect(await screen.findByRole('header', { name: '분리수거' })).toBeTruthy();
-  for (const text of ['상태: 예정', '기한: 오늘 09:30', '우선순위: 보통', '담당: 나, 구성원 other-ac', '화요일 밤']) expect(screen.getByText(text)).toBeTruthy();
+  for (const text of ['상태: 예정', '기한: 오늘 09:30', '우선순위: 보통', '진행률: 단계 없음', '담당: 나, 구성원 other-ac', '화요일 밤']) expect(screen.getByText(text)).toBeTruthy();
   expect(await screen.findByText('수정 (기한) · 구성원 other-ac · 12월 11일 09:30')).toBeTruthy();
   expect(screen.getByText('등록 · 나 · 12월 11일 09:00')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: '관련 물건: 공기청정기' }));
@@ -278,7 +278,7 @@ test('TSK-003 reports a completion made elsewhere, re-reads it, and leaves a tas
     throw { code: 'PT409', message: 'ALREADY_DONE' };
   }).mockRejectedValueOnce({ code: 'PT404', message: 'NOT_FOUND' });
   const onClose = jest.fn();
-  await show(<TaskDetail householdId="home" occurrenceId="occ" onEdit={jest.fn()} onOpenItem={jest.fn()} onClose={onClose} />);
+  await show(<TaskDetail householdId="home" occurrenceId="occ" onEdit={jest.fn()} onSteps={jest.fn()} onOpenItem={jest.fn()} onClose={onClose} />);
   await fireEvent.press(await screen.findByRole('button', { name: '완료' }));
   expect(await screen.findByText('이미 완료된 할 일이에요. 최신 상태를 확인해 주세요.')).toBeTruthy();
   expect(await screen.findByText('완료: 12월 11일 10:00 · 구성원 other-ac')).toBeTruthy();
@@ -299,7 +299,7 @@ test('TSK003_BTN_Assignee changes only the assignees with the stored version; de
   });
   jest.mocked(deleteTask).mockResolvedValue({ household_id: 'home', occurrence_id: 'occ', deleted: true });
   const onClose = jest.fn();
-  await show(<TaskDetail householdId="home" occurrenceId="occ" onEdit={jest.fn()} onOpenItem={jest.fn()} onClose={onClose} />);
+  await show(<TaskDetail householdId="home" occurrenceId="occ" onEdit={jest.fn()} onSteps={jest.fn()} onOpenItem={jest.fn()} onClose={onClose} />);
   await fireEvent.press(await screen.findByRole('button', { name: '담당 변경' }));
   await fireEvent.press(await screen.findByRole('checkbox', { name: '구성원 other-ac' }));
   await fireEvent.press(screen.getByRole('button', { name: '담당자 저장' }));
@@ -323,4 +323,27 @@ test('TSK003_BTN_Assignee changes only the assignees with the stored version; de
   await fireEvent.press(screen.getByRole('button', { name: '삭제 확정' }));
   await waitFor(() => expect(onClose).toHaveBeenCalled());
   expect(deleteTask).toHaveBeenCalledWith({ householdId: 'home', occurrenceId: 'occ', expectedVersion: 5 }, 'request-2');
+});
+
+test('TC-012 the list shows step progress and leaves a task with steps to its detail instead of completing it', async () => {
+  jest.mocked(listTasks).mockResolvedValue({ rows: [
+    summary('a', '대청소', { status: 'IN_PROGRESS', step_count: 3, done_step_count: 1 }),
+    summary('b', '분리수거'),
+  ], next: null });
+  await show(<TaskList householdId="home" onOpen={jest.fn()} onAdd={jest.fn()} />);
+  expect(await screen.findByRole('button', { name: '대청소, 오늘 · 진행 중 · 단계 1/3 · 담당 나' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: '대청소 바로 완료' })).toBeNull();
+  expect(screen.getByRole('button', { name: '분리수거 바로 완료' })).toBeTruthy();
+});
+
+test('TC-012 the detail shows step progress, keeps completion closed while steps remain, and opens the steps', async () => {
+  jest.mocked(getTask).mockResolvedValue(task({ status: 'IN_PROGRESS', step_count: 3, done_step_count: 1 }));
+  const onSteps = jest.fn();
+  await show(<TaskDetail householdId="home" occurrenceId="occ" onEdit={jest.fn()} onSteps={onSteps} onOpenItem={jest.fn()} onClose={jest.fn()} />);
+  expect(await screen.findByText('진행률: 1/3 단계 완료')).toBeTruthy();
+  expect(screen.getByText('남은 단계 2개를 모두 끝내야 할 일을 완료할 수 있어요.')).toBeTruthy();
+  expect(screen.getByRole('button', { name: '완료' })).toBeDisabled();
+  await fireEvent.press(screen.getByRole('button', { name: '세부 단계' }));
+  expect(onSteps).toHaveBeenCalledWith(expect.objectContaining({ occurrence_id: 'occ', step_count: 3 }));
+  expect(changeTaskStatus).not.toHaveBeenCalled();
 });

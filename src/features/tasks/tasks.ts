@@ -4,7 +4,7 @@ import { commonErrorMessage, errorCode, errorText } from '@/shared/errors';
 import { addDays, householdMoment, householdToday, isCalendarDate, isClockTime } from '@/shared/dates';
 import { memberLabel } from '@/features/household/members';
 
-// S09: single tasks with assignees (TSK-001~003). Recurrence (S11) and steps (S10) come later.
+// S09: single tasks with assignees (TSK-001~003); S10: steps and progress (TSK-004). Recurrence (S11) comes later.
 export const taskViews = ['MY', 'SHARED', 'ALL'] as const;
 export type TaskView = (typeof taskViews)[number];
 export const taskViewLabels: Record<TaskView, string> = { MY: '내 할 일', SHARED: '공동 할 일', ALL: '전체' };
@@ -24,18 +24,22 @@ export const taskPriorityLabels: Record<TaskPriority, string> = { LOW: '낮음',
 export const taskPriorityChoices = taskPriorities.map((value) => ({ value, label: taskPriorityLabels[value] }));
 export const taskPageSize = 50;
 export const maxTaskAssignees = 20;
+export const maxTaskSteps = 50;
 
 export type TaskSummary = {
   occurrence_id: string; task_id: string; title: string; priority: TaskPriority; due_date: string | null; due_time: string | null;
   status: TaskStatus; overdue: boolean; assignees: string[]; item_id: string | null; version: number; updated_at: string;
   total_count: number;
+  /** Live steps; 0 means progress N/A (P-03). */
+  step_count: number; done_step_count: number;
 };
 export type Task = Omit<TaskSummary, 'total_count'> & {
   description: string | null; notify: boolean; item_name: string | null;
   started_at: string | null; started_by: string | null; completed_at: string | null; completed_by: string | null;
   created_by: string | null; created_at: string;
 };
-export type TaskEventKind = 'CREATED' | 'UPDATED' | 'STARTED' | 'COMPLETED' | 'REOPENED' | 'DELETED' | 'UNASSIGNED';
+export type TaskEventKind = 'CREATED' | 'UPDATED' | 'STARTED' | 'COMPLETED' | 'REOPENED' | 'DELETED' | 'UNASSIGNED'
+  | 'STEP_ADDED' | 'STEP_UPDATED' | 'STEP_COMPLETED' | 'STEP_REOPENED' | 'STEP_DELETED' | 'STEPS_REORDERED';
 export type TaskEvent = { id: number; actor_id: string | null; kind: TaskEventKind; detail: Record<string, unknown>; created_at: string };
 export type TaskFilters = { view: TaskView; period: TaskPeriod; status: TaskStatusFilter; assignee: string | null; query: string };
 export const defaultTaskFilters: TaskFilters = { view: 'ALL', period: 'ALL', status: 'ALL', assignee: null, query: '' };
@@ -50,6 +54,14 @@ export type TaskDraft = {
 };
 export type TaskFieldErrors = Partial<Record<'title' | 'description' | 'dueDate' | 'dueTime' | 'assignees', string>>;
 export type TaskAction = 'START' | 'COMPLETE' | 'REOPEN';
+/** TSK-004: a step of one occurrence; no assignee means the parent's assignees. */
+export type TaskStep = {
+  id: string; title: string; description: string | null; assignee_id: string | null; step_position: number;
+  completed_at: string | null; completed_by: string | null; version: number;
+};
+export type StepDraft = { title: string; description: string; assignee: string | null };
+export type StepFieldErrors = Partial<Record<'title' | 'description', string>>;
+export type StepAction = 'COMPLETE' | 'REOPEN';
 
 function requireSupabase() {
   if (!supabase) throw new Error('Supabase is not configured');
@@ -111,27 +123,39 @@ export function assigneeSummary(assignees: readonly string[], actorId: string | 
   const others = assignees.length - 1;
   return others ? `${memberLabel(first, actorId)} 외 ${others}명` : memberLabel(first, actorId);
 }
-/** TSK-001 row: due, status (with overdue), assignees and a high priority. */
+/** TSK003_Progress: "단계 2/5", or '' when there are no steps (progress N/A). */
+export const progressText = (task: Pick<TaskSummary, 'step_count' | 'done_step_count'>) =>
+  task.step_count ? `단계 ${task.done_step_count}/${task.step_count}` : '';
+/** P-03: the parent completes only when every live step is done. */
+export const stepsRemaining = (task: Pick<TaskSummary, 'step_count' | 'done_step_count'>) => task.step_count - task.done_step_count;
+
+/** TSK-001 row: due, status (with overdue), step progress, assignees and a high priority. */
 export const taskRowDetail = (task: TaskSummary, actorId: string | undefined, today: string) => [
-  formatDue(task.due_date, task.due_time, today), statusText(task),
+  formatDue(task.due_date, task.due_time, today), statusText(task), progressText(task),
   task.assignees.length ? `담당 ${assigneeSummary(task.assignees, actorId)}` : '담당자 없음',
   task.priority === 'HIGH' && '우선순위 높음',
 ].filter(Boolean).join(' · ');
 
 export const taskEventLabels: Record<TaskEventKind, string> = {
   CREATED: '등록', UPDATED: '수정', STARTED: '시작', COMPLETED: '완료', REOPENED: '완료 취소', DELETED: '삭제', UNASSIGNED: '담당 해제',
+  STEP_ADDED: '단계 추가', STEP_UPDATED: '단계 수정', STEP_COMPLETED: '단계 완료', STEP_REOPENED: '단계 완료 취소', STEP_DELETED: '단계 삭제',
+  STEPS_REORDERED: '단계 순서 변경',
 };
 const taskFieldLabels: Record<string, string> = {
-  title: '이름', description: '설명', priority: '우선순위', notify: '알림', item: '관련 물건', due: '기한', assignees: '담당자',
+  title: '이름', description: '설명', priority: '우선순위', notify: '알림', item: '관련 물건', due: '기한', assignees: '담당자', assignee: '담당',
 };
 /** TSK003_History line: what happened, by whom and when (household time). */
 export function describeTaskEvent(event: TaskEvent, actorId: string | undefined) {
   let what = taskEventLabels[event.kind];
-  const { fields, user_id: userId } = event.detail;
-  if (event.kind === 'UPDATED' && Array.isArray(fields)) {
+  const { fields, user_id: userId, title, step_id: stepId } = event.detail;
+  if (typeof title === 'string' && event.kind.startsWith('STEP_')) what = `${what} '${title}'`;
+  if ((event.kind === 'UPDATED' || event.kind === 'STEP_UPDATED') && Array.isArray(fields)) {
     what = fields.length ? `${what} (${fields.map((field) => taskFieldLabels[String(field)] ?? String(field)).join('·')})` : `${what} (바뀐 내용 없음)`;
   }
-  if (event.kind === 'UNASSIGNED' && typeof userId === 'string') what = `${memberLabel(userId, actorId)} ${what} (가족 공간에서 나감)`;
+  if (event.kind === 'STARTED' && stepId) what = `${what} (첫 단계 완료)`;
+  if (event.kind === 'UNASSIGNED' && typeof userId === 'string') {
+    what = `${memberLabel(userId, actorId)} ${stepId ? '단계 ' : ''}${what} (가족 공간에서 나감)`;
+  }
   return `${what} · ${memberLabel(event.actor_id, actorId)} · ${householdMoment(event.created_at)}`;
 }
 
@@ -146,6 +170,15 @@ export function taskErrorMessage(error: unknown): string {
   if (message === 'ALREADY_DONE') return '이미 완료된 할 일이에요. 최신 상태를 확인해 주세요.';
   if (message === 'ALREADY_STARTED') return '이미 시작된 할 일이에요. 최신 상태를 확인해 주세요.';
   if (message === 'NOT_DONE') return '완료되지 않은 할 일이라 완료를 취소할 수 없어요. 최신 상태를 확인해 주세요.';
+  if (message === 'STEPS_REMAINING') return '아직 끝나지 않은 단계가 있어요. 단계를 모두 끝낸 뒤 할 일을 완료해 주세요.';
+  if (message === 'PARENT_DONE') return '완료된 할 일의 단계는 바꿀 수 없어요. 할 일의 완료를 취소한 뒤 다시 시도해 주세요.';
+  if (message === 'STEP_ALREADY_DONE') return '이미 완료된 단계예요. 최신 상태를 확인해 주세요.';
+  if (message === 'STEP_NOT_DONE') return '완료되지 않은 단계라 완료를 취소할 수 없어요. 최신 상태를 확인해 주세요.';
+  if (message === 'STEP_DONE') return '완료한 단계는 완료를 취소한 뒤 수정해 주세요.';
+  if (message === 'STEP_CHANGED') return '다른 가족이 먼저 이 단계를 바꿨어요. 최신 내용을 불러온 뒤 다시 시도해 주세요.';
+  if (message === 'STEPS_CHANGED') return '다른 가족이 단계를 추가하거나 삭제했어요. 최신 순서를 불러왔으니 다시 바꿔 주세요.';
+  if (message === 'STEP_LIMIT') return `단계는 ${maxTaskSteps}개까지 만들 수 있어요.`;
+  if (message === 'STEP_NOT_FOUND') return '단계를 찾을 수 없어요. 삭제됐거나 더 이상 접근할 수 없어요.';
   if (message === 'TASK_CHANGED' || code === 'PT409') return '다른 가족이 먼저 이 할 일을 바꿨어요. 최신 내용을 불러온 뒤 다시 시도해 주세요.';
   if (code === 'PT404') return '할 일을 찾을 수 없어요. 삭제됐거나 더 이상 접근할 수 없어요.';
   if (code === '42501') return '이 가족 공간의 할 일에 접근할 권한이 없어요. 가족 정보를 새로 확인해 주세요.';
@@ -233,4 +266,82 @@ export async function deleteTask(input: { householdId: string; occurrenceId: str
   });
   if (error) throw error;
   return data as { household_id: string; occurrence_id: string; deleted: true };
+}
+
+/** TSK-004 input checks: a step name of 1~100 characters and a description of up to 1000. */
+export function validateStepDraft(draft: StepDraft): StepFieldErrors {
+  const errors: StepFieldErrors = {};
+  const title = codePoints(draft.title.trim());
+  if (title < 1 || title > 100) errors.title = '단계 이름은 1~100자로 입력해 주세요.';
+  if (codePoints(draft.description.trim()) > 1000) errors.description = '단계 설명은 1000자 이하로 입력해 주세요.';
+  return errors;
+}
+
+export async function listTaskSteps(householdId: string, occurrenceId: string): Promise<TaskStep[]> {
+  const client = requireSupabase();
+  const { data, error } = await client.rpc('list_task_steps', { p_household_id: householdId, p_occurrence_id: occurrenceId });
+  if (error) throw error;
+  return (data ?? []) as TaskStep[];
+}
+
+type StepProgress = { step_count: number; done_step_count: number };
+const stepFields = (draft: StepDraft) => ({
+  p_title: draft.title.trim(), p_description: nullable(draft.description), p_assignee: draft.assignee,
+});
+
+export async function addTaskStep(input: { householdId: string; occurrenceId: string } & StepDraft, requestId: string) {
+  const client = requireSupabase();
+  const { data, error } = await client.rpc('add_task_step', {
+    p_request_id: requestId, p_household_id: input.householdId, p_occurrence_id: input.occurrenceId, ...stepFields(input),
+  });
+  if (error) throw error;
+  return data as { occurrence_id: string; step_id: string; version: number } & StepProgress;
+}
+
+export async function updateTaskStep(input: { householdId: string; stepId: string; expectedVersion: number } & StepDraft, requestId: string) {
+  const client = requireSupabase();
+  const { data, error } = await client.rpc('update_task_step', {
+    p_request_id: requestId, p_household_id: input.householdId, p_step_id: input.stepId, p_expected_version: input.expectedVersion,
+    ...stepFields(input),
+  });
+  if (error) throw error;
+  return data as { occurrence_id: string; step_id: string; version: number };
+}
+
+export async function changeTaskStep(input: { householdId: string; stepId: string; action: StepAction }, requestId: string) {
+  const client = requireSupabase();
+  const { data, error } = await client.rpc('change_task_step', {
+    p_request_id: requestId, p_household_id: input.householdId, p_step_id: input.stepId, p_action: input.action,
+  });
+  if (error) throw error;
+  return data as { occurrence_id: string; step_id: string; completed: boolean; parent_status: TaskStatus } & StepProgress;
+}
+
+export async function deleteTaskStep(input: { householdId: string; stepId: string; expectedVersion: number }, requestId: string) {
+  const client = requireSupabase();
+  const { data, error } = await client.rpc('delete_task_step', {
+    p_request_id: requestId, p_household_id: input.householdId, p_step_id: input.stepId, p_expected_version: input.expectedVersion,
+  });
+  if (error) throw error;
+  return data as { occurrence_id: string; step_id: string; deleted: true } & StepProgress;
+}
+
+/** TSK004_BTN_Reorder: the whole order as read; a changed set of steps is refused (STEPS_CHANGED). */
+export async function reorderTaskSteps(input: { householdId: string; occurrenceId: string; stepIds: string[] }, requestId: string) {
+  const client = requireSupabase();
+  const { data, error } = await client.rpc('reorder_task_steps', {
+    p_request_id: requestId, p_household_id: input.householdId, p_occurrence_id: input.occurrenceId, p_step_ids: input.stepIds,
+  });
+  if (error) throw error;
+  return data as { occurrence_id: string; step_ids: string[] };
+}
+
+/** The step order with one step moved up (-1) or down (+1); unchanged at either end. */
+export function moveStep(ids: readonly string[], id: string, offset: -1 | 1) {
+  const from = ids.indexOf(id);
+  const to = from + offset;
+  if (from < 0 || to < 0 || to >= ids.length) return [...ids];
+  const next = [...ids];
+  [next[from], next[to]] = [next[to], next[from]];
+  return next;
 }

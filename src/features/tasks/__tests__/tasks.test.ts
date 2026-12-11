@@ -1,7 +1,8 @@
 import { supabase } from '@/lib/supabase';
 import { householdMoment, householdToday } from '@/shared/dates';
 import {
-  assigneeSummary, changeTaskStatus, describeTaskEvent, taskRowDetail, createTask, defaultTaskFilters, deleteTask, draftOfTask, formatDue, getTask, isStaleTaskError, listTaskEvents,
+  addTaskStep, assigneeSummary, changeTaskStatus, changeTaskStep, deleteTaskStep, describeTaskEvent, listTaskSteps, moveStep, progressText,
+  reorderTaskSteps, stepsRemaining, taskRowDetail, updateTaskStep, validateStepDraft, createTask, defaultTaskFilters, deleteTask, draftOfTask, formatDue, getTask, isStaleTaskError, listTaskEvents,
   listTasks, newTaskDraft, statusText, taskErrorMessage, updateTask, validateTaskDraft, type Task, type TaskSummary,
 } from '../tasks';
 
@@ -11,7 +12,7 @@ jest.mock('expo-crypto', () => ({ randomUUID: jest.fn() }));
 const rpc = () => jest.mocked(supabase!.rpc);
 const summary = (id: string, extra: Partial<TaskSummary> = {}): TaskSummary => ({
   occurrence_id: id, task_id: `task-${id}`, title: id, priority: 'NORMAL', due_date: '2026-12-11', due_time: null, status: 'READY',
-  overdue: false, assignees: ['me'], item_id: null, version: 1, updated_at: '2026-12-11T00:00:00Z', total_count: 60, ...extra,
+  overdue: false, assignees: ['me'], item_id: null, version: 1, updated_at: '2026-12-11T00:00:00Z', total_count: 60, step_count: 0, done_step_count: 0, ...extra,
 });
 const task = (extra: Partial<Task> = {}): Task => {
   const { total_count: _ignored, ...base } = summary('occ');
@@ -139,4 +140,66 @@ test('rows and history name me first and read in household time', () => {
   expect(describeTaskEvent({ id: 4, actor_id: 'admin-123456', kind: 'UNASSIGNED', detail: { user_id: 'leaver-12345', reason: 'MEMBER_REMOVED' }, created_at: at }, 'me'))
     .toBe('구성원 leaver-1 담당 해제 (가족 공간에서 나감) · 구성원 admin-12 · 12월 11일 09:30');
   expect(describeTaskEvent({ id: 5, actor_id: 'me', kind: 'REOPENED', detail: { from: 'DONE', to: 'READY' }, created_at: at }, 'me')).toBe('완료 취소 · 나 · 12월 11일 09:30');
+});
+
+test('TC-012 progress: N/A without steps, done of total otherwise, and rows show it', () => {
+  expect(progressText({ step_count: 0, done_step_count: 0 })).toBe('');
+  expect(progressText({ step_count: 5, done_step_count: 2 })).toBe('단계 2/5');
+  expect(stepsRemaining({ step_count: 5, done_step_count: 2 })).toBe(3);
+  expect(taskRowDetail(summary('o', { step_count: 3, done_step_count: 1, status: 'IN_PROGRESS' }), 'me', '2026-12-11'))
+    .toBe('오늘 · 진행 중 · 단계 1/3 · 담당 나');
+  expect(validateStepDraft({ title: ' ', description: '', assignee: null })).toEqual({ title: '단계 이름은 1~100자로 입력해 주세요.' });
+  expect(validateStepDraft({ title: '📌'.repeat(100), description: '가'.repeat(1000), assignee: null })).toEqual({});
+  expect(validateStepDraft({ title: '창문', description: '가'.repeat(1001), assignee: null })).toEqual({ description: '단계 설명은 1000자 이하로 입력해 주세요.' });
+  expect(moveStep(['a', 'b', 'c'], 'c', -1)).toEqual(['a', 'c', 'b']);
+  expect(moveStep(['a', 'b', 'c'], 'a', 1)).toEqual(['b', 'a', 'c']);
+  expect(moveStep(['a', 'b', 'c'], 'a', -1)).toEqual(['a', 'b', 'c']);
+  expect(moveStep(['a', 'b', 'c'], 'c', 1)).toEqual(['a', 'b', 'c']);
+});
+
+test('step history and errors read as next steps', () => {
+  const at = '2026-12-11T00:30:00Z';
+  expect(describeTaskEvent({ id: 1, actor_id: 'me', kind: 'STEP_ADDED', detail: { step_id: 's', title: '창문 닦기' }, created_at: at }, 'me'))
+    .toBe("단계 추가 '창문 닦기' · 나 · 12월 11일 09:30");
+  expect(describeTaskEvent({ id: 2, actor_id: 'me', kind: 'STEP_UPDATED', detail: { step_id: 's', title: '창문', fields: ['title', 'assignee'] }, created_at: at }, 'me'))
+    .toBe("단계 수정 '창문' (이름·담당) · 나 · 12월 11일 09:30");
+  expect(describeTaskEvent({ id: 3, actor_id: 'me', kind: 'STARTED', detail: { from: 'READY', to: 'IN_PROGRESS', step_id: 's' }, created_at: at }, 'me'))
+    .toBe('시작 (첫 단계 완료) · 나 · 12월 11일 09:30');
+  expect(describeTaskEvent({ id: 4, actor_id: 'admin-123456', kind: 'UNASSIGNED', detail: { user_id: 'leaver-12345', step_id: 's' }, created_at: at }, 'me'))
+    .toBe('구성원 leaver-1 단계 담당 해제 (가족 공간에서 나감) · 구성원 admin-12 · 12월 11일 09:30');
+  expect(describeTaskEvent({ id: 5, actor_id: 'me', kind: 'STEPS_REORDERED', detail: { step_ids: ['a'] }, created_at: at }, 'me'))
+    .toBe('단계 순서 변경 · 나 · 12월 11일 09:30');
+  const messages = ['STEPS_REMAINING', 'PARENT_DONE', 'STEP_ALREADY_DONE', 'STEP_DONE', 'STEPS_CHANGED', 'STEP_CHANGED'].map((message) =>
+    taskErrorMessage({ code: 'PT409', message }));
+  expect(messages).toEqual([
+    '아직 끝나지 않은 단계가 있어요. 단계를 모두 끝낸 뒤 할 일을 완료해 주세요.',
+    '완료된 할 일의 단계는 바꿀 수 없어요. 할 일의 완료를 취소한 뒤 다시 시도해 주세요.',
+    '이미 완료된 단계예요. 최신 상태를 확인해 주세요.',
+    '완료한 단계는 완료를 취소한 뒤 수정해 주세요.',
+    '다른 가족이 단계를 추가하거나 삭제했어요. 최신 순서를 불러왔으니 다시 바꿔 주세요.',
+    '다른 가족이 먼저 이 단계를 바꿨어요. 최신 내용을 불러온 뒤 다시 시도해 주세요.',
+  ]);
+  expect(taskErrorMessage({ code: '22023', message: 'STEP_LIMIT' })).toBe('단계는 50개까지 만들 수 있어요.');
+  expect(taskErrorMessage({ code: 'PT404', message: 'STEP_NOT_FOUND' })).toBe('단계를 찾을 수 없어요. 삭제됐거나 더 이상 접근할 수 없어요.');
+});
+
+test('step commands send trimmed values, the order and the request id', async () => {
+  rpc().mockResolvedValue({ data: { step_id: 's' }, error: null } as never);
+  await addTaskStep({ householdId: 'home', occurrenceId: 'o', title: ' 창문 ', description: ' ', assignee: null }, 'r1');
+  expect(rpc()).toHaveBeenLastCalledWith('add_task_step', {
+    p_request_id: 'r1', p_household_id: 'home', p_occurrence_id: 'o', p_title: '창문', p_description: null, p_assignee: null,
+  });
+  await updateTaskStep({ householdId: 'home', stepId: 's', expectedVersion: 2, title: '창문', description: '거실', assignee: 'm' }, 'r2');
+  expect(rpc()).toHaveBeenLastCalledWith('update_task_step', {
+    p_request_id: 'r2', p_household_id: 'home', p_step_id: 's', p_expected_version: 2, p_title: '창문', p_description: '거실', p_assignee: 'm',
+  });
+  await changeTaskStep({ householdId: 'home', stepId: 's', action: 'REOPEN' }, 'r3');
+  expect(rpc()).toHaveBeenLastCalledWith('change_task_step', { p_request_id: 'r3', p_household_id: 'home', p_step_id: 's', p_action: 'REOPEN' });
+  await deleteTaskStep({ householdId: 'home', stepId: 's', expectedVersion: 3 }, 'r4');
+  expect(rpc()).toHaveBeenLastCalledWith('delete_task_step', { p_request_id: 'r4', p_household_id: 'home', p_step_id: 's', p_expected_version: 3 });
+  await reorderTaskSteps({ householdId: 'home', occurrenceId: 'o', stepIds: ['b', 'a'] }, 'r5');
+  expect(rpc()).toHaveBeenLastCalledWith('reorder_task_steps', { p_request_id: 'r5', p_household_id: 'home', p_occurrence_id: 'o', p_step_ids: ['b', 'a'] });
+  rpc().mockResolvedValueOnce({ data: null, error: null } as never);
+  await expect(listTaskSteps('home', 'o')).resolves.toEqual([]);
+  expect(rpc()).toHaveBeenLastCalledWith('list_task_steps', { p_household_id: 'home', p_occurrence_id: 'o' });
 });
