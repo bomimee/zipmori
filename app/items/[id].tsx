@@ -1,6 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { HouseholdStackRoute } from '@/features/household/HouseholdStackRoute';
 import { ItemDetail } from '@/features/items/ItemDetail';
+import { PhotoSection } from '@/features/photos/PhotoSection';
 import { useFocusSignal } from '@/navigation/useFocusSignal';
 
 // ITM-003
@@ -12,5 +13,6 @@ export default function ItemDetailRoute() {
   return <HouseholdStackRoute title="물건 상세">{(household) => <ItemDetail key={`${household.id}:${id}`} householdId={household.id} itemId={id} refreshSignal={signal}
     onEdit={(item) => router.push(`/items/edit?id=${item.id}`)}
     onOpenLocation={(locationId) => router.push(`/locations/${locationId}`)}
-    onClose={close} />}</HouseholdStackRoute>;
+    onClose={close}
+    renderPhotos={(item, photoSignal) => <PhotoSection householdId={household.id} target={{ kind: 'ITEM', id: item.id }} signal={photoSignal} />} />}</HouseholdStackRoute>;
 }

@@ -125,7 +125,10 @@ export function ItemForm({ householdId, item, initialPlace, onSaved, onOpen, onC
     return <Card>
       <StatusMessage>{`'${saved.name}'을(를) ${formatItemPlace(saved.place.trail)}에 저장했어요.`}</StatusMessage>
       <Button label="같은 장소에 다음 물건 등록" onPress={nextItem} />
-      {onOpen && <Button variant="outline" label="등록한 물건 보기" onPress={() => onOpen(saved.id)} />}
+      {onOpen && <>
+        <Body>사진은 등록한 물건 화면에서 촬영하거나 앨범에서 추가할 수 있어요.</Body>
+        <Button variant="outline" label="등록한 물건 보기" onPress={() => onOpen(saved.id)} />
+      </>}
       <Button variant="outline" label="물건 목록으로" onPress={onCancel} />
     </Card>;
   }

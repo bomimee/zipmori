@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Text } from 'react-native';
 import { Body, Button, Card, Feedback, Heading, StatusMessage } from '@/shared/ui/components';
 import { useCommand, type PendingRequest } from '@/shared/commands';
@@ -18,6 +18,8 @@ type Props = {
   onOpenLocation: (locationId: string) => void;
   /** Leave the screen: the item was deleted here or is no longer available. */
   onClose: () => void;
+  /** ITM003_Photos, composed by the route. */
+  renderPhotos?: (item: Item, signal: number) => ReactNode;
 };
 
 export const verifierLabel = (userId: string | null, actorId: string | undefined) =>
@@ -25,10 +27,11 @@ export const verifierLabel = (userId: string | null, actorId: string | undefined
 const formatTime = (value: string) => new Date(value).toLocaleString('ko-KR');
 
 /** ITM-003: where the item is, who last checked it, and edit, move, verify and delete. */
-export function ItemDetail({ householdId, itemId, refreshSignal = 0, onEdit, onOpenLocation, onClose }: Props) {
+export function ItemDetail({ householdId, itemId, refreshSignal = 0, onEdit, onOpenLocation, onClose, renderPhotos }: Props) {
   const { session } = useAuth();
   const [reload, setReload] = useState(0);
-  const detail = useItemDetail(householdId, itemId, refreshSignal + reload);
+  const signal = refreshSignal + reload;
+  const detail = useItemDetail(householdId, itemId, signal);
   const [moving, setMoving] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -110,6 +113,7 @@ export function ItemDetail({ householdId, itemId, refreshSignal = 0, onEdit, onO
       {!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{error}</Text>}
       {!!message && <StatusMessage>{message}</StatusMessage>}
     </Card>
+    {renderPhotos?.(item, signal)}
     <Card>
       <Heading>물건 정보</Heading>
       {facts.map((fact) => <Body key={fact}>{fact}</Body>)}

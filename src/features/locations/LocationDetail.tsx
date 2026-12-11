@@ -20,10 +20,12 @@ type Props = {
   onClose: () => void;
   /** LOC003_Items: the items stored here, re-read whenever this screen reloads. */
   renderItems?: (location: Location, signal: number) => ReactNode;
+  /** LOC003_Photos, composed by the route. */
+  renderPhotos?: (location: Location, signal: number) => ReactNode;
 };
 
 /** LOC-003: path, type, description, child locations and items, with move and delete. */
-export function LocationDetail({ householdId, locationId, refreshSignal = 0, onOpen, onAddChild, onEdit, onClose, renderItems }: Props) {
+export function LocationDetail({ householdId, locationId, refreshSignal = 0, onOpen, onAddChild, onEdit, onClose, renderItems, renderPhotos }: Props) {
   const [reload, setReload] = useState(0);
   // Both counters only grow, so their sum changes whenever either one does.
   const signal = refreshSignal + reload;
@@ -81,6 +83,7 @@ export function LocationDetail({ householdId, locationId, refreshSignal = 0, onO
       {!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{error}</Text>}
       {!!message && <StatusMessage>{message}</StatusMessage>}
     </Card>
+    {renderPhotos?.(location, signal)}
     <Card>
       <Heading>하위 장소</Heading>
       {canAddChild

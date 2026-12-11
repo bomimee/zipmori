@@ -1,6 +1,6 @@
 # 물건 데이터 계약 (S07)
 
-기준: `supabase/migrations/20261211000200_items.sql`. 화면 ITM-001~003과 LOC-003 물건 목록, 테스트 TC-003·004·007이 대상이다. 정책은 [DECISIONS.md](DECISIONS.md)의 P-01·P-06(임시 가정)과 S07 개발 기준을 따른다. **로컬 구현·검증 기준이며 실제 Supabase 서버에는 아직 적용하지 않았다.** 사진(S07-C)은 별도 마이그레이션으로 추가한다.
+기준: `supabase/migrations/20261211000200_items.sql`. 화면 ITM-001~003과 LOC-003 물건 목록, 테스트 TC-003·004·007이 대상이다. 정책은 [DECISIONS.md](DECISIONS.md)의 P-01·P-06(임시 가정)과 S07 개발 기준을 따른다. **로컬 구현·검증 기준이며 실제 Supabase 서버에는 아직 적용하지 않았다.** 사진(S07-C)은 `20261211000300_photos.sql`로 추가했고 아래 사진 절을 따른다(서버 미적용).
 
 ## 테이블
 
@@ -34,8 +34,32 @@
 - 경로: 물건 탭(`/items`), `/items/[id]`, `/items/new?location=`, `/items/edit?id=`. 보관 장소 목록의 `전체 물건 보기`는 물건 탭으로 돌아간다.
 - 연결 소모품·연관 할 일·소모품 등록 버튼은 S09·S12에서 연결한다.
 
+## 사진 (S07-C, `20261211000300_photos.sql`)
+
+물건·보관 장소 사진(ITM002_Photo, ITM003_Photos, LOC002_Photo, LOC003_Photos)을 함께 다룬다.
+
+- 버킷 `item-photos`: 비공개, 파일당 10MB(10485760바이트), `image/jpeg`·`image/png`·`image/webp`만 허용한다. 파일 이름은 `{household_id}/{photo_id}.{jpg|png|webp}`이다. 가구 대표 사진 `household-photos`(S03)와는 별도다.
+- `public.photos`: 물건 또는 장소 하나(`photos_one_target`)에 속하며 같은 가구 복합 FK를 쓴다. 상태는 `PENDING`(예약) → `READY`(업로드 확인)로 바뀌고, 삭제는 `deleted_at`, 파일 정리 완료는 `purged_at`으로 표시한다. 인증 사용자는 같은 가구의 READY·미삭제 행만 SELECT할 수 있다(쓰기 권한 없음).
+- 개수: 물건·장소마다 살아 있는 사진(READY+예약)은 최대 5장이다. 한 시간 넘게 완료되지 않은 예약은 다음 예약 때 자리를 비운다.
+- Storage 정책(`zipmori_private.photo_object_access`): 업로드는 **자기 예약 파일 이름만**, 덮어쓰기(UPDATE)는 불가다. 읽기는 같은 가구의 READY 사진이다. 삭제는 삭제된 사진 파일이나 자기 예약 파일만 허용한다. Storage API의 업로드·삭제 응답이 행을 다시 읽으므로 삭제 가능한 파일도 SELECT를 허용한다.
+- 물건·장소가 논리 삭제되면 트리거가 그 사진을 함께 삭제 처리한다. 장소는 하위·물건이 있으면 삭제되지 않으므로 대상은 빈 장소의 사진이다.
+
+| RPC | 보안 | 동작 |
+| --- | --- | --- |
+| `begin_photo_upload(request, household, target_kind ITEM/LOCATION, target, content_type)` | DEFINER | 가구 잠금, 대상 확인(`PT404 TARGET_NOT_FOUND`), 5장 제한(`22023 PHOTO_LIMIT`), 예약 생성. `photo_id`·`object_name` 반환 |
+| `complete_photo_upload(request, household, photo)` | DEFINER | 자기 예약만. 파일이 없으면 `22023 PHOTO_NOT_UPLOADED`, 있으면 READY |
+| `delete_photo(request, household, photo)` | DEFINER | 구성원 누구나 READY 사진을, 예약은 만든 사람만 삭제 처리. 파일 이름 반환 |
+| `list_photos(household, target_kind, target)` | INVOKER | READY 사진을 오래된 순으로. 삭제·미접근 대상은 `PT404 TARGET_NOT_FOUND` |
+| `photo_cleanup_candidates(max_rows)`·`mark_photo_objects_purged(names)` | DEFINER, **service_role 전용** | 정리 작업용. Edge Function이 API로 부르도록 `public`에 두고 authenticated·anon 실행은 회수했다 |
+
+앱 흐름(`src/features/photos/`): `pickPhoto`(expo-image-picker, 앨범은 시스템 선택기라 권한 요청 없음, 카메라는 권한 요청, JPEG 품질 0.8, iOS 호환 표현 JPEG). `uploadPhoto`는 형식·10MB를 기기에서 먼저 확인한다. 그다음 예약 → `upload(upsert:false)` → 완료 순서로 진행한다. 예약 뒤 실패하면 예약 삭제와 파일 제거를 시도하고 원래 오류를 보여준다. `deletePhoto`는 삭제 처리 후 파일을 지우며, 파일 제거 실패는 정리 작업에 맡긴다. 목록은 1시간 서명 URL로 표시하고 앱 복귀·새로고침 때 다시 발급한다. `PhotoSection`은 물건 상세(`/items/[id]`)와 장소 상세(`/locations/[id]`)에 있으며 추가·삭제는 즉시 저장된다. 등록·수정 폼은 최소 입력을 유지한다(DECISIONS S07-C).
+
+정리 작업(`supabase/functions/photo-cleanup/`): `photo_cleanup_candidates`가 삭제된 사진, 하루 넘게 버려진 예약, 행이 없는 버킷 파일을 이름순으로 준다. Storage API로 지우고 `mark_photo_objects_purged`로 표시한다. 살아 있는 사진은 표시되지 않는다. 100개씩 최대 10묶음을 처리하며, 파일 제거가 실패하면 표시하지 않고 멈춰 다음 실행에서 다시 시도한다. 함수는 `POST`와 `x-cleanup-secret` 헤더가 함수 비밀 `PHOTO_CLEANUP_SECRET`과 같을 때만 실행한다(`config.toml`의 `verify_jwt=false`). 핵심 로직 `cleanup.mts`는 `scripts/photo-db.test.mjs`에서 PGlite로 검증한다. **배포·비밀 설정·예약 실행(예: 하루 1회 pg_cron+pg_net 또는 외부 스케줄러)은 외부 작업이라 아직 하지 않았다.** 배포 전에는 앱의 파일 제거가 실패한 경우 지워진 사진 파일이 버킷에 남는다. 이 파일은 목록에 나오지 않는다. 다만 제거를 위해 SELECT를 허용하므로 파일 이름을 아는 같은 가구 구성원은 정리 전까지 접근할 수 있다(탈퇴·제외된 구성원과 다른 가구는 불가).
+
 ## 검증과 서버 적용 전 조건
 
-로컬: `scripts/item-db.test.mjs`(PGlite)와 `src/features/items/__tests__/`. 결과는 [상태 파일](../PROJECT_STATE.md)을 따른다. PGlite는 단일 세션이라 **별도 세션 동시 위치 수정 경쟁은 검증하지 않았다.** 같은 버전으로 이동한 두 번째 요청의 거절은 순차 실행으로만 확인했다.
+로컬: `scripts/item-db.test.mjs`·`scripts/photo-db.test.mjs`(PGlite)와 `src/features/items/__tests__/`·`src/features/photos/__tests__/`. 결과는 [상태 파일](../PROJECT_STATE.md)을 따른다. PGlite는 단일 세션이라 **별도 세션 동시 위치 수정 경쟁은 검증하지 않았다.** 같은 버전으로 이동한 두 번째 요청의 거절은 순차 실행으로만 확인했다.
 
 서버 적용은 외부 반영이라 사용자 승인 후 진행한다. S06과 같이 실제 객체·이력을 먼저 대조한다. 적용 후 [읽기 전용 점검 SQL](../supabase/verification/s07_item_check.sql)이 `s07_catalog_ok=true`를 반환해야 한다. 기준은 함수 14/14, 장소 조회의 물건 수 열, 테이블 RLS·SELECT 전용·정책·제약, 이력 1건·로컬 MD5 `f7e46f76ed8000d5ddf754287683efbf`·28204바이트 일치다. 적용 전에는 연결된 실제 앱에서 물건 RPC가 없어 물건 탭이 오류를 표시한다. 장소 화면은 새 열 없이도 동작하지만 장소 물건 목록은 오류를 표시한다.
+
+사진 마이그레이션은 물건 마이그레이션 다음에 적용한다(`items` 테이블과 트리거 대상이 필요). 적용 후 [사진 점검 SQL](../supabase/verification/s07c_photo_check.sql)이 `s07c_catalog_ok=true`를 반환해야 한다. 기준은 함수 9/9, 테이블·버킷·Storage 정책 3개·트리거 2개, 이력 1건·로컬 MD5 `009d48846af12792dc545fb2b372c084`·15133바이트 일치다. 실제 Storage API 업로드·서명 URL·실기기 선택기·두 계정 격리는 별도 확인이 필요하다. 적용 전에는 상세 화면의 사진 영역이 "서버에 이 기능이 아직 준비되지 않았어요" 안내와 다시 불러오기를 표시하고, 나머지 상세 기능은 그대로 쓸 수 있다.

@@ -14,6 +14,7 @@ import { getInitialSession } from '@/features/auth/auth';
 import { AuthProvider } from '@/features/auth/AuthProvider';
 import { HouseholdProvider } from '@/features/household/HouseholdProvider';
 import { getLocation, listLocations, type Location } from '@/features/locations/locations';
+import { listPhotos } from '@/features/photos/photos';
 import { createItem, getItem, listItems, updateItem, type Item } from '../items';
 
 jest.setTimeout(30_000);
@@ -26,6 +27,11 @@ jest.mock('@/features/household/household', () => ({
 jest.mock('@/features/household/selectionStorage', () => ({ readHouseholdSelection: jest.fn().mockResolvedValue(null), writeHouseholdSelection: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('@/features/locations/locations', () => ({
   ...jest.requireActual('@/features/locations/locations'), listLocations: jest.fn(), getLocation: jest.fn(),
+}));
+// ITM-003 and LOC-003 list photos; none exist in these scenarios.
+jest.mock('@/features/photos/photos', () => ({
+  ...jest.requireActual('@/features/photos/photos'),
+  listPhotos: jest.fn(async () => []),
 }));
 jest.mock('../items', () => ({
   ...jest.requireActual('../items'),
@@ -89,6 +95,8 @@ test('the items tab registers an item with a name and a place, opens it and retu
   await waitFor(() => expect(screen).toHavePathname('/items/passport'));
   expect(await screen.findByRole('header', { name: '여권' })).toBeTruthy();
   expect(screen.getByText('위치: 집')).toBeTruthy();
+  expect(await screen.findByText('아직 사진이 없어요. 사진은 꼭 넣지 않아도 돼요.')).toBeTruthy();
+  expect(listPhotos).toHaveBeenCalledWith('synthetic-home', { kind: 'ITEM', id: 'passport' });
 
   await fireEvent.press(screen.getByRole('button', { name: '수정' }));
   await waitFor(() => expect(screen).toHavePathname('/items/edit'));
@@ -107,6 +115,8 @@ test('LOC-003 lists the items stored there and adds an item with that place alre
   await createItem({ householdId: 'synthetic-home', locationId: 'house', name: '여권', category: 'DOCUMENT', quantity: '1', description: '', brand: '', modelName: '', purchaseDate: '', tags: '' }, 'seed');
   await renderRouter(routes, { initialUrl: '/locations/house', wrapper: Providers });
   expect(await screen.findByText('이곳에 1개')).toBeTruthy();
+  expect(await screen.findByRole('button', { name: '앨범에서 사진 추가' })).toBeTruthy();
+  expect(listPhotos).toHaveBeenCalledWith('synthetic-home', { kind: 'LOCATION', id: 'house' });
   expect(await screen.findByRole('button', { name: '여권, 서류·문구' })).toBeTruthy();
   expect(screen.getByText('하위 장소나 물건이 있어 지금은 삭제할 수 없어요. 먼저 다른 곳으로 옮기거나 삭제해 주세요.')).toBeTruthy();
 

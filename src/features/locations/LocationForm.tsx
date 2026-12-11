@@ -24,7 +24,7 @@ type Props = {
 
 const sameParent = (a: LocationTarget, b: LocationTarget) => (a?.id ?? null) === (b?.id ?? null);
 
-/** LOC-002: name, type, parent and description. Photos arrive with the shared photo flow in S07. */
+/** LOC-002: name, type, parent and description. Photos are added on LOC-003 (PhotoSection, S07-C). */
 export function LocationForm({ householdId, location, initialParent, onSaved, onCancel, onReload, onDeleted }: Props) {
   const initialDraft: LocationDraft = { name: location?.name ?? '', kind: location?.kind ?? '', description: location?.description ?? '' };
   const [draft, setDraft] = useState(initialDraft);

@@ -28,6 +28,11 @@ jest.mock('@/features/items/items', () => ({
   ...jest.requireActual('@/features/items/items'),
   listItems: jest.fn(async () => ({ rows: [], next: null })),
 }));
+// ITM-003 and LOC-003 list photos; none exist in these scenarios.
+jest.mock('@/features/photos/photos', () => ({
+  ...jest.requireActual('@/features/photos/photos'),
+  listPhotos: jest.fn(async () => []),
+}));
 jest.mock('../locations', () => ({
   ...jest.requireActual('../locations'),
   listLocations: jest.fn(), getLocation: jest.fn(), createLocation: jest.fn(), updateLocation: jest.fn(), createLocationRequestId: jest.fn(() => 'request'),
