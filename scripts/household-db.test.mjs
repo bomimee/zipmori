@@ -125,7 +125,7 @@ test('a failed outbox write rolls back household creation and invite consumption
   assert.equal((await asUser(db, member, () => join(db, joinRequest, token))).role, 'MEMBER');
 });
 
-test('administrator management commands protect membership and invite boundaries', async (t) => {
+test('TC-017 (FAM-002): administrator management commands protect membership and invite boundaries', async (t) => {
   const db = await setup(t);
   const { household_id: home } = await asUser(db, owner, () => create(db, randomUUID(), '관리 가족'));
   const token = newToken();
@@ -249,7 +249,7 @@ test('admin transfer rolls back both roles, invites, version and receipt if acti
   assert.equal((await asUser(db, owner, () => transfer(db, request, home, member))).version, 2);
 });
 
-test('manual codes share token consumption, lifecycle and private credential boundaries', async (t) => {
+test('TC-002 (COM-002): a valid code creates the membership; manual codes share token consumption, lifecycle and private credential boundaries', async (t) => {
   const db = await setup(t);
   const { household_id: home } = await asUser(db, owner, () => create(db, randomUUID(), '코드 가족'));
   const token = newToken();
@@ -279,6 +279,8 @@ test('manual codes share token consumption, lifecycle and private credential bou
     assert.deepEqual(await join(db, randomUUID(), token), result);
     assert.deepEqual(await joinCode(db, joinRequest, 'EFGH6789'), { error_code: 'PT409' });
   });
+  const { rows: joined } = await db.query('select role from public.household_memberships where household_id = $1 and user_id = $2 and removed_at is null', [home, member]);
+  assert.deepEqual(joined, [{ role: 'MEMBER' }], 'one active membership');
   await asUser(db, guest, async () => {
     assert.deepEqual(await joinCode(db, randomUUID(), 'ABCD2345'), { error_code: 'PT404' });
     await assert.rejects(join(db, randomUUID(), token), code('PT404'));
