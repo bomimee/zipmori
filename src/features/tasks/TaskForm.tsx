@@ -23,6 +23,8 @@ type Props = {
   deadline?: TaskDeadlineLink;
   /** Create mode: start with `저장 후 반복 설정` chosen (TSK001_BTN_Repeat). */
   initialRepeat?: boolean;
+  /** Create mode: the due date to start from (CAL001_BTN_Add on a chosen day); today otherwise. */
+  initialDueDate?: string;
   /** `REPEAT`: create mode with `저장 후 반복 설정` chosen, so TSK-005 comes next. */
   onSaved: (occurrenceId: string, next?: 'REPEAT') => void;
   onCancel: () => void;
@@ -34,10 +36,10 @@ const notifyChoices = [{ value: 'ON', label: '받기' }, { value: 'OFF', label: 
 const repeatChoices = [{ value: 'ONCE', label: '한 번만' }, { value: 'REPEAT', label: '저장 후 반복 설정' }] as const;
 
 /** TSK-002: a title and at least one assignee; due date (today by default), time, priority, item and notify are optional. */
-export function TaskForm({ householdId, task, initialItem = null, deadline, initialRepeat = false, onSaved, onCancel, onReload }: Props) {
+export function TaskForm({ householdId, task, initialItem = null, deadline, initialRepeat = false, initialDueDate, onSaved, onCancel, onReload }: Props) {
   const { session } = useAuth();
   const me = session?.user.id;
-  const [baseline] = useState<TaskDraft>(() => (task ? draftOfTask(task) : { ...newTaskDraft(householdToday(), me ?? null), item: initialItem }));
+  const [baseline] = useState<TaskDraft>(() => (task ? draftOfTask(task) : { ...newTaskDraft(initialDueDate ?? householdToday(), me ?? null), item: initialItem }));
   const [draft, setDraft] = useState(baseline);
   const [pickingItem, setPickingItem] = useState(false);
   const [errors, setErrors] = useState<TaskFieldErrors>({});
