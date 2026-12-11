@@ -33,6 +33,9 @@ jest.mock('@/features/locations/locations', () => ({
 jest.mock('@/features/consumables/consumables', () => ({
   ...jest.requireActual('@/features/consumables/consumables'), listConsumables: jest.fn(async () => ({ rows: [], next: null })),
 }));
+// ITM-003 lists linked tasks (S19-D); none exist in these scenarios.
+jest.mock('@/features/tasks/tasks', () => ({ ...jest.requireActual('@/features/tasks/tasks'), listItemTasks: jest.fn(async () => []) }));
+jest.mock('@/features/tasks/repeat', () => ({ ...jest.requireActual('@/features/tasks/repeat'), fillTaskOccurrences: jest.fn(async () => ({})) }));
 // ITM-003 and LOC-003 list photos; none exist in these scenarios.
 jest.mock('@/features/photos/photos', () => ({
   ...jest.requireActual('@/features/photos/photos'),

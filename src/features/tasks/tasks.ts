@@ -43,6 +43,10 @@ export type Task = Omit<TaskSummary, 'total_count'> & {
   /** S11: null for a task that never repeated. */
   repeat: TaskRepeat | null;
 };
+/** ITM003_LinkedTasks: one row a task linked to an item, its nearest open occurrence or else its last done one. */
+export type ItemTask = Pick<TaskSummary, 'occurrence_id' | 'task_id' | 'title' | 'status' | 'due_date' | 'due_time' | 'overdue'
+  | 'assignees' | 'repeating' | 'total_count'> & { completed_at: string | null };
+export const itemTaskLimit = 20;
 export type TaskEventKind = 'CREATED' | 'UPDATED' | 'STARTED' | 'COMPLETED' | 'REOPENED' | 'DELETED' | 'UNASSIGNED'
   | 'STEP_ADDED' | 'STEP_UPDATED' | 'STEP_COMPLETED' | 'STEP_REOPENED' | 'STEP_DELETED' | 'STEPS_REORDERED'
   | 'REPEAT_SET' | 'REPEAT_STOPPED';
@@ -121,12 +125,12 @@ export function formatDue(dueDate: string | null, dueTime: string | null, today 
 export const statusText = (task: Pick<TaskSummary, 'status' | 'overdue'>) =>
   task.overdue ? `${taskStatusLabels[task.status]} · 기한 지남` : taskStatusLabels[task.status];
 
-/** "나", "나 외 1명" or "구성원 1a2b3c4d 외 2명", naming me first when I am one of them. */
-export function assigneeSummary(assignees: readonly string[], actorId: string | undefined) {
+/** "나", "나 외 1명" or "구성원 1a2b3c4d 외 2명" (a nickname from `names` when known), naming me first when I am one of them. */
+export function assigneeSummary(assignees: readonly string[], actorId: string | undefined, names?: ReadonlyMap<string, string>) {
   if (!assignees.length) return '담당자 없음';
   const first = actorId && assignees.includes(actorId) ? actorId : assignees[0];
   const others = assignees.length - 1;
-  return others ? `${memberLabel(first, actorId)} 외 ${others}명` : memberLabel(first, actorId);
+  return others ? `${memberLabel(first, actorId, names)} 외 ${others}명` : memberLabel(first, actorId, names);
 }
 /** TSK003_Progress: "단계 2/5", or '' when there are no steps (progress N/A). */
 export const progressText = (task: Pick<TaskSummary, 'step_count' | 'done_step_count'>) =>
@@ -135,9 +139,9 @@ export const progressText = (task: Pick<TaskSummary, 'step_count' | 'done_step_c
 export const stepsRemaining = (task: Pick<TaskSummary, 'step_count' | 'done_step_count'>) => task.step_count - task.done_step_count;
 
 /** TSK-001 row: due, status (with overdue), step progress, assignees and a high priority. */
-export const taskRowDetail = (task: TaskSummary, actorId: string | undefined, today: string) => [
+export const taskRowDetail = (task: TaskSummary, actorId: string | undefined, today: string, names?: ReadonlyMap<string, string>) => [
   formatDue(task.due_date, task.due_time, today), statusText(task), task.repeating && '반복', progressText(task),
-  task.assignees.length ? `담당 ${assigneeSummary(task.assignees, actorId)}` : '담당자 없음',
+  task.assignees.length ? `담당 ${assigneeSummary(task.assignees, actorId, names)}` : '담당자 없음',
   task.priority === 'HIGH' && '우선순위 높음',
 ].filter(Boolean).join(' · ');
 
@@ -150,7 +154,7 @@ const taskFieldLabels: Record<string, string> = {
   title: '이름', description: '설명', priority: '우선순위', notify: '알림', item: '관련 물건', due: '기한', assignees: '담당자', assignee: '담당',
 };
 /** TSK003_History line: what happened, by whom and when (household time). */
-export function describeTaskEvent(event: TaskEvent, actorId: string | undefined) {
+export function describeTaskEvent(event: TaskEvent, actorId: string | undefined, names?: ReadonlyMap<string, string>) {
   let what = taskEventLabels[event.kind];
   const { fields, user_id: userId, title, step_id: stepId } = event.detail;
   if (typeof title === 'string' && event.kind.startsWith('STEP_')) what = `${what} '${title}'`;
@@ -171,9 +175,9 @@ export function describeTaskEvent(event: TaskEvent, actorId: string | undefined)
   }
   if (event.kind === 'UNASSIGNED' && typeof userId === 'string') {
     const why = event.detail.reason === 'ACCESS_REVOKED' ? '만료일을 볼 수 있는 범위에서 빠짐' : '가족 공간에서 나감';
-    what = `${memberLabel(userId, actorId)} ${stepId ? '단계 ' : ''}${what} (${why})`;
+    what = `${memberLabel(userId, actorId, names)} ${stepId ? '단계 ' : ''}${what} (${why})`;
   }
-  return `${what} · ${memberLabel(event.actor_id, actorId)} · ${householdMoment(event.created_at)}`;
+  return `${what} · ${memberLabel(event.actor_id, actorId, names)} · ${householdMoment(event.created_at)}`;
 }
 
 export function taskErrorMessage(error: unknown): string {
@@ -209,6 +213,9 @@ export function taskErrorMessage(error: unknown): string {
   return '할 일 요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.';
 }
 /** The stored copy is outdated or gone: reload before trying again. */
+/** ITM003_LinkedTasks: a missing target here is the item, not a task. */
+export const itemTaskErrorMessage = (error: unknown) =>
+  errorCode(error) === 'PT404' ? '물건을 찾을 수 없어요. 삭제됐거나 더 이상 접근할 수 없어요.' : taskErrorMessage(error);
 export const isStaleTaskError = (error: unknown) => ['PT409', 'PT404'].includes(errorCode(error)) && errorText(error) !== 'ITEM_NOT_FOUND';
 
 const nullable = (value: string) => value.trim() || null;
@@ -239,6 +246,14 @@ export async function getTask(householdId: string, occurrenceId: string): Promis
   const [row] = (data ?? []) as Task[];
   if (!row) throw { code: 'PT404', message: 'NOT_FOUND' };
   return row;
+}
+
+/** ITM003_LinkedTasks: open ones first by due date, then done ones, the latest completion first (S19-D). */
+export async function listItemTasks(householdId: string, itemId: string): Promise<ItemTask[]> {
+  const client = requireSupabase();
+  const { data, error } = await client.rpc('list_item_tasks', { p_household_id: householdId, p_item_id: itemId, p_limit: itemTaskLimit });
+  if (error) throw error;
+  return (data ?? []) as ItemTask[];
 }
 
 export async function listTaskEvents(householdId: string, occurrenceId: string): Promise<TaskEvent[]> {

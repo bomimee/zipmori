@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Text } from 'react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { useMemberNames } from '@/features/household/MemberNames';
 import { memberLabel, orderMembers } from '@/features/household/members';
 import { useHouseholdMembers } from '@/features/household/useMembers';
 import { useCommand, type PendingRequest } from '@/shared/commands';
@@ -27,6 +28,8 @@ type Props = {
   onDeleted?: () => void;
   /** Edit mode: replace the form with the latest stored copy. */
   onReload?: () => void;
+  /** Create mode: the expiry date to start from (CAL001_BTN_Add on a chosen day). */
+  initialExpiresOn?: string;
 };
 
 const categoryChoices = deadlineCategories.map((value) => ({ value, label: deadlineCategoryLabels[value] }));
@@ -36,14 +39,15 @@ const repeatChoices = [{ value: 'OFF', label: '반복 안 함' }, { value: 'ON',
 const nobody = 'NONE';
 
 /** EXP-002: what expires and when, who it is about, who renews it, when to remind, and who can see it (P-05). */
-export function DeadlineForm({ householdId, deadline, onSaved, onCancel, onDeleted, onReload }: Props) {
+export function DeadlineForm({ householdId, deadline, onSaved, onCancel, onDeleted, onReload, initialExpiresOn = '' }: Props) {
   const { session } = useAuth();
   const me = session?.user.id ?? null;
+  const names = useMemberNames();
   const today = householdToday();
   const ownerId = deadline ? deadline.owner_id : me;
   // D-11: the ACL is the owner's; a member editing a shared deadline sees it but cannot change it.
   const canShare = deadline ? deadline.can_share : true;
-  const [baseline] = useState<DeadlineDraft>(() => (deadline ? draftOfDeadline(deadline) : newDeadlineDraft(me)));
+  const [baseline] = useState<DeadlineDraft>(() => (deadline ? draftOfDeadline(deadline) : { ...newDeadlineDraft(me), expiresOn: initialExpiresOn }));
   const [draft, setDraft] = useState(baseline);
   const [errors, setErrors] = useState<DeadlineFieldErrors>({});
   const [error, setError] = useState('');
@@ -69,10 +73,10 @@ export function DeadlineForm({ householdId, deadline, onSaved, onCancel, onDelet
     const next = { ...draft, ...changes };
     const keep = !draft.assignee || !ready || allowedAssignees(next, ownerId, activeIds).includes(draft.assignee);
     edit(keep ? changes : { ...changes, assignee: null });
-    setNote(keep ? '' : `${memberLabel(draft.assignee, me ?? undefined)}은(는) 새 공개 범위에서 볼 수 없어 담당 지정을 풀었어요.`);
+    setNote(keep ? '' : `${memberLabel(draft.assignee, me ?? undefined, names)}은(는) 새 공개 범위에서 볼 수 없어 담당 지정을 풀었어요.`);
   };
 
-  const label = (id: string) => memberLabel(id, me ?? undefined);
+  const label = (id: string) => memberLabel(id, me ?? undefined, names);
   const departed = (id: string | null) => (id && ready && !activeIds.includes(id) ? id : null);
   const gone = (id: string) => `${label(id)} (가족 공간에서 나감)`;
   const targetLeft = departed(draft.target);
@@ -146,7 +150,7 @@ export function DeadlineForm({ householdId, deadline, onSaved, onCancel, onDelet
       </>}
       <MultiChoiceGroup label={`알림 시점 (${maxDeadlineReminders}개까지)`} options={reminderOptions} values={draft.reminders.map(String)} disabled={busy}
         error={errors.reminders} onChange={(values) => edit({ reminders: values.map(Number).sort((a, b) => a - b) })} />
-      <Body>{draft.reminders.length ? '알림은 고른 날 오전 9시예요. 알림 보내기는 준비 중이고, 고른 시점은 저장돼요.' : '알림을 고르지 않으면 목록에서만 만료 시기를 보여 줘요.'}</Body>
+      <Body>{draft.reminders.length ? '알림은 고른 날 오전 9시에 알림 받는 사람에게 보내요.' : '알림을 고르지 않으면 목록에서만 만료 시기를 보여 줘요.'}</Body>
       <Field label="메모 (선택)" value={draft.description} onChangeText={(description) => edit({ description })} error={errors.description}
         multiline numberOfLines={4} maxLength={1000} textAlignVertical="top" style={{ height: 'auto', minHeight: 96 }} />
     </Card>

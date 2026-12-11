@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { useMemberNames } from '@/features/household/MemberNames';
 import { memberLabel, orderMembers } from '@/features/household/members';
 import { useHouseholdMembers } from '@/features/household/useMembers';
 import { householdToday } from '@/shared/dates';
@@ -17,6 +18,8 @@ type Props = {
   onOpen: (deadline: DeadlineSummary) => void;
   /** EXP001_BTN_Add: EXP-002. */
   onAdd: () => void;
+  /** EXP001_BTN_Calendar: CAL-001. */
+  onCalendar?: () => void;
 };
 
 const categoryChoices = deadlineCategoryFilters.map((value) => ({ value, label: value === 'ALL' ? '전체' : deadlineCategoryLabels[value] }));
@@ -31,9 +34,10 @@ const emptyTexts = {
 } as const;
 
 /** EXP-001: the deadlines the caller may read, soonest first or by name, with the due count, filters and search. */
-export function DeadlineList({ householdId, refreshSignal = 0, onOpen, onAdd }: Props) {
+export function DeadlineList({ householdId, refreshSignal = 0, onOpen, onAdd, onCalendar }: Props) {
   const { session } = useAuth();
   const me = session?.user.id;
+  const names = useMemberNames();
   const [filters, setFilters] = useState<DeadlineFilters>(defaultDeadlineFilters);
   const [searchInput, setSearchInput] = useState('');
   const list = useDeadlineList({ householdId, filters, signal: refreshSignal });
@@ -44,13 +48,13 @@ export function DeadlineList({ householdId, refreshSignal = 0, onOpen, onAdd }: 
   const narrowed = filters.category !== 'ALL' || filters.status !== 'ALL' || !!filters.target || !!filters.query;
   const targetChoices = [
     { value: everyone, label: '전체' },
-    ...orderMembers(members.members, me).map((member) => ({ value: member.user_id, label: memberLabel(member.user_id, me) })),
+    ...orderMembers(members.members, me).map((member) => ({ value: member.user_id, label: memberLabel(member.user_id, me, names) })),
   ];
 
   const summary = [
     filters.category !== 'ALL' && deadlineCategoryLabels[filters.category],
     filters.status !== 'ALL' && deadlineStatusFilterLabels[filters.status],
-    filters.target && `대상 ${memberLabel(filters.target, me)}`,
+    filters.target && `대상 ${memberLabel(filters.target, me, names)}`,
     filters.query && `'${filters.query}' 검색`,
     `만료일 ${list.total}개`,
   ].filter(Boolean).join(' · ');
@@ -61,6 +65,7 @@ export function DeadlineList({ householdId, refreshSignal = 0, onOpen, onAdd }: 
       <Body>{list.dueCount ? `만료 임박·만료됨 ${list.dueCount}개` : '30일 안에 만료되는 항목이 없어요. 다가오면 여기에 모아 보여 줘요.'}</Body>
     </Card>}
     <Button label="만료 추가" onPress={onAdd} />
+    {onCalendar && <Button variant="outline" label="달력으로 보기" onPress={onCalendar} />}
     <ChoiceGroup label="카테고리" options={categoryChoices} value={filters.category} onChange={(category) => change({ category })} />
     <ChoiceGroup label="상태" options={statusChoices} value={filters.status} onChange={(status) => change({ status })} />
     {members.status === 'ready' && <ChoiceGroup label="대상 가족" options={targetChoices} value={filters.target ?? everyone}
@@ -83,7 +88,7 @@ export function DeadlineList({ householdId, refreshSignal = 0, onOpen, onAdd }: 
     {list.status === 'ready' && list.rows.length === 0 && <Card>
       <Body>{filters.query || filters.category !== 'ALL' || filters.target ? '조건에 맞는 만료일이 없어요. 필터나 검색어를 바꿔 보세요.' : emptyTexts[filters.status]}</Body>
     </Card>}
-    {list.rows.map((row) => <ListRow key={row.deadline_id} title={row.title} detail={deadlineRowDetail(row, me, today)} onPress={() => onOpen(row)} />)}
+    {list.rows.map((row) => <ListRow key={row.deadline_id} title={row.title} detail={deadlineRowDetail(row, me, today, names)} onPress={() => onOpen(row)} />)}
     {list.hasMore && <Button variant="outline" label={list.loadingMore ? '불러오는 중…' : '더 보기'} disabled={list.loadingMore} onPress={list.loadMore} />}
     {!!list.moreError && <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{list.moreError}</Text>}
   </>;

@@ -17,7 +17,7 @@ with expected_functions(signature, security_definer, authenticated_execute, serv
   select e.signature,
     p.oid is not null
       and p.prosecdef = e.security_definer
-      and 'search_path=""' = any(p.proconfig)
+      and coalesce('search_path=""' = any(p.proconfig), false)
       and has_function_privilege('authenticated', p.oid, 'EXECUTE') = e.authenticated_execute
       and (e.service_execute is null or has_function_privilege('service_role', p.oid, 'EXECUTE') = e.service_execute)
       and not has_function_privilege('anon', p.oid, 'EXECUTE')

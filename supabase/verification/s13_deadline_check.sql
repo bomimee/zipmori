@@ -17,7 +17,8 @@ with expected_functions(signature, security_definer, authenticated_execute) as (
     ('zipmori_private.deadline_readable(uuid,uuid,uuid)', true, false),
     ('zipmori_private.deadline_visible(uuid,uuid)', true, true),
     ('zipmori_private.task_visible(uuid,uuid)', true, true),
-    ('zipmori_private.deadline_status(date,date)', false, false),
+    -- S14 (20261211001000) grants it to authenticated for its invoker reads; either state passes here.
+    ('zipmori_private.deadline_status(date,date)', false, null),
     ('zipmori_private.check_deadline_fields(uuid,text,text,date,integer,text,integer[],text,text,uuid[])', false, false),
     ('zipmori_private.check_deadline_links(uuid,uuid,uuid,uuid,text,uuid[])', false, false),
     ('zipmori_private.lock_deadline(uuid,uuid)', false, false),
@@ -32,8 +33,8 @@ with expected_functions(signature, security_definer, authenticated_execute) as (
   select e.signature,
     p.oid is not null
       and p.prosecdef = e.security_definer
-      and 'search_path=""' = any(p.proconfig)
-      and has_function_privilege('authenticated', p.oid, 'EXECUTE') = e.authenticated_execute
+      and coalesce('search_path=""' = any(p.proconfig), false)
+      and (e.authenticated_execute is null or has_function_privilege('authenticated', p.oid, 'EXECUTE') = e.authenticated_execute)
       and not has_function_privilege('anon', p.oid, 'EXECUTE')
       and not exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
         where a.grantee = 0 and a.privilege_type = 'EXECUTE') as ok

@@ -276,7 +276,7 @@ test('EXP-003 shows the deadline, renews with an offered date only when applied,
   expect(await screen.findByRole('header', { name: '건강 보험' })).toBeTruthy();
   for (const fact of [
     `보험 · 만료 ${formatDay(deadline.expires_on, today)} · D-10 · 만료 임박`, '대상: 구성원 other-ac', '갱신 담당: 구성원 other-ac',
-    '알림 받는 사람: 구성원 other-ac', '알림: 30일 전, 7일 전, 당일 오전 9시 (알림 보내기는 준비 중이에요)', '반복: 1년마다',
+    '알림 받는 사람: 구성원 other-ac', '알림: 30일 전, 7일 전, 당일 오전 9시', '반복: 1년마다',
     '공개 범위: 선택한 가족만 (나, 구성원 other-ac)', '등록한 사람: 나', '보험사 콜센터',
   ]) expect(screen.getByText(fact)).toBeTruthy();
   expect(await screen.findByText(`1회차: ${formatDay(addDays(today, -355), today)} → ${formatDay(deadline.expires_on, today)} · 나 · 기록 ${householdMoment('2026-12-11T00:30:00Z')}`)).toBeTruthy();
