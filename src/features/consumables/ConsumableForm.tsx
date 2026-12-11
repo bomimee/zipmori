@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Text } from 'react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { useMemberNames } from '@/features/household/MemberNames';
 import { memberLabel, orderMembers } from '@/features/household/members';
 import { useHouseholdMembers } from '@/features/household/useMembers';
 import { ItemForm } from '@/features/items/ItemForm';
@@ -37,6 +38,7 @@ const noAssignee = 'NONE';
 export function ConsumableForm({ householdId, consumable, initialItem = null, onSaved, onCancel, onReload }: Props) {
   const { session } = useAuth();
   const me = session?.user.id;
+  const names = useMemberNames();
   const today = householdToday();
   const [baseline] = useState<ConsumableDraft>(() => (consumable ? draftOfConsumable(consumable) : newConsumableDraft(today, initialItem)));
   const [draft, setDraft] = useState(baseline);
@@ -67,8 +69,8 @@ export function ConsumableForm({ householdId, consumable, initialItem = null, on
   const departed = draft.assignee && members.status === 'ready' && !active.some((member) => member.user_id === draft.assignee) ? draft.assignee : null;
   const assigneeChoices = [
     { value: noAssignee, label: '지정 안 함' },
-    ...active.map((member) => ({ value: member.user_id, label: memberLabel(member.user_id, me) })),
-    ...(departed ? [{ value: departed, label: `${memberLabel(departed, me)} (가족 공간에서 나감)` }] : []),
+    ...active.map((member) => ({ value: member.user_id, label: memberLabel(member.user_id, me, names) })),
+    ...(departed ? [{ value: departed, label: `${memberLabel(departed, me, names)} (가족 공간에서 나감)` }] : []),
   ];
   // A stored time outside the usual choices (set elsewhere) stays visible so it can be taken off.
   // P-04: with no assignee the creator is reminded; a creator who has left leaves nobody.
@@ -154,7 +156,7 @@ export function ConsumableForm({ householdId, consumable, initialItem = null, on
       : '담당자를 정하지 않으면 등록한 사람에게 알려요.'}</Body>}
     <MultiChoiceGroup label={`알림 시점 (${maxReminders}개까지)`} options={reminderOptions} values={draft.reminders.map(String)} disabled={busy}
       error={errors.reminders} onChange={(values) => edit({ reminders: values.map(Number).sort((a, b) => a - b) })} />
-    <Body>{draft.reminders.length ? '알림은 고른 날 오전 9시예요. 알림 보내기는 준비 중이고, 고른 시점은 저장돼요.' : '알림을 고르지 않으면 목록에서만 교체 시기를 보여 줘요.'}</Body>
+    <Body>{draft.reminders.length ? '알림은 고른 날 오전 9시에 알림 받는 사람에게 보내요.' : '알림을 고르지 않으면 목록에서만 교체 시기를 보여 줘요.'}</Body>
     <Field label="규격 (선택, 예: HF-200)" value={draft.modelNumber} onChangeText={(modelNumber) => edit({ modelNumber })} error={errors.modelNumber} maxLength={100} />
     <Field label="재구매 링크 (선택, https://…)" value={draft.purchaseUrl} onChangeText={(purchaseUrl) => edit({ purchaseUrl })} error={errors.purchaseUrl}
       maxLength={2000} autoCapitalize="none" keyboardType="url" />

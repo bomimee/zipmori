@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { Text } from 'react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { ItemList } from '@/features/items/ItemList';
+import { useMemberNames } from '@/features/household/MemberNames';
 import { memberLabel, orderMembers } from '@/features/household/members';
 import { useHouseholdMembers } from '@/features/household/useMembers';
 import { useCommand, type PendingRequest } from '@/shared/commands';
@@ -23,6 +24,8 @@ type Props = {
   deadline?: TaskDeadlineLink;
   /** Create mode: start with `저장 후 반복 설정` chosen (TSK001_BTN_Repeat). */
   initialRepeat?: boolean;
+  /** Create mode: the due date to start from (CAL001_BTN_Add on a chosen day); today otherwise. */
+  initialDueDate?: string;
   /** `REPEAT`: create mode with `저장 후 반복 설정` chosen, so TSK-005 comes next. */
   onSaved: (occurrenceId: string, next?: 'REPEAT') => void;
   onCancel: () => void;
@@ -34,10 +37,11 @@ const notifyChoices = [{ value: 'ON', label: '받기' }, { value: 'OFF', label: 
 const repeatChoices = [{ value: 'ONCE', label: '한 번만' }, { value: 'REPEAT', label: '저장 후 반복 설정' }] as const;
 
 /** TSK-002: a title and at least one assignee; due date (today by default), time, priority, item and notify are optional. */
-export function TaskForm({ householdId, task, initialItem = null, deadline, initialRepeat = false, onSaved, onCancel, onReload }: Props) {
+export function TaskForm({ householdId, task, initialItem = null, deadline, initialRepeat = false, initialDueDate, onSaved, onCancel, onReload }: Props) {
   const { session } = useAuth();
   const me = session?.user.id;
-  const [baseline] = useState<TaskDraft>(() => (task ? draftOfTask(task) : { ...newTaskDraft(householdToday(), me ?? null), item: initialItem }));
+  const names = useMemberNames();
+  const [baseline] = useState<TaskDraft>(() => (task ? draftOfTask(task) : { ...newTaskDraft(initialDueDate ?? householdToday(), me ?? null), item: initialItem }));
   const [draft, setDraft] = useState(baseline);
   const [pickingItem, setPickingItem] = useState(false);
   const [errors, setErrors] = useState<TaskFieldErrors>({});
@@ -60,8 +64,8 @@ export function TaskForm({ householdId, task, initialItem = null, deadline, init
   const departed = draft.assignees.filter((id) => members.status === 'ready' && !active.some((member) => member.user_id === id));
   const stillHere = (id: string) => members.members.some((member) => member.user_id === id);
   const assigneeChoices = [
-    ...active.map((member) => ({ value: member.user_id, label: memberLabel(member.user_id, me) })),
-    ...departed.map((id) => ({ value: id, label: `${memberLabel(id, me)} (${deadline && stillHere(id) ? '이 만료일을 볼 수 없음' : '가족 공간에서 나감'})` })),
+    ...active.map((member) => ({ value: member.user_id, label: memberLabel(member.user_id, me, names) })),
+    ...departed.map((id) => ({ value: id, label: `${memberLabel(id, me, names)} (${deadline && stillHere(id) ? '이 만료일을 볼 수 없음' : '가족 공간에서 나감'})` })),
   ];
 
   const save = () => run(async () => {
@@ -135,7 +139,7 @@ export function TaskForm({ householdId, task, initialItem = null, deadline, init
     <Field label="설명 (선택)" value={draft.description} onChangeText={(description) => edit({ description })} error={errors.description}
       multiline numberOfLines={4} maxLength={1000} textAlignVertical="top" style={{ height: 'auto', minHeight: 96 }} />
     <ChoiceGroup label="알림" options={notifyChoices} value={draft.notify ? 'ON' : 'OFF'} onChange={(value) => edit({ notify: value === 'ON' })} disabled={busy} />
-    <Body>알림 보내기는 준비 중이에요. 지금 고른 설정은 저장돼요.</Body>
+    <Body>알림을 받으면 기한 시각(시각이 없으면 그날 오전 9시)에 담당자에게, 담당자가 없으면 등록한 사람에게 보내요. 기한이 없으면 보내지 않아요.</Body>
     {!task && !deadline && <>
       <ChoiceGroup label="반복" options={repeatChoices} value={repeatAfter ? 'REPEAT' : 'ONCE'} disabled={busy}
         onChange={(value) => { setRepeatAfter(value === 'REPEAT'); setConfirmDiscard(false); }} />

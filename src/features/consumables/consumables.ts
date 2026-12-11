@@ -115,16 +115,18 @@ export const describeCycle = (value: number, unit: CycleUnit) => `${value}${cycl
 export { dDay, describeReminders, reminderLabel };
 export const consumableStatusLabels: Record<ConsumableStatus, string> = { DUE_SOON: '교체 임박', OVERDUE: '교체 지남', NORMAL: '여유 있음' };
 /** CNS-001 row: item, next date in words, D-day, status and assignee. */
-export const consumableRowDetail = (row: ConsumableSummary, actorId: string | undefined, today: string) => [
+export const consumableRowDetail = (row: ConsumableSummary, actorId: string | undefined, today: string, names?: ReadonlyMap<string, string>) => [
   row.item_name, `다음 교체 ${formatDay(row.next_replace_on, today)}`, dDay(row.days_left), consumableStatusLabels[row.status],
-  row.assignee_id && `담당 ${memberLabel(row.assignee_id, actorId)}`, !row.reminder_to && needsAssigneeLabel,
+  row.assignee_id && `담당 ${memberLabel(row.assignee_id, actorId, names)}`, !row.reminder_to && needsAssigneeLabel,
 ].filter(Boolean).join(' · ');
 export const needsAssigneeLabel = '담당 재지정 필요';
 /** P-04 in words: the assignee, the creator standing in, or nobody (never the whole family). */
-export const describeReminderTo = (consumable: Pick<Consumable, 'assignee_id' | 'reminder_to'>, actorId: string | undefined) =>
+export const describeReminderTo = (
+  consumable: Pick<Consumable, 'assignee_id' | 'reminder_to'>, actorId: string | undefined, names?: ReadonlyMap<string, string>,
+) =>
   (!consumable.reminder_to ? `없음 · ${needsAssigneeLabel}`
-    : consumable.reminder_to === consumable.assignee_id ? memberLabel(consumable.reminder_to, actorId)
-      : `${memberLabel(consumable.reminder_to, actorId)} (등록한 사람)`);
+    : consumable.reminder_to === consumable.assignee_id ? memberLabel(consumable.reminder_to, actorId, names)
+      : `${memberLabel(consumable.reminder_to, actorId, names)} (등록한 사람)`);
 
 export function consumableErrorMessage(error: unknown): string {
   const common = commonErrorMessage(error);

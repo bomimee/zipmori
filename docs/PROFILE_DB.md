@@ -1,0 +1,54 @@
+# 프로필·프로필 사진·가족 공간 나가기 계약 (S18)
+
+기준: `supabase/migrations/20261211001500_profiles.sql`(S18-A). 화면 SET-001·SET-003과 FAM-002의 나가기·내 계정이 대상이다. 정책은 [DECISIONS.md](DECISIONS.md)의 D-08과 S18 개발 기준을 따른다. **로컬 구현·검증 기준이며 실제 Supabase 서버에는 아직 적용하지 않았다.** S05 가구 테이블·구성원 제거 트리거, S16 알림 예약(구성원 제거 시 대기 푸시 취소), S07-C 사진 저장소 방식을 그대로 쓰므로 S17 마이그레이션 뒤에 적용한다.
+
+계정 삭제(탈퇴)는 이 마이그레이션에 없다. D-08의 삭제·보존 정책이 정해지기 전에는 되돌릴 수 없는 삭제를 만들지 않는다(S18-C).
+
+## 원칙
+
+- 닉네임과 프로필 사진은 계정 하나에 하나이고 내가 속한 모든 가족 공간에 같게 보인다(MVP 정책, SET-001).
+- `profiles`는 본인 행 읽기만 직접 할 수 있다. 쓰기는 모두 검사하는 명령(`update_my_profile`·`set_profile_photo`)으로만 한다. 이전의 열 단위 `update (display_name)` 권한은 회수했다.
+- 다른 구성원의 이름·사진은 `list_member_profiles`로 읽는다. 지금 그 가구의 활성 구성원만 나오고, 나간 사람은 빠진다(화면은 `구성원 앞 8자리`로 표시).
+- 프로필 사진은 비공개 버킷에 두고, 앱은 1시간짜리 서명 링크로 연다. 함께 가구에 있는 사람은 **지금 프로필 사진**만 읽고, 바꾸기 전 사진·올렸지만 쓰지 않은 파일은 본인만 본다.
+- 가족 공간 나가기는 S05 구성원 제거와 같은 정리(접근 즉시 종료, 열린 담당 해제, 대기 푸시 취소, 그 가구의 최근 검색어 삭제)를 거친다. 끝낸 기록은 남는다.
+
+## 테이블 변경
+
+| 대상 | 변경 |
+| --- | --- |
+| `profiles.display_name` | 1~30자, 앞뒤 공백 없이 저장(`btrim` 일치 검사). 기존 이름은 앞뒤 공백을 지우고 30자로 자른다(이전 기준은 50자). 가입 때 이름(`raw_user_meta_data.display_name`)이 있으면 첫 닉네임이 된다. 이미 이름이 있는 계정은 바꾸지 않는다 |
+| `profiles.avatar_path` | 지금 프로필 사진의 객체 이름. `<사용자 UUID>/<1~64자 [A-Za-z0-9_-]>.<jpg·jpeg·png·webp>`이고 폴더가 그 사용자여야 한다(표 제약) |
+| `profiles.updated_at` | 닉네임·사진을 바꾼 시각 |
+| `household_activity.kind` | `MEMBER_LEFT` 추가. S16 알림 예약은 참여·관리자 변경만 알리므로 나가기는 알림을 만들지 않는다 |
+| 버킷 `profile-photos` | 비공개, 10MB, `image/jpeg`·`image/png`·`image/webp` |
+
+저장소 정책(모두 authenticated):
+
+| 정책 | 동작 |
+| --- | --- |
+| `read_profile_photo` | 내 폴더의 모든 파일, 또는 활성 가구를 함께 쓰는 사람의 **지금** `avatar_path` 파일 |
+| `upload_profile_photo` | 내 폴더에 규칙에 맞는 이름으로만 올림(덮어쓰기 없음은 앱이 `upsert:false`로 보냄) |
+| `remove_profile_photo` | 내 폴더의 파일만 지움 |
+
+## 명령
+
+모두 `SECURITY DEFINER`·`search_path=''`이고 authenticated만 실행한다(anon·PUBLIC·service_role 없음). 로그인하지 않으면 `42501 NOT_SIGNED_IN`.
+
+| RPC | 동작 |
+| --- | --- |
+| `get_my_profile()` | SET-001. 내 닉네임(없으면 null)·사진 이름·가입·수정 시각. 이메일과 가입일 표시는 세션 정보를 쓴다 |
+| `update_my_profile(display_name)` | SET001_BTN_Save. 앞뒤 공백을 지운 1~30자, 줄바꿈·탭 같은 제어 문자 없음. 아니면 `22023 VALIDATION_ERROR`. 저장한 프로필을 돌려준다. 마지막 저장이 이긴다 |
+| `set_profile_photo(object_name 또는 null)` | SET001_BTN_EditPhoto. 앱이 내 폴더에 올린 뒤 부른다. 내 폴더가 아니거나 이름 규칙이 틀리면 `22023 VALIDATION_ERROR`, 그 파일이 아직 없으면 `PT404 PHOTO_NOT_UPLOADED`. null이면 사진을 지운다. 이전 사진 이름(같은 사진이면 null)을 돌려주고 앱이 그 파일을 지운다 |
+| `list_member_profiles(household)` | 그 가구의 활성 구성원의 사용자 ID·닉네임·사진 이름, 참여 순서. 가구 없음 `22023`, 구성원이 아니면 `42501 NOT_MEMBER` |
+| `leave_household(request_id, household)` | 가족 공간 나가기(D-08). 같은 요청 재시도는 나간 뒤에도 첫 영수증, 같은 요청 ID로 다른 가구는 `PT409 CONFLICT`. 가구 없음·요청 없음 `22023`, 닫힌 가구·구성원이 아님 `42501 NOT_MEMBER`, 다른 구성원이 있는 관리자 `22023 TRANSFER_ADMIN_FIRST`. 나가면 `MEMBER_LEFT` 활동을 남기고, 아무도 남지 않으면 가구를 닫는다(`deleted_at`, 버전+1). 반환 `{household_id, left: true, closed}` |
+
+## 앱 연결 (S18-B)
+
+- `src/features/profile/profile.ts`가 위 명령과 사진 올리기·서명 링크·이전 파일 정리를 감싼다. 사진은 S07-C와 같은 형식·크기 검사(`readCheckedPhoto`)를 먼저 한다. 서버가 거절한 사진은 올린 파일을 지우고, 응답을 받지 못한 경우는 이미 지금 사진일 수 있어 남긴다.
+- `MemberNamesProvider`가 고른 가구의 닉네임을 읽어 모든 화면의 구성원 표시(`memberLabel`)에 쓴다. 닉네임을 저장하면 다시 읽는다. 못 읽으면 이전처럼 `구성원 앞 8자리`로 보인다. 나는 늘 `나`다.
+- S19-B(QA-05): 같은 조회의 사진 이름(`useMemberPhotos`)으로 가족 탭 구성원 목록에 지금 프로필 사진을 보인다(`MemberPhoto`, 1시간 서명 링크, 없거나 못 읽으면 이름 첫 글자). 가구를 함께 쓰지 않게 되면 Storage 정책이 서명을 거절한다.
+- 계정 화면(`/settings`, `/settings/profile`, `/notifications/settings`)은 로그인만 있으면 열린다(가구가 없어도 됨).
+
+## 검증 범위
+
+`scripts/profile-db.test.mjs`(PGlite)와 점검 SQL [S18 점검](../supabase/verification/s18_profile_check.sql). 실제 Storage 업로드·서명 링크·실제 JWT·다른 세션의 동시 나가기는 미검증이다.

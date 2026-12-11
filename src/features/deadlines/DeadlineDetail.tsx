@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Text } from 'react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { useMemberNames } from '@/features/household/MemberNames';
 import { memberLabel } from '@/features/household/members';
 import { assigneeSummary, formatDue, taskStatusLabels } from '@/features/tasks/tasks';
 import { useCommand, type PendingRequest } from '@/shared/commands';
@@ -32,6 +33,7 @@ type Props = {
 export function DeadlineDetail({ householdId, deadlineId, refreshSignal = 0, onEdit, onAddTask, onOpenTask, onClose }: Props) {
   const { session } = useAuth();
   const me = session?.user.id;
+  const names = useMemberNames();
   const [reload, setReload] = useState(0);
   const signal = refreshSignal + reload;
   const detail = useDeadlineDetail(householdId, deadlineId, signal);
@@ -51,13 +53,13 @@ export function DeadlineDetail({ householdId, deadlineId, refreshSignal = 0, onE
   }
 
   const today = householdToday();
-  const label = (id: string | null) => memberLabel(id, me);
+  const label = (id: string | null) => memberLabel(id, me, names);
   const facts = [
     `${deadlineCategoryLabels[deadline.category]} · 만료 ${formatDay(deadline.expires_on, today)} · ${dDay(deadline.days_left)} · ${deadlineStatusLabels[deadline.status]}`,
     `대상: ${deadline.target_member_id ? label(deadline.target_member_id) : '지정 안 함'}`,
     `갱신 담당: ${deadline.assignee_id ? label(deadline.assignee_id) : '지정 안 함'}`,
-    `알림 받는 사람: ${describeDeadlineReminderTo(deadline, me)}`,
-    `알림: ${describeReminders(deadline.reminders)} 오전 9시 (알림 보내기는 준비 중이에요)`,
+    `알림 받는 사람: ${describeDeadlineReminderTo(deadline, me, names)}`,
+    deadline.reminders.length ? `알림: ${describeReminders(deadline.reminders)} 오전 9시` : '알림: 없음',
     `반복: ${describeRepeat(deadline.repeat_value, deadline.repeat_unit)}`,
     `공개 범위: ${visibilityLabels[deadline.visibility]}${deadline.visibility === 'SELECTED'
       ? ` (${[deadline.owner_id, ...deadline.members].map(label).join(', ')})` : ''}`,
@@ -87,7 +89,7 @@ export function DeadlineDetail({ householdId, deadlineId, refreshSignal = 0, onE
       </>}
       {tasks.status === 'ready' && !tasks.tasks.length && <Body>아직 준비할 일이 없어요. 서류 준비처럼 미리 할 일을 만들어 두세요.</Body>}
       {tasks.tasks.map((task) => <ListRow key={task.occurrence_id} title={task.title} onPress={() => onOpenTask(task)}
-        detail={[taskStatusLabels[task.status], formatDue(task.due_date, task.due_time, today), assigneeSummary(task.assignees, me)].join(' · ')} />)}
+        detail={[taskStatusLabels[task.status], formatDue(task.due_date, task.due_time, today), assigneeSummary(task.assignees, me, names)].join(' · ')} />)}
       <Button variant="outline" label="준비 할 일 만들기" onPress={() => onAddTask(deadline)} />
       <Body>준비할 일은 이 만료일을 볼 수 있는 가족에게만 보이고, 그 가족만 담당할 수 있어요. 할 일을 완료해도 갱신은 따로 기록해요.</Body>
     </Card>

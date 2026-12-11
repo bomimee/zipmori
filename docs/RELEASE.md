@@ -1,0 +1,121 @@
+# 집모리 배포·운영 인수인계 (S20-A 초안)
+
+베타·운영에 올릴 때 무엇을 어떤 순서로 하고 무엇으로 확인하는지 정리한 절차다. **2026-12-11 기준으로 아무것도 배포하지 않았다.** 실제 서버에는 S05(`20261119000100`~`000400`)와 S06(`20261211000100`)만 적용되어 있다. 아래의 서버 적용, 함수 배포, 비밀, 예약 실행, Auth 설정, 빌드, 스토어 제출은 모두 외부 반영이라 **건마다 사용자 승인 뒤에** 한다. 비밀값은 이 문서, 대화, 로그, 저장소에 남기지 않는다.
+
+S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 확인이 남아 있고([QA 보고서](QA_REPORT.md) 미검증), 외부 계정·자격 증명과 사용자 배포 지시도 없다. 그래서 이 문서는 로컬에서 준비할 수 있는 부분만 담는다. 빌드 후보 검증과 실제 배포 기록은 S20의 다음 단계에서 이 문서에 더한다.
+
+## 1. 환경
+
+| 환경 | Supabase | 앱 | 데이터 |
+| --- | --- | --- | --- |
+| 개발 | 지금 쓰는 프로젝트 하나(S05·S06 적용) | `npm.cmd start`, Expo Go·웹 | 테스트 계정만 |
+| 베타 | 개발과 분리된 새 프로젝트(권장, **사용자 확인 필요**) | 내부 배포 빌드(EAS 등) | [QA seed](QA_SEED.md)와 베타 참여자 데이터 |
+| 운영 | 베타와 분리된 새 프로젝트(**사용자 확인 필요**) | 스토어 빌드 | 실제 가족 데이터. seed 금지 |
+
+- 앱이 읽는 값은 [`.env.example`](../.env.example)의 `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `EXPO_PUBLIC_TERMS_URL`, `EXPO_PUBLIC_PRIVACY_URL`뿐이다. 모두 앱에 그대로 들어가는 공개 값이다. service_role 키, 비밀 키, 사용자 JWT는 앱 환경 변수에 두지 않는다.
+- 환경마다 이 값을 따로 둔다. 빌드 도구의 환경별 변수(예: EAS 환경 변수)를 쓰고, `.env`는 개발 PC에만 둔다(저장소 제외).
+- 서버 쪽 비밀(`NOTIFICATION_WORKER_SECRET`, `PHOTO_CLEANUP_SECRET`, `EXPO_ACCESS_TOKEN`)은 환경마다 다른 값으로 Supabase 함수 비밀과 Vault에만 둔다.
+- 앱 식별자(iOS bundle identifier, Android package), 앱 이름 표기, 아이콘·스플래시는 아직 없다(`app.json`에는 이름 `집모리`, slug·scheme `zipmori`만 있다). 식별자는 스토어에 올리면 바꿀 수 없어 **사용자 확인 필요**다. 개발 빌드·베타 빌드를 운영과 함께 설치하려면 환경마다 식별자를 다르게 한다(S20 다음 단계).
+
+## 2. 서버 적용 순서
+
+한 번에 하나씩 적용한다. 적용 직후 그 행의 점검 SQL을 SQL Editor(또는 `execute_sql`)에서 실행하고, 기대 값이 아니면 다음으로 넘어가지 않는다. 적용할 SQL은 저장소의 **LF 줄바꿈 원문**이어야 한다. 점검 SQL은 마이그레이션 이력의 MD5·바이트 수를 로컬 파일과 대조하는데, 줄바꿈 규칙 파일이 없어 `core.autocrlf=true`로 새로 체크아웃하면 CRLF가 될 수 있다. 각 계약 문서의 '서버 적용 전 조건' 절이 세부 기준이다.
+
+| 순서 | 마이그레이션 | 계약 | 점검 SQL | 기대 값 | 실제 서버 |
+| --- | --- | --- | --- | --- | --- |
+| 1 | `20261119000100_household_foundation.sql` | [가구](HOUSEHOLD_DB.md) | [`s05_service_preflight.sql`](../supabase/verification/s05_service_preflight.sql) | `catalog_prerequisites_met=true`(1~4 적용 뒤) | 적용 |
+| 2 | `20261119000200_household_management.sql` | [가구](HOUSEHOLD_DB.md) | 위와 같음 | 위와 같음 | 적용 |
+| 3 | `20261119000300_household_admin_transfer.sql` | [가구](HOUSEHOLD_DB.md) | 위와 같음 | 위와 같음 | 적용 |
+| 4 | `20261119000400_household_invite_safety.sql` | [가구](HOUSEHOLD_DB.md) | 위와 같음 | 위와 같음 | 적용 |
+| 5 | `20261211000100_locations.sql` | [장소](LOCATION_DB.md) | [`s06_location_check.sql`](../supabase/verification/s06_location_check.sql) | `s06_catalog_ok=true` | 적용 |
+| 6 | `20261211000200_items.sql` | [물건](ITEM_DB.md) | [`s07_item_check.sql`](../supabase/verification/s07_item_check.sql) | `s07_catalog_ok=true` | 미적용 |
+| 7 | `20261211000300_photos.sql` | [물건](ITEM_DB.md) | [`s07c_photo_check.sql`](../supabase/verification/s07c_photo_check.sql) | `s07c_catalog_ok=true` | 미적용 |
+| 8 | `20261211000400_item_batches.sql` | [물건](ITEM_DB.md) | [`s08_batch_check.sql`](../supabase/verification/s08_batch_check.sql) | `s08_catalog_ok=true` | 미적용 |
+| 9 | `20261211000500_tasks.sql` | [할 일](TASK_DB.md) | [`s09_task_check.sql`](../supabase/verification/s09_task_check.sql) | `s09_catalog_ok=true` | 미적용 |
+| 10 | `20261211000600_task_steps.sql` | [할 일](TASK_DB.md) | [`s10_step_check.sql`](../supabase/verification/s10_step_check.sql) | `s10_catalog_ok=true` | 미적용 |
+| 11 | `20261211000700_task_repeat.sql` | [할 일](TASK_DB.md) | [`s11_repeat_check.sql`](../supabase/verification/s11_repeat_check.sql) | `s11_catalog_ok=true` | 미적용 |
+| 12 | `20261211000800_consumables.sql` | [소모품](CONSUMABLE_DB.md) | [`s12_consumable_check.sql`](../supabase/verification/s12_consumable_check.sql) | `s12_catalog_ok=true` | 미적용 |
+| 13 | `20261211000900_deadlines.sql` | [만료일](DEADLINE_DB.md) | [`s13_deadline_check.sql`](../supabase/verification/s13_deadline_check.sql) | `s13_catalog_ok=true` | 미적용 |
+| 14 | `20261211001000_home_calendar.sql` | [홈·캘린더](HOME_CALENDAR_DB.md) | [`s14_home_calendar_check.sql`](../supabase/verification/s14_home_calendar_check.sql) | `s14_catalog_ok=true` | 미적용 |
+| 15 | `20261211001100_search.sql` | [검색·활동](SEARCH_ACTIVITY_DB.md) | [`s15_search_activity_check.sql`](../supabase/verification/s15_search_activity_check.sql) | `s15_catalog_ok=true`(15·16 적용 뒤) | 미적용 |
+| 16 | `20261211001200_activity.sql` | [검색·활동](SEARCH_ACTIVITY_DB.md) | 위와 같음 | 위와 같음 | 미적용 |
+| 17 | `20261211001300_notifications.sql` | [알림](NOTIFICATION_DB.md) | [`s16_notification_check.sql`](../supabase/verification/s16_notification_check.sql) | `s16_catalog_ok=true` | 미적용 |
+| 18 | `20261211001400_notification_inbox.sql` | [알림](NOTIFICATION_DB.md) | [`s17_notification_inbox_check.sql`](../supabase/verification/s17_notification_inbox_check.sql) | `s17_catalog_ok=true` | 미적용 |
+| 19 | `20261211001500_profiles.sql` | [프로필](PROFILE_DB.md) | [`s18_profile_check.sql`](../supabase/verification/s18_profile_check.sql) | `s18_catalog_ok=true` | 미적용 |
+| 20 | `20261211001600_item_tasks.sql` | [할 일](TASK_DB.md) | [`s19_item_task_check.sql`](../supabase/verification/s19_item_task_check.sql) | `s19_catalog_ok=true` | 미적용 |
+
+- 새 베타·운영 프로젝트는 1부터 차례로 적용한다. 지금 개발 프로젝트는 6부터 적용한다.
+- 앞 단계의 점검 SQL은 뒤 단계를 적용한 뒤에도 true여야 한다. 로컬에서는 `scripts/release-db.test.mjs`가 마이그레이션 20개를 모두 적용한 PGlite에서 점검 SQL 15개 전부가 true인지 확인한다(이력은 LF 원문). 서버에서도 전부 적용한 뒤 모든 점검을 한 번 더 실행한다.
+- 점검 SQL은 객체·권한·이력만 본다. 실제 JWT·PostgREST 경로, 두 계정 격리, 별도 세션 경쟁은 앱과 [QA seed](QA_SEED.md)의 확인 SQL·실기기 표로 확인한다.
+- 이 표가 저장소와 어긋나지 않게 `scripts/release-doc.test.mjs`(하네스)가 마이그레이션 순서·점검 SQL 연결·함수·비밀·환경 변수가 모두 이 문서에 있는지 검사한다.
+
+## 3. Edge Function·비밀·예약 실행
+
+마이그레이션을 다 적용한 뒤에 한다. 명령은 각 계약 문서에 있다(값 없이).
+
+| 함수 | 필요한 비밀 | 예약 | 명령·관측 |
+| --- | --- | --- | --- |
+| `photo-cleanup` | `PHOTO_CLEANUP_SECRET`(헤더 `x-cleanup-secret`) | 하루 1회(pg_cron+pg_net 또는 외부 스케줄러, Vault에 비밀) | [물건 계약](ITEM_DB.md)의 정리 작업 절 |
+| `notification-worker` | `NOTIFICATION_WORKER_SECRET`(헤더 `x-worker-secret`), Expo 보안 푸시를 켜면 `EXPO_ACCESS_TOKEN` | 1분마다(pg_cron+pg_net, Vault에 비밀) | [알림 계약](NOTIFICATION_DB.md)의 운영 명령 절 |
+
+- 두 함수는 `supabase/config.toml`에서 `verify_jwt=false`다. 대신 함수가 자기 비밀 헤더를 직접 확인한다. `POST`가 아니거나 헤더가 틀리면 403을 돌려준다. 비밀을 정하지 않고 배포하면 503(설정 안 됨)을 돌려주고 아무것도 처리하지 않는다.
+- `SUPABASE_URL`·`SUPABASE_SERVICE_ROLE_KEY`는 Edge 런타임이 준다. 앱에는 넣지 않는다.
+- 사진 정리 함수를 배포하기 전에는, 지운 사진의 파일이 버킷에 남을 수 있다([물건 계약](ITEM_DB.md)). worker를 배포하기 전에는 알림함과 푸시가 생기지 않는다. 앱 안내는 그대로 보인다.
+
+## 4. Auth 설정
+
+| 항목 | 지금 | 베타·운영 전 |
+| --- | --- | --- |
+| 비밀번호 최소 길이 | 기본값(6). 앱은 가입·복구에서 10~128자를 검사 | Auth 최소 길이를 10으로(QA-03, 승인 필요) |
+| Redirect URL | 개발 프로젝트에 `http://localhost:8081/reset-password` 한 건. Site URL `http://localhost:3000` | 환경마다 앱 scheme의 `zipmori://reset-password`와 웹 주소만 등록. 넓은 wildcard는 쓰지 않는다([복구 계약](AUTH_RECOVERY.md)) |
+| 메일 발송 | 사용자 지정 SMTP 꺼짐(기본 발송) | 운영 메일 발송 방식과 발신 주소를 정하고 템플릿 확인(**사용자 확인 필요**) |
+| 소셜 로그인 | 없음 | D-03 결정 뒤 |
+| 동의 기록 | 앱이 가입 때 두 동의를 받지만 서버에 시각·문서 버전을 남기지 않음 | 약관·개인정보 문서와 함께 보관 방식 결정(임시 가정) |
+
+## 5. 앱 빌드와 푸시
+
+- 필요한 외부 준비: Expo(EAS) 프로젝트 ID, iOS 배포 인증서·APNs 키, Android FCM 설정, 앱 식별자, 아이콘·스플래시, 스토어 계정. 모두 사용자 계정이 필요하다.
+- 권한 문구: 사진 보관함·카메라는 `app.json`의 `expo-image-picker` 설정에 있다. 마이크는 쓰지 않는다. 알림 권한은 사용자가 알림 설정에서 푸시를 켤 때만 묻고, 앱 시작 때는 묻지 않는다(S17). 위치·연락처는 쓰지 않는다.
+- 빌드 전 로컬 확인: `npm.cmd run check`와 `npm.cmd run export:all`이 종료 코드 0이어야 한다([개발 하네스](DEVELOPMENT_HARNESS.md)). export는 JS 번들만 만들므로 설치 가능한 빌드의 확인을 대신하지 않는다.
+- 설치 후보 확인(S20 완료 조건): 로그인, 초대, 소모품 교체, 비공개 만료일, 푸시 수신과 열기, 비밀번호 복구. [QA seed](QA_SEED.md)의 실기기 표로 확인하고 결과를 [QA 보고서](QA_REPORT.md)에 남긴다.
+
+## 6. 백업과 복원
+
+- 데이터베이스: 운영 전에 프로젝트 플랜의 자동 백업 방식(일일 백업, 시점 복구 사용 여부)과 보관 기간을 확인하고 이 절에 적는다(**사용자 확인 필요**). 마이그레이션을 적용하기 전에는 수동 덤프를 받아 둔다(예: `supabase db dump`로 스키마·데이터를 따로, 접속 정보는 명령줄 기록에 남기지 않는다).
+- Storage: 비공개 버킷의 파일(물건·장소 사진 `item-photos`, 프로필 사진 `profile-photos`, 아직 쓰지 않는 `household-photos`)은 DB 덤프에 들어 있지 않다. 파일 백업 방식을 따로 정한다.
+- 복원 연습: 운영 전에 베타 백업을 새 프로젝트에 복원하고 2절의 점검 SQL 전체, [QA seed](QA_SEED.md) 확인 SQL, 로그인·목록 조회로 확인한다. 결과는 이 절에 적는다(아직 하지 않음).
+- 계정 삭제·보존(D-08)이 정해지기 전에는 백업 보관 기간과 삭제 요청 처리 방식을 확정하지 않는다.
+
+## 7. 알림 장애 대응
+
+1. 상태 보기: SQL Editor에서 `select public.notification_queue_status();`. 밀린 예약 수, 가장 오래된 예약 시각, 임대가 끝난 푸시 수, 최근 하루 실패 수, 마지막 실행 시각과 오류가 나온다.
+2. 실행 기록: `zipmori_private.notification_runs`의 최근 행(건수와 오류만, 토큰·제목·사람 없음).
+3. 멈춤: `select cron.unschedule('notification-worker');`. 다시 켤 때는 [알림 계약](NOTIFICATION_DB.md)의 예약 명령을 쓴다.
+4. 복구 동작: 멈췄다 돌아오면 임대가 끝난 작업을 최대 5번까지 다시 보낸다. 가구 날짜가 지난 예약은 `EXPIRED`, 하루 지난 푸시는 `STALE`로 버린다. 지난 알림을 몰아서 보내지 않는다.
+5. 푸시만 실패할 때: Expo 상태와 `EXPO_ACCESS_TOKEN`(보안 푸시를 켰을 때)을 확인한다. 알림함 행은 푸시와 상관없이 남는다.
+
+## 8. 로그와 오류 수집
+
+- 앱: 콘솔 로그와 오류 수집 도구가 없다. 오류는 화면 안내로만 보인다. 오류 수집 도구(서비스와 계정)는 **사용자 확인 필요**다. 도입하면 이메일, 토큰, 초대 링크, 물건·할 일 제목을 보내지 않도록 걸러야 한다(D-12).
+- 서버: Edge Function 로그는 Supabase 대시보드에서 본다. worker 실행 기록은 7절, 사진 정리 결과는 함수 응답의 건수로 본다.
+- 데이터베이스 오류 코드는 계약 문서에 있다(`22023`, `42501`, `PT404`, `PT409` 등).
+
+## 9. 릴리스 체크리스트
+
+| 단계 | 확인 | 상태 |
+| --- | --- | --- |
+| 코드 | `check`·`export:all` 종료 코드 0, 열린 PR 병합(사용자) | 로컬 통과(PROJECT_STATE 기준), 병합은 사용자 |
+| 서버 | 2절 6~20 적용과 점검 true, 3절 함수·비밀·예약, 4절 Auth | 미실행(승인 필요) |
+| 데이터 | 베타에 QA seed와 확인 16행 ok, 정리 | 미실행 |
+| 앱 | 식별자·아이콘·EAS·푸시 자격 증명, 설치 후보 빌드 | 미준비(사용자 계정 필요) |
+| 실기기 | QA seed 실기기 표 전체, Android·iOS 각각 | 미실행 |
+| 문서 | 약관·개인정보 주소(`EXPO_PUBLIC_TERMS_URL`·`EXPO_PUBLIC_PRIVACY_URL`), 동의 기록 방식 | 미준비(외부 문서) |
+| 스토어 | 계정 삭제(D-08·S18-C), 소셜 로그인 결정(D-03), 개인정보 표기, 심사용 계정 | 미결정. 제출 전 각 스토어의 최신 공식 요구사항으로 다시 확인 |
+
+## 10. 알려진 한계 (2026-12-11)
+
+- 앱 안 계정 삭제가 없다(D-08·D-03 대기, S18-C). 계정을 만드는 앱은 스토어 심사에서 앱 안 계정 삭제를 요구받을 수 있으므로, 결정 전에는 스토어 제출을 하지 않는다.
+- 소셜 로그인이 없다(D-03).
+- 가구 사진이 없다(선택 필드, 후속).
+- 실제 서버에 S07 이후가 없다. Android·iOS 실기기, 실제 JWT, 별도 세션 경쟁, 푸시 실발송을 확인하지 않았다([QA 보고서](QA_REPORT.md) 미검증).
+- 오류 수집 도구가 없다(8절).
