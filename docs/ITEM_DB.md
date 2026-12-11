@@ -56,10 +56,23 @@
 
 정리 작업(`supabase/functions/photo-cleanup/`): `photo_cleanup_candidates`가 삭제된 사진, 하루 넘게 버려진 예약, 행이 없는 버킷 파일을 이름순으로 준다. Storage API로 지우고 `mark_photo_objects_purged`로 표시한다. 살아 있는 사진은 표시되지 않는다. 100개씩 최대 10묶음을 처리하며, 파일 제거가 실패하면 표시하지 않고 멈춰 다음 실행에서 다시 시도한다. 함수는 `POST`와 `x-cleanup-secret` 헤더가 함수 비밀 `PHOTO_CLEANUP_SECRET`과 같을 때만 실행한다(`config.toml`의 `verify_jwt=false`). 핵심 로직 `cleanup.mts`는 `scripts/photo-db.test.mjs`에서 PGlite로 검증한다. **배포·비밀 설정·예약 실행(예: 하루 1회 pg_cron+pg_net 또는 외부 스케줄러)은 외부 작업이라 아직 하지 않았다.** 배포 전에는 앱의 파일 제거가 실패한 경우 지워진 사진 파일이 버킷에 남는다. 이 파일은 목록에 나오지 않는다. 다만 제거를 위해 SELECT를 허용하므로 파일 이름을 아는 같은 가구 구성원은 정리 전까지 접근할 수 있다(탈퇴·제외된 구성원과 다른 가구는 불가).
 
+## 상자 일괄 등록 (S08, `20261211000400_item_batches.sql`)
+
+ITM-004와 TC-006이 대상이다. `create_items_in_box(request, household, location, names text[], category)`(DEFINER)는 이름 목록을 한 명령으로 저장한다. 순서는 입력 검증 → 가구 잠금 → 영수증 재시도 → 장소 확인 → 상자 유형 확인 → 일괄 삽입 → 영수증이다.
+
+- 이름은 앞뒤 공백을 지운 뒤 1~100자여야 한다. 하나라도 비었거나 길면 `22023 VALIDATION_ERROR`로 **전체를 거절**한다. 빈 줄 제거는 앱이 먼저 한다. 0건은 `BATCH_EMPTY`, 51건 이상은 `BATCH_TOO_LARGE`, 장소 없음은 `LOCATION_REQUIRED`, 삭제·다른 가구 장소는 `PT404 LOCATION_NOT_FOUND`다. 상자(`BOX`)가 아닌 장소는 `22023 BOX_REQUIRED`다.
+- 모든 물건은 공통 분류(기본 `OTHER`), 수량 1, 등록자를 마지막 확인자로 저장한다. 같은 이름은 허용한다(P-01).
+- 같은 요청 UUID·같은 입력은 첫 영수증(`count`, `item_ids`)을 돌려주고, 다른 입력이면 `PT409 CONFLICT`다. 영수증 저장이 실패하면 물건도 남지 않는다.
+- 상자를 옮기면 담긴 물건의 경로가 함께 바뀐다(TC-007, 장소 계층 그대로).
+
+앱: `BoxBatchForm`(`/items/batch?location=`)이다. 대상 상자는 상자만 고를 수 있는 장소 선택이나 새 상자 만들기(유형 상자 미리 선택)로 정한다. 이름 목록 → 목록 분석 → 미리보기(행 수정·빼기, 같은 이름 안내) → 공통 분류 → `N개 한꺼번에 저장` 순서다. 저장하면 상자 상세(LOC-003)로 이동한다. 같은 목록의 재시도는 같은 요청 UUID를 쓴다. 상자가 삭제됐거나 상자가 아니면 상자 선택을 비우고 다시 고르게 한다. 진입은 물건 탭의 `상자에 한꺼번에 등록`과 상자 상세의 `이 상자에 한꺼번에 등록`이다. 상자 사진(ITM004_BoxPhoto)은 저장 후 상자 상세의 사진 영역에서 추가한다.
+
 ## 검증과 서버 적용 전 조건
 
-로컬: `scripts/item-db.test.mjs`·`scripts/photo-db.test.mjs`(PGlite)와 `src/features/items/__tests__/`·`src/features/photos/__tests__/`. 결과는 [상태 파일](../PROJECT_STATE.md)을 따른다. PGlite는 단일 세션이라 **별도 세션 동시 위치 수정 경쟁은 검증하지 않았다.** 같은 버전으로 이동한 두 번째 요청의 거절은 순차 실행으로만 확인했다.
+로컬: `scripts/item-db.test.mjs`·`scripts/photo-db.test.mjs`·`scripts/batch-db.test.mjs`(PGlite)와 `src/features/items/__tests__/`·`src/features/photos/__tests__/`. 결과는 [상태 파일](../PROJECT_STATE.md)을 따른다. PGlite는 단일 세션이라 **별도 세션 동시 위치 수정 경쟁은 검증하지 않았다.** 같은 버전으로 이동한 두 번째 요청의 거절은 순차 실행으로만 확인했다.
 
 서버 적용은 외부 반영이라 사용자 승인 후 진행한다. S06과 같이 실제 객체·이력을 먼저 대조한다. 적용 후 [읽기 전용 점검 SQL](../supabase/verification/s07_item_check.sql)이 `s07_catalog_ok=true`를 반환해야 한다. 기준은 함수 14/14, 장소 조회의 물건 수 열, 테이블 RLS·SELECT 전용·정책·제약, 이력 1건·로컬 MD5 `f7e46f76ed8000d5ddf754287683efbf`·28204바이트 일치다. 적용 전에는 연결된 실제 앱에서 물건 RPC가 없어 물건 탭이 오류를 표시한다. 장소 화면은 새 열 없이도 동작하지만 장소 물건 목록은 오류를 표시한다.
 
 사진 마이그레이션은 물건 마이그레이션 다음에 적용한다(`items` 테이블과 트리거 대상이 필요). 적용 후 [사진 점검 SQL](../supabase/verification/s07c_photo_check.sql)이 `s07c_catalog_ok=true`를 반환해야 한다. 기준은 함수 9/9, 테이블·버킷·Storage 정책 3개·트리거 2개, 이력 1건·로컬 MD5 `009d48846af12792dc545fb2b372c084`·15133바이트 일치다. 실제 Storage API 업로드·서명 URL·실기기 선택기·두 계정 격리는 별도 확인이 필요하다. 적용 전에는 상세 화면의 사진 영역이 "서버에 이 기능이 아직 준비되지 않았어요" 안내와 다시 불러오기를 표시하고, 나머지 상세 기능은 그대로 쓸 수 있다.
+
+일괄 등록 마이그레이션은 물건 마이그레이션 뒤에 적용한다. 적용 후 [일괄 등록 점검 SQL](../supabase/verification/s08_batch_check.sql)이 `s08_catalog_ok=true`(함수 DEFINER·`search_path`·authenticated 실행·anon/PUBLIC 불가, 이력 1건·로컬 MD5 `d311b83889a7236569a2d5704113f6ec`·3280바이트)를 반환해야 한다. 적용 전에는 일괄 저장이 서버 준비 안내로 실패하며 입력한 목록은 화면에 남는다.

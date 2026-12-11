@@ -10,10 +10,12 @@ type Props = {
   signal: number;
   onOpen: (item: ItemSummary) => void;
   onAdd: (place: ItemPlace) => void;
+  /** ITM-004 for a box: several names at once. */
+  onAddBatch?: (box: ItemPlace) => void;
 };
 
 /** LOC003_Items: items stored directly in this location, and the total including everything inside. */
-export function LocationItems({ householdId, location, signal, onOpen, onAdd }: Props) {
+export function LocationItems({ householdId, location, signal, onOpen, onAdd, onAddBatch }: Props) {
   const place: ItemPlace = { id: location.id, trail: trailOf(location) };
   const list = useItemList({ householdId, signal, filters: { ...defaultItemFilters, location: place, includeChildren: false, sort: 'NAME' } });
   const inside = location.total_item_count - location.item_count;
@@ -21,6 +23,7 @@ export function LocationItems({ householdId, location, signal, onOpen, onAdd }: 
     <Heading>물건</Heading>
     <Body>{inside > 0 ? `이곳에 ${location.item_count}개, 하위 장소까지 모두 ${location.total_item_count}개` : `이곳에 ${location.item_count}개`}</Body>
     <Button label="물건 추가" onPress={() => onAdd(place)} />
+    {location.kind === 'BOX' && onAddBatch && <Button variant="outline" label="이 상자에 한꺼번에 등록" onPress={() => onAddBatch(place)} />}
     {list.status === 'loading' && <Feedback state="loading" />}
     {list.status === 'error' && <>
       <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{list.error}</Text>

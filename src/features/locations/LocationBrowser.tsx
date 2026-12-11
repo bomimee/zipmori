@@ -3,7 +3,7 @@ import { Text, View } from 'react-native';
 import { Body, Button, Card, Feedback, Field, Heading, ListRow } from '@/shared/ui/components';
 import {
   formatLocationTrail, isInsideLocation, locationDepth, locationKindLabels, maxLocationDepth, trailOf,
-  type Location, type LocationPathEntry, type LocationTarget,
+  type Location, type LocationKind, type LocationPathEntry, type LocationTarget,
 } from './locations';
 import { useLocationList } from './useLocations';
 
@@ -16,6 +16,8 @@ export type LocationBrowserMode =
     onCancel: () => void;
     /** Create a location at the current level and use it (ITM002_BTN_AddLocation). */
     onAdd?: (parent: LocationTarget) => void;
+    /** Only locations of this type can be chosen (ITM004_BoxLocation: BOX); others can still be entered. */
+    only?: LocationKind;
   }
   | {
     kind: 'select';
@@ -51,7 +53,9 @@ export function LocationBrowser({ householdId, mode, refreshSignal = 0 }: Props)
   const renderRow = (location: Location) => {
     const inside = isInsideLocation(location, movingId);
     const full = locationDepth(location) >= maxLocationDepth;
-    const reason = mode.kind !== 'select' ? '' : inside ? '옮기는 장소 또는 그 안의 장소예요' : full ? `${maxLocationDepth}단계 장소라 하위에 둘 수 없어요` : '';
+    const reason = mode.kind === 'place'
+      ? (mode.only && location.kind !== mode.only ? `${locationKindLabels[mode.only]}만 고를 수 있어요` : '')
+      : mode.kind !== 'select' ? '' : inside ? '옮기는 장소 또는 그 안의 장소예요' : full ? `${maxLocationDepth}단계 장소라 하위에 둘 수 없어요` : '';
     const detail = rowDetail(location, !!query);
     return <View key={location.id} style={{ gap: 8 }}>
       <ListRow title={location.name} detail={reason ? `${detail} · ${reason}` : detail} disabled={!!reason}
@@ -72,8 +76,10 @@ export function LocationBrowser({ householdId, mode, refreshSignal = 0 }: Props)
       <Button variant="outline" label="선택 취소" onPress={mode.onCancel} />
     </Card>}
     {mode.kind === 'place' && <Card>
-      <Heading>보관 장소 선택</Heading>
-      <Body>목록에서 장소를 누르면 그곳에 보관해요. 더 안쪽 장소를 고르려면 아래의 장소 보기 버튼을 눌러 주세요.</Body>
+      <Heading>{mode.only ? `${locationKindLabels[mode.only]} 선택` : '보관 장소 선택'}</Heading>
+      <Body>{mode.only
+        ? `${locationKindLabels[mode.only]}을(를) 누르면 그곳에 담아요. 다른 장소 안에 있으면 아래의 장소 보기 버튼으로 들어가 주세요.`
+        : '목록에서 장소를 누르면 그곳에 보관해요. 더 안쪽 장소를 고르려면 아래의 장소 보기 버튼을 눌러 주세요.'}</Body>
       <Button variant="outline" label="선택 취소" onPress={mode.onCancel} />
     </Card>}
     <Field label="장소 검색" value={searchInput} onChangeText={setSearchInput} maxLength={100} returnKeyType="search" onSubmitEditing={search} />
@@ -84,7 +90,7 @@ export function LocationBrowser({ householdId, mode, refreshSignal = 0 }: Props)
     <Body>{query ? `'${query}' 검색 결과` : `현재 위치: ${formatLocationTrail(trail)}`}</Body>
     {!query && trail.length > 0 && <Button variant="outline" label="상위로 이동" onPress={() => openLevel(trail.slice(0, -1))} />}
     {mode.kind !== 'select' && mode.onAdd && !query && <Button variant={mode.kind === 'place' ? 'outline' : 'primary'}
-      label={mode.kind === 'place' ? '여기에 새 장소 추가' : '장소 추가'} disabled={trail.length >= maxLocationDepth}
+      label={mode.kind === 'place' ? (mode.only ? `여기에 새 ${locationKindLabels[mode.only]} 추가` : '여기에 새 장소 추가') : '장소 추가'} disabled={trail.length >= maxLocationDepth}
       onPress={() => mode.onAdd?.(trail.length ? { id: trail[trail.length - 1].id, trail } : null)} />}
     {mode.kind === 'browse' && mode.onShowItems && <Button variant="outline" label="전체 물건 보기" onPress={mode.onShowItems} />}
     {list.status === 'loading' && <Feedback state="loading" />}

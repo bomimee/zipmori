@@ -17,6 +17,8 @@ export const itemSortLabels: Record<ItemSort, string> = { UPDATED: '최근 수�
 export const itemPageSize = 50;
 export const maxItemTags = 10;
 export const maxItemQuantity = 999999;
+/** ITM-004: names stored in one box at once. */
+export const maxBatchItems = 50;
 
 export type ItemSummary = {
   id: string;
@@ -130,6 +132,9 @@ export function itemErrorMessage(error: unknown): string {
   const code = errorCode(error);
   const message = errorText(error);
   if (message === 'LOCATION_REQUIRED') return '보관 장소를 선택해 주세요.';
+  if (message === 'BOX_REQUIRED') return '상자 유형의 장소에만 한꺼번에 등록할 수 있어요. 상자를 다시 골라 주세요.';
+  if (message === 'BATCH_EMPTY') return '등록할 물건 이름을 한 줄에 하나씩 입력해 주세요.';
+  if (message === 'BATCH_TOO_LARGE') return `한 번에 ${maxBatchItems}개까지 등록할 수 있어요.`;
   if (message === 'LOCATION_NOT_FOUND') return '선택한 보관 장소가 삭제됐거나 접근할 수 없어요. 장소를 다시 선택해 주세요.';
   if (message === 'ITEM_MOVED') return '다른 가족이 방금 이 물건을 옮겼어요. 바뀐 위치를 확인한 뒤 다시 확인해 주세요.';
   if (code === 'PT409') return '다른 가족이 먼저 이 물건을 바꿨어요. 최신 내용을 불러온 뒤 다시 시도해 주세요.';
@@ -143,6 +148,8 @@ export function itemErrorMessage(error: unknown): string {
 export const isStaleItemError = (error: unknown) => ['PT409', 'PT404'].includes(errorCode(error))
   && errorText(error) !== 'LOCATION_NOT_FOUND';
 export const isMissingPlaceError = (error: unknown) => errorText(error) === 'LOCATION_NOT_FOUND';
+/** The chosen box can no longer take a batch: it was deleted or is no longer a box. */
+export const isUnusableBoxError = (error: unknown) => ['LOCATION_NOT_FOUND', 'BOX_REQUIRED'].includes(errorText(error));
 
 const nullable = (value: string) => value.trim() || null;
 
@@ -224,4 +231,41 @@ export async function deleteItem(input: { householdId: string; itemId: string; e
   });
   if (error) throw error;
   return data as Receipt & { deleted: true };
+}
+
+/** ITM004_ItemsPreview: one name per line; surrounding spaces and empty lines are dropped. */
+export const parseItemNames = (text: string) => text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+
+export type BatchErrors = { box?: string; names?: string; rows: Record<number, string> };
+
+/** ITM-004 exceptions: no box, an empty list, more than 50 names, or a name outside 1~100 characters. */
+export function validateBatch(names: string[], box: ItemPlace | null): BatchErrors {
+  const errors: BatchErrors = { rows: {} };
+  if (!box) errors.box = '물건을 담을 상자를 선택해 주세요.';
+  if (!names.length) errors.names = '등록할 물건 이름을 한 줄에 하나씩 입력해 주세요.';
+  else if (names.length > maxBatchItems) errors.names = `한 번에 ${maxBatchItems}개까지 등록할 수 있어요. 지금 ${names.length}개예요.`;
+  names.forEach((name, index) => {
+    const length = codePoints(name.trim());
+    if (length < 1 || length > 100) errors.rows[index] = '물건 이름은 1~100자로 입력해 주세요.';
+  });
+  return errors;
+}
+export const hasBatchErrors = (errors: BatchErrors) => !!errors.box || !!errors.names || Object.keys(errors.rows).length > 0;
+
+/** Names that appear more than once in the list, ignoring case and surrounding spaces. */
+export function repeatedNames(names: string[]) {
+  const seen = new Map<string, number>();
+  for (const name of names) seen.set(name.trim().toLowerCase(), (seen.get(name.trim().toLowerCase()) ?? 0) + 1);
+  return [...new Set(names.map((name) => name.trim()).filter((name) => (seen.get(name.toLowerCase()) ?? 0) > 1))];
+}
+
+/** ITM004_BTN_SaveAll: every name is stored in the box, or none is. */
+export async function createItemsInBox(input: { householdId: string; locationId: string; names: string[]; category: ItemCategory }, requestId: string) {
+  const client = requireSupabase();
+  const { data, error } = await client.rpc('create_items_in_box', {
+    p_request_id: requestId, p_household_id: input.householdId, p_location_id: input.locationId,
+    p_names: input.names.map((name) => name.trim()), p_category: input.category,
+  });
+  if (error) throw error;
+  return data as { household_id: string; location_id: string; count: number; item_ids: string[] };
 }

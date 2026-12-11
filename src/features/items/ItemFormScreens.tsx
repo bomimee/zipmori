@@ -3,6 +3,7 @@ import { Text } from 'react-native';
 import { Button, Card, Feedback } from '@/shared/ui/components';
 import { trailOf } from '@/features/locations/locations';
 import { useLocationDetail } from '@/features/locations/useLocations';
+import { BoxBatchForm } from './BoxBatchForm';
 import { ItemForm } from './ItemForm';
 import { placeOfItem } from './items';
 import { useItemDetail } from './useItems';
@@ -42,4 +43,24 @@ export function EditItem({ itemId, onSaved, ...props }: Shared & { itemId: strin
     </Card>;
   }
   return <ItemForm key={item.version} item={item} initialPlace={placeOfItem(item)} onSaved={onSaved} onReload={detail.retry} {...props} />;
+}
+
+type BatchProps = Shared & { onSaved: (boxId: string, count: number) => void };
+
+/** ITM-004. A requested box is read first; anything that is not a live box starts without one. */
+export function NewBatch({ locationId, ...props }: BatchProps & { locationId?: string }) {
+  return locationId ? <NewBatchIn locationId={locationId} {...props} /> : <BoxBatchForm initialBox={null} {...props} />;
+}
+
+function NewBatchIn({ locationId, ...props }: BatchProps & { locationId: string }) {
+  const location = useLocationDetail(props.householdId, locationId);
+  if (location.status === 'loading') return <Feedback state="loading" />;
+  if (!location.location && !location.missing) {
+    return <Card>
+      <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{location.error}</Text>
+      <Button label="다시 시도" onPress={location.retry} />
+    </Card>;
+  }
+  const box = location.location?.kind === 'BOX' ? { id: location.location.id, trail: trailOf(location.location) } : null;
+  return <BoxBatchForm initialBox={box} {...props} />;
 }

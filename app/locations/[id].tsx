@@ -18,5 +18,6 @@ export default function LocationDetailRoute() {
     onClose={close}
     renderPhotos={(location, photoSignal) => <PhotoSection householdId={household.id} target={{ kind: 'LOCATION', id: location.id }} signal={photoSignal} />}
     renderItems={(location, itemSignal) => <LocationItems householdId={household.id} location={location} signal={itemSignal}
-      onOpen={(item) => router.push(`/items/${item.id}`)} onAdd={(place) => router.push(`/items/new?location=${place.id}`)} />} />}</HouseholdStackRoute>;
+      onOpen={(item) => router.push(`/items/${item.id}`)} onAdd={(place) => router.push(`/items/new?location=${place.id}`)}
+      onAddBatch={(box) => router.push(`/items/batch?location=${box.id}`)} />} />}</HouseholdStackRoute>;
 }

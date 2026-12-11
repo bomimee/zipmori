@@ -9,13 +9,14 @@ import Items from '../../../../app/(tabs)/items';
 import ItemDetailRoute from '../../../../app/items/[id]';
 import NewItemRoute from '../../../../app/items/new';
 import EditItemRoute from '../../../../app/items/edit';
+import BoxBatchRoute from '../../../../app/items/batch';
 import LocationDetailRoute from '../../../../app/locations/[id]';
 import { getInitialSession } from '@/features/auth/auth';
 import { AuthProvider } from '@/features/auth/AuthProvider';
 import { HouseholdProvider } from '@/features/household/HouseholdProvider';
 import { getLocation, listLocations, type Location } from '@/features/locations/locations';
 import { listPhotos } from '@/features/photos/photos';
-import { createItem, getItem, listItems, updateItem, type Item } from '../items';
+import { createItem, createItemsInBox, getItem, listItems, updateItem, type Item } from '../items';
 
 jest.setTimeout(30_000);
 jest.mock('@/features/auth/auth', () => ({ getInitialSession: jest.fn() }));
@@ -35,7 +36,7 @@ jest.mock('@/features/photos/photos', () => ({
 }));
 jest.mock('../items', () => ({
   ...jest.requireActual('../items'),
-  listItems: jest.fn(), getItem: jest.fn(), createItem: jest.fn(), updateItem: jest.fn(), createItemRequestId: jest.fn(() => 'request'),
+  listItems: jest.fn(), getItem: jest.fn(), createItem: jest.fn(), updateItem: jest.fn(), createItemsInBox: jest.fn(), createItemRequestId: jest.fn(() => 'request'),
 }));
 
 const house: Location = { id: 'house', parent_id: null, name: '집', kind: 'OTHER', description: null, version: 1, child_count: 0, item_count: 0, total_item_count: 0, path: [] };
@@ -78,7 +79,7 @@ function Providers({ children }: PropsWithChildren) {
 const routes = {
   _layout: () => <Stack screenOptions={{ headerShown: false }} />,
   '(tabs)/_layout': TabLayout, '(tabs)/index': Home, '(tabs)/items': Items,
-  'items/[id]': ItemDetailRoute, 'items/new': NewItemRoute, 'items/edit': EditItemRoute,
+  'items/[id]': ItemDetailRoute, 'items/new': NewItemRoute, 'items/edit': EditItemRoute, 'items/batch': BoxBatchRoute,
   'locations/[id]': LocationDetailRoute,
   start: () => <Text>시작 화면</Text>, households: () => <Text>가족 공간 선택</Text>,
 };
@@ -124,6 +125,42 @@ test('LOC-003 lists the items stored there and adds an item with that place alre
   await waitFor(() => expect(screen).toHavePathname('/items/new'));
   expect(screen).toHaveSearchParams({ location: 'house' });
   expect(await screen.findByText('보관 장소: 집')).toBeTruthy();
+});
+
+test('ITM-004: the detail of a box opens batch registration with the box chosen, and saving returns to the box', async () => {
+  stored = [];
+  const box = { ...house, kind: 'BOX' as const };
+  jest.mocked(getLocation).mockImplementation(async () => ({ ...box, item_count: stored.length, total_item_count: stored.length }));
+  jest.mocked(createItemsInBox).mockImplementation(async (input) => {
+    input.names.forEach((name, index) => stored.push({
+      id: `batch-${index}`, location_id: input.locationId, name, category: input.category, quantity: 1, tags: [], version: 1,
+      updated_at: '2026-12-11T01:00:00Z', location_path: [{ id: 'house', name: '집' }], description: null, brand: null, model_name: null,
+      purchase_date: null, created_at: '2026-12-11T01:00:00Z', last_verified_at: '2026-12-11T01:00:00Z', last_verified_by: 'synthetic-account',
+    }));
+    return { household_id: input.householdId, location_id: input.locationId, count: input.names.length, item_ids: stored.map((row) => row.id) };
+  });
+  await renderRouter(routes, { initialUrl: '/locations/house', wrapper: Providers });
+  await fireEvent.press(await screen.findByRole('button', { name: '이 상자에 한꺼번에 등록' }));
+  await waitFor(() => expect(screen).toHavePathname('/items/batch'));
+  expect(screen).toHaveSearchParams({ location: 'house' });
+  expect(await screen.findByText('상자: 집')).toBeTruthy();
+  await fireEvent.changeText(screen.getByLabelText('이름 목록 (한 줄에 하나, 최대 50개)'), '양말\n장갑');
+  await fireEvent.press(screen.getByRole('button', { name: '목록 분석' }));
+  await fireEvent.press(screen.getByRole('button', { name: '2개 한꺼번에 저장' }));
+  await waitFor(() => expect(screen).toHavePathname('/locations/house'));
+  expect(await screen.findByText('이곳에 2개')).toBeTruthy();
+  expect(await screen.findByRole('button', { name: '양말, 기타' })).toBeTruthy();
+  expect(createItemsInBox).toHaveBeenCalledWith({ householdId: 'synthetic-home', locationId: 'house', names: ['양말', '장갑'], category: 'OTHER' }, 'request');
+});
+
+test('the items tab opens batch registration without a box; a place that is not a box is not preselected', async () => {
+  await renderRouter(routes, { initialUrl: '/items', wrapper: Providers });
+  await fireEvent.press(await screen.findByRole('button', { name: '상자에 한꺼번에 등록' }));
+  await waitFor(() => expect(screen).toHavePathname('/items/batch'));
+  expect(await screen.findByText('물건을 담을 상자를 아직 고르지 않았어요.')).toBeTruthy();
+  await renderRouter(routes, { initialUrl: '/items/batch?location=house', wrapper: Providers });
+  expect(await screen.findByText('물건을 담을 상자를 아직 고르지 않았어요.')).toBeTruthy();
+  expect(getLocation).toHaveBeenCalledWith('synthetic-home', 'house');
 });
 
 test('item routes require a signed-in account before reading any item', async () => {

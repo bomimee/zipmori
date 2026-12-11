@@ -1,6 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import {
-  createItem, defaultItemFilters, deleteItem, emptyItemDraft, getItem, isCalendarDate, isMissingPlaceError, isStaleItemError,
+  createItem, createItemsInBox, defaultItemFilters, hasBatchErrors, isUnusableBoxError, parseItemNames, repeatedNames, validateBatch, deleteItem, emptyItemDraft, getItem, isCalendarDate, isMissingPlaceError, isStaleItemError,
   itemErrorMessage, listItems, moveItem, parseTags, updateItem, validateItemDraft, verifyItemLocation, type ItemSummary,
 } from '../items';
 
@@ -118,4 +118,37 @@ test('a missing item and server errors become safe Korean messages', async () =>
   expect(itemErrorMessage(new TypeError('Network request failed'))).toBe('네트워크를 확인하고 다시 시도해 주세요.');
   expect(itemErrorMessage({ code: 'PGRST202', message: 'Could not find the function public.list_items' })).toBe('서버에 이 기능이 아직 준비되지 않았어요. 서버 업데이트 후 다시 시도해 주세요.');
   expect(itemErrorMessage({ code: 'XX000', message: 'internal detail' })).not.toContain('internal');
+});
+
+test('ITM-004: lines become names without blanks; 0, 1, 50 and 51 names and long rows are checked like the server', () => {
+  expect(parseItemNames('  양말 \r\n\n 장갑\n   \n목도리  ')).toEqual(['양말', '장갑', '목도리']);
+  expect(parseItemNames(' \n\n')).toEqual([]);
+  const box = { id: 'box', trail: [{ id: 'box', name: '상자' }] };
+  const names = (n: number) => Array.from({ length: n }, (_, i) => `물건 ${i + 1}`);
+  expect(validateBatch([], box)).toEqual({ names: '등록할 물건 이름을 한 줄에 하나씩 입력해 주세요.', rows: {} });
+  expect(hasBatchErrors(validateBatch(names(1), box))).toBe(false);
+  expect(hasBatchErrors(validateBatch(names(50), box))).toBe(false);
+  expect(validateBatch(names(51), box).names).toBe('한 번에 50개까지 등록할 수 있어요. 지금 51개예요.');
+  expect(validateBatch(['📦'.repeat(100), '📦'.repeat(101), ' '], null)).toEqual({
+    box: '물건을 담을 상자를 선택해 주세요.',
+    rows: { 1: '물건 이름은 1~100자로 입력해 주세요.', 2: '물건 이름은 1~100자로 입력해 주세요.' },
+  });
+  expect(repeatedNames(['양말', ' 양말', '장갑', 'Cap', 'cap'])).toEqual(['양말', 'Cap', 'cap']);
+});
+
+test('ITM004_BTN_SaveAll sends every trimmed name in one command and maps batch errors', async () => {
+  const receipt = { household_id: 'home', location_id: 'box', count: 2, item_ids: ['a', 'b'] };
+  jest.mocked(supabase!.rpc).mockResolvedValueOnce({ data: receipt, error: null } as never);
+  await expect(createItemsInBox({ householdId: 'home', locationId: 'box', names: [' 양말 ', '장갑'], category: 'CLOTHING' }, 'batch-request'))
+    .resolves.toEqual(receipt);
+  expect(supabase!.rpc).toHaveBeenCalledWith('create_items_in_box', {
+    p_request_id: 'batch-request', p_household_id: 'home', p_location_id: 'box', p_names: ['양말', '장갑'], p_category: 'CLOTHING',
+  });
+  jest.mocked(supabase!.rpc).mockResolvedValueOnce({ data: null, error: { code: '22023', message: 'BATCH_TOO_LARGE' } } as never);
+  await expect(createItemsInBox({ householdId: 'home', locationId: 'box', names: ['x'], category: 'OTHER' }, 'r')).rejects.toEqual({ code: '22023', message: 'BATCH_TOO_LARGE' });
+  expect(itemErrorMessage({ code: '22023', message: 'BATCH_TOO_LARGE' })).toBe('한 번에 50개까지 등록할 수 있어요.');
+  expect(itemErrorMessage({ code: '22023', message: 'BATCH_EMPTY' })).toBe('등록할 물건 이름을 한 줄에 하나씩 입력해 주세요.');
+  expect(itemErrorMessage({ code: '22023', message: 'BOX_REQUIRED' })).toBe('상자 유형의 장소에만 한꺼번에 등록할 수 있어요. 상자를 다시 골라 주세요.');
+  expect([{ message: 'BOX_REQUIRED' }, { message: 'LOCATION_NOT_FOUND' }, { code: 'PT409', message: 'CONFLICT' }].map(isUnusableBoxError))
+    .toEqual([true, true, false]);
 });

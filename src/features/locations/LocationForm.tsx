@@ -6,7 +6,7 @@ import { LocationDelete } from './LocationDelete';
 import {
   createLocation, formatLocationTrail, isStaleLocationError, locationErrorMessage, locationKindChoices,
   maxLocationDepth, updateLocation, validateLocationDraft,
-  type Location, type LocationDraft, type LocationFieldErrors, type LocationTarget,
+  type Location, type LocationDraft, type LocationFieldErrors, type LocationKind, type LocationTarget,
 } from './locations';
 import { requestFor, useCommand, type PendingRequest } from './useLocations';
 
@@ -15,6 +15,8 @@ type Props = {
   /** Edit mode when present (LOC-002 EDIT); otherwise a new location under `initialParent`. */
   location?: Location;
   initialParent: LocationTarget;
+  /** Create mode: the type chosen in advance (ITM004_BTN_CreateBox: BOX). */
+  initialKind?: LocationKind;
   onSaved: (locationId: string) => void;
   onCancel: () => void;
   /** Edit mode: replace the form with the latest stored copy. */
@@ -25,8 +27,8 @@ type Props = {
 const sameParent = (a: LocationTarget, b: LocationTarget) => (a?.id ?? null) === (b?.id ?? null);
 
 /** LOC-002: name, type, parent and description. Photos are added on LOC-003 (PhotoSection, S07-C). */
-export function LocationForm({ householdId, location, initialParent, onSaved, onCancel, onReload, onDeleted }: Props) {
-  const initialDraft: LocationDraft = { name: location?.name ?? '', kind: location?.kind ?? '', description: location?.description ?? '' };
+export function LocationForm({ householdId, location, initialParent, initialKind, onSaved, onCancel, onReload, onDeleted }: Props) {
+  const initialDraft: LocationDraft = { name: location?.name ?? '', kind: location?.kind ?? initialKind ?? '', description: location?.description ?? '' };
   const [draft, setDraft] = useState(initialDraft);
   const [parent, setParent] = useState<LocationTarget>(initialParent);
   const [picking, setPicking] = useState(false);
