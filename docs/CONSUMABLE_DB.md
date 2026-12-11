@@ -25,7 +25,7 @@
 | `list_consumables(household, status, query, item, after_next_date, after_id, limit≤50)` | INVOKER | CNS-001. 상태 필터 `ALL`·`DUE_SOON`·`OVERDUE`·`NORMAL`, 이름·물건 이름·규격 검색, 물건 범위(ITM003_LinkedConsumables), 다음 교체일 오름차순 커서. `reminder_to`(P-04 받는 사람), `total_count`와 `due_count`(범위 안의 임박+지남, 상태·검색과 무관) |
 | `get_consumable(household, consumable)` | INVOKER | CNS-003. 물건 이름·장소 경로·상태·D-day·담당·`reminder_to`·알림 시점·규격·구매 링크·회차·버전 |
 | `list_consumable_replacements(household, consumable, limit≤100)` | INVOKER | CNS003_History, 최신 회차부터 |
-| `claim_due_reminders(now, limit≤500)` | DEFINER, service_role 전용 | S16 worker. 시각이 된 대기 예약을 `PROCESSED`로 바꾸고 받는 사람(P-04, 없으면 빈 배열이며 발송하지 않음)과 함께 돌려준다. `SKIP LOCKED`로 같은 예약을 두 번 주지 않는다 |
+| `claim_due_reminders(now, limit≤500)` | DEFINER, service_role 전용 | S16 worker. 시각이 된 대기 예약을 `PROCESSED`로 바꾸고 받는 사람(P-04, 없으면 빈 배열이며 발송하지 않음)과 함께 돌려준다. `SKIP LOCKED`로 같은 예약을 두 번 주지 않는다. S13이 만료일 예약과 `sensitive` 열을 더해 다시 만들었다([DEADLINE_DB.md](DEADLINE_DB.md)) |
 | `delete_item`(다시 만듦) | DEFINER | 살아 있는 소모품이 있는 물건은 `22023 ITEM_HAS_CONSUMABLES`로 거절한다(ITM-003 예외). 소모품을 먼저 삭제한다 |
 
 입력 오류는 `22023`: 빈 이름·101자, 주기 0·1000, 없는 단위, 알림 31일·음수·NULL·6개, 길이 초과는 `VALIDATION_ERROR`, 웹 주소가 아니면 `INVALID_URL`, 다음 교체일이 최근 교체일과 같거나 앞서면 `NEXT_BEFORE_LAST`, 오늘 뒤의 최근·실제 교체일은 `FUTURE_DATE`, 최근 교체일보다 앞선 실제 교체일은 `BEFORE_LAST_REPLACEMENT`, 활성 구성원이 아닌 담당자는 `ASSIGNEE_NOT_MEMBER`. 다른 가구·삭제된 물건은 `PT404 ITEM_NOT_FOUND`. 구성원이 제거되면 트리거가 그 사람이 담당하던 소모품의 담당을 비운다(D-08, 이후 알림은 등록한 사람에게, 그도 없으면 재지정 필요).

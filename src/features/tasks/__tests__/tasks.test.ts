@@ -139,6 +139,8 @@ test('rows and history name me first and read in household time', () => {
     .toBe('수정 (바뀐 내용 없음) · 알 수 없는 구성원 · 12월 11일 09:30');
   expect(describeTaskEvent({ id: 4, actor_id: 'admin-123456', kind: 'UNASSIGNED', detail: { user_id: 'leaver-12345', reason: 'MEMBER_REMOVED' }, created_at: at }, 'me'))
     .toBe('구성원 leaver-1 담당 해제 (가족 공간에서 나감) · 구성원 admin-12 · 12월 11일 09:30');
+  expect(describeTaskEvent({ id: 6, actor_id: 'owner-123456', kind: 'UNASSIGNED', detail: { user_id: 'reader-12345', reason: 'ACCESS_REVOKED' }, created_at: at }, 'me'))
+    .toBe('구성원 reader-1 담당 해제 (만료일을 볼 수 있는 범위에서 빠짐) · 구성원 owner-12 · 12월 11일 09:30');
   expect(describeTaskEvent({ id: 5, actor_id: 'me', kind: 'REOPENED', detail: { from: 'DONE', to: 'READY' }, created_at: at }, 'me')).toBe('완료 취소 · 나 · 12월 11일 09:30');
 });
 

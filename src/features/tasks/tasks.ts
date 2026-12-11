@@ -53,6 +53,12 @@ export const defaultTaskFilters: TaskFilters = { view: 'ALL', period: 'ALL', sta
 export type TaskCursor = { dueDate: string; dueTime: string; id: string };
 export type TaskPage = { rows: TaskSummary[]; next: TaskCursor | null };
 export type TaskItemLink = { id: string; name: string };
+/** TSK-002 DeadlineId (EXP003_BTN_CreateTask): only readers of the deadline may be assigned (D-10). */
+export type TaskDeadlineLink = {
+  id: string; title: string; allowedAssignees: string[];
+  /** Reads the deadline again (ASSIGNEE_NOT_ALLOWED: who can read it changed while the form was open). */
+  refresh?: () => void;
+};
 /** TSK-002 input as typed; dates are YYYY-MM-DD and times HH:MM in the household time zone. */
 export type TaskDraft = {
   title: string; description: string; priority: TaskPriority; dueDate: string; dueTime: string;
@@ -164,7 +170,8 @@ export function describeTaskEvent(event: TaskEvent, actorId: string | undefined)
     what = `${what} (${Number(after.slice(5, 7))}월 ${Number(after.slice(8, 10))}일 회차까지)`;
   }
   if (event.kind === 'UNASSIGNED' && typeof userId === 'string') {
-    what = `${memberLabel(userId, actorId)} ${stepId ? '단계 ' : ''}${what} (가족 공간에서 나감)`;
+    const why = event.detail.reason === 'ACCESS_REVOKED' ? '만료일을 볼 수 있는 범위에서 빠짐' : '가족 공간에서 나감';
+    what = `${memberLabel(userId, actorId)} ${stepId ? '단계 ' : ''}${what} (${why})`;
   }
   return `${what} · ${memberLabel(event.actor_id, actorId)} · ${householdMoment(event.created_at)}`;
 }
@@ -176,6 +183,8 @@ export function taskErrorMessage(error: unknown): string {
   const message = errorText(error);
   if (message === 'ASSIGNEE_REQUIRED') return '담당자를 1명 이상 선택해 주세요.';
   if (message === 'ASSIGNEE_NOT_MEMBER') return '선택한 담당자 중 지금 가족 구성원이 아닌 사람이 있어요. 담당자를 다시 골라 주세요.';
+  if (message === 'ASSIGNEE_NOT_ALLOWED') return '만료일 준비 할 일은 그 만료일을 볼 수 있는 가족만 담당할 수 있어요. 담당자를 다시 골라 주세요.';
+  if (message === 'DEADLINE_TASK_NO_REPEAT') return '만료일 준비 할 일은 반복할 수 없어요. 만료일을 갱신한 뒤 새 준비 할 일을 만들어 주세요.';
   if (message === 'ITEM_NOT_FOUND') return '연결한 물건이 삭제됐거나 접근할 수 없어요. 물건 연결을 해제하거나 다시 골라 주세요.';
   if (message === 'ALREADY_DONE') return '이미 완료된 할 일이에요. 최신 상태를 확인해 주세요.';
   if (message === 'ALREADY_STARTED') return '이미 시작된 할 일이에요. 최신 상태를 확인해 주세요.';
@@ -252,6 +261,17 @@ export async function createTask(input: TaskValues, requestId: string) {
   const { data, error } = await client.rpc('create_task', { p_request_id: requestId, p_household_id: input.householdId, ...fields(input) });
   if (error) throw error;
   return data as Receipt;
+}
+
+/** EXP003_BTN_CreateTask: a prep task linked to a deadline it inherits its visibility from (D-10); no item, no repeat. */
+export async function createDeadlineTask(input: TaskValues & { deadlineId: string }, requestId: string) {
+  const client = requireSupabase();
+  const { p_item_id: _noItem, ...taskFields } = fields(input);
+  const { data, error } = await client.rpc('create_deadline_task', {
+    p_request_id: requestId, p_household_id: input.householdId, p_deadline_id: input.deadlineId, ...taskFields,
+  });
+  if (error) throw error;
+  return data as Receipt & { deadline_id: string };
 }
 
 export async function updateTask(input: TaskValues & { occurrenceId: string; expectedVersion: number }, requestId: string) {

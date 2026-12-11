@@ -1,7 +1,8 @@
 import { randomUUID } from 'expo-crypto';
 import { supabase } from '@/lib/supabase';
 import { commonErrorMessage, errorCode, errorText } from '@/shared/errors';
-import { addDays, addMonths, formatDay, isCalendarDate } from '@/shared/dates';
+import { addDays, addMonths, dDay, formatDay, isCalendarDate } from '@/shared/dates';
+import { describeReminders, reminderLabel } from '@/shared/reminders';
 import { memberLabel } from '@/features/household/members';
 
 // S12 (CNS-001~003, TC-008~010): consumables, their replacement history and reminders.
@@ -110,12 +111,8 @@ export const isPlainHttp = (url: string) => /^http:\/\//i.test(url.trim());
 
 /** "3개월마다", "2주마다", "10일마다". */
 export const describeCycle = (value: number, unit: CycleUnit) => `${value}${cycleUnitLabels[unit]}마다`;
-/** "당일", "3일 전", in the order the reminders arrive. */
-export const reminderLabel = (days: number) => (days === 0 ? '당일' : `${days}일 전`);
-export const describeReminders = (reminders: readonly number[]) =>
-  (reminders.length ? [...reminders].sort((a, b) => b - a).map(reminderLabel).join(', ') : '알림 없음');
-/** CNS003_DDay: "D-3", "D-day", "D+2" (overdue). */
-export const dDay = (daysLeft: number) => (daysLeft === 0 ? 'D-day' : daysLeft > 0 ? `D-${daysLeft}` : `D+${-daysLeft}`);
+// CNS002_Reminders and CNS003_DDay wording is shared with S13 deadlines.
+export { dDay, describeReminders, reminderLabel };
 export const consumableStatusLabels: Record<ConsumableStatus, string> = { DUE_SOON: '교체 임박', OVERDUE: '교체 지남', NORMAL: '여유 있음' };
 /** CNS-001 row: item, next date in words, D-day, status and assignee. */
 export const consumableRowDetail = (row: ConsumableSummary, actorId: string | undefined, today: string) => [

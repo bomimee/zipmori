@@ -32,6 +32,9 @@ export function formatDay(day: string, today = householdToday()) {
   return `${year}${date.getUTCMonth() + 1}월 ${date.getUTCDate()}일 (${weekdays[date.getUTCDay()]})`;
 }
 
+/** Days left as a D-day: "D-3", "D-day", "D+2" (past). */
+export const dDay = (daysLeft: number) => (daysLeft === 0 ? 'D-day' : daysLeft > 0 ? `D-${daysLeft}` : `D+${-daysLeft}`);
+
 /** A real calendar date written as YYYY-MM-DD. */
 export function isCalendarDate(value: string) {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
