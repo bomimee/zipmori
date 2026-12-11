@@ -1,5 +1,6 @@
 import { Text, View } from 'react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { useMemberNames } from '@/features/household/MemberNames';
 import { countUnreadNotifications, notificationErrorMessage } from '@/features/notifications/notifications';
 import { useLoaded } from '@/shared/data';
 import { householdToday } from '@/shared/dates';
@@ -51,6 +52,7 @@ export function HomeDashboard({
 }: Props) {
   const { session } = useAuth();
   const me = session?.user.id;
+  const names = useMemberNames();
   const today = householdToday();
   const summary = useHomeSummary(householdId, refreshSignal);
   const mine = useHomeTasks(householdId, 'MY', refreshSignal);
@@ -66,7 +68,7 @@ export function HomeDashboard({
     {state.status === 'loading' && <Body>할 일을 불러오고 있어요.</Body>}
     {state.status === 'error' && <Failure error={state.error} retry={state.retry} label={`${taskCards[view].title} 다시 불러오기`} />}
     {state.status === 'ready' && !state.tasks.length && <Body>{taskCards[view].empty}</Body>}
-    {state.tasks.map((task) => <ListRow key={task.occurrence_id} title={task.title} detail={homeTaskRowDetail(task, me, today)}
+    {state.tasks.map((task) => <ListRow key={task.occurrence_id} title={task.title} detail={homeTaskRowDetail(task, me, today, names)}
       onPress={() => onOpenTask(task)} />)}
     {state.tasks.length > 0 && state.tasks[0].total_count > state.tasks.length
       && <Body>{`그 밖에 ${state.tasks[0].total_count - state.tasks.length}개가 더 있어요.`}</Body>}
@@ -101,7 +103,7 @@ export function HomeDashboard({
       {upcoming.status === 'ready' && !upcoming.entries.length && !upcoming.failed.length
         && <Body>다가오는 교체·만료 일정이 없어요. 소모품이나 만료일을 등록하면 여기에 모여요.</Body>}
       {upcoming.entries.map((entry) => <ListRow key={`${entry.kind}:${entry.kind === 'CONSUMABLE' ? entry.consumable.consumable_id : entry.deadline.deadline_id}`}
-        title={upcomingTitle(entry)} detail={upcomingDetail(entry, me, today)} onPress={() => onOpenUpcoming(entry)} />)}
+        title={upcomingTitle(entry)} detail={upcomingDetail(entry, me, today, names)} onPress={() => onOpenUpcoming(entry)} />)}
       {upcoming.failed.map((kind) => <Failure key={kind} error={failedTexts[kind]} retry={upcoming.retry} label="다시 불러오기" />)}
       <Button variant="outline" label="일정 보기" onPress={onViewCalendar} />
     </Card>

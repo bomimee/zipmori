@@ -29,17 +29,17 @@ export type UpcomingEntry =
   | { kind: 'DEADLINE'; date: string; deadline: DeadlineSummary };
 export type Upcoming = { entries: UpcomingEntry[]; failed: UpcomingEntry['kind'][] };
 
-export const homeTaskRowDetail = (task: HomeTask, actorId: string | undefined, today: string) => [
-  formatDue(task.due_date, task.due_time, today), statusText(task), assigneeSummary(task.assignees, actorId), progressText(task),
+export const homeTaskRowDetail = (task: HomeTask, actorId: string | undefined, today: string, names?: ReadonlyMap<string, string>) => [
+  formatDue(task.due_date, task.due_time, today), statusText(task), assigneeSummary(task.assignees, actorId, names), progressText(task),
   task.repeating && '반복',
 ].filter(Boolean).join(' · ');
 
 export const upcomingTitle = (entry: UpcomingEntry) => (entry.kind === 'CONSUMABLE' ? entry.consumable.name : entry.deadline.title);
-export function upcomingDetail(entry: UpcomingEntry, actorId: string | undefined, today: string) {
+export function upcomingDetail(entry: UpcomingEntry, actorId: string | undefined, today: string, names?: ReadonlyMap<string, string>) {
   if (entry.kind === 'CONSUMABLE') {
     const row = entry.consumable;
     return ['교체', formatDay(row.next_replace_on, today), dDay(row.days_left), consumableStatusLabels[row.status], `물건 ${row.item_name}`,
-      row.assignee_id && `담당 ${memberLabel(row.assignee_id, actorId)}`].filter(Boolean).join(' · ');
+      row.assignee_id && `담당 ${memberLabel(row.assignee_id, actorId, names)}`].filter(Boolean).join(' · ');
   }
   const row = entry.deadline;
   return ['만료', deadlineCategoryLabels[row.category], formatDay(row.expires_on, today), dDay(row.days_left), deadlineStatusLabels[row.status],

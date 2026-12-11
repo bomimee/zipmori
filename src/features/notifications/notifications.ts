@@ -33,10 +33,10 @@ const deletedTitles: Record<Exclude<NotificationKind, 'FAMILY'>, string> = {
 const doneLabels: Record<Exclude<NotificationKind, 'FAMILY'>, string> = { TASK: '완료됨', CONSUMABLE: '교체됨', DEADLINE: '갱신됨' };
 
 /** The row's first line: the source's current title, or what happened in the family. */
-export function notificationTitle(row: InboxNotification, actorId: string | undefined) {
+export function notificationTitle(row: InboxNotification, actorId: string | undefined, names?: ReadonlyMap<string, string>) {
   if (row.kind === 'FAMILY') {
     return row.activity_kind === 'ADMIN_TRANSFERRED' ? '가족 관리자가 바뀌었어요'
-      : `${memberLabel(row.actor_id, actorId)}님이 가족에 참여했어요`;
+      : `${memberLabel(row.actor_id, actorId, names)}님이 가족에 참여했어요`;
   }
   return row.source_state === 'DELETED' || !row.title ? deletedTitles[row.kind] : row.title;
 }

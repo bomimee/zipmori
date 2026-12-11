@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { useMemberNames } from '@/features/household/MemberNames';
 import { memberLabel, orderMembers } from '@/features/household/members';
 import { useHouseholdMembers } from '@/features/household/useMembers';
 import { householdToday } from '@/shared/dates';
@@ -36,6 +37,7 @@ const emptyTexts = {
 export function DeadlineList({ householdId, refreshSignal = 0, onOpen, onAdd, onCalendar }: Props) {
   const { session } = useAuth();
   const me = session?.user.id;
+  const names = useMemberNames();
   const [filters, setFilters] = useState<DeadlineFilters>(defaultDeadlineFilters);
   const [searchInput, setSearchInput] = useState('');
   const list = useDeadlineList({ householdId, filters, signal: refreshSignal });
@@ -46,13 +48,13 @@ export function DeadlineList({ householdId, refreshSignal = 0, onOpen, onAdd, on
   const narrowed = filters.category !== 'ALL' || filters.status !== 'ALL' || !!filters.target || !!filters.query;
   const targetChoices = [
     { value: everyone, label: '전체' },
-    ...orderMembers(members.members, me).map((member) => ({ value: member.user_id, label: memberLabel(member.user_id, me) })),
+    ...orderMembers(members.members, me).map((member) => ({ value: member.user_id, label: memberLabel(member.user_id, me, names) })),
   ];
 
   const summary = [
     filters.category !== 'ALL' && deadlineCategoryLabels[filters.category],
     filters.status !== 'ALL' && deadlineStatusFilterLabels[filters.status],
-    filters.target && `대상 ${memberLabel(filters.target, me)}`,
+    filters.target && `대상 ${memberLabel(filters.target, me, names)}`,
     filters.query && `'${filters.query}' 검색`,
     `만료일 ${list.total}개`,
   ].filter(Boolean).join(' · ');
@@ -86,7 +88,7 @@ export function DeadlineList({ householdId, refreshSignal = 0, onOpen, onAdd, on
     {list.status === 'ready' && list.rows.length === 0 && <Card>
       <Body>{filters.query || filters.category !== 'ALL' || filters.target ? '조건에 맞는 만료일이 없어요. 필터나 검색어를 바꿔 보세요.' : emptyTexts[filters.status]}</Body>
     </Card>}
-    {list.rows.map((row) => <ListRow key={row.deadline_id} title={row.title} detail={deadlineRowDetail(row, me, today)} onPress={() => onOpen(row)} />)}
+    {list.rows.map((row) => <ListRow key={row.deadline_id} title={row.title} detail={deadlineRowDetail(row, me, today, names)} onPress={() => onOpen(row)} />)}
     {list.hasMore && <Button variant="outline" label={list.loadingMore ? '불러오는 중…' : '더 보기'} disabled={list.loadingMore} onPress={list.loadMore} />}
     {!!list.moreError && <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{list.moreError}</Text>}
   </>;

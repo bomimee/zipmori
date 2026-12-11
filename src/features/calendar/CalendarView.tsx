@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Button as ReusableButton } from '@/components/ui/button';
 import { Text as ReusableText } from '@/components/ui/text';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { useMemberNames } from '@/features/household/MemberNames';
 import { memberLabel, orderMembers } from '@/features/household/members';
 import { useHouseholdMembers } from '@/features/household/useMembers';
 import { useLoaded } from '@/shared/data';
@@ -39,6 +40,7 @@ const shortKinds: Record<CalendarKind, string> = { TASK: '할', CONSUMABLE: '교
 export function CalendarView({ householdId, refreshSignal = 0, onOpenEvent, onAddTask, onAddDeadline, onOpenDeadlines, onOpenConsumables }: Props) {
   const { session } = useAuth();
   const me = session?.user.id;
+  const names = useMemberNames();
   const today = householdToday();
   const [mode, setMode] = useState<CalendarMode>('MONTH');
   const [selected, setSelected] = useState(today);
@@ -53,7 +55,7 @@ export function CalendarView({ householdId, refreshSignal = 0, onOpenEvent, onAd
   const stepLabel = mode === 'MONTH' ? '달' : '주';
   const assigneeChoices = [
     { value: everyone, label: '전체' },
-    ...orderMembers(members.members, me).map((member) => ({ value: member.user_id, label: memberLabel(member.user_id, me) })),
+    ...orderMembers(members.members, me).map((member) => ({ value: member.user_id, label: memberLabel(member.user_id, me, names) })),
   ];
 
   const cell = (day: string | null, index: number) => {
@@ -107,7 +109,7 @@ export function CalendarView({ householdId, refreshSignal = 0, onOpenEvent, onAd
     <Card>
       <Heading>{`${formatDay(selected, today)} 일정`}</Heading>
       {events.status === 'ready' && !dayEvents.length && <Body>이 날은 일정이 없어요.</Body>}
-      {dayEvents.map((event) => <ListRow key={`${event.kind}:${event.id}`} title={event.title} detail={eventDetail(event, me)} onPress={() => onOpenEvent(event)} />)}
+      {dayEvents.map((event) => <ListRow key={`${event.kind}:${event.id}`} title={event.title} detail={eventDetail(event, me, names)} onPress={() => onOpenEvent(event)} />)}
       <View style={styles.row}>
         <View style={styles.grow}><Button label="이 날 할 일 등록" onPress={() => onAddTask(selected)} /></View>
         <View style={styles.grow}><Button variant="outline" label="이 날 만료 등록" onPress={() => onAddDeadline(selected)} /></View>

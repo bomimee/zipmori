@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Text } from 'react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { useMemberNames } from '@/features/household/MemberNames';
 import { memberLabel, orderMembers } from '@/features/household/members';
 import { useHouseholdMembers } from '@/features/household/useMembers';
 import { useCommand, type PendingRequest } from '@/shared/commands';
@@ -39,6 +40,7 @@ const actionsFor = (task: Task): TaskAction[] =>
 export function TaskDetail({ householdId, occurrenceId, refreshSignal = 0, onEdit, onSteps, onOpenItem, onRepeat, onClose }: Props) {
   const { session } = useAuth();
   const me = session?.user.id;
+  const names = useMemberNames();
   const [reload, setReload] = useState(0);
   const signal = refreshSignal + reload;
   const detail = useTaskDetail(householdId, occurrenceId, signal);
@@ -84,7 +86,7 @@ export function TaskDetail({ householdId, occurrenceId, refreshSignal = 0, onEdi
   // Me first, as in the list rows.
   const remaining = stepsRemaining(task);
   const assignees = task.assignees.length
-    ? [...task.assignees].sort((a, b) => Number(b === me) - Number(a === me)).map((id) => memberLabel(id, me)).join(', ')
+    ? [...task.assignees].sort((a, b) => Number(b === me) - Number(a === me)).map((id) => memberLabel(id, me, names)).join(', ')
     : '담당자 없음';
   const facts = [
     `상태: ${statusText(task)}`,
@@ -93,8 +95,8 @@ export function TaskDetail({ householdId, occurrenceId, refreshSignal = 0, onEdi
     task.step_count ? `진행률: ${task.done_step_count}/${task.step_count} 단계 완료` : '진행률: 단계 없음',
     `담당: ${assignees}`,
     task.repeat ? (task.repeat.active ? `반복: ${describeRepeat(task.repeat)}` : '반복: 중지됨') : '반복: 안 함',
-    task.started_at && `시작: ${householdMoment(task.started_at)} · ${memberLabel(task.started_by, me)}`,
-    task.completed_at && `완료: ${householdMoment(task.completed_at)} · ${memberLabel(task.completed_by, me)}`,
+    task.started_at && `시작: ${householdMoment(task.started_at)} · ${memberLabel(task.started_by, me, names)}`,
+    task.completed_at && `완료: ${householdMoment(task.completed_at)} · ${memberLabel(task.completed_by, me, names)}`,
   ].filter((fact): fact is string => !!fact);
 
   return <>
@@ -130,7 +132,7 @@ export function TaskDetail({ householdId, occurrenceId, refreshSignal = 0, onEdi
         <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{events.error}</Text>
         <Button variant="outline" label="이력 다시 불러오기" onPress={events.retry} />
       </>}
-      {events.events.map((event) => <Body key={event.id}>{describeTaskEvent(event, me)}</Body>)}
+      {events.events.map((event) => <Body key={event.id}>{describeTaskEvent(event, me, names)}</Body>)}
     </Card>
     <TaskDelete key={`delete-${task.version}`} householdId={householdId} task={task} onDeleted={onClose} onStale={(text) => { start(); setError(text); refresh(); }} />
   </>;
@@ -142,6 +144,7 @@ function Reassign({ householdId, task, onDone, onStale, onCancel }: {
 }) {
   const { session } = useAuth();
   const me = session?.user.id;
+  const names = useMemberNames();
   const members = useHouseholdMembers(householdId);
   const [assignees, setAssignees] = useState(task.assignees);
   const [error, setError] = useState('');
@@ -150,8 +153,8 @@ function Reassign({ householdId, task, onDone, onStale, onCancel }: {
   const active = orderMembers(members.members, me);
   const departed = assignees.filter((id) => !active.some((member) => member.user_id === id));
   const choices = [
-    ...active.map((member) => ({ value: member.user_id, label: memberLabel(member.user_id, me) })),
-    ...departed.map((id) => ({ value: id, label: `${memberLabel(id, me)} (가족 공간에서 나감)` })),
+    ...active.map((member) => ({ value: member.user_id, label: memberLabel(member.user_id, me, names) })),
+    ...departed.map((id) => ({ value: id, label: `${memberLabel(id, me, names)} (가족 공간에서 나감)` })),
   ];
   const save = () => run(async () => {
     const draft = { ...draftOfTask(task), assignees };
