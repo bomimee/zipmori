@@ -1,5 +1,6 @@
 import { createURL } from 'expo-linking';
 import type { Session } from '@supabase/supabase-js';
+import { releaseDevicePush } from '@/features/notifications/devicePush';
 import { supabase, updateRecoveryPassword } from '@/lib/supabase';
 import { recoveryRedirectUrl, type RecoveryCallback } from './recoveryLinks';
 
@@ -72,6 +73,24 @@ export async function closeRecoverySession(userId: string): Promise<void> {
   if (remaining.error) throw remaining.error;
   // A server/network error is safe to leave behind only after local removal is confirmed.
   if (remaining.data.session) throw failure ?? new Error('Recovery session was not cleared');
+}
+
+/**
+ * Sign-out on this device (the S18 screen calls it). This device stops receiving the account's pushes first,
+ * while the session can still tell the server (S17-C); other devices stay signed in. `pushReleased` is false
+ * when the server could not be told, so the screen can say pushes may still arrive until the next sign-in.
+ */
+export async function signOutOfDevice(): Promise<{ pushReleased: boolean }> {
+  if (!supabase) throw new Error('Supabase is not configured');
+  const pushReleased = await releaseDevicePush().catch(() => false);
+  let failure: unknown;
+  try {
+    failure = (await supabase.auth.signOut({ scope: 'local' })).error;
+  } catch (error) { failure = error; }
+  const remaining = await supabase.auth.getSession();
+  if (remaining.error) throw remaining.error;
+  if (remaining.data.session) throw failure ?? new Error('Session was not cleared');
+  return { pushReleased };
 }
 
 export function recoveryErrorMessage(error: unknown, opening = false): string {

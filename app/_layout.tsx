@@ -5,7 +5,9 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider } from '@/features/auth/AuthProvider';
 import { HouseholdProvider } from '@/features/household/HouseholdProvider';
+import { MemberNamesProvider } from '@/features/household/MemberNames';
+import { PushNotificationBridge } from '@/features/notifications/PushNotificationBridge';
 
 export default function RootLayout() {
-  return <SafeAreaProvider><AuthProvider><HouseholdProvider><StatusBar style="dark" /><Stack screenOptions={{ headerShown: false }} /><PortalHost /></HouseholdProvider></AuthProvider></SafeAreaProvider>;
+  return <SafeAreaProvider><AuthProvider><HouseholdProvider><MemberNamesProvider><StatusBar style="dark" /><Stack screenOptions={{ headerShown: false }} /><PushNotificationBridge /><PortalHost /></MemberNamesProvider></HouseholdProvider></AuthProvider></SafeAreaProvider>;
 }

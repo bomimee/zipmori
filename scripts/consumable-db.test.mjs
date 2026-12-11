@@ -211,7 +211,8 @@ test('S16 first flow: reservations are claimed once with their P-04 recipients, 
   await asUser(db, owner, () => assert.rejects(db.query('select * from public.claim_due_reminders(now(), 10)'), code('42501')));
   await asUser(db, owner, () => assert.rejects(db.query('select * from zipmori_private.reminders'), code('42501')));
   assert.deepEqual(await claim(db, at9(addDays(today, -1))), [], 'nothing is due yet');
-  const firstBatch = await claim(db, at9(addDays(due, -3)));
+  // Each run is on time: S16 drops a reminder whose household day has passed (D-06).
+  const firstBatch = [...await claim(db, at9(addDays(today, 1))), ...await claim(db, at9(addDays(due, -3)))];
   assert.deepEqual(firstBatch.map((row) => [row.subject_name, row.due, row.days_before, row.recipients]), [
     ['수전 필터', addDays(today, 1), 0, [owner]],
     ['공기청정기 필터', due, 3, [member]],

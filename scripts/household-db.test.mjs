@@ -22,8 +22,9 @@ test('profiles, two-household isolation, membership revocation and private cover
     assert.deepEqual(await create(db, request, '우리 가족'), household);
     await assert.rejects(create(db, request, '다른 이름'), code('PT409'));
     assert.deepEqual((await db.query('select user_id from public.profiles')).rows, [{ user_id: owner }]);
-    await db.query('update public.profiles set display_name = $1 where user_id = $2', ['테스트', owner]);
-    assert.equal((await db.query('update public.profiles set display_name = $1 where user_id = $2', ['무효', outsider])).affectedRows, 0);
+    // S18: the nickname is written through update_my_profile only (1~30 characters, trimmed).
+    assert.equal((await db.query("select display_name from public.update_my_profile(' 테스트 ')")).rows[0].display_name, '테스트');
+    await assert.rejects(db.query('update public.profiles set display_name = $1 where user_id = $2', ['무효', outsider]), code('42501'));
     await assert.rejects(db.query('update public.profiles set user_id = $1', [outsider]), code('42501'));
     await db.query("insert into storage.objects values ('household-photos', $1)", [`${household.household_id}/cover.png`]);
     await assert.rejects(db.query("insert into storage.objects values ('household-photos', 'invalid/cover.png')"), code('42501'));
@@ -124,7 +125,7 @@ test('a failed outbox write rolls back household creation and invite consumption
   assert.equal((await asUser(db, member, () => join(db, joinRequest, token))).role, 'MEMBER');
 });
 
-test('administrator management commands protect membership and invite boundaries', async (t) => {
+test('TC-017 (FAM-002): administrator management commands protect membership and invite boundaries', async (t) => {
   const db = await setup(t);
   const { household_id: home } = await asUser(db, owner, () => create(db, randomUUID(), '관리 가족'));
   const token = newToken();
@@ -248,7 +249,7 @@ test('admin transfer rolls back both roles, invites, version and receipt if acti
   assert.equal((await asUser(db, owner, () => transfer(db, request, home, member))).version, 2);
 });
 
-test('manual codes share token consumption, lifecycle and private credential boundaries', async (t) => {
+test('TC-002 (COM-002): a valid code creates the membership; manual codes share token consumption, lifecycle and private credential boundaries', async (t) => {
   const db = await setup(t);
   const { household_id: home } = await asUser(db, owner, () => create(db, randomUUID(), '코드 가족'));
   const token = newToken();
@@ -278,6 +279,8 @@ test('manual codes share token consumption, lifecycle and private credential bou
     assert.deepEqual(await join(db, randomUUID(), token), result);
     assert.deepEqual(await joinCode(db, joinRequest, 'EFGH6789'), { error_code: 'PT409' });
   });
+  const { rows: joined } = await db.query('select role from public.household_memberships where household_id = $1 and user_id = $2 and removed_at is null', [home, member]);
+  assert.deepEqual(joined, [{ role: 'MEMBER' }], 'one active membership');
   await asUser(db, guest, async () => {
     assert.deepEqual(await joinCode(db, randomUUID(), 'ABCD2345'), { error_code: 'PT404' });
     await assert.rejects(join(db, randomUUID(), token), code('PT404'));

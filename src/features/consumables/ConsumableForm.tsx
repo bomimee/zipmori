@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Text } from 'react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { useMemberNames } from '@/features/household/MemberNames';
 import { memberLabel, orderMembers } from '@/features/household/members';
 import { useHouseholdMembers } from '@/features/household/useMembers';
 import { ItemForm } from '@/features/items/ItemForm';
@@ -37,6 +38,7 @@ const noAssignee = 'NONE';
 export function ConsumableForm({ householdId, consumable, initialItem = null, onSaved, onCancel, onReload }: Props) {
   const { session } = useAuth();
   const me = session?.user.id;
+  const names = useMemberNames();
   const today = householdToday();
   const [baseline] = useState<ConsumableDraft>(() => (consumable ? draftOfConsumable(consumable) : newConsumableDraft(today, initialItem)));
   const [draft, setDraft] = useState(baseline);
@@ -67,8 +69,8 @@ export function ConsumableForm({ householdId, consumable, initialItem = null, on
   const departed = draft.assignee && members.status === 'ready' && !active.some((member) => member.user_id === draft.assignee) ? draft.assignee : null;
   const assigneeChoices = [
     { value: noAssignee, label: '지정 안 함' },
-    ...active.map((member) => ({ value: member.user_id, label: memberLabel(member.user_id, me) })),
-    ...(departed ? [{ value: departed, label: `${memberLabel(departed, me)} (가족 공간에서 나감)` }] : []),
+    ...active.map((member) => ({ value: member.user_id, label: memberLabel(member.user_id, me, names) })),
+    ...(departed ? [{ value: departed, label: `${memberLabel(departed, me, names)} (가족 공간에서 나감)` }] : []),
   ];
   // A stored time outside the usual choices (set elsewhere) stays visible so it can be taken off.
   // P-04: with no assignee the creator is reminded; a creator who has left leaves nobody.
