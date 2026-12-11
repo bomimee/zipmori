@@ -36,7 +36,7 @@ const show = (element: ReactElement) => render(<SafeAreaProvider initialMetrics=
 }}>{element}</SafeAreaProvider>);
 const callbacks = () => ({
   onOpenTask: jest.fn(), onOpenUpcoming: jest.fn(), onAddTask: jest.fn(), onAddItem: jest.fn(), onAddDeadline: jest.fn(),
-  onViewTasks: jest.fn(), onViewCalendar: jest.fn(),
+  onViewTasks: jest.fn(), onViewCalendar: jest.fn(), onSearch: jest.fn(),
 });
 
 const filter = consumable('c1', '공기청정기 필터', addDays(today, 2));
@@ -86,7 +86,8 @@ test('HOM-001 shows the counts, my and shared open work, and what comes next; ev
   expect(on.onOpenUpcoming).toHaveBeenLastCalledWith({ kind: 'DEADLINE', date: passport.expires_on, deadline: passport });
 
   for (const [name, handler] of [['할 일 추가', on.onAddTask], ['물건 추가', on.onAddItem], ['만료 추가', on.onAddDeadline],
-    ['전체 할 일', on.onViewTasks], ['일정 보기', on.onViewCalendar]] as const) {
+    ['전체 할 일', on.onViewTasks], ['일정 보기', on.onViewCalendar],
+    ['물건·장소·할 일·만료일 검색', on.onSearch]] as const) {
     await fireEvent.press(screen.getByRole('button', { name }));
     expect(handler).toHaveBeenCalledTimes(1);
   }
