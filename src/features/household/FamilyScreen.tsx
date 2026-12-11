@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { Button, Body, Card, Field, Heading, Screen, StatusMessage } from '@/shared/ui/components';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { MemberPhoto } from '@/features/profile/MemberPhoto';
+import { leaveHousehold, profileErrorMessage } from '@/features/profile/profile';
+import { householdToday } from '@/shared/dates';
 import {
   createHousehold, createHouseholdRequestId, householdErrorMessage, issueHouseholdInvite,
   joinHousehold, listHouseholdMembers, removeHouseholdMember,
@@ -12,18 +15,24 @@ import { InviteShareActions } from './InviteShareActions';
 import { inviteJoinErrorMessage, isFinalInviteError, parseInviteInput } from './inviteLinks';
 import { useHousehold } from './HouseholdProvider';
 import { HouseholdStatus } from './HouseholdStatus';
+import { useMemberNames, useMemberPhotos } from './MemberNames';
 
 type MemberSnapshot = { householdId: string; actorId: string; revision: number; rows: HouseholdMember[] };
 type BusyAction = 'create' | 'join' | 'manage' | 'transfer';
 
-type FamilyScreenProps = { mode?: 'manage' | 'entry'; onContinue?: () => void };
+// `onOpenActivity`: FAM-003, offered while managing the selected household. `onOpenProfile` (FAM001_BTN_Profile → SET-001)
+// and `onOpenSettings` (SET-003) open the account screens. `onOpenMemberActivity`: FAM001_EVT_SelectMember, that member's activity.
+type FamilyScreenProps = {
+  mode?: 'manage' | 'entry'; onContinue?: () => void; onOpenActivity?: () => void; onOpenProfile?: () => void; onOpenSettings?: () => void;
+  onOpenMemberActivity?: (userId: string) => void;
+};
 
 export function FamilyScreen(props: FamilyScreenProps = {}) {
   const { session } = useAuth();
   return <FamilyContent key={session?.user.id ?? ''} {...props} />;
 }
 
-function FamilyContent({ mode = 'manage', onContinue }: FamilyScreenProps) {
+function FamilyContent({ mode = 'manage', onContinue, onOpenActivity, onOpenProfile, onOpenSettings, onOpenMemberActivity }: FamilyScreenProps) {
   const { configured, session } = useAuth();
   const actorId = session?.user.id ?? '';
   const { households, selected, status, refreshing, revision, refresh: load, select } = useHousehold();
@@ -49,6 +58,13 @@ function FamilyContent({ mode = 'manage', onContinue }: FamilyScreenProps) {
   const [pendingTransfer, setPendingTransfer] = useState<(AdminTransferRequest & { actorId: string }) | null>(null);
   const [transferAttempted, setTransferAttempted] = useState(false);
   const [transferNeedsRefresh, setTransferNeedsRefresh] = useState(false);
+  // Leaving keeps one request ID per confirmation, so a retry gets the first receipt (D-08).
+  const [leaving, setLeaving] = useState<{ householdId: string; requestId: string } | null>(null);
+  // Removing a member is confirmed first (FAM002_BTN_RemoveMember '확인·권한 철회'), with one request ID per confirmation.
+  const [removing, setRemoving] = useState<{ householdId: string; userId: string; requestId: string } | null>(null);
+  const names = useMemberNames();
+  const photos = useMemberPhotos();
+  const who = (userId: string) => names.get(userId) ?? userId.slice(0, 8);
 
   // Never carry role information from another household or signed-in account.
   const members = !refreshing && memberSnapshot?.householdId === selectedId && memberSnapshot.actorId === actorId && memberSnapshot.revision === revision ? memberSnapshot.rows : [];
@@ -56,6 +72,12 @@ function FamilyContent({ mode = 'manage', onContinue }: FamilyScreenProps) {
   const confirmation = pendingTransfer?.householdId === selectedId && pendingTransfer.actorId === actorId ? pendingTransfer : null;
   const managementDisabled = busy !== null || refreshing || confirmation !== null || !isAdmin;
   const currentInvite = isAdmin && invite?.household_id === selectedId && invite.actorId === actorId ? invite : null;
+  const leaveConfirm = leaving?.householdId === selectedId ? leaving : null;
+  const removeConfirm = removing?.householdId === selectedId && members.some((member) => member.user_id === removing.userId) ? removing : null;
+  const mustTransfer = isAdmin && members.length > 1;
+  const leaveWords = mustTransfer ? '관리자는 다른 구성원에게 관리자를 먼저 넘겨야 나갈 수 있어요. 위에서 관리자를 이전해 주세요.'
+    : members.length === 1 ? '혼자 남은 가족 공간이에요. 나가면 이 가족 공간이 닫히고 물건·할 일·기록을 다시 볼 수 없어요.'
+      : '나가면 이 가족 공간의 물건·할 일·알림을 더는 볼 수 없어요. 맡고 있던 끝나지 않은 할 일은 담당에서 빠지고, 끝낸 기록은 남아요.';
 
   useEffect(() => {
     if (!selectedId || !configured || !actorId || mode === 'entry' || refreshing) return;
@@ -87,6 +109,18 @@ function FamilyContent({ mode = 'manage', onContinue }: FamilyScreenProps) {
     setError(''); setMessage('');
     setMemberRevision((current) => current + 1);
   };
+
+  const leave = () => manage(async () => {
+    if (!leaveConfirm) return;
+    try {
+      const result = await leaveHousehold(leaveConfirm.householdId, leaveConfirm.requestId);
+      setLeaving(null); setInvite(null); setMemberSnapshot(null);
+      setMessage(result.closed ? '가족 공간을 닫고 나왔어요.' : '가족 공간에서 나왔어요.');
+      await load();
+    } catch (nextError) {
+      if (active.current) setError(profileErrorMessage(nextError));
+    }
+  });
 
   const create = () => manage(async () => {
     const value = name.trim();
@@ -154,29 +188,49 @@ function FamilyContent({ mode = 'manage', onContinue }: FamilyScreenProps) {
       {households.map((household) => <Button key={household.id} label={household.id === selectedId ? `선택됨 · ${household.name}` : household.name} disabled={busy !== null || refreshing} onPress={() => selectHousehold(household)} />)}
       {mode === 'entry' && <Button label="가족 공간으로 계속" disabled={!selected || busy !== null || refreshing} onPress={() => onContinue?.()} />}
     </Card>}
+    {mode === 'manage' && (onOpenProfile || onOpenSettings) && <Card>
+      <Heading>내 계정</Heading>
+      {onOpenProfile && <Button variant="outline" label="내 프로필" onPress={onOpenProfile} />}
+      {onOpenSettings && <Button variant="outline" label="계정 설정" onPress={onOpenSettings} />}
+    </Card>}
     <Button label={refreshing ? '가족 공간 확인 중…' : '가족 공간 새로고침'} disabled={busy !== null || refreshing || confirmation !== null} onPress={() => { setEditName(null); setInvite(null); refreshMembers(); void load(); }} />
     {selected && mode === 'manage' && <Card>
       <Heading>{selected.name} 관리</Heading>
+      {onOpenActivity && <Button variant="outline" label="가족 활동 보기" onPress={onOpenActivity} />}
       <Field label="가족 공간 이름" value={selectedName} onChangeText={(name) => setEditName({ householdId: selected.id, name })} />
       <Button label="이름 저장" disabled={managementDisabled} onPress={() => void manage(async () => {
         const value = selectedName.trim();
         if (value.length < 1 || value.length > 50) { setError('가족 공간 이름은 1~50자로 입력해 주세요.'); return; }
         await renameHousehold(selected.id, value); setEditName(null); setMessage('가족 공간 이름을 바꿨어요.'); await load();
       })} />
-      <Heading>구성원</Heading>
+      <Heading>{members.length ? `구성원 ${members.length}명` : '구성원'}</Heading>
       {members.length === 0 && <Body>구성원과 권한을 확인하고 있어요.</Body>}
       {members.map((member) => <View key={member.user_id} className="gap-3">
-        <Body>{member.user_id.slice(0, 8)} · {member.role === 'ADMIN' ? '관리자' : '구성원'}{member.user_id === actorId ? ' · 나' : ''}</Body>
+        <View className="flex-row items-center gap-3">
+          <MemberPhoto path={photos.get(member.user_id) ?? null} name={who(member.user_id)} />
+          <View className="flex-1">
+            <Body>{who(member.user_id)} · {member.role === 'ADMIN' ? '관리자' : '구성원'}{member.user_id === actorId ? ' · 나' : ''}</Body>
+            <Body>{`${householdToday(new Date(member.joined_at))} 가입`}</Body>
+          </View>
+        </View>
+        {onOpenMemberActivity && <Button variant="outline" label={member.user_id === actorId ? '내 활동 보기' : `${who(member.user_id)}님 활동 보기`}
+          onPress={() => onOpenMemberActivity(member.user_id)} />}
         {isAdmin && member.user_id !== actorId && member.role === 'MEMBER' && <>
-          <Button label={`${member.user_id.slice(0, 8)}에게 관리자 이전`} disabled={managementDisabled} onPress={() => prepareTransfer(member)} />
-          <Button label="구성원 제거" disabled={managementDisabled} onPress={() => void manage(async () => {
-            await removeHouseholdMember(selected.id, member.user_id); refreshMembers(); setMessage('구성원을 제거했어요.');
-          })} />
+          <Button label={`${who(member.user_id)}에게 관리자 이전`} disabled={managementDisabled} onPress={() => prepareTransfer(member)} />
+          {removeConfirm?.userId === member.user_id ? <View className="gap-3">
+            <Body>{`${who(member.user_id)}님을 이 가족 공간에서 제거할까요? 이 가족 공간의 물건·할 일·알림을 더는 볼 수 없고, 맡고 있던 끝나지 않은 할 일은 담당에서 빠져요. 다시 함께하려면 새 초대가 필요해요.`}</Body>
+            <Button variant="danger" label="제거 확인" disabled={managementDisabled} onPress={() => void manage(async () => {
+              await removeHouseholdMember(removeConfirm.householdId, removeConfirm.userId, removeConfirm.requestId);
+              setRemoving(null); refreshMembers(); setMessage('구성원을 제거했어요.');
+            })} />
+            <Button variant="outline" label="제거 취소" disabled={busy !== null} onPress={() => setRemoving(null)} />
+          </View> : <Button variant="outline" label={`${who(member.user_id)}님 제거`} disabled={managementDisabled}
+            onPress={() => { setError(''); setMessage(''); setRemoving({ householdId: selected.id, userId: member.user_id, requestId: createHouseholdRequestId() }); }} />}
         </>}
       </View>)}
       {confirmation && <View className="gap-3">
         <Heading>관리자 권한 이전 확인</Heading>
-        <Body>선택한 구성원: {confirmation.userId}</Body>
+        <Body>선택한 구성원: {names.get(confirmation.userId) ?? confirmation.userId}</Body>
         <Body>이전하면 나는 일반 구성원이 되고, 선택한 구성원이 가족 관리 권한을 받아요. 내가 발급한 미사용 초대는 취소돼요.</Body>
         {!transferNeedsRefresh && <Button label={busy === 'transfer' ? '이전하는 중…' : transferAttempted ? '같은 요청으로 다시 확인' : '관리자 이전 확정'} disabled={busy !== null || refreshing || !isAdmin} onPress={() => void transfer()} />}
         <Button label="이전 닫고 새로고침" disabled={busy !== null} onPress={() => {
@@ -195,6 +249,13 @@ function FamilyContent({ mode = 'manage', onContinue }: FamilyScreenProps) {
           await revokeHouseholdInvite(selected.id, currentInvite.invite_id); setInvite(null); setMessage('초대를 취소했어요.');
         })} />
       </>}
+      {leaveConfirm ? <View className="gap-3">
+        <Heading>가족 공간 나가기 확인</Heading>
+        <Body>{leaveWords}</Body>
+        {!mustTransfer && <Button variant="danger" label={busy === 'manage' ? '나가는 중…' : '나가기'} disabled={busy !== null || refreshing} onPress={() => void leave()} />}
+        <Button variant="outline" label="취소" disabled={busy !== null} onPress={() => setLeaving(null)} />
+      </View> : <Button variant="outline" label="이 가족 공간에서 나가기" disabled={busy !== null || refreshing || confirmation !== null || members.length === 0}
+        onPress={() => { setError(''); setMessage(''); setLeaving({ householdId: selected.id, requestId: createHouseholdRequestId() }); }} />}
     </Card>}
     {!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{error}</Text>}
     {!!message && <StatusMessage>{message}</StatusMessage>}

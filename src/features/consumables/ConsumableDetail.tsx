@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Linking, Text } from 'react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { useMemberNames } from '@/features/household/MemberNames';
 import { memberLabel } from '@/features/household/members';
 import { formatItemPlace } from '@/features/items/items';
 import { useCommand, type PendingRequest } from '@/shared/commands';
@@ -30,6 +31,7 @@ type Props = {
 export function ConsumableDetail({ householdId, consumableId, refreshSignal = 0, onEdit, onOpenItem, onAddTask, onClose }: Props) {
   const { session } = useAuth();
   const me = session?.user.id;
+  const names = useMemberNames();
   const [reload, setReload] = useState(0);
   const signal = refreshSignal + reload;
   const detail = useConsumableDetail(householdId, consumableId, signal);
@@ -64,9 +66,9 @@ export function ConsumableDetail({ householdId, consumableId, refreshSignal = 0,
     `최근 교체: ${formatDay(consumable.last_replaced_on, today)}`,
     `교체 주기: ${describeCycle(consumable.cycle_value, consumable.cycle_unit)}`,
     `보관 위치: ${formatItemPlace(consumable.location_path)}`,
-    `담당: ${consumable.assignee_id ? memberLabel(consumable.assignee_id, me) : '지정 안 함'}`,
-    `알림 받는 사람: ${describeReminderTo(consumable, me)}`,
-    `알림: ${describeReminders(consumable.reminders)} 오전 9시 (알림 보내기는 준비 중이에요)`,
+    `담당: ${consumable.assignee_id ? memberLabel(consumable.assignee_id, me, names) : '지정 안 함'}`,
+    `알림 받는 사람: ${describeReminderTo(consumable, me, names)}`,
+    consumable.reminders.length ? `알림: ${describeReminders(consumable.reminders)} 오전 9시` : '알림: 없음',
     consumable.model_number && `규격: ${consumable.model_number}`,
   ].filter((fact): fact is string => !!fact);
 
@@ -95,7 +97,7 @@ export function ConsumableDetail({ householdId, consumableId, refreshSignal = 0,
       </>}
       {history.status === 'ready' && !history.history.length && <Body>아직 교체 기록이 없어요.</Body>}
       {history.history.map((entry) => <Body key={entry.replacement_id}>
-        {`${formatDay(entry.replaced_on, today)} 교체 (예정 ${formatDay(entry.scheduled_on, today)}) · ${memberLabel(entry.replaced_by, me)} · 기록 ${householdMoment(entry.created_at)}`}
+        {`${formatDay(entry.replaced_on, today)} 교체 (예정 ${formatDay(entry.scheduled_on, today)}) · ${memberLabel(entry.replaced_by, me, names)} · 기록 ${householdMoment(entry.created_at)}`}
       </Body>)}
     </Card>
     <Card>
