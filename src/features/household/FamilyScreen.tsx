@@ -16,14 +16,15 @@ import { HouseholdStatus } from './HouseholdStatus';
 type MemberSnapshot = { householdId: string; actorId: string; revision: number; rows: HouseholdMember[] };
 type BusyAction = 'create' | 'join' | 'manage' | 'transfer';
 
-type FamilyScreenProps = { mode?: 'manage' | 'entry'; onContinue?: () => void };
+// `onOpenActivity`: FAM-003, offered while managing the selected household.
+type FamilyScreenProps = { mode?: 'manage' | 'entry'; onContinue?: () => void; onOpenActivity?: () => void };
 
 export function FamilyScreen(props: FamilyScreenProps = {}) {
   const { session } = useAuth();
   return <FamilyContent key={session?.user.id ?? ''} {...props} />;
 }
 
-function FamilyContent({ mode = 'manage', onContinue }: FamilyScreenProps) {
+function FamilyContent({ mode = 'manage', onContinue, onOpenActivity }: FamilyScreenProps) {
   const { configured, session } = useAuth();
   const actorId = session?.user.id ?? '';
   const { households, selected, status, refreshing, revision, refresh: load, select } = useHousehold();
@@ -157,6 +158,7 @@ function FamilyContent({ mode = 'manage', onContinue }: FamilyScreenProps) {
     <Button label={refreshing ? '가족 공간 확인 중…' : '가족 공간 새로고침'} disabled={busy !== null || refreshing || confirmation !== null} onPress={() => { setEditName(null); setInvite(null); refreshMembers(); void load(); }} />
     {selected && mode === 'manage' && <Card>
       <Heading>{selected.name} 관리</Heading>
+      {onOpenActivity && <Button variant="outline" label="가족 활동 보기" onPress={onOpenActivity} />}
       <Field label="가족 공간 이름" value={selectedName} onChangeText={(name) => setEditName({ householdId: selected.id, name })} />
       <Button label="이름 저장" disabled={managementDisabled} onPress={() => void manage(async () => {
         const value = selectedName.trim();
