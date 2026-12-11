@@ -15,6 +15,7 @@ import { supabase } from '@/lib/supabase';
 import { HouseholdProvider } from '../HouseholdProvider';
 import { createHousehold, createHouseholdRequestId, joinHousehold, listHouseholds, listHouseholdMembers, type Household } from '../household';
 import { readHouseholdSelection, writeHouseholdSelection } from '../selectionStorage';
+import { getHomeSummary, listHomeTasks, listUpcoming } from '@/features/home/home';
 
 jest.setTimeout(30_000);
 jest.mock('@/lib/supabase', () => ({ supabase: { auth: { onAuthStateChange: jest.fn() } } }));
@@ -25,6 +26,9 @@ jest.mock('../household', () => ({
 }));
 jest.mock('../selectionStorage', () => ({ readHouseholdSelection: jest.fn(), writeHouseholdSelection: jest.fn() }));
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn() }));
+jest.mock('@/features/home/home', () => ({
+  ...jest.requireActual('@/features/home/home'), getHomeSummary: jest.fn(), listHomeTasks: jest.fn(), listUpcoming: jest.fn(),
+}));
 
 const session = { user: { id: 'account-a' } } as Session;
 const home = { id: 'home-a', name: '우리 가족', version: 1 };
@@ -49,9 +53,12 @@ function deferred<T>() {
 
 beforeEach(() => {
   jest.resetAllMocks();
+  // Like AppState, every registered listener hears the change (the home cards listen too).
+  const listeners = new Set<(state: AppStateStatus) => void>();
+  foreground = (state) => { listeners.forEach((listener) => listener(state)); };
   jest.spyOn(AppState, 'addEventListener').mockImplementation((_event, callback) => {
-    foreground = callback;
-    return { remove: jest.fn() };
+    listeners.add(callback);
+    return { remove: jest.fn(() => { listeners.delete(callback); }) };
   });
   jest.mocked(supabase!.auth.onAuthStateChange).mockImplementation((callback) => {
     authChanged = callback;
@@ -63,6 +70,9 @@ beforeEach(() => {
   jest.mocked(readHouseholdSelection).mockResolvedValue(null);
   jest.mocked(writeHouseholdSelection).mockResolvedValue(undefined);
   jest.mocked(createHouseholdRequestId).mockReturnValue('same-request');
+  jest.mocked(getHomeSummary).mockResolvedValue({ today_task_count: 0, overdue_task_count: 0, replace_count: 0, expiry_count: 0 });
+  jest.mocked(listHomeTasks).mockResolvedValue([]);
+  jest.mocked(listUpcoming).mockResolvedValue({ entries: [], failed: [] });
 });
 afterEach(() => { jest.restoreAllMocks(); });
 

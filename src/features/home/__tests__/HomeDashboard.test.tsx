@@ -1,0 +1,154 @@
+import type { ReactElement } from 'react';
+import { AppState } from 'react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { listConsumables, type ConsumableSummary } from '@/features/consumables/consumables';
+import { listDeadlines, type DeadlineSummary } from '@/features/deadlines/deadlines';
+import { addDays, formatDay, householdToday } from '@/shared/dates';
+import { HomeDashboard } from '../HomeDashboard';
+import { getHomeSummary, listHomeTasks, mergeUpcoming, type HomeTask } from '../home';
+
+// Real Reusables components; only the Supabase API boundary is replaced.
+jest.setTimeout(30_000);
+jest.mock('@/features/auth/AuthProvider', () => ({ useAuth: () => ({ session: { user: { id: 'me-account' } }, loading: false }) }));
+jest.mock('../home', () => ({ ...jest.requireActual('../home'), getHomeSummary: jest.fn(), listHomeTasks: jest.fn() }));
+jest.mock('@/features/consumables/consumables', () => ({ ...jest.requireActual('@/features/consumables/consumables'), listConsumables: jest.fn() }));
+jest.mock('@/features/deadlines/deadlines', () => ({ ...jest.requireActual('@/features/deadlines/deadlines'), listDeadlines: jest.fn() }));
+
+const today = householdToday();
+const other = 'other-account-id';
+const task = (id: string, title: string, extra: Partial<HomeTask> = {}): HomeTask => ({
+  occurrence_id: id, task_id: `t-${id}`, title, priority: 'NORMAL', due_date: today, due_time: null, status: 'READY', overdue: false,
+  assignees: ['me-account'], step_count: 0, done_step_count: 0, repeating: false, total_count: 1, ...extra,
+});
+const consumable = (id: string, name: string, next: string, extra: Partial<ConsumableSummary> = {}): ConsumableSummary => ({
+  consumable_id: id, item_id: 'i1', item_name: '공기청정기', name, last_replaced_on: addDays(next, -90), next_replace_on: next, cycle_value: 3,
+  cycle_unit: 'MONTH', status: 'DUE_SOON', days_left: 2, assignee_id: other, reminder_to: other, round: 1, version: 1,
+  updated_at: '2026-12-11T00:00:00Z', total_count: 1, due_count: 1, ...extra,
+});
+const deadline = (id: string, title: string, expires: string, extra: Partial<DeadlineSummary> = {}): DeadlineSummary => ({
+  deadline_id: id, category: 'INSURANCE', title, expires_on: expires, status: 'DUE_SOON', days_left: 2, target_member_id: null,
+  assignee_id: null, visibility: 'HOUSEHOLD', owner_id: 'me-account', can_edit: true, reminder_to: 'me-account', round: 1, version: 1,
+  updated_at: '2026-12-11T00:00:00Z', sort_key: expires, total_count: 2, due_count: 2, ...extra,
+});
+const show = (element: ReactElement) => render(<SafeAreaProvider initialMetrics={{
+  frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, bottom: 0, left: 0, right: 0 },
+}}>{element}</SafeAreaProvider>);
+const callbacks = () => ({
+  onOpenTask: jest.fn(), onOpenUpcoming: jest.fn(), onAddTask: jest.fn(), onAddItem: jest.fn(), onAddDeadline: jest.fn(),
+  onViewTasks: jest.fn(), onViewCalendar: jest.fn(), onSearch: jest.fn(),
+});
+
+const filter = consumable('c1', '공기청정기 필터', addDays(today, 2));
+const passport = deadline('d1', '여권', addDays(today, -3), { category: 'DOCUMENT', status: 'EXPIRED', days_left: -3, visibility: 'PRIVATE' });
+const car = deadline('d2', '자동차 보험', addDays(today, 2), { category: 'CAR' });
+
+beforeEach(() => {
+  jest.resetAllMocks();
+  jest.spyOn(AppState, 'addEventListener').mockReturnValue({ remove: jest.fn() });
+  jest.mocked(getHomeSummary).mockResolvedValue({ today_task_count: 2, overdue_task_count: 1, replace_count: 3, expiry_count: 1 });
+  jest.mocked(listHomeTasks).mockImplementation(async (_household, view) => (view === 'MY'
+    ? [task('o1', '분리수거', { overdue: true, due_date: addDays(today, -1), total_count: 6 }),
+      task('o2', '화분 물주기', { repeating: true, assignees: ['me-account', other], step_count: 3, done_step_count: 1, total_count: 6 })]
+    : []));
+  jest.mocked(listConsumables).mockResolvedValue({ rows: [filter], next: null });
+  jest.mocked(listDeadlines).mockResolvedValue({ rows: [passport, car], next: null });
+});
+afterEach(() => { jest.restoreAllMocks(); });
+
+test('HOM-001 shows the counts, my and shared open work, and what comes next; every card leads on', async () => {
+  const on = callbacks();
+  await show(<HomeDashboard householdId="home" householdName="우리 가족" {...on} />);
+  expect(screen.getByRole('header', { name: '우리 가족' })).toBeTruthy();
+  expect(await screen.findByText('오늘 할 일 2개 · 기한 지난 할 일 1개')).toBeTruthy();
+  expect(screen.getByText('교체 예정 3개 (7일 안·지남)')).toBeTruthy();
+  expect(screen.getByText('만료 임박 1개 (30일 안·만료됨)')).toBeTruthy();
+  expect(listHomeTasks).toHaveBeenCalledWith('home', 'MY');
+  expect(listHomeTasks).toHaveBeenCalledWith('home', 'SHARED');
+
+  const laundry = await screen.findByRole('button', { name: '분리수거, 어제 · 예정 · 기한 지남 · 나' });
+  expect(screen.getByRole('button', { name: '화분 물주기, 오늘 · 예정 · 나 외 1명 · 단계 1/3 · 반복' })).toBeTruthy();
+  expect(screen.getByText('그 밖에 4개가 더 있어요.')).toBeTruthy();
+  expect(screen.getByText('두 명 이상이 함께 맡은 남은 할 일이 없어요.')).toBeTruthy();
+  await fireEvent.press(laundry);
+  expect(on.onOpenTask).toHaveBeenCalledWith(expect.objectContaining({ occurrence_id: 'o1' }));
+
+  // Soonest first, late ones leading; on the same day the deadline comes before the replacement.
+  const rows = (await screen.findAllByRole('button', { name: /^(여권|자동차 보험|공기청정기 필터), / })).map((row) => row.props.accessibilityLabel);
+  expect(rows).toEqual([
+    `여권, 만료 · 문서 · ${formatDay(addDays(today, -3), today)} · D+3 · 만료됨 · 나만 보기`,
+    `자동차 보험, 만료 · 자동차 · ${formatDay(addDays(today, 2), today)} · D-2 · 만료 임박`,
+    `공기청정기 필터, 교체 · ${formatDay(addDays(today, 2), today)} · D-2 · 교체 임박 · 물건 공기청정기 · 담당 구성원 other-ac`,
+  ]);
+  await fireEvent.press(screen.getByRole('button', { name: /^공기청정기 필터, / }));
+  expect(on.onOpenUpcoming).toHaveBeenCalledWith({ kind: 'CONSUMABLE', date: filter.next_replace_on, consumable: filter });
+  await fireEvent.press(screen.getByRole('button', { name: /^여권, / }));
+  expect(on.onOpenUpcoming).toHaveBeenLastCalledWith({ kind: 'DEADLINE', date: passport.expires_on, deadline: passport });
+
+  for (const [name, handler] of [['할 일 추가', on.onAddTask], ['물건 추가', on.onAddItem], ['만료 추가', on.onAddDeadline],
+    ['전체 할 일', on.onViewTasks], ['일정 보기', on.onViewCalendar],
+    ['물건·장소·할 일·만료일 검색', on.onSearch]] as const) {
+    await fireEvent.press(screen.getByRole('button', { name }));
+    expect(handler).toHaveBeenCalledTimes(1);
+  }
+});
+
+test('HOM-001 cards fail on their own: a failed count, a failed list and a half-failed schedule leave the rest; empty cards say so', async () => {
+  jest.mocked(getHomeSummary).mockRejectedValueOnce(new Error('offline')).mockResolvedValue(
+    { today_task_count: 0, overdue_task_count: 0, replace_count: 0, expiry_count: 0 });
+  jest.mocked(listHomeTasks).mockImplementation(async (_household, view) => {
+    if (view === 'SHARED') throw new Error('offline');
+    return [];
+  });
+  jest.mocked(listConsumables).mockRejectedValue(new Error('offline'));
+  await show(<HomeDashboard householdId="home" householdName="우리 가족" {...callbacks()} />);
+
+  expect(await screen.findByRole('button', { name: '오늘 현황 다시 불러오기' })).toBeTruthy();
+  expect(await screen.findByText('나에게 맡겨진 남은 할 일이 없어요.')).toBeTruthy();
+  expect(await screen.findByRole('button', { name: '공동 작업 다시 불러오기' })).toBeTruthy();
+  expect(await screen.findByText('소모품 교체 일정을 불러오지 못했어요.')).toBeTruthy();
+  expect(screen.getByRole('button', { name: /^여권, / })).toBeTruthy();
+
+  await fireEvent.press(screen.getByRole('button', { name: '오늘 현황 다시 불러오기' }));
+  expect(await screen.findByText('오늘 할 일 0개')).toBeTruthy();
+  expect(screen.queryByText(/기한 지난 할 일/)).toBeNull();
+
+  // Nothing from the half that loaded is not "nothing upcoming" while the other half failed.
+  jest.mocked(listDeadlines).mockResolvedValue({ rows: [], next: null });
+  await fireEvent.press(screen.getByRole('button', { name: '다시 불러오기' }));
+  await waitFor(() => expect(screen.queryByRole('button', { name: /^여권, / })).toBeNull());
+  expect(screen.getByText('소모품 교체 일정을 불러오지 못했어요.')).toBeTruthy();
+  expect(screen.queryByText(/다가오는 교체·만료 일정이 없어요/)).toBeNull();
+  jest.mocked(listConsumables).mockResolvedValue({ rows: [], next: null });
+  await fireEvent.press(screen.getByRole('button', { name: '다시 불러오기' }));
+  expect(await screen.findByText('다가오는 교체·만료 일정이 없어요. 소모품이나 만료일을 등록하면 여기에 모여요.')).toBeTruthy();
+
+  jest.mocked(listDeadlines).mockRejectedValue(new Error('offline'));
+  jest.mocked(listConsumables).mockRejectedValue(new Error('offline'));
+  await screen.unmount();
+  await show(<HomeDashboard householdId="home" householdName="우리 가족" {...callbacks()} />);
+  expect(await screen.findByRole('button', { name: '다가오는 일정 다시 불러오기' })).toBeTruthy();
+});
+
+test('HOM-001 reads again when the tab is shown, so a completion or renewal shows in the counts', async () => {
+  const on = callbacks();
+  const view = await show(<HomeDashboard householdId="home" householdName="우리 가족" {...on} />);
+  expect(await screen.findByText('오늘 할 일 2개 · 기한 지난 할 일 1개')).toBeTruthy();
+  jest.mocked(getHomeSummary).mockResolvedValue({ today_task_count: 1, overdue_task_count: 0, replace_count: 3, expiry_count: 0 });
+  await view.rerender(<SafeAreaProvider initialMetrics={{
+    frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, bottom: 0, left: 0, right: 0 },
+  }}><HomeDashboard householdId="home" householdName="우리 가족" refreshSignal={1} {...on} /></SafeAreaProvider>);
+  expect(await screen.findByText('오늘 할 일 1개')).toBeTruthy();
+  expect(screen.getByText('만료 임박 0개 (30일 안·만료됨)')).toBeTruthy();
+  await waitFor(() => expect(listHomeTasks).toHaveBeenCalledTimes(4));
+  expect(listConsumables).toHaveBeenCalledTimes(2);
+});
+
+test('upcoming entries merge by date, deadline before replacement on a day, then by name, up to five', () => {
+  const later = consumable('c2', '정수기 필터', addDays(today, 9));
+  const sameDay = consumable('c3', '가습기 필터', addDays(today, 2));
+  const merged = mergeUpcoming([later, filter, sameDay], [car, passport, deadline('d3', '전세 계약', addDays(today, 30))]);
+  expect(merged.map((entry) => (entry.kind === 'CONSUMABLE' ? entry.consumable.name : entry.deadline.title)))
+    .toEqual(['여권', '자동차 보험', '가습기 필터', '공기청정기 필터', '정수기 필터']);
+  expect(mergeUpcoming([later], [], 1)).toHaveLength(1);
+});
