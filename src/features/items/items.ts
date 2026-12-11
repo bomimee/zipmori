@@ -130,6 +130,7 @@ export function itemErrorMessage(error: unknown): string {
   if (message === 'BATCH_EMPTY') return '등록할 물건 이름을 한 줄에 하나씩 입력해 주세요.';
   if (message === 'BATCH_TOO_LARGE') return `한 번에 ${maxBatchItems}개까지 등록할 수 있어요.`;
   if (message === 'LOCATION_NOT_FOUND') return '선택한 보관 장소가 삭제됐거나 접근할 수 없어요. 장소를 다시 선택해 주세요.';
+  if (message === 'ITEM_HAS_CONSUMABLES') return '이 물건에 연결된 소모품이 있어 삭제할 수 없어요. 소모품 관리를 먼저 삭제해 주세요.';
   if (message === 'ITEM_MOVED') return '다른 가족이 방금 이 물건을 옮겼어요. 바뀐 위치를 확인한 뒤 다시 확인해 주세요.';
   if (code === 'PT409') return '다른 가족이 먼저 이 물건을 바꿨어요. 최신 내용을 불러온 뒤 다시 시도해 주세요.';
   if (code === 'PT404') return '물건을 찾을 수 없어요. 삭제됐거나 더 이상 접근할 수 없어요.';

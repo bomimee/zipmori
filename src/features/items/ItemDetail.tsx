@@ -23,12 +23,14 @@ type Props = {
   onClose: () => void;
   /** ITM003_Photos, composed by the route. */
   renderPhotos?: (item: Item, signal: number) => ReactNode;
+  /** ITM003_LinkedConsumables with ITM003_BTN_AddConsumable, composed by the route. */
+  renderConsumables?: (item: Item, signal: number) => ReactNode;
 };
 
 const formatTime = (value: string) => new Date(value).toLocaleString('ko-KR');
 
 /** ITM-003: where the item is, who last checked it, and edit, move, verify and delete. */
-export function ItemDetail({ householdId, itemId, refreshSignal = 0, onEdit, onAddTask, onOpenLocation, onClose, renderPhotos }: Props) {
+export function ItemDetail({ householdId, itemId, refreshSignal = 0, onEdit, onAddTask, onOpenLocation, onClose, renderPhotos, renderConsumables }: Props) {
   const { session } = useAuth();
   const [reload, setReload] = useState(0);
   const signal = refreshSignal + reload;
@@ -122,6 +124,7 @@ export function ItemDetail({ householdId, itemId, refreshSignal = 0, onEdit, onA
       <Button variant="outline" label="수정" disabled={busy} onPress={() => onEdit(item)} />
       {onAddTask && <Button variant="outline" label="이 물건 관련 할 일 추가" disabled={busy} onPress={() => onAddTask(item)} />}
     </Card>
+    {renderConsumables?.(item, signal)}
     <ItemDelete key={item.version} householdId={householdId} item={item} onDeleted={onClose} onStale={(text) => { start(); setError(text); refresh(); }} />
   </>;
 }

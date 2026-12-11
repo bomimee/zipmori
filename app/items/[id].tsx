@@ -1,5 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { HouseholdStackRoute } from '@/features/household/HouseholdStackRoute';
+import { ItemConsumables } from '@/features/consumables/ItemConsumables';
 import { ItemDetail } from '@/features/items/ItemDetail';
 import { PhotoSection } from '@/features/photos/PhotoSection';
 import { useFocusSignal } from '@/navigation/useFocusSignal';
@@ -15,5 +16,7 @@ export default function ItemDetailRoute() {
     onAddTask={(item) => router.push(`/tasks/new?item=${item.id}`)}
     onOpenLocation={(locationId) => router.push(`/locations/${locationId}`)}
     onClose={close}
-    renderPhotos={(item, photoSignal) => <PhotoSection householdId={household.id} target={{ kind: 'ITEM', id: item.id }} signal={photoSignal} />} />}</HouseholdStackRoute>;
+    renderPhotos={(item, photoSignal) => <PhotoSection householdId={household.id} target={{ kind: 'ITEM', id: item.id }} signal={photoSignal} />}
+    renderConsumables={(item, listSignal) => <ItemConsumables householdId={household.id} itemId={item.id} signal={listSignal}
+      onOpen={(consumableId) => router.push(`/consumables/${consumableId}`)} onAdd={() => router.push(`/consumables/new?item=${item.id}`)} />} />}</HouseholdStackRoute>;
 }

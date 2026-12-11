@@ -29,6 +29,10 @@ jest.mock('@/features/household/selectionStorage', () => ({ readHouseholdSelecti
 jest.mock('@/features/locations/locations', () => ({
   ...jest.requireActual('@/features/locations/locations'), listLocations: jest.fn(), getLocation: jest.fn(),
 }));
+// ITM-003 lists linked consumables; none exist in these scenarios.
+jest.mock('@/features/consumables/consumables', () => ({
+  ...jest.requireActual('@/features/consumables/consumables'), listConsumables: jest.fn(async () => ({ rows: [], next: null })),
+}));
 // ITM-003 and LOC-003 list photos; none exist in these scenarios.
 jest.mock('@/features/photos/photos', () => ({
   ...jest.requireActual('@/features/photos/photos'),

@@ -1,7 +1,7 @@
 import { randomUUID } from 'expo-crypto';
 import { supabase } from '@/lib/supabase';
 import { commonErrorMessage, errorCode, errorText } from '@/shared/errors';
-import { addDays, householdMoment, householdToday, isCalendarDate, isClockTime } from '@/shared/dates';
+import { formatDay, householdMoment, householdToday, isCalendarDate, isClockTime } from '@/shared/dates';
 import { memberLabel } from '@/features/household/members';
 import { describeRepeat, type RepeatFrequency, type TaskRepeat } from './repeat';
 
@@ -106,17 +106,10 @@ export function validateTaskDraft(draft: TaskDraft): TaskFieldErrors {
   return errors;
 }
 
-const weekdays = ['일', '월', '화', '수', '목', '금', '토'];
 /** "오늘 09:30", "내일", "12월 24일 (목)" or "기한 없음". */
 export function formatDue(dueDate: string | null, dueTime: string | null, today = householdToday()) {
   if (!dueDate) return '기한 없음';
-  const time = dueTime ? ` ${dueTime.slice(0, 5)}` : '';
-  if (dueDate === today) return `오늘${time}`;
-  if (dueDate === addDays(today, 1)) return `내일${time}`;
-  if (dueDate === addDays(today, -1)) return `어제${time}`;
-  const date = new Date(`${dueDate}T00:00:00Z`);
-  const year = dueDate.slice(0, 4) === today.slice(0, 4) ? '' : `${date.getUTCFullYear()}년 `;
-  return `${year}${date.getUTCMonth() + 1}월 ${date.getUTCDate()}일 (${weekdays[date.getUTCDay()]})${time}`;
+  return `${formatDay(dueDate, today)}${dueTime ? ` ${dueTime.slice(0, 5)}` : ''}`;
 }
 /** OVERDUE is shown beside the status, never instead of it. */
 export const statusText = (task: Pick<TaskSummary, 'status' | 'overdue'>) =>

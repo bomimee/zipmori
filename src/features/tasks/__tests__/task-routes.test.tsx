@@ -31,6 +31,10 @@ jest.mock('@/features/household/household', () => ({
   ]),
 }));
 jest.mock('@/features/household/selectionStorage', () => ({ readHouseholdSelection: jest.fn().mockResolvedValue(null), writeHouseholdSelection: jest.fn().mockResolvedValue(undefined) }));
+// ITM-003 lists linked consumables; none exist in these scenarios.
+jest.mock('@/features/consumables/consumables', () => ({
+  ...jest.requireActual('@/features/consumables/consumables'), listConsumables: jest.fn(async () => ({ rows: [], next: null })),
+}));
 jest.mock('@/features/photos/photos', () => ({ ...jest.requireActual('@/features/photos/photos'), listPhotos: jest.fn(async () => []) }));
 jest.mock('@/features/items/items', () => ({ ...jest.requireActual('@/features/items/items'), getItem: jest.fn() }));
 jest.mock('../tasks', () => ({

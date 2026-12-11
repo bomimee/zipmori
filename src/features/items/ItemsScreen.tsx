@@ -16,6 +16,7 @@ export function ItemsScreen() {
       onAdd: (place) => router.push(place ? `/items/new?location=${place.id}` : '/items/new'),
       onLocations: () => router.push('/locations'),
       onAddBatch: () => router.push('/items/batch'),
+      onConsumables: () => router.push('/consumables'),
     }} />}
   </Screen>;
 }

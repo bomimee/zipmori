@@ -9,15 +9,16 @@ import { placeOfItem } from './items';
 import { useItemDetail } from './useItems';
 
 type Shared = { householdId: string; onCancel: () => void };
+type CreateProps = Shared & { onOpen: (itemId: string) => void; onAddConsumable?: (itemId: string) => void };
 
 /** ITM-002 create. A requested location (DefaultLocationId) is read first so its path is shown. */
-export function NewItem({ locationId, onOpen, ...props }: Shared & { locationId?: string; onOpen: (itemId: string) => void }) {
+export function NewItem({ locationId, onOpen, ...props }: CreateProps & { locationId?: string }) {
   return locationId
     ? <NewItemIn locationId={locationId} onOpen={onOpen} {...props} />
     : <ItemForm initialPlace={null} onSaved={onOpen} onOpen={onOpen} {...props} />;
 }
 
-function NewItemIn({ locationId, onOpen, ...props }: Shared & { locationId: string; onOpen: (itemId: string) => void }) {
+function NewItemIn({ locationId, onOpen, ...props }: CreateProps & { locationId: string }) {
   const location = useLocationDetail(props.householdId, locationId);
   const [withoutPlace, setWithoutPlace] = useState(false);
   if (withoutPlace) return <ItemForm initialPlace={null} onSaved={onOpen} onOpen={onOpen} {...props} />;

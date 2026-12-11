@@ -168,6 +168,27 @@ test('TC-003/TC-004: saves with a name and a location only, then continues with 
   expect(createItem).toHaveBeenLastCalledWith({ ...sent, name: '지갑' }, 'request-2');
 });
 
+test('ITM002_BTN_AddConsumable follows a saved item; inside CNS-002 the new item is handed back instead', async () => {
+  const onAddConsumable = jest.fn();
+  const onCreated = jest.fn();
+  jest.mocked(createItem)
+    .mockResolvedValueOnce({ household_id: household, item_id: 'purifier', version: 1 })
+    .mockResolvedValueOnce({ household_id: household, item_id: 'faucet', version: 1 });
+  const first = await show(<ItemForm householdId={household} initialPlace={livingPlace} onSaved={jest.fn()} onAddConsumable={onAddConsumable} onCancel={jest.fn()} />);
+  await fireEvent.changeText(screen.getByLabelText('물건 이름'), '공기청정기');
+  await fireEvent.press(screen.getByRole('button', { name: '저장' }));
+  await fireEvent.press(await screen.findByRole('button', { name: '이 물건의 소모품 등록' }));
+  expect(onAddConsumable).toHaveBeenCalledWith('purifier');
+  await first.unmount();
+
+  await show(<ItemForm householdId={household} initialPlace={livingPlace} onSaved={jest.fn()} onCreated={onCreated} onCancel={jest.fn()} />);
+  await fireEvent.changeText(screen.getByLabelText('물건 이름'), ' 주방 수전 ');
+  await fireEvent.press(screen.getByRole('button', { name: '저장' }));
+  await waitFor(() => expect(onCreated).toHaveBeenCalledWith({ id: 'faucet', name: '주방 수전' }));
+  expect(screen.queryByText(/저장했어요/)).toBeNull();
+  expect(screen.queryByRole('button', { name: '이 물건의 소모품 등록' })).toBeNull();
+});
+
 test('ITM-002 warns about the same name in the same place, adds a new place inline and clears a deleted place', async () => {
   jest.mocked(listItems).mockResolvedValue(itemPage([summary('old-remote', ' 리모컨')]));
   jest.mocked(createItem)

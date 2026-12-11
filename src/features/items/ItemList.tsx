@@ -9,7 +9,9 @@ import {
 import { useItemList } from './useItems';
 
 export type ItemListMode =
-  | { kind: 'browse'; onOpen: (item: ItemSummary) => void; onAdd: (place: ItemPlace | null) => void; onLocations: () => void; onAddBatch?: () => void }
+  | { kind: 'browse'; onOpen: (item: ItemSummary) => void; onAdd: (place: ItemPlace | null) => void; onLocations: () => void; onAddBatch?: () => void;
+      /** ITM001_BTN_Consumables: CNS-001. */
+      onConsumables?: () => void }
   /** Other screens pick an item (CNS-002, TSK-002). */
   | { kind: 'select'; onSelect: (item: ItemSummary) => void; onCancel: () => void };
 
@@ -58,6 +60,7 @@ export function ItemList({ householdId, mode, refreshSignal = 0 }: Props) {
       <View style={{ flex: 1 }}><Button variant="outline" label="보관 장소" onPress={mode.onLocations} /></View>
     </View>}
     {mode.kind === 'browse' && mode.onAddBatch && <Button variant="outline" label="상자에 한꺼번에 등록" onPress={mode.onAddBatch} />}
+    {mode.kind === 'browse' && mode.onConsumables && <Button variant="outline" label="소모품 교체 관리" onPress={mode.onConsumables} />}
     <Field label="물건 검색" value={searchInput} onChangeText={setSearchInput} maxLength={100} returnKeyType="search" onSubmitEditing={search} />
     <View style={{ flexDirection: 'row', gap: 8 }}>
       <View style={{ flex: 1 }}><Button variant="outline" label="검색" onPress={search} /></View>

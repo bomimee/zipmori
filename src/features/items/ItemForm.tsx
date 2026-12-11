@@ -21,6 +21,10 @@ type Props = {
   onSaved: (itemId: string) => void;
   /** Create mode: open an item that was just saved. */
   onOpen?: (itemId: string) => void;
+  /** Create mode: ITM002_BTN_AddConsumable, CNS-002 for the item just saved. */
+  onAddConsumable?: (itemId: string) => void;
+  /** Create mode inside another form (CNS002_BTN_CreateItem): hand the new item back instead of showing the saved card. */
+  onCreated?: (item: { id: string; name: string }) => void;
   onCancel: () => void;
   /** Edit mode: replace the form with the latest stored copy. */
   onReload?: () => void;
@@ -32,7 +36,7 @@ const hasDetails = (draft: ItemDraft) => draft.category !== 'OTHER' || draft.qua
   || [draft.description, draft.brand, draft.modelName, draft.purchaseDate, draft.tags].some((value) => value.trim());
 
 /** ITM-002: a name and a storage location are enough; details and photos stay optional. */
-export function ItemForm({ householdId, item, initialPlace, onSaved, onOpen, onCancel, onReload }: Props) {
+export function ItemForm({ householdId, item, initialPlace, onSaved, onOpen, onAddConsumable, onCreated, onCancel, onReload }: Props) {
   const initialDraft = item ? draftOfItem(item) : emptyItemDraft;
   const [baseline, setBaseline] = useState<Baseline>({ draft: initialDraft, placeId: initialPlace?.id ?? null });
   const [draft, setDraft] = useState(initialDraft);
@@ -96,6 +100,7 @@ export function ItemForm({ householdId, item, initialPlace, onSaved, onOpen, onC
       }
       const receipt = await createItem(values, requestFor(pending, values));
       pending.current = null;
+      if (onCreated) { onCreated({ id: receipt.item_id, name: draft.name.trim() }); return; }
       setSaved({ id: receipt.item_id, name: draft.name.trim(), place });
     } catch (nextError) {
       setError(itemErrorMessage(nextError));
@@ -129,6 +134,7 @@ export function ItemForm({ householdId, item, initialPlace, onSaved, onOpen, onC
         <Body>사진은 등록한 물건 화면에서 촬영하거나 앨범에서 추가할 수 있어요.</Body>
         <Button variant="outline" label="등록한 물건 보기" onPress={() => onOpen(saved.id)} />
       </>}
+      {onAddConsumable && <Button variant="outline" label="이 물건의 소모품 등록" onPress={() => onAddConsumable(saved.id)} />}
       <Button variant="outline" label="물건 목록으로" onPress={onCancel} />
     </Card>;
   }

@@ -57,7 +57,7 @@
     "lint": "eslint app src scripts *.config.js --max-warnings=0",
     "test": "jest --runInBand",
     "test:harness": "node --test scripts/check.test.mjs",
-    "test:db": "node --test scripts/household-db.test.mjs scripts/location-db.test.mjs scripts/item-db.test.mjs scripts/photo-db.test.mjs scripts/batch-db.test.mjs scripts/task-db.test.mjs scripts/step-db.test.mjs scripts/repeat-db.test.mjs",
+    "test:db": "node --test scripts/household-db.test.mjs scripts/location-db.test.mjs scripts/item-db.test.mjs scripts/photo-db.test.mjs scripts/batch-db.test.mjs scripts/task-db.test.mjs scripts/step-db.test.mjs scripts/repeat-db.test.mjs scripts/consumable-db.test.mjs",
     "test:watch": "jest --watch",
     "check": "node scripts/check.mjs",
     "export:web": "expo export --platform web --max-workers 2",
