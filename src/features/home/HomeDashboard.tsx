@@ -19,6 +19,8 @@ type Props = {
   /** HOM001_BTN_ViewTasks (TSK-001) / HOM001_BTN_ViewUpcoming (CAL-001). */
   onViewTasks: () => void;
   onViewCalendar: () => void;
+  /** HOM001_BTN_Search (COM-003). */
+  onSearch: () => void;
 };
 
 const taskCards: Record<HomeTaskView, { title: string; empty: string }> = {
@@ -40,6 +42,7 @@ function Failure({ error, retry, label }: { error: string; retry: () => void; la
 /** HOM-001: today's work and what comes next for the selected household. Each card loads and fails on its own. */
 export function HomeDashboard({
   householdId, householdName, refreshSignal = 0, onOpenTask, onOpenUpcoming, onAddTask, onAddItem, onAddDeadline, onViewTasks, onViewCalendar,
+  onSearch,
 }: Props) {
   const { session } = useAuth();
   const me = session?.user.id;
@@ -62,6 +65,7 @@ export function HomeDashboard({
   </Card>;
 
   return <>
+    <Button variant="outline" label="검색" accessibilityLabel="물건·장소·할 일·만료일 검색" onPress={onSearch} />
     <Card>
       <Heading>{householdName}</Heading>
       {summary.status === 'loading' && <Body>오늘 현황을 불러오고 있어요.</Body>}

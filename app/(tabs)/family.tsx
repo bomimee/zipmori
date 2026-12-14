@@ -1,7 +1,9 @@
+import { useRouter } from 'expo-router';
 import { FamilyScreen } from '@/features/household/FamilyScreen';
 import { useAuth } from '@/features/auth/AuthProvider';
 
 export default function Family() {
+  const router = useRouter();
   const { session } = useAuth();
-  return <FamilyScreen key={session?.user.id ?? ''} />;
+  return <FamilyScreen key={session?.user.id ?? ''} onOpenActivity={() => router.push('/activity')} />;
 }
