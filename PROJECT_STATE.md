@@ -1,12 +1,19 @@
 # 집모리 현재 작업 상태
 
-기준일: 2026-12-11 KST
+기준일: 2026-12-14 KST
 
 Git 반영 요청(2026-12-04): 사용자가 기존 원격 `bomimee/zipmori`의 `main`에 현재 프로젝트를 올리도록 요청했다. 앱·테스트·마이그레이션·설계/검증 문서·원본 기획 자료를 반영 대상으로 정리했고, `.env`·의존성·개발 캐시·검사 로그·빌드 결과물은 기존 ignore 규칙으로 제외한다. 텍스트 후보 99개 파일의 비밀키/토큰 패턴 검사에서 발견 사항은 없었다. README 말미의 혼합 인코딩 조각도 정리해 UTF-8 텍스트로 읽히도록 했다. 이번에는 앱 코드를 추가 변경하지 않아 직전 16:39 KST 전체 check와 전 플랫폼 export 통과 결과를 재사용한다. 아래 과거 기록의 ‘커밋 없음’은 해당 작업 당시의 상태다. 앱 외부 배포·DB 반영은 이번 요청 범위에 없다.
 
 ## 다음 작업
 
-- **최신 작업(2026-12-11): S20-A 배포 절차 초안과 서버 적용 순서 검사**. S19-D를 `feat/s19-item-tasks`에 커밋(`0a816c5`)·푸시하고 `develop` 대상 PR #9를 연 뒤 자동 진행했다. 이 계획은 `feat/s20-release`(S19-D 브랜치에서 분기)에 커밋해 PR을 연다(병합은 사용자). S20의 선행(S19 실기기·서버 통과, 외부 계정, 사용자 배포 지시)이 없어 외부 없이 할 수 있는 부분만 했다: [배포 절차](docs/RELEASE.md) 초안(환경 분리, 마이그레이션 20개의 적용 순서와 점검 SQL·기대 값·실제 서버 상태, 함수·비밀·예약, Auth 설정, 빌드·푸시 준비, 백업/복원, 알림 장애 대응, 로그, 릴리스 체크리스트, 알려진 한계). `scripts/release-db.test.mjs`(test:db 3)가 전체 마이그레이션 뒤 점검 SQL 15개 모두 true·마이그레이션마다 점검 하나·원문 변경 감지를, `scripts/release-doc.test.mjs`(하네스 2)가 문서와 저장소의 일치를 검사한다. **아무것도 배포·적용하지 않았다.** 앱 코드·마이그레이션 변경 없음. 최종 `check` **23:29 KST 종료 코드 0(타입·린트, 앱 **60 suites/324 tests**, 하네스 **9**, DB **113**)**. 상세는 하단 **S20-A** 기록을 따른다. 부모 S19·S20은 **미완료**다.
+- **최신 작업(2026-12-14): Expo SDK 권장 패치 정리와 `develop`→`main` PR #11**. 사용자가 PR을 직접 병합하기 전에 `main`까지 병합할 수 있는지 물어 확인했다.
+  - **병합 가능 여부**: 브랜치는 `main` → `develop`(11커밋 앞섬, `main`에 따로 생긴 커밋 없음) → S14 → … → S20-A 순서로 한 줄이다. PR #1~#10은 모두 병합 가능(MERGEABLE)이고 브랜치 보호 규칙은 없다.
+  - **CI**: `main`·`develop`·#1~#10의 CI는 모두 `check:deps`에서만 실패했다. `check`는 통과했고, `export:all`은 그 뒤 단계라 실행되지 않았다.
+  - **이번에 한 일**(사용자 지시 "둘 다 해줘"): ① `develop`→`main` PR #11을 열었다. ② `feat/s20-release`에서 분기한 `chore/expo-sdk-patches`에서 `npx expo install --fix`로 8개 패키지를 권장 버전에 맞췄다. 같은 명령이 `app.json`에 추가한 플러그인 2개는 되돌렸다.
+  - **검증**: `check:deps` 통과. 최종 `check` **09:24~09:38 KST 종료 코드 0**(타입·린트, 앱 60 suites/324 tests, 하네스 9, DB 113). `export:all` **09:38~09:42 KST 종료 코드 0**.
+  - **병합은 사용자가 한다**: #1→#10을 순서대로 merge commit으로 `develop`에 병합하고, 그다음 의존성 PR, 마지막으로 #11을 병합한다.
+  - 앱 코드·마이그레이션 변경 없음, 서버 적용·배포 없음. 상세는 하단 **SDK 권장 패치 정리** 기록을 따른다.
+- **이전 작업(2026-12-11): S20-A 배포 절차 초안과 서버 적용 순서 검사**. S19-D를 `feat/s19-item-tasks`에 커밋(`0a816c5`)·푸시하고 `develop` 대상 PR #9를 연 뒤 자동 진행했다. 이 계획은 `feat/s20-release`(S19-D 브랜치에서 분기)에 커밋해 PR을 연다(병합은 사용자). S20의 선행(S19 실기기·서버 통과, 외부 계정, 사용자 배포 지시)이 없어 외부 없이 할 수 있는 부분만 했다: [배포 절차](docs/RELEASE.md) 초안(환경 분리, 마이그레이션 20개의 적용 순서와 점검 SQL·기대 값·실제 서버 상태, 함수·비밀·예약, Auth 설정, 빌드·푸시 준비, 백업/복원, 알림 장애 대응, 로그, 릴리스 체크리스트, 알려진 한계). `scripts/release-db.test.mjs`(test:db 3)가 전체 마이그레이션 뒤 점검 SQL 15개 모두 true·마이그레이션마다 점검 하나·원문 변경 감지를, `scripts/release-doc.test.mjs`(하네스 2)가 문서와 저장소의 일치를 검사한다. **아무것도 배포·적용하지 않았다.** 앱 코드·마이그레이션 변경 없음. 최종 `check` **23:29 KST 종료 코드 0(타입·린트, 앱 **60 suites/324 tests**, 하네스 **9**, DB **113**)**. 상세는 하단 **S20-A** 기록을 따른다. 부모 S19·S20은 **미완료**다.
 - **이전 작업(2026-12-11): S19-D 물건 상세의 연관 할 일(QA-02)**. S19-C를 `feat/s19-seed`에 커밋(`b205e6e`)·푸시하고 `develop` 대상 PR #8을 연 뒤 자동 진행했다. 이 계획은 `feat/s19-item-tasks`(S19-C 브랜치에서 분기)에 커밋해 PR을 연다(병합은 사용자). 새 마이그레이션 `20261211001600_item_tasks.sql`(**로컬 PGlite만, 실제 서버 미적용**)의 INVOKER 함수 `list_item_tasks`가 물건에 연결된 할 일을 할 일마다 한 줄(가장 가까운 미완료 회차, 모두 완료면 마지막 완료)로 미완료 먼저 기한순·완료는 최근순으로 돌려준다. S09·S12 정책 그대로라 볼 수 없는 만료일의 준비 할 일은 관리자에게도 숨고 수에도 안 센다. 물건 상세에 `연관 할 일` 카드(`src/features/tasks/ItemTasks.tsx`: 상태·기한·담당·반복, 행→TSK-003, 20개 초과 안내, `이 물건 관련 할 일 추가`)를 넣었다. 점검 SQL `s19_item_task_check.sql`을 PGlite에서 리허설했다. QA seed에 연결 할 일 1개(기한 없음, 홈 건수 그대로)와 확인 16번을 더했다. 추적표의 ITM003_LinkedTasks를 구현으로 바꿨다(필드 구현 181·변경 20·미완료 3). 최종 `check` **23:20 KST 종료 코드 0(타입·린트, 앱 **60 suites/324 tests**, 하네스 **7**, DB **110**)**, 전 플랫폼 export 통과. 상세는 하단 **S19-D** 기록을 따른다. S19의 로컬 작업(A~D)은 끝났지만 부모 S19는 실기기·서버 확인 전까지 **미완료**다.
 - **이전 작업(2026-12-11): S19-C QA 합성 데이터(seed)와 확인·정리·실기기 확인 절차**. S19-B를 `feat/s19-trace`에 커밋(`515ff21`)·푸시하고 `develop` 대상 PR #7을 연 뒤 자동 진행했다. 이 계획은 `feat/s19-seed`(S19-B 브랜치에서 분기)에 커밋해 PR을 연다(병합은 사용자). `supabase/seed/`에 'QA 테스트 가족'(계정 3·장소 5·물건 13·소모품 2·할 일 6·만료일 4)을 앱의 공개 명령으로 만드는 `qa_seed.sql`(가족 공간 없는 새 테스트 계정만, 한 DO 블록이라 실패 시 원상태), 계정마다 공개 범위·상태·건수 15가지를 보는 `qa_seed_check.sql`, 나가기로 닫는 `qa_seed_cleanup.sql`을 두고, `scripts/qa-seed-db.test.mjs`(test:db 4)로 넣기·거절·늦은 실패 원상태·확인의 실패 감지·정리 후 다시 넣기를 검사했다. [QA seed 절차](docs/QA_SEED.md)에 개발 서버 적용(건마다 승인, 운영 금지)과 실기기 확인 표를 적었다. 앱 코드·마이그레이션 변경 없음. 최종 `check` **23:05 KST 종료 코드 0(타입·린트, 앱 **59 suites/319 tests**, 하네스 **7**, DB **107**)**. 상세는 하단 **S19-C** 기록을 따른다. 부모 S19는 D와 실기기·서버 확인 전까지 **미완료**다.
 - **이전 작업(2026-12-11): S19-B 화면·필드·이벤트 추적표와 추적에서 찾은 앱 결함 수정**. S19-A를 `feat/s19-qa`에 커밋(`0fb8c24`)·푸시하고 `develop` 대상 PR #6을 연 뒤 자동 진행했다. 이 계획은 `feat/s19-trace`(S19-A 브랜치에서 분기)에 커밋해 PR을 연다(병합은 사용자). 원본 30화면의 필드 204·이벤트 170을 화면 단위로 코드·테스트와 대조해 [추적표](docs/QA_TRACE.md)를 만들었다(필드 구현 180·변경 20·미완료 4, 이벤트 145·23·2). 표가 코드와 어긋나지 않게 `scripts/qa-trace.test.mjs`(하네스)가 행 수·ID·상태·근거 파일·요약 수를 검사한다. 추적에서 찾은 앱 결함을 고쳤다: **QA-03** 가입 규칙(이메일 254자·형식, 가입·복구 새 비밀번호 10~128자, 비밀번호 확인, 닉네임 1~30자, 이용약관·개인정보 동의 각각 필수, 오류는 해당 입력 아래), **QA-04** 남아 있던 '알림 보내기는 준비 중' 문구 7곳, **QA-05** 가족 구성원 목록의 인원·사진·가입일·구성원별 활동 보기. DB 변경이 필요한 **QA-02**(물건 상세의 연관 할 일)는 S19-D로 남겼다. 마이그레이션 변경 없음. 최종 `check` **22:53 KST 종료 코드 0(타입·린트, 앱 **59 suites/319 tests**, 하네스 **7**, DB **103**)**, 전 플랫폼 export 통과. 상세는 하단 **S19-B** 기록을 따른다. 부모 S19는 C·D와 실기기·서버 확인 전까지 **미완료**다.
@@ -46,7 +53,7 @@ Git 반영 요청(2026-12-04): 사용자가 기존 원격 `bomimee/zipmori`의 `
 
 ## 다음 읽을 파일
 
-1. 이 파일과 [AGENTS.md](AGENTS.md).
+1. 이 파일과 [AGENTS.md](AGENTS.md). 재개할 때는 먼저 `gh pr list --state all`로 PR #1~#12의 병합 여부를 확인하고, 병합된 `develop`(또는 `main`)에서 새 브랜치를 딴다. 아직 병합 전이면 체인 맨 끝 `chore/expo-sdk-patches`에서 딴다.
 2. **다음 로컬 작업: S20-B 환경별 앱 설정의 로컬 준비**: DECISIONS의 S20 절, [배포 절차](docs/RELEASE.md) 1·5절, `app.json`, `.env.example`, `src/lib/supabase.ts`만 읽는다. 앱 이름·식별자·아이콘은 **사용자 확인 필요**라 확정하지 않고, 환경 변수로 바꿀 수 있는 설정(예: `app.config` 변환과 빌드 프로필)과 그 검사만 만든다. 실제 빌드·EAS 프로젝트·자격 증명·스토어·서버 적용은 건마다 승인이다. 서버 적용을 승인받으면 [배포 절차](docs/RELEASE.md) 2절의 순서와 점검 SQL을 따른다(지금 개발 서버는 6번 `20261211000200`부터). S18-C(탈퇴)를 재개할 때는 DECISIONS의 D-08·D-03과 S18 절, [프로필 계약](docs/PROFILE_DB.md), `src/features/profile/AccountSettingsView.tsx`의 `onWithdraw`만 읽는다.
 3. S04/S05 외부 검증 재개 시: 하단 **2026-12-04 기존 비밀번호 재사용 안내 수정** 기록과 [복구 계약·외부 재개 조건](docs/AUTH_RECOVERY.md), [서비스 검증 기록](docs/S05_SERVICE_VERIFICATION.md), [개발 하네스](docs/DEVELOPMENT_HARNESS.md). 네트워크 오류가 재발하면 같은 날 **복구 메일 요청의 DNS 오류 진단** 기록을 읽는다.
 4. S04 복구 검증에는 `app/reset-password.tsx`, `src/features/auth/{auth,AuthProvider,AuthScreen,ResetPasswordScreen,recoveryLinks,passwordApi}`와 인접 테스트, `src/lib/supabase.ts`를 필요한 범위만 읽는다. DEVELOPMENT_PLAN.md는 S04~S05 절, DECISIONS.md는 D-03과 S04-B 구현 기록만 읽는다.
@@ -665,3 +672,31 @@ npm.cmd run export:all
 - 미검증·남은 일: 문서의 모든 외부 단계(서버 적용 6~20, 함수 배포·비밀·예약, Auth 설정, 백업 방식 확인·복원 연습, 빌드·설치 후보·실기기, 스토어). 사용자 확인 필요: 베타·운영 프로젝트, 앱 식별자·이름·아이콘, SMTP, 백업 플랜, 오류 수집 도구, D-08·D-03. 부모 S19·S20 미완료.
 - 변경 파일: `docs/RELEASE.md`·`scripts/release-db.test.mjs`·`scripts/release-doc.test.mjs`(신규), `package.json`(test:harness·test:db), `docs/{DECISIONS,DEVELOPMENT_HARNESS}.md`, `README.md`, 이 파일.
 - 다음 읽을 파일: 이 문서 상단의 다음 읽을 파일 2번(S20-B).
+
+## SDK 권장 패치 정리와 develop→main PR (2026-12-14)
+
+- **요청**: 사용자가 PR을 직접 병합하기 전에 `main`까지 병합할 수 있는지 물었다. 확인 결과를 보고한 뒤 사용자 지시("둘 다 해줘")로 ① 의존성 패치 PR, ② `develop`→`main` PR을 만들었다.
+- **병합 가능 여부**:
+  - `origin/main` → `origin/develop` → `feat/s14…` → … → `feat/s20-release`가 한 줄로 이어진다. 각 브랜치는 앞 브랜치보다 커밋이 1개 많고, 로컬과 원격이 같다.
+  - `develop`은 `main`보다 11커밋 앞서고, `main`에 따로 생긴 커밋은 없다.
+  - PR #1~#10은 모두 `MERGEABLE`이다. `main`·`develop`에 브랜치 보호 규칙은 없고, 병합 후 브랜치 자동 삭제는 꺼져 있다.
+- **CI**: `main`(12-04)·`develop`(12-11)·#1~#10의 push/PR 실행 22건이 모두 `npm run check:deps` 한 단계에서만 실패했다.
+  - 원인은 lockfile 이후 Expo가 낸 새 패치다.
+  - `check`는 CI에서도 통과했다(324 tests). `export:all`은 그 뒤 단계라 실행되지 않았다.
+- **PR #11**: `develop`→`main`. #1~#10이 `develop`에 들어오면 함께 늘어난다. 병합 순서와 병합해도 서버·함수·실기기에는 반영되지 않는다는 점을 본문에 적었다.
+- **의존성 정리**(브랜치 `chore/expo-sdk-patches`, `feat/s20-release`에서 분기):
+  - `npx expo install --fix`로 8개를 맞췄다: expo ~58.1.3, expo-crypto ~58.0.9, expo-router ~58.1.0, expo-secure-store ~58.0.4, expo-status-bar ~58.0.6, react-native 0.88.2, react-native-screens ~4.31.0, jest-expo ~58.0.16.
+  - **app.json 변경은 되돌렸다.** 같은 명령이 추가한 `expo-secure-store`·`expo-status-bar` 플러그인은 그전까지 자동 적용 대상이 아니었다. secure-store 플러그인은 iOS에 쓰지 않는 Face ID 권한 문구(영문)를 넣고 Android 백업 규칙을 바꾼다. 이 설정은 S20-B에서 검토한다.
+  - **audit**: 29건(low 1·moderate 27·critical 1)에서 28건(moderate 27·critical 1)으로 줄었다. critical은 원래 있던 개발 도구 전이 의존성 `cross-spawn`이고, 강제 수정은 하지 않았다.
+- **검증**:
+  - `check:deps`: `Dependencies are up to date`.
+  - 최종 `npm run check` **09:24:34~09:38:28 KST 종료 코드 0**: typecheck·lint, 앱 60 suites/324 tests, 하네스 9, DB 113. 이 PC에서 Jest가 446초 걸렸다(이전 약 40초). 결과는 같다.
+  - `npm run export:all` **09:38:43~09:42:54 KST 종료 코드 0**: 웹·Android·iOS Hermes 번들.
+  - 문서 수정 후 `npm run test:harness` 09:43 KST 9/9 통과.
+- **미검증·남은 일**:
+  - 원격 CI 재실행 결과는 PR에서 확인한다.
+  - react-native 0.88.2·react-native-screens 4.31은 네이티브 코드가 바뀌어 development build를 다시 빌드해야 한다. 실기기 동작은 미검증이다.
+  - PR 병합은 사용자가 한다: #1→#10 순서로 merge commit, 그다음 #12(의존성), 마지막 #11.
+  - 앱 코드·마이그레이션 변경 없음, 서버 적용·배포 없음.
+- **변경 파일**: `package.json`, `package-lock.json`, `docs/DEVELOPMENT_HARNESS.md`, 이 파일.
+- **다음 읽을 파일**: 이 문서 상단 다음 읽을 파일 1번(병합 여부 확인)과 2번(S20-B).
