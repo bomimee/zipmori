@@ -71,6 +71,13 @@ React Native Reusables + NativeWind 4를 사용한다. 설치된 요소·경로�
 - S19-C: [QA seed](QA_SEED.md)의 SQL(`supabase/seed/`)은 `scripts/qa-seed-db.test.mjs`가 PGlite에서 실행한다. 넣기 뒤 확인 16행이 모두 ok인지와 세션 역할·JWT subject 복원, 계정 거절 네 가지(`SEED_ACCOUNTS_*`), 늦은 실패(마지막 만료일에 임시 트리거) 때 가족·물건·닉네임이 하나도 남지 않는지, 여권을 가족 전체 공개로 바꾸면 확인이 정확히 세 행을, 물건 연결을 끊으면 16번 행만 실패로 보고하는지(S19-D), 정리가 QA 가족만 닫고 같은 계정으로 다시 넣을 수 있는지를 본다. seed 파일을 고치면 확인 SQL의 기대값과 [QA seed](QA_SEED.md)의 데이터 표를 함께 고친다.
 - S19-D: `scripts/item-task-db.test.mjs`(test:db)가 `list_item_tasks`를 검사한다: 할 일마다 한 줄(반복은 가장 가까운 미완료 회차, 완료하면 다음 회차), 미완료 기한순 뒤 완료 최근순, 다른 물건·삭제된 할 일 제외, limit·`total_count`, 연결 변경 반영, 구성원 외 `42501`·anon·service_role 실행 불가, 다른 가구·삭제된 물건 `PT404`, 비공개 만료일의 준비 할 일은 관리자에게도 안 보이고 수에도 안 셈, 나간 구성원 거절. 함수를 고장 낸 변형 12개 중 11개를 잡는다(anon 허용은 실행 권한 검사를 더해 잡음). 남은 하나(물건 삭제 조건 제거)는 물건 RLS가 이미 삭제를 숨겨 결과가 같다. 점검 SQL은 PGlite에서 리허설했다.
 - S20-A: `scripts/release-db.test.mjs`(test:db)는 마이그레이션을 모두 적용한 PGlite에 이력(LF 원문)을 넣고 `supabase/verification/`의 점검 SQL 15개가 모두 true인지 본다. 마이그레이션마다 그것을 덮는 점검이 정확히 하나인지, 이력 원문 하나를 바꾸면 그 점검만 false가 되는지도 본다. 그래서 적용·점검을 마친 마이그레이션 파일을 고치거나 뒤 마이그레이션이 앞 점검을 깨면 실패한다(마이그레이션은 새 파일로 고친다). `scripts/release-doc.test.mjs`(test:harness)는 [배포 절차](RELEASE.md)의 순서 표·점검 연결·함수·비밀·`.env.example` 변수를 저장소와 대조하고, 행 빠짐·순서 바뀜·틀린 점검·비밀 이름 빠짐·변수 빠짐·토큰 값 6가지 변형을 모두 잡는 것을 확인했다.
+- S20-B: `scripts/app-config.test.mjs`(하네스 6)는 `app.config.js`와 `eas.json`을 검사한다.
+  - 세 환경의 이름과 식별자, 공통 scheme·플러그인, 개발 환경의 무설정 동작을 확인한다.
+  - 식별자가 없거나 잘못된 9가지 형식, 알 수 없는 환경, 프로젝트 ID 형식·충돌을 거절하는지 확인한다.
+  - `eas.json` 프로필과 EAS 환경의 대응, 앱 공개 값이 프로필에 없는지 확인한다.
+  - Expo CLI `config --type introspect`로 운영 설정을 실제로 풀어 본다: 식별자, 사진·카메라 문구만 있음(Face ID·마이크 없음), Android SecureStore 백업 제외, RECORD_AUDIO 제거.
+  - 설정·문서 변이 16가지가 모두 실패함을 확인했다.
+- 줄바꿈: Git의 `core.autocrlf=true`로 Windows에서 체크아웃하면 작업 트리가 CRLF가 된다(저장소 안은 LF). 그래서 문서·설정을 정규식으로 읽는 검사는 먼저 LF로 맞춘다(`release-doc`·`qa-trace`, S20-B에서 보강).
 - S11~S13: 월말·윤년·회차, 동시 교체/갱신, 비공개 원본→준비 작업의 ACL과 담당자 완료 권한.
 - S16~S17: 알림→원본→완료 흐름, 예약 무효화·재시도·권한 철회, 실제 푸시와 오래된 링크.
 

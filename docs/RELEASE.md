@@ -1,6 +1,6 @@
-# 집모리 배포·운영 인수인계 (S20-A 초안)
+# 집모리 배포·운영 인수인계 (S20-A 초안, S20-B 앱 설정)
 
-베타·운영에 올릴 때 무엇을 어떤 순서로 하고 무엇으로 확인하는지 정리한 절차다. **2026-12-11 기준으로 아무것도 배포하지 않았다.** 실제 서버에는 S05(`20261119000100`~`000400`)와 S06(`20261211000100`)만 적용되어 있다. 아래의 서버 적용, 함수 배포, 비밀, 예약 실행, Auth 설정, 빌드, 스토어 제출은 모두 외부 반영이라 **건마다 사용자 승인 뒤에** 한다. 비밀값은 이 문서, 대화, 로그, 저장소에 남기지 않는다.
+베타·운영에 올릴 때 무엇을 어떤 순서로 하고 무엇으로 확인하는지 정리한 절차다. **2026-12-14 기준으로 아무것도 배포하지 않았다.** 실제 서버에는 S05(`20261119000100`~`000400`)와 S06(`20261211000100`)만 적용되어 있다. 아래의 서버 적용, 함수 배포, 비밀, 예약 실행, Auth 설정, 빌드, 스토어 제출은 모두 외부 반영이라 **건마다 사용자 승인 뒤에** 한다. 비밀값은 이 문서, 대화, 로그, 저장소에 남기지 않는다.
 
 S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 확인이 남아 있고([QA 보고서](QA_REPORT.md) 미검증), 외부 계정·자격 증명과 사용자 배포 지시도 없다. 그래서 이 문서는 로컬에서 준비할 수 있는 부분만 담는다. 빌드 후보 검증과 실제 배포 기록은 S20의 다음 단계에서 이 문서에 더한다.
 
@@ -15,7 +15,31 @@ S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 
 - 앱이 읽는 값은 [`.env.example`](../.env.example)의 `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `EXPO_PUBLIC_TERMS_URL`, `EXPO_PUBLIC_PRIVACY_URL`뿐이다. 모두 앱에 그대로 들어가는 공개 값이다. service_role 키, 비밀 키, 사용자 JWT는 앱 환경 변수에 두지 않는다.
 - 환경마다 이 값을 따로 둔다. 빌드 도구의 환경별 변수(예: EAS 환경 변수)를 쓰고, `.env`는 개발 PC에만 둔다(저장소 제외).
 - 서버 쪽 비밀(`NOTIFICATION_WORKER_SECRET`, `PHOTO_CLEANUP_SECRET`, `EXPO_ACCESS_TOKEN`)은 환경마다 다른 값으로 Supabase 함수 비밀과 Vault에만 둔다.
-- 앱 식별자(iOS bundle identifier, Android package), 앱 이름 표기, 아이콘·스플래시는 아직 없다(`app.json`에는 이름 `집모리`, slug·scheme `zipmori`만 있다). 식별자는 스토어에 올리면 바꿀 수 없어 **사용자 확인 필요**다. 개발 빌드·베타 빌드를 운영과 함께 설치하려면 환경마다 식별자를 다르게 한다(S20 다음 단계).
+### 환경별 앱 설정 (S20-B)
+
+[`app.config.js`](../app.config.js)는 `app.json`을 기반으로 두고 환경마다 다른 값만 더한다. 빌드 프로필은 [`eas.json`](../eas.json)에 있다. 세 앱은 식별자가 달라 한 기기에 함께 설치할 수 있다.
+
+| 환경 | `APP_VARIANT` | EAS 빌드 프로필·환경 | 앱 이름 | iOS bundle identifier·Android package |
+| --- | --- | --- | --- | --- |
+| 개발 | `development`(비우면 이것) | 없음(`npm.cmd start`) | 집모리 개발 | `ZIPMORI_APP_ID`가 있으면 `<ID>.dev`, 없으면 설정하지 않음 |
+| 베타 | `preview` | `preview` | 집모리 베타 | `<ID>.beta`. 없으면 설정을 거절 |
+| 운영 | `production` | `production` | 집모리 | `<ID>`. 없으면 설정을 거절 |
+
+- **`ZIPMORI_APP_ID`**(예: `com.example.zipmori`)는 스토어에 올리면 바꿀 수 없어 **사용자 확인 필요**다.
+  - 형식: 소문자·숫자로 된 두 마디 이상. 마디마다 글자로 시작하고 Java 예약어가 아니어야 한다. iOS와 Android 규칙을 함께 만족하는 형식이다.
+  - 정해지면 `eas.json`의 두 프로필 `env`에 넣는다. 공개 값이다.
+- **`EAS_PROJECT_ID`**: `eas init`으로 만든 EAS 프로젝트의 UUID다.
+  - 앱의 `extra.eas.projectId`가 되어 푸시 토큰에 쓰인다. 없으면 앱은 푸시를 설정 안 됨으로 안내한다(S17).
+  - `app.json`의 `extra.eas.projectId`에 넣어도 된다. 두 값이 다르면 설정을 거절한다.
+- **`GOOGLE_SERVICES_JSON`**: Android FCM 설정 파일의 경로다(EAS 파일 변수). Android 푸시에 필요하다.
+- **앱 공개 값 네 개**(`EXPO_PUBLIC_*`): `eas.json`에 적지 않는다. EAS의 `preview`·`production` 환경 변수에 환경마다 넣고, 각 프로필의 `environment`가 그 값을 고른다.
+- **scheme**: 모든 환경에서 `zipmori`다. 초대 링크가 `zipmori:///invite`로 고정되어 있기 때문이다(10절 한계).
+- **아이콘·스플래시**: 아직 없다(**사용자 확인 필요**).
+- **검사**: `scripts/app-config.test.mjs`(하네스)가 다음을 확인한다.
+  - 세 환경의 이름과 식별자, 식별자가 없거나 잘못됐을 때의 거절;
+  - 프로젝트 ID 충돌 거절;
+  - `eas.json`과 환경의 대응;
+  - Expo CLI가 실제로 만드는 운영 설정.
 
 ## 2. 서버 적용 순서
 
@@ -76,6 +100,16 @@ S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 
 
 - 필요한 외부 준비: Expo(EAS) 프로젝트 ID, iOS 배포 인증서·APNs 키, Android FCM 설정, 앱 식별자, 아이콘·스플래시, 스토어 계정. 모두 사용자 계정이 필요하다.
 - 권한 문구: 사진 보관함·카메라는 `app.json`의 `expo-image-picker` 설정에 있다. 마이크는 쓰지 않는다. 알림 권한은 사용자가 알림 설정에서 푸시를 켤 때만 묻고, 앱 시작 때는 묻지 않는다(S17). 위치·연락처는 쓰지 않는다.
+- **빌드 프로필**(`eas.json`): `preview`(내부 배포)와 `production`(스토어) 두 개다.
+  - 빌드 번호는 EAS가 관리한다(`appVersionSource: remote`, 운영은 `autoIncrement`). 사용자에게 보이는 버전은 `app.json`의 `version`이다.
+  - development build 프로필은 없다. `expo-dev-client`를 설치하면 `npm start`가 Expo Go 대신 development build로 열린다(Expo Go는 `--go`). 그래서 설치 여부는 기기 검증 방식과 함께 정한다. 실기기 확인은 `preview` 빌드로도 할 수 있다.
+- **SecureStore**: `expo-secure-store` 플러그인을 `faceIDPermission: false`로 넣었다.
+  - 생체 인증을 쓰지 않으므로 iOS Face ID 문구가 없다.
+  - Android 자동 백업에서 SecureStore 값(로그인 세션, 고른 가구, 푸시 토큰)을 뺀다. 다른 기기로 복원된 암호화 값은 풀 수 없기 때문이다. 복원한 기기에서는 다시 로그인한다.
+- **Android 권한**(2026-12-14 `expo config --type introspect`의 앱 manifest 기준):
+  - INTERNET, VIBRATE, READ/WRITE_EXTERNAL_STORAGE(Android 12 이하), SYSTEM_ALERT_WINDOW가 있다. RECORD_AUDIO는 제거 표시(`tools:node="remove"`)다.
+  - 라이브러리 manifest(알림 권한 등)는 빌드 때 합쳐진다. 최종 목록은 빌드 결과에서 확인한다.
+  - SYSTEM_ALERT_WINDOW는 Expo 기본 템플릿에서 오며 앱은 쓰지 않는다. 스토어 제출 전에 `preview` 빌드로 `android.blockedPermissions`로 막을지 확인한다.
 - 빌드 전 로컬 확인: `npm.cmd run check`와 `npm.cmd run export:all`이 종료 코드 0이어야 한다([개발 하네스](DEVELOPMENT_HARNESS.md)). export는 JS 번들만 만들므로 설치 가능한 빌드의 확인을 대신하지 않는다.
 - 설치 후보 확인(S20 완료 조건): 로그인, 초대, 소모품 교체, 비공개 만료일, 푸시 수신과 열기, 비밀번호 복구. [QA seed](QA_SEED.md)의 실기기 표로 확인하고 결과를 [QA 보고서](QA_REPORT.md)에 남긴다.
 
@@ -107,15 +141,19 @@ S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 
 | 코드 | `check`·`export:all` 종료 코드 0, 열린 PR 병합(사용자) | 로컬 통과(PROJECT_STATE 기준), 병합은 사용자 |
 | 서버 | 2절 6~20 적용과 점검 true, 3절 함수·비밀·예약, 4절 Auth | 미실행(승인 필요) |
 | 데이터 | 베타에 QA seed와 확인 16행 ok, 정리 | 미실행 |
-| 앱 | 식별자·아이콘·EAS·푸시 자격 증명, 설치 후보 빌드 | 미준비(사용자 계정 필요) |
+| 앱 | 환경별 이름·식별자 규칙·빌드 프로필(1·5절), 식별자 값·아이콘·EAS 프로젝트·푸시 자격 증명, 설치 후보 빌드 | 설정·검사 로컬 준비(S20-B). 값·계정·빌드는 미준비(사용자 확인·계정 필요) |
 | 실기기 | QA seed 실기기 표 전체, Android·iOS 각각 | 미실행 |
 | 문서 | 약관·개인정보 주소(`EXPO_PUBLIC_TERMS_URL`·`EXPO_PUBLIC_PRIVACY_URL`), 동의 기록 방식 | 미준비(외부 문서) |
 | 스토어 | 계정 삭제(D-08·S18-C), 소셜 로그인 결정(D-03), 개인정보 표기, 심사용 계정 | 미결정. 제출 전 각 스토어의 최신 공식 요구사항으로 다시 확인 |
 
-## 10. 알려진 한계 (2026-12-11)
+## 10. 알려진 한계 (2026-12-14)
 
 - 앱 안 계정 삭제가 없다(D-08·D-03 대기, S18-C). 계정을 만드는 앱은 스토어 심사에서 앱 안 계정 삭제를 요구받을 수 있으므로, 결정 전에는 스토어 제출을 하지 않는다.
 - 소셜 로그인이 없다(D-03).
 - 가구 사진이 없다(선택 필드, 후속).
 - 실제 서버에 S07 이후가 없다. Android·iOS 실기기, 실제 JWT, 별도 세션 경쟁, 푸시 실발송을 확인하지 않았다([QA 보고서](QA_REPORT.md) 미검증).
 - 오류 수집 도구가 없다(8절).
+- 환경마다 scheme이 같다(`zipmori`).
+  - 개발·베타·운영 앱을 한 기기에 함께 설치하면 초대·복구 링크를 어느 앱이 열지 OS가 정한다.
+  - 베타 초대 링크를 운영 앱이 열면 서버가 달라 참여할 수 없다.
+  - 환경별 scheme이 필요하면 초대 링크 생성·해석(`src/features/household/inviteLinks.ts`)과 Auth redirect 허용 목록을 함께 바꾼다.

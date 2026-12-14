@@ -6,7 +6,17 @@ Git 반영 요청(2026-12-04): 사용자가 기존 원격 `bomimee/zipmori`의 `
 
 ## 다음 작업
 
-- **최신 작업(2026-12-14): Expo SDK 권장 패치 정리와 `develop`→`main` PR #11**. 사용자가 PR을 직접 병합하기 전에 `main`까지 병합할 수 있는지 물어 확인했다.
+- **최신 작업(2026-12-14): S20-B 환경별 앱 설정의 로컬 준비**. 사용자가 PR #1~#12를 모두 병합한 뒤(원격 `develop` 삭제, 모두 `main`에 있음) "다음 계획 진행"을 지시했다. `main`(`fde6592`)에서 `feat/s20-env-config`를 땄고, 이후 PR은 `main`을 대상으로 연다.
+  - **환경별 설정**: `app.config.js`가 `app.json` 위에 `APP_VARIANT`(development 기본·preview·production)별 이름(집모리 개발·베타·집모리)을 더한다.
+  - **식별자**: `ZIPMORI_APP_ID` 기반 식별자(`.dev`·`.beta`·그대로)를 더한다. 베타·운영은 식별자가 없거나 형식이 틀리면 설정을 거절한다.
+  - **푸시 설정 값**: `EAS_PROJECT_ID`→`extra.eas.projectId`(충돌 거절), `GOOGLE_SERVICES_JSON`→Android FCM.
+  - **빌드 프로필**: `eas.json`은 `preview`(internal)·`production`. 앱 공개 값은 EAS 환경 변수에서 받는다.
+  - **SecureStore 플러그인**: `app.json`에 `faceIDPermission: false`로 넣었다. iOS Face ID 문구는 없고, Android 백업에서 SecureStore 값을 뺀다.
+  - **값은 정하지 않았다**: 식별자·아이콘·EAS 프로젝트는 **사용자 확인 필요**다. scheme은 모든 환경에서 `zipmori`다.
+  - **CRLF 수정**: `main`을 받은 뒤 Windows 작업 트리가 CRLF가 되어 `release-doc`·`qa-trace` 검사가 깨졌다. 두 검사가 줄바꿈을 LF로 맞추도록 고쳤다.
+  - **검증**: 새 하네스 검사 6개를 만들었고 설정·문서 변이 16가지가 모두 실패했다. 최종 `check` **13:11~13:16 KST 종료 코드 0**(타입·린트, 앱 60 suites/324 tests, 하네스 **15**, DB 113). `export:all` **13:16~13:18 KST 종료 코드 0**.
+  - 빌드·EAS·서버 적용 없음. 상세는 하단 **S20-B** 기록을 따른다. 부모 S20은 **미완료**다.
+- **이전 작업(2026-12-14): Expo SDK 권장 패치 정리와 `develop`→`main` PR #11**. 사용자가 PR을 직접 병합하기 전에 `main`까지 병합할 수 있는지 물어 확인했다.
   - **병합 가능 여부**: 브랜치는 `main` → `develop`(11커밋 앞섬, `main`에 따로 생긴 커밋 없음) → S14 → … → S20-A 순서로 한 줄이다. PR #1~#10은 모두 병합 가능(MERGEABLE)이고 브랜치 보호 규칙은 없다.
   - **CI**: `main`·`develop`·#1~#10의 CI는 모두 `check:deps`에서만 실패했다. `check`는 통과했고, `export:all`은 그 뒤 단계라 실행되지 않았다.
   - **이번에 한 일**(사용자 지시 "둘 다 해줘"): ① `develop`→`main` PR #11을 열었다. ② `feat/s20-release`에서 분기한 `chore/expo-sdk-patches`에서 `npx expo install --fix`로 8개 패키지를 권장 버전에 맞췄다. 같은 명령이 `app.json`에 추가한 플러그인 2개는 되돌렸다.
@@ -53,8 +63,14 @@ Git 반영 요청(2026-12-04): 사용자가 기존 원격 `bomimee/zipmori`의 `
 
 ## 다음 읽을 파일
 
-1. 이 파일과 [AGENTS.md](AGENTS.md). 재개할 때는 먼저 `gh pr list --state all`로 PR #1~#12의 병합 여부를 확인하고, 병합된 `develop`(또는 `main`)에서 새 브랜치를 딴다. 아직 병합 전이면 체인 맨 끝 `chore/expo-sdk-patches`에서 딴다.
-2. **다음 로컬 작업: S20-B 환경별 앱 설정의 로컬 준비**: DECISIONS의 S20 절, [배포 절차](docs/RELEASE.md) 1·5절, `app.json`, `.env.example`, `src/lib/supabase.ts`만 읽는다. 앱 이름·식별자·아이콘은 **사용자 확인 필요**라 확정하지 않고, 환경 변수로 바꿀 수 있는 설정(예: `app.config` 변환과 빌드 프로필)과 그 검사만 만든다. 실제 빌드·EAS 프로젝트·자격 증명·스토어·서버 적용은 건마다 승인이다. 서버 적용을 승인받으면 [배포 절차](docs/RELEASE.md) 2절의 순서와 점검 SQL을 따른다(지금 개발 서버는 6번 `20261211000200`부터). S18-C(탈퇴)를 재개할 때는 DECISIONS의 D-08·D-03과 S18 절, [프로필 계약](docs/PROFILE_DB.md), `src/features/profile/AccountSettingsView.tsx`의 `onWithdraw`만 읽는다.
+1. 이 파일과 [AGENTS.md](AGENTS.md).
+   - 재개할 때는 먼저 `gh pr list --state all`로 열린 PR의 병합 여부를 확인한다.
+   - PR #1~#12는 2026-12-14 모두 병합됐고, 원격 `develop`은 삭제됐다. 새 브랜치는 `main`에서 따고 PR도 `main`을 대상으로 연다.
+   - 앞 계획의 PR이 아직 병합 전이면 그 브랜치에서 딴다.
+2. **다음 로컬 작업: 가족 공간 대표 사진(COM002_GroupImage, S19의 남은 미완료 중 외부 결정이 필요 없는 유일한 항목)**.
+   - 읽을 것: [추적표](docs/QA_TRACE.md)의 COM-002 행, [가구 계약](docs/HOUSEHOLD_DB.md)의 `household-photos` 절, 기반 마이그레이션의 버킷·정책 부분, 물건 사진(S07-C, `docs/ITEM_DB.md` 사진 절과 사진 기능)의 재사용할 부분.
+   - 나머지 미완료(소셜·탈퇴·약관 주소)는 사용자 결정이나 외부 문서를 기다린다.
+   - **S20-B는 로컬 완료**다. 남은 S20 작업(식별자 값, EAS 프로젝트, 빌드, 서버 적용)은 건마다 승인이 필요하다. 서버 적용을 승인받으면 [배포 절차](docs/RELEASE.md) 2절의 순서와 점검 SQL을 따른다(지금 개발 서버는 6번 `20261211000200`부터). S18-C(탈퇴)를 재개할 때는 DECISIONS의 D-08·D-03과 S18 절, [프로필 계약](docs/PROFILE_DB.md), `src/features/profile/AccountSettingsView.tsx`의 `onWithdraw`만 읽는다.
 3. S04/S05 외부 검증 재개 시: 하단 **2026-12-04 기존 비밀번호 재사용 안내 수정** 기록과 [복구 계약·외부 재개 조건](docs/AUTH_RECOVERY.md), [서비스 검증 기록](docs/S05_SERVICE_VERIFICATION.md), [개발 하네스](docs/DEVELOPMENT_HARNESS.md). 네트워크 오류가 재발하면 같은 날 **복구 메일 요청의 DNS 오류 진단** 기록을 읽는다.
 4. S04 복구 검증에는 `app/reset-password.tsx`, `src/features/auth/{auth,AuthProvider,AuthScreen,ResetPasswordScreen,recoveryLinks,passwordApi}`와 인접 테스트, `src/lib/supabase.ts`를 필요한 범위만 읽는다. DEVELOPMENT_PLAN.md는 S04~S05 절, DECISIONS.md는 D-03과 S04-B 구현 기록만 읽는다.
 5. S05-G-C 재개 때만 읽기 전용 사전 점검 SQL·HOUSEHOLD_DB.md의 관련 절·가구 기능/테스트를 읽는다. 이미 적용한 SQL을 다시 실행하지 않는다. 환경 변수는 이름만 확인하고 비밀값을 출력하지 않는다.
@@ -700,3 +716,30 @@ npm.cmd run export:all
   - 앱 코드·마이그레이션 변경 없음, 서버 적용·배포 없음.
 - **변경 파일**: `package.json`, `package-lock.json`, `docs/DEVELOPMENT_HARNESS.md`, 이 파일.
 - **다음 읽을 파일**: 이 문서 상단 다음 읽을 파일 1번(병합 여부 확인)과 2번(S20-B).
+
+## S20-B 환경별 앱 설정의 로컬 준비 (2026-12-14)
+
+- **진행 판단**: 사용자가 PR #1~#12를 모두 병합한 뒤 다음 계획을 지시했다. #12는 원격 `develop`이 삭제되면서 `main`으로 바뀌어 병합됐다. `main`(`fde6592`)에서 `feat/s20-env-config`를 땄고, PR은 `main` 대상이다.
+- **설치 복구**: 전환 직후 `npm ci`가 EPERM으로 중간에 멈췄다. 편집기의 ESLint가 `@unrs/resolver-binding-win32-x64-msvc`의 네이티브 파일을 잡고 있었기 때문이다. `npm install`로 복구했다(expo 58.1.3, react-native 0.88.2 확인, lockfile 변경 없음).
+- **구현**:
+  - `app.config.js`: 환경별 이름·식별자, 식별자 형식 검사(소문자·숫자 마디 둘 이상, 글자로 시작, Java 예약어 아님, 150자 이하), `EAS_PROJECT_ID`(UUID, `app.json` 값과 충돌 거절), `GOOGLE_SERVICES_JSON`, `extra.appVariant`.
+  - `eas.json`: `preview`(internal)·`production`(autoIncrement), `appVersionSource: remote`. 각 프로필에 `environment`와 `APP_VARIANT`를 같은 이름으로 둔다.
+  - `app.json`: `["expo-secure-store", { "faceIDPermission": false }]`.
+  - `.env.example`: `APP_VARIANT`·`ZIPMORI_APP_ID`·`EAS_PROJECT_ID`.
+  - `expo-dev-client`는 설치하지 않았다. 설치하면 `npm start`가 Expo Go 대신 development build로 열린다.
+- **Expo CLI 확인**(`expo config`):
+  - 세 환경의 이름과 식별자가 의도대로 나온다.
+  - 알 수 없는 환경, 식별자 없는 베타는 오류로 거절된다.
+  - `--type introspect`(운영): iOS 사용 문구는 사진·카메라 둘뿐이다. Android 앱 manifest에는 SecureStore 백업 규칙이 들어가고 RECORD_AUDIO는 제거 표시다. SYSTEM_ALERT_WINDOW는 Expo 기본 템플릿에서 오며, 스토어 전 확인 항목으로 문서에 적었다.
+- **검사**:
+  - `scripts/app-config.test.mjs`(하네스 6) 신설. 설정·문서 변이 16가지가 모두 실패했다. 임시 변이 스크립트는 scratchpad에 두었고, 원본 복구를 `git status`로 확인했다.
+  - `release-doc`·`qa-trace` 검사가 CRLF 작업 트리에서 실패해(정규식이 LF 가정), 읽은 텍스트를 LF로 맞추도록 고쳤다.
+  - 최종 `npm run check` **13:11:03~13:16:33 KST 종료 코드 0**: typecheck·lint, 앱 60 suites/324 tests, 하네스 15, DB 113.
+  - `npm run export:all` **13:16:46~13:18:45 KST 종료 코드 0**. 기본 환경(개발)의 웹 제목은 `집모리 개발`이다.
+- **문서**: `docs/RELEASE.md` 1절(환경별 앱 설정 표와 변수), 5절(빌드 프로필·SecureStore·Android 권한), 9절(앱 행), 10절(scheme 한계). `docs/DECISIONS.md` S20-B 절. `docs/DEVELOPMENT_HARNESS.md`(S20-B 검사, 줄바꿈). `README.md`.
+- **미검증·남은 일**:
+  - 실제 EAS 빌드·설치·실기기는 하지 않았다. 빌드 결과의 최종 Android 권한 목록도 확인하지 않았다.
+  - **사용자 확인 필요**: 식별자 값(`ZIPMORI_APP_ID`), 아이콘·스플래시, EAS 프로젝트·FCM/APNs 자격 증명, development build(`expo-dev-client`) 사용 여부.
+  - 부모 S20은 설치 후보 확인 전까지 미완료다.
+- **변경 파일**: `app.config.js`·`eas.json`·`scripts/app-config.test.mjs`(신규), `app.json`, `.env.example`, `package.json`(test:harness), `scripts/{release-doc,qa-trace}.test.mjs`, `docs/{RELEASE,DECISIONS,DEVELOPMENT_HARNESS}.md`, `README.md`, 이 파일.
+- **다음 읽을 파일**: 이 문서 상단의 다음 읽을 파일 2번(가족 공간 대표 사진).
