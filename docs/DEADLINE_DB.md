@@ -33,7 +33,7 @@
 | `get_deadline(household, deadline)` | DEFINER | EXP-003. `members`(지정 구성원), `can_edit`·`can_share`, `reminder_to`, `allowed_assignees`(지금 읽을 수 있는 활성 구성원, 가입 순) |
 | `list_deadline_renewals(household, deadline, limit≤100)` | DEFINER | EXP003_History, 최신 회차부터 |
 | `list_deadline_tasks(household, deadline)` | DEFINER | EXP003_LinkedTasks. 열린 회차 먼저, 기한순 |
-| `claim_due_reminders(now, limit≤500)`(다시 만듦) | DEFINER, service_role 전용 | S16 worker. 소모품과 만료일 예약을 함께 준다. 새 열 `sensitive`: 민감 만료일은 `subject_name`이 NULL이라 일반 안내 문구로 보낸다(D-12). 받는 사람은 읽을 수 있는 사람만 |
+| `claim_due_reminders(now, limit≤500)`(다시 만듦) | DEFINER, service_role 전용 | S16 worker. 소모품과 만료일 예약을 함께 준다. 새 열 `sensitive`: 민감 만료일은 `subject_name`이 NULL이라 일반 안내 문구로 보낸다(D-12). 받는 사람은 읽을 수 있는 사람만. **S16이 같은 이름·인자로 다시 만들었다**([NOTIFICATION_DB.md](NOTIFICATION_DB.md)) |
 
 입력 오류는 `22023`: 없는 카테고리·빈 이름·101자·만료일 없음, 반복 값·단위 한쪽만·0·1000·`DAY`, 알림 31일·음수·NULL·6개, 메모 1001자, 없는 공개 범위, `SELECTED`인데 지정 구성원 없음(소유자만 고른 경우 포함), 다른 범위인데 지정 구성원 있음은 `VALIDATION_ERROR`. 활성 구성원이 아닌 대상·담당·지정 구성원은 각각 `TARGET_NOT_MEMBER`·`ASSIGNEE_NOT_MEMBER`·`SELECTED_NOT_MEMBER`, 읽을 수 없는 담당자는 `ASSIGNEE_NOT_ALLOWED`.
 

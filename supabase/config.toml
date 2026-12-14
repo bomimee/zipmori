@@ -6,3 +6,7 @@ enabled = false
 [functions.photo-cleanup]
 # The function checks its own x-cleanup-secret header (docs/ITEM_DB.md).
 verify_jwt = false
+
+[functions.notification-worker]
+# The function checks its own x-worker-secret header (docs/NOTIFICATION_DB.md).
+verify_jwt = false
