@@ -77,6 +77,17 @@ async function readPhoto(uri: string) {
   }
 }
 
+/** The picked image's bytes, refused before any upload when its type, size or contents are wrong (10MB, JPG·PNG·WEBP). */
+export async function readCheckedPhoto(photo: PickedPhoto): Promise<{ contentType: PhotoType; body: ArrayBuffer }> {
+  const contentType = photoTypeOf(photo);
+  if (!contentType) throw failure('PHOTO_TYPE');
+  if ((photo.fileSize ?? 0) > maxPhotoBytes) throw failure('PHOTO_TOO_LARGE');
+  const body = await readPhoto(photo.uri);
+  if (!body.byteLength) throw failure('PHOTO_UNREADABLE');
+  if (body.byteLength > maxPhotoBytes) throw failure('PHOTO_TOO_LARGE');
+  return { contentType, body };
+}
+
 // Best effort: whatever fails here is left to the server clean-up job (docs/ITEM_DB.md).
 async function release(householdId: string, photoId: string, objectName: string) {
   const client = requireSupabase();
@@ -93,13 +104,7 @@ async function release(householdId: string, photoId: string, objectName: string)
  * releases it, so a retry starts over with a new reservation instead of holding two slots.
  */
 export async function uploadPhoto({ householdId, target, photo }: { householdId: string; target: PhotoTarget; photo: PickedPhoto }) {
-  const contentType = photoTypeOf(photo);
-  if (!contentType) throw failure('PHOTO_TYPE');
-  if ((photo.fileSize ?? 0) > maxPhotoBytes) throw failure('PHOTO_TOO_LARGE');
-  const body = await readPhoto(photo.uri);
-  if (!body.byteLength) throw failure('PHOTO_UNREADABLE');
-  if (body.byteLength > maxPhotoBytes) throw failure('PHOTO_TOO_LARGE');
-
+  const { contentType, body } = await readCheckedPhoto(photo);
   const client = requireSupabase();
   const begun = await client.rpc('begin_photo_upload', {
     p_request_id: createPhotoRequestId(), p_household_id: householdId, p_target_kind: target.kind, p_target_id: target.id, p_content_type: contentType,

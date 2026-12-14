@@ -137,16 +137,18 @@ export const describeRepeat = (value: number | null, unit: RepeatUnit | null) =>
 export const visibilityBadge = (visibility: Visibility) => (visibility === 'HOUSEHOLD' ? null : visibilityLabels[visibility]);
 export const needsReminderLabel = '알림 받을 사람 없음';
 /** EXP-001 row: category, date in words, D-day, status, the person it is about and who sees it. */
-export const deadlineRowDetail = (row: DeadlineSummary, actorId: string | undefined, today: string) => [
+export const deadlineRowDetail = (row: DeadlineSummary, actorId: string | undefined, today: string, names?: ReadonlyMap<string, string>) => [
   deadlineCategoryLabels[row.category], `만료 ${formatDay(row.expires_on, today)}`, dDay(row.days_left), deadlineStatusLabels[row.status],
-  row.target_member_id && `대상 ${memberLabel(row.target_member_id, actorId)}`, visibilityBadge(row.visibility),
+  row.target_member_id && `대상 ${memberLabel(row.target_member_id, actorId, names)}`, visibilityBadge(row.visibility),
   !row.reminder_to && needsReminderLabel,
 ].filter(Boolean).join(' · ');
 /** Who is reminded, in words: the assignee, the owner standing in, or nobody (never the whole family). */
-export const describeDeadlineReminderTo = (deadline: Pick<Deadline, 'assignee_id' | 'reminder_to'>, actorId: string | undefined) =>
+export const describeDeadlineReminderTo = (
+  deadline: Pick<Deadline, 'assignee_id' | 'reminder_to'>, actorId: string | undefined, names?: ReadonlyMap<string, string>,
+) =>
   (!deadline.reminder_to ? `없음 · 담당자를 정해 주세요`
-    : deadline.reminder_to === deadline.assignee_id ? memberLabel(deadline.reminder_to, actorId)
-      : `${memberLabel(deadline.reminder_to, actorId)} (등록한 사람)`);
+    : deadline.reminder_to === deadline.assignee_id ? memberLabel(deadline.reminder_to, actorId, names)
+      : `${memberLabel(deadline.reminder_to, actorId, names)} (등록한 사람)`);
 
 export function deadlineErrorMessage(error: unknown): string {
   const common = commonErrorMessage(error);

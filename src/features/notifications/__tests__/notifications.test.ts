@@ -34,6 +34,8 @@ test('a row names the source as it is now (TC-019): title, due words, done or de
   expect(notificationTitle(row({ kind: 'DEADLINE', title: null, source_state: 'DELETED' }), 'me')).toBe('삭제된 만료일');
   const joined = row({ kind: 'FAMILY', subject_id: null, due_on: null, title: null, source_state: null, activity_kind: 'MEMBER_JOINED', actor_id: 'guest-account-id' });
   expect([notificationTitle(joined, 'me'), notificationDetail(joined, today)]).toEqual(['구성원 guest-ac님이 가족에 참여했어요', '가족 활동 · 안 읽음 · 12월 11일 09:30']);
+  // S18: a member's nickname, when known, instead of the account id.
+  expect(notificationTitle(joined, 'me', new Map([['guest-account-id', '엄마']]))).toBe('엄마님이 가족에 참여했어요');
   expect(notificationTitle({ ...joined, activity_kind: 'ADMIN_TRANSFERRED' }, 'me')).toBe('가족 관리자가 바뀌었어요');
 });
 

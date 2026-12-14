@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Text } from 'react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { useMemberNames } from '@/features/household/MemberNames';
 import { memberLabel, orderMembers } from '@/features/household/members';
 import { useHouseholdMembers } from '@/features/household/useMembers';
 import { usePagedList } from '@/shared/data';
@@ -25,6 +26,7 @@ const everyone = 'ALL';
 export function ActivityView({ householdId, refreshSignal = 0, onOpen }: Props) {
   const { session } = useAuth();
   const me = session?.user.id;
+  const names = useMemberNames();
   const today = householdToday();
   const [applied, setApplied] = useState<ActivityFilters>(() => defaultActivityFilters(today));
   const [draft, setDraft] = useState<ActivityFilters>(applied);
@@ -34,7 +36,7 @@ export function ActivityView({ householdId, refreshSignal = 0, onOpen }: Props) 
   const total = list.rows[0]?.total_count ?? 0;
   const memberChoices = [
     { value: everyone, label: '전체' },
-    ...orderMembers(members.members, me).map((member) => ({ value: member.user_id, label: memberLabel(member.user_id, me) })),
+    ...orderMembers(members.members, me).map((member) => ({ value: member.user_id, label: memberLabel(member.user_id, me, names) })),
   ];
 
   const apply = (next: ActivityFilters) => {
@@ -70,7 +72,7 @@ export function ActivityView({ householdId, refreshSignal = 0, onOpen }: Props) 
       {list.status === 'ready' && !list.rows.length && <Body>이 조건에 맞는 활동이 없어요. 기간이나 유형을 바꿔 보세요.</Body>}
       {list.rows.map((row) => {
         const path = activityPath(row);
-        return <ListRow key={row.cursor_key} title={row.title} detail={activityDetail(row, me, today)}
+        return <ListRow key={row.cursor_key} title={row.title} detail={activityDetail(row, me, today, names)}
           disabled={!path} onPress={() => { if (path) onOpen(row, path); }} />;
       })}
       {list.rows.some((row) => row.source_deleted) && <Body>삭제된 항목의 기록은 남지만 열 수 없어요.</Body>}

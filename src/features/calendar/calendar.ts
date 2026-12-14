@@ -85,9 +85,9 @@ const statusLabel = (event: CalendarEvent) => {
   return deadlineStatusLabels[event.status as DeadlineStatus];
 };
 /** A selected-day row: kind, time, status, who and what it is about. */
-export function eventDetail(event: CalendarEvent, actorId: string | undefined) {
-  const who = event.kind === 'TASK' ? assigneeSummary(event.assignees, actorId)
-    : event.assignees[0] ? `담당 ${memberLabel(event.assignees[0], actorId)}` : null;
+export function eventDetail(event: CalendarEvent, actorId: string | undefined, names?: ReadonlyMap<string, string>) {
+  const who = event.kind === 'TASK' ? assigneeSummary(event.assignees, actorId, names)
+    : event.assignees[0] ? `담당 ${memberLabel(event.assignees[0], actorId, names)}` : null;
   return [
     calendarKindLabels[event.kind], event.event_time?.slice(0, 5), statusLabel(event), who,
     event.item_name && `물건 ${event.item_name}`, event.category && deadlineCategoryLabels[event.category],

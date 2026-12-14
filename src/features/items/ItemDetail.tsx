@@ -3,6 +3,7 @@ import { Text } from 'react-native';
 import { Body, Button, Card, Feedback, Heading, StatusMessage } from '@/shared/ui/components';
 import { useCommand, type PendingRequest } from '@/shared/commands';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { useMemberNames } from '@/features/household/MemberNames';
 import { memberLabel } from '@/features/household/members';
 import { LocationBrowser } from '@/features/locations/LocationBrowser';
 import {
@@ -32,6 +33,7 @@ const formatTime = (value: string) => new Date(value).toLocaleString('ko-KR');
 /** ITM-003: where the item is, who last checked it, and edit, move, verify and delete. */
 export function ItemDetail({ householdId, itemId, refreshSignal = 0, onEdit, onAddTask, onOpenLocation, onClose, renderPhotos, renderConsumables }: Props) {
   const { session } = useAuth();
+  const names = useMemberNames();
   const [reload, setReload] = useState(0);
   const signal = refreshSignal + reload;
   const detail = useItemDetail(householdId, itemId, signal);
@@ -109,7 +111,7 @@ export function ItemDetail({ householdId, itemId, refreshSignal = 0, onEdit, onA
     <Card>
       <Heading>{item.name}</Heading>
       <Body>{`위치: ${formatItemPlace(item.location_path)}`}</Body>
-      <Body>{`마지막 확인: ${formatTime(item.last_verified_at)} · ${memberLabel(item.last_verified_by, session?.user.id)}`}</Body>
+      <Body>{`마지막 확인: ${formatTime(item.last_verified_at)} · ${memberLabel(item.last_verified_by, session?.user.id, names)}`}</Body>
       <Button label={busy ? '확인하는 중…' : '이 위치에 있어요'} disabled={busy} onPress={() => void verify()} />
       <Button variant="outline" label={busy ? '처리하는 중…' : '위치 이동'} disabled={busy} onPress={() => { start(); setMoving(true); }} />
       <Button variant="outline" label="보관 장소 보기" disabled={busy} onPress={() => onOpenLocation(item.location_id)} />

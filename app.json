@@ -13,7 +13,8 @@
         "photosPermission": "물건과 보관 장소 사진을 고르려면 사진 보관함 접근이 필요해요.",
         "cameraPermission": "물건과 보관 장소를 촬영해 사진으로 남기려면 카메라 접근이 필요해요.",
         "microphonePermission": false
-      }]
+      }],
+      "expo-web-browser"
     ],
     "web": { "bundler": "metro", "output": "single" }
   }

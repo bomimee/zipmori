@@ -2,6 +2,7 @@ import { randomUUID } from 'expo-crypto';
 import { useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { useMemberNames } from '@/features/household/MemberNames';
 import { requestFor, useCommand, type PendingRequest } from '@/shared/commands';
 import { useLoaded, usePagedList } from '@/shared/data';
 import { householdToday } from '@/shared/dates';
@@ -30,6 +31,7 @@ const newRequestId = () => randomUUID();
 export function NotificationInbox({ householdId, refreshSignal = 0, onOpen, onSettings }: Props) {
   const { session } = useAuth();
   const me = session?.user.id;
+  const names = useMemberNames();
   const today = householdToday();
   const [filters, setFilters] = useState<InboxFilters>({ kind: 'ALL', read: 'ALL' });
   const [changed, setChanged] = useState(0);
@@ -69,11 +71,11 @@ export function NotificationInbox({ householdId, refreshSignal = 0, onOpen, onSe
   const complete = (row: InboxNotification) => act(async () => {
     const input = { kind: row.kind, subject: row.subject_id, due: row.due_on };
     await completeFromNotification(householdId, row, requestFor(pending, input, newRequestId), today);
-    return row.kind === 'TASK' ? `할 일을 완료했어요: ${notificationTitle(row, me)}` : `오늘 교체를 기록했어요: ${notificationTitle(row, me)}`;
+    return row.kind === 'TASK' ? `할 일을 완료했어요: ${notificationTitle(row, me, names)}` : `오늘 교체를 기록했어요: ${notificationTitle(row, me, names)}`;
   });
   const snooze = (row: InboxNotification) => act(async () => {
     await snoozeNotification(row.id);
-    return `내일 다시 알려 드릴게요: ${notificationTitle(row, me)}`;
+    return `내일 다시 알려 드릴게요: ${notificationTitle(row, me, names)}`;
   });
 
   return <>
@@ -96,7 +98,7 @@ export function NotificationInbox({ householdId, refreshSignal = 0, onOpen, onSe
         {filters.kind === 'ALL' && filters.read === 'ALL' ? '아직 받은 알림이 없어요.' : '이 조건에 맞는 알림이 없어요.'}
       </Body>}
       {list.rows.map((row) => {
-        const title = notificationTitle(row, me);
+        const title = notificationTitle(row, me, names);
         const path = notificationPath(row);
         return <View key={row.id} style={{ gap: spacing.small }}>
           <ListRow title={title} detail={notificationDetail(row, today)} disabled={busy || !path}

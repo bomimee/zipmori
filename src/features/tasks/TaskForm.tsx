@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { Text } from 'react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { ItemList } from '@/features/items/ItemList';
+import { useMemberNames } from '@/features/household/MemberNames';
 import { memberLabel, orderMembers } from '@/features/household/members';
 import { useHouseholdMembers } from '@/features/household/useMembers';
 import { useCommand, type PendingRequest } from '@/shared/commands';
@@ -39,6 +40,7 @@ const repeatChoices = [{ value: 'ONCE', label: '한 번만' }, { value: 'REPEAT'
 export function TaskForm({ householdId, task, initialItem = null, deadline, initialRepeat = false, initialDueDate, onSaved, onCancel, onReload }: Props) {
   const { session } = useAuth();
   const me = session?.user.id;
+  const names = useMemberNames();
   const [baseline] = useState<TaskDraft>(() => (task ? draftOfTask(task) : { ...newTaskDraft(initialDueDate ?? householdToday(), me ?? null), item: initialItem }));
   const [draft, setDraft] = useState(baseline);
   const [pickingItem, setPickingItem] = useState(false);
@@ -62,8 +64,8 @@ export function TaskForm({ householdId, task, initialItem = null, deadline, init
   const departed = draft.assignees.filter((id) => members.status === 'ready' && !active.some((member) => member.user_id === id));
   const stillHere = (id: string) => members.members.some((member) => member.user_id === id);
   const assigneeChoices = [
-    ...active.map((member) => ({ value: member.user_id, label: memberLabel(member.user_id, me) })),
-    ...departed.map((id) => ({ value: id, label: `${memberLabel(id, me)} (${deadline && stillHere(id) ? '이 만료일을 볼 수 없음' : '가족 공간에서 나감'})` })),
+    ...active.map((member) => ({ value: member.user_id, label: memberLabel(member.user_id, me, names) })),
+    ...departed.map((id) => ({ value: id, label: `${memberLabel(id, me, names)} (${deadline && stillHere(id) ? '이 만료일을 볼 수 없음' : '가족 공간에서 나감'})` })),
   ];
 
   const save = () => run(async () => {

@@ -3,6 +3,7 @@ import { AppState } from 'react-native';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { listHouseholdMembers, type HouseholdMember } from '@/features/household/household';
+import { useMemberNames } from '@/features/household/MemberNames';
 import { listItems, type ItemSummary } from '@/features/items/items';
 import { householdToday } from '@/shared/dates';
 import { TaskDetail } from '../TaskDetail';
@@ -24,6 +25,7 @@ jest.mock('../tasks', () => ({
 }));
 jest.mock('../repeat', () => ({ ...jest.requireActual('../repeat'), fillTaskOccurrences: jest.fn() }));
 jest.mock('@/features/household/household', () => ({ ...jest.requireActual('@/features/household/household'), listHouseholdMembers: jest.fn() }));
+jest.mock('@/features/household/MemberNames', () => ({ ...jest.requireActual('@/features/household/MemberNames'), useMemberNames: jest.fn() }));
 jest.mock('@/features/items/items', () => ({ ...jest.requireActual('@/features/items/items'), listItems: jest.fn() }));
 
 const today = householdToday();
@@ -49,6 +51,8 @@ beforeEach(() => {
   let request = 0;
   jest.mocked(createTaskRequestId).mockImplementation(() => `request-${++request}`);
   jest.mocked(listHouseholdMembers).mockResolvedValue(members);
+  // No nicknames unless a test sets them, as before S18.
+  jest.mocked(useMemberNames).mockReturnValue(new Map());
   jest.mocked(listTaskEvents).mockResolvedValue([]);
   jest.mocked(fillTaskOccurrences).mockResolvedValue({ household_id: 'home', through: '2027-03-11', generated: 0 });
 });
@@ -326,6 +330,20 @@ test('TSK003_BTN_Assignee changes only the assignees with the stored version; de
   await fireEvent.press(screen.getByRole('button', { name: '삭제 확정' }));
   await waitFor(() => expect(onClose).toHaveBeenCalled());
   expect(deleteTask).toHaveBeenCalledWith({ householdId: 'home', occurrenceId: 'occ', expectedVersion: 5 }, 'request-2');
+});
+
+test('S18 TSK-003 names members by their nickname, keeping 나 for me', async () => {
+  jest.mocked(useMemberNames).mockReturnValue(new Map([['other-account-id', '엄마'], ['me-account', '아빠']]));
+  jest.mocked(getTask).mockResolvedValue(task({ assignees: ['other-account-id', 'me-account'] }));
+  jest.mocked(listTaskEvents).mockResolvedValue([
+    { id: 1, actor_id: 'other-account-id', kind: 'CREATED', detail: {}, created_at: '2026-12-11T00:00:00Z' },
+  ]);
+  await show(<TaskDetail householdId="home" occurrenceId="occ" onEdit={jest.fn()} onSteps={jest.fn()} onOpenItem={jest.fn()} onRepeat={jest.fn()} onClose={jest.fn()} />);
+  expect(await screen.findByText('담당: 나, 엄마')).toBeTruthy();
+  expect(await screen.findByText('등록 · 엄마 · 12월 11일 09:00')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: '담당 변경' }));
+  expect(await screen.findByRole('checkbox', { name: '엄마' })).toBeTruthy();
+  expect(screen.queryByText(/구성원 other-ac/)).toBeNull();
 });
 
 test('TC-012 the list shows step progress and leaves a task with steps to its detail instead of completing it', async () => {

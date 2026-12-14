@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { useMemberNames } from '@/features/household/MemberNames';
 import { useCommand, type PendingRequest } from '@/shared/commands';
 import { formatDay, householdToday } from '@/shared/dates';
 import { Body, Button, Card, ChoiceGroup, Feedback, Field, ListRow, StatusMessage } from '@/shared/ui/components';
@@ -30,6 +31,7 @@ const emptyTexts = {
 export function ConsumableList({ householdId, refreshSignal = 0, onOpen, onAdd }: Props) {
   const { session } = useAuth();
   const me = session?.user.id;
+  const names = useMemberNames();
   const [filters, setFilters] = useState<ConsumableFilters>(defaultConsumableFilters);
   const [searchInput, setSearchInput] = useState('');
   const [reload, setReload] = useState(0);
@@ -97,7 +99,7 @@ export function ConsumableList({ householdId, refreshSignal = 0, onOpen, onAdd }
     </Card>}
     {list.rows.map((row) => <View key={row.consumable_id} style={{ flexDirection: 'row', gap: 8 }}>
       <View style={{ flex: 1 }}>
-        <ListRow title={row.name} detail={`${consumableRowDetail(row, me, today)} · ${describeCycle(row.cycle_value, row.cycle_unit)}`} onPress={() => onOpen(row)} />
+        <ListRow title={row.name} detail={`${consumableRowDetail(row, me, today, names)} · ${describeCycle(row.cycle_value, row.cycle_unit)}`} onPress={() => onOpen(row)} />
       </View>
       {row.status !== 'NORMAL' && <View style={{ width: 96, justifyContent: 'center' }}>
         <Button variant="outline" label="교체 완료" accessibilityLabel={`${row.name} 오늘 교체 완료`} disabled={busy} onPress={() => void replace(row)} />

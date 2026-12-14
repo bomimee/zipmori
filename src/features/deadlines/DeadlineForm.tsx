@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Text } from 'react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { useMemberNames } from '@/features/household/MemberNames';
 import { memberLabel, orderMembers } from '@/features/household/members';
 import { useHouseholdMembers } from '@/features/household/useMembers';
 import { useCommand, type PendingRequest } from '@/shared/commands';
@@ -41,6 +42,7 @@ const nobody = 'NONE';
 export function DeadlineForm({ householdId, deadline, onSaved, onCancel, onDeleted, onReload, initialExpiresOn = '' }: Props) {
   const { session } = useAuth();
   const me = session?.user.id ?? null;
+  const names = useMemberNames();
   const today = householdToday();
   const ownerId = deadline ? deadline.owner_id : me;
   // D-11: the ACL is the owner's; a member editing a shared deadline sees it but cannot change it.
@@ -71,10 +73,10 @@ export function DeadlineForm({ householdId, deadline, onSaved, onCancel, onDelet
     const next = { ...draft, ...changes };
     const keep = !draft.assignee || !ready || allowedAssignees(next, ownerId, activeIds).includes(draft.assignee);
     edit(keep ? changes : { ...changes, assignee: null });
-    setNote(keep ? '' : `${memberLabel(draft.assignee, me ?? undefined)}은(는) 새 공개 범위에서 볼 수 없어 담당 지정을 풀었어요.`);
+    setNote(keep ? '' : `${memberLabel(draft.assignee, me ?? undefined, names)}은(는) 새 공개 범위에서 볼 수 없어 담당 지정을 풀었어요.`);
   };
 
-  const label = (id: string) => memberLabel(id, me ?? undefined);
+  const label = (id: string) => memberLabel(id, me ?? undefined, names);
   const departed = (id: string | null) => (id && ready && !activeIds.includes(id) ? id : null);
   const gone = (id: string) => `${label(id)} (가족 공간에서 나감)`;
   const targetLeft = departed(draft.target);

@@ -22,8 +22,9 @@ test('profiles, two-household isolation, membership revocation and private cover
     assert.deepEqual(await create(db, request, '우리 가족'), household);
     await assert.rejects(create(db, request, '다른 이름'), code('PT409'));
     assert.deepEqual((await db.query('select user_id from public.profiles')).rows, [{ user_id: owner }]);
-    await db.query('update public.profiles set display_name = $1 where user_id = $2', ['테스트', owner]);
-    assert.equal((await db.query('update public.profiles set display_name = $1 where user_id = $2', ['무효', outsider])).affectedRows, 0);
+    // S18: the nickname is written through update_my_profile only (1~30 characters, trimmed).
+    assert.equal((await db.query("select display_name from public.update_my_profile(' 테스트 ')")).rows[0].display_name, '테스트');
+    await assert.rejects(db.query('update public.profiles set display_name = $1 where user_id = $2', ['무효', outsider]), code('42501'));
     await assert.rejects(db.query('update public.profiles set user_id = $1', [outsider]), code('42501'));
     await db.query("insert into storage.objects values ('household-photos', $1)", [`${household.household_id}/cover.png`]);
     await assert.rejects(db.query("insert into storage.objects values ('household-photos', 'invalid/cover.png')"), code('42501'));

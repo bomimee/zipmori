@@ -52,13 +52,13 @@ const actionLabels: Record<ActivityKind, Record<string, string>> = {
 export const activityActionLabel = (row: Pick<Activity, 'kind' | 'action'>) => actionLabels[row.kind][row.action] ?? '기록';
 
 /** Under the title: who, what, the change itself, when, and whether the source is gone. */
-export function activityDetail(row: Activity, actorId: string | undefined, today: string) {
+export function activityDetail(row: Activity, actorId: string | undefined, today: string, names?: ReadonlyMap<string, string>) {
   const detail = row.detail ?? {};
   const change = row.kind === 'ITEM' && row.action === 'MOVED' ? `${detail.from ?? '알 수 없는 장소'} → ${detail.to ?? '알 수 없는 장소'}`
     : row.kind === 'CONSUMABLE' ? [row.item_name && `물건 ${row.item_name}`, detail.next_replace_on && `다음 교체 ${formatDay(detail.next_replace_on, today)}`]
       .filter(Boolean).join(' · ')
       : row.kind === 'DEADLINE' && detail.expires_on ? `새 만료일 ${formatDay(detail.expires_on, today)}` : null;
-  return [memberLabel(row.actor_id, actorId), activityActionLabel(row), change, householdMoment(row.occurred_at),
+  return [memberLabel(row.actor_id, actorId, names), activityActionLabel(row), change, householdMoment(row.occurred_at),
     row.source_deleted && '삭제된 항목'].filter(Boolean).join(' · ');
 }
 
