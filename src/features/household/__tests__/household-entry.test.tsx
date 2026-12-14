@@ -18,7 +18,7 @@ import { readHouseholdSelection, writeHouseholdSelection } from '../selectionSto
 import { getHomeSummary, listHomeTasks, listUpcoming } from '@/features/home/home';
 
 jest.setTimeout(30_000);
-jest.mock('@/lib/supabase', () => ({ supabase: { auth: { onAuthStateChange: jest.fn() } } }));
+jest.mock('@/lib/supabase', () => ({ supabase: { auth: { onAuthStateChange: jest.fn(), signInWithPassword: jest.fn() } } }));
 jest.mock('@/features/auth/auth', () => ({ ...jest.requireActual('@/features/auth/auth'), getInitialSession: jest.fn() }));
 jest.mock('../household', () => ({
   ...jest.requireActual('../household'), createHousehold: jest.fn(), createHouseholdRequestId: jest.fn(),
@@ -93,6 +93,25 @@ test('session recovery waits before checking membership or showing onboarding', 
   await act(async () => { recovered.resolve(session); });
   await screen.findByRole('header', { name: '가족 공간 시작' });
   expect(screen.queryByRole('header', { name: '집모리' })).toBeNull();
+});
+
+test('TC-001 (COM-001): a normal login enters the home of the household in use', async () => {
+  jest.mocked(getInitialSession).mockResolvedValue(null);
+  jest.mocked(listHouseholds).mockResolvedValue([home]);
+  jest.mocked(readHouseholdSelection).mockResolvedValue(home.id);
+  // Supabase reports the new session through the auth listener once the password is accepted.
+  jest.mocked(supabase!.auth.signInWithPassword).mockImplementation(async () => {
+    authChanged('SIGNED_IN', session);
+    return { data: { session, user: session.user }, error: null } as never;
+  });
+  await open('/');
+  await fireEvent.changeText(await screen.findByLabelText('이메일'), ' me@example.com ');
+  await fireEvent.changeText(screen.getByLabelText('비밀번호'), 'synthetic-test-value');
+  await fireEvent.press(screen.getByRole('button', { name: '로그인' }));
+  await screen.findByRole('header', { name: '집모리' });
+  expect(screen.getByRole('header', { name: '우리 가족' })).toBeTruthy();
+  expect(supabase!.auth.signInWithPassword).toHaveBeenCalledWith({ email: 'me@example.com', password: 'synthetic-test-value' });
+  expect(screen).toHavePathname('/');
 });
 
 test('an empty household session blocks duplicate creation and continues only to a verified home', async () => {

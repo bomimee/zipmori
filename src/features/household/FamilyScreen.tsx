@@ -57,6 +57,8 @@ function FamilyContent({ mode = 'manage', onContinue, onOpenActivity, onOpenProf
   const [transferNeedsRefresh, setTransferNeedsRefresh] = useState(false);
   // Leaving keeps one request ID per confirmation, so a retry gets the first receipt (D-08).
   const [leaving, setLeaving] = useState<{ householdId: string; requestId: string } | null>(null);
+  // Removing a member is confirmed first (FAM002_BTN_RemoveMember '확인·권한 철회'), with one request ID per confirmation.
+  const [removing, setRemoving] = useState<{ householdId: string; userId: string; requestId: string } | null>(null);
   const names = useMemberNames();
   const who = (userId: string) => names.get(userId) ?? userId.slice(0, 8);
 
@@ -67,6 +69,7 @@ function FamilyContent({ mode = 'manage', onContinue, onOpenActivity, onOpenProf
   const managementDisabled = busy !== null || refreshing || confirmation !== null || !isAdmin;
   const currentInvite = isAdmin && invite?.household_id === selectedId && invite.actorId === actorId ? invite : null;
   const leaveConfirm = leaving?.householdId === selectedId ? leaving : null;
+  const removeConfirm = removing?.householdId === selectedId && members.some((member) => member.user_id === removing.userId) ? removing : null;
   const mustTransfer = isAdmin && members.length > 1;
   const leaveWords = mustTransfer ? '관리자는 다른 구성원에게 관리자를 먼저 넘겨야 나갈 수 있어요. 위에서 관리자를 이전해 주세요.'
     : members.length === 1 ? '혼자 남은 가족 공간이에요. 나가면 이 가족 공간이 닫히고 물건·할 일·기록을 다시 볼 수 없어요.'
@@ -202,9 +205,15 @@ function FamilyContent({ mode = 'manage', onContinue, onOpenActivity, onOpenProf
         <Body>{who(member.user_id)} · {member.role === 'ADMIN' ? '관리자' : '구성원'}{member.user_id === actorId ? ' · 나' : ''}</Body>
         {isAdmin && member.user_id !== actorId && member.role === 'MEMBER' && <>
           <Button label={`${who(member.user_id)}에게 관리자 이전`} disabled={managementDisabled} onPress={() => prepareTransfer(member)} />
-          <Button label="구성원 제거" disabled={managementDisabled} onPress={() => void manage(async () => {
-            await removeHouseholdMember(selected.id, member.user_id); refreshMembers(); setMessage('구성원을 제거했어요.');
-          })} />
+          {removeConfirm?.userId === member.user_id ? <View className="gap-3">
+            <Body>{`${who(member.user_id)}님을 이 가족 공간에서 제거할까요? 이 가족 공간의 물건·할 일·알림을 더는 볼 수 없고, 맡고 있던 끝나지 않은 할 일은 담당에서 빠져요. 다시 함께하려면 새 초대가 필요해요.`}</Body>
+            <Button variant="danger" label="제거 확인" disabled={managementDisabled} onPress={() => void manage(async () => {
+              await removeHouseholdMember(removeConfirm.householdId, removeConfirm.userId, removeConfirm.requestId);
+              setRemoving(null); refreshMembers(); setMessage('구성원을 제거했어요.');
+            })} />
+            <Button variant="outline" label="제거 취소" disabled={busy !== null} onPress={() => setRemoving(null)} />
+          </View> : <Button variant="outline" label={`${who(member.user_id)}님 제거`} disabled={managementDisabled}
+            onPress={() => { setError(''); setMessage(''); setRemoving({ householdId: selected.id, userId: member.user_id, requestId: createHouseholdRequestId() }); }} />}
         </>}
       </View>)}
       {confirmation && <View className="gap-3">
