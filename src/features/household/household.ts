@@ -2,7 +2,8 @@ import { supabase } from '@/lib/supabase';
 import { getRandomBytesAsync, randomUUID } from 'expo-crypto';
 import { inviteCodeAlphabet, normalizeInviteCode } from './inviteLinks';
 
-export type Household = { id: string; name: string; version: number };
+// photo_path: COM002_GroupImage (S19-E); always listed by the server, optional for callers that only pass the rest.
+export type Household = { id: string; name: string; version: number; photo_path?: string | null };
 export type HouseholdMember = { household_id: string; user_id: string; role: 'ADMIN' | 'MEMBER'; joined_at: string };
 export type HouseholdInvite = { household_id: string; invite_id: string; token: string; code: string; expires_at: string };
 export type AdminTransferRequest = { requestId: string; householdId: string; userId: string; expectedVersion: number };
@@ -46,7 +47,7 @@ export async function listHouseholds(): Promise<Household[]> {
   const client = requireSupabase();
   const { data, error } = await client
     .from('households')
-    .select('id,name,version')
+    .select('id,name,version,photo_path')
     .is('deleted_at', null)
     .order('created_at', { ascending: true });
   if (error) throw error;

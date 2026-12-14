@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
 import { Button, Body, Card, Field, Heading, Screen, StatusMessage } from '@/shared/ui/components';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { checkPickedPhoto, type PickedPhoto } from '@/features/photos/photos';
+import { pickPhoto, type PhotoSource, type PickResult } from '@/features/photos/pickPhoto';
 import { MemberPhoto } from '@/features/profile/MemberPhoto';
 import { leaveHousehold, profileErrorMessage } from '@/features/profile/profile';
 import { householdToday } from '@/shared/dates';
@@ -11,6 +13,8 @@ import {
   renameHousehold, revokeHouseholdInvite, transferHouseholdAdmin,
   type AdminTransferRequest, type Household, type HouseholdInvite, type HouseholdMember,
 } from './household';
+import { HouseholdCover } from './HouseholdCover';
+import { changeHouseholdPhoto, householdPhotoErrorMessage, removeHouseholdPhoto } from './householdPhoto';
 import { InviteShareActions } from './InviteShareActions';
 import { inviteJoinErrorMessage, isFinalInviteError, parseInviteInput } from './inviteLinks';
 import { useHousehold } from './HouseholdProvider';
@@ -18,13 +22,14 @@ import { HouseholdStatus } from './HouseholdStatus';
 import { useMemberNames, useMemberPhotos } from './MemberNames';
 
 type MemberSnapshot = { householdId: string; actorId: string; revision: number; rows: HouseholdMember[] };
-type BusyAction = 'create' | 'join' | 'manage' | 'transfer';
+type BusyAction = 'create' | 'join' | 'manage' | 'transfer' | 'photo';
 
 // `onOpenActivity`: FAM-003, offered while managing the selected household. `onOpenProfile` (FAM001_BTN_Profile → SET-001)
 // and `onOpenSettings` (SET-003) open the account screens. `onOpenMemberActivity`: FAM001_EVT_SelectMember, that member's activity.
+// `choosePhoto`: the album or camera for COM002_GroupImage (replaced in tests).
 type FamilyScreenProps = {
   mode?: 'manage' | 'entry'; onContinue?: () => void; onOpenActivity?: () => void; onOpenProfile?: () => void; onOpenSettings?: () => void;
-  onOpenMemberActivity?: (userId: string) => void;
+  onOpenMemberActivity?: (userId: string) => void; choosePhoto?: (source: PhotoSource) => Promise<PickResult>;
 };
 
 export function FamilyScreen(props: FamilyScreenProps = {}) {
@@ -32,11 +37,15 @@ export function FamilyScreen(props: FamilyScreenProps = {}) {
   return <FamilyContent key={session?.user.id ?? ''} {...props} />;
 }
 
-function FamilyContent({ mode = 'manage', onContinue, onOpenActivity, onOpenProfile, onOpenSettings, onOpenMemberActivity }: FamilyScreenProps) {
+function FamilyContent({
+  mode = 'manage', onContinue, onOpenActivity, onOpenProfile, onOpenSettings, onOpenMemberActivity, choosePhoto = pickPhoto,
+}: FamilyScreenProps) {
   const { configured, session } = useAuth();
   const actorId = session?.user.id ?? '';
   const { households, selected, status, refreshing, revision, refresh: load, select } = useHousehold();
   const [name, setName] = useState('');
+  // COM002_GroupImage: chosen with the name, uploaded once the household exists.
+  const [newPhoto, setNewPhoto] = useState<PickedPhoto | null>(null);
   const [editName, setEditName] = useState<{ householdId: string; name: string } | null>(null);
   const [token, setToken] = useState('');
   const [busy, setBusy] = useState<BusyAction | null>(null);
@@ -95,11 +104,11 @@ function FamilyContent({ mode = 'manage', onContinue, onOpenActivity, onOpenProf
     setMemberRevision((current) => current + 1);
   };
 
-  const manage = async (action: () => Promise<void>, kind: BusyAction = 'manage') => {
+  const manage = async (action: () => Promise<void>, kind: BusyAction = 'manage', describe = householdErrorMessage) => {
     if (actionInFlight.current || refreshing || !active.current) return;
     actionInFlight.current = true;
     setBusy(kind); setError(''); setMessage('');
-    try { await action(); } catch (nextError) { if (active.current) setError(householdErrorMessage(nextError)); }
+    try { await action(); } catch (nextError) { if (active.current) setError(describe(nextError)); }
     finally { actionInFlight.current = false; if (active.current) setBusy(null); }
   };
 
@@ -128,11 +137,44 @@ function FamilyContent({ mode = 'manage', onContinue, onOpenActivity, onOpenProf
     if (pendingCreate.current?.name !== value) pendingCreate.current = { name: value, requestId: createHouseholdRequestId() };
     const result = await createHousehold(value, pendingCreate.current.requestId);
     if (!active.current) return;
-    pendingCreate.current = null; setName(''); setEditName(null); setInvite(null);
-    setMessage('가족 공간을 만들었어요.'); await load(result.household_id);
+    const photo = newPhoto;
+    pendingCreate.current = null; setName(''); setNewPhoto(null); setEditName(null); setInvite(null);
+    // The household is made either way: a photo that fails is reported and can be added from its management.
+    let photoError = '';
+    if (photo) {
+      try { await changeHouseholdPhoto(result.household_id, photo); } catch (nextError) { photoError = householdPhotoErrorMessage(nextError); }
+      if (!active.current) return;
+    }
+    setMessage(photo && !photoError ? '가족 공간을 만들고 대표 사진도 올렸어요.' : '가족 공간을 만들었어요.');
+    if (photoError) setError(`대표 사진은 올리지 못했어요. ${photoError} 가족 탭의 관리에서 다시 올릴 수 있어요.`);
+    await load(result.household_id);
     if (!active.current) return;
     refreshMembers();
   }, 'create');
+
+  // The photo for a household being made is only checked now (type, size) and uploaded after creation.
+  const pickNewPhoto = (source: PhotoSource) => manage(async () => {
+    const picked = await choosePhoto(source);
+    if (picked.kind === 'canceled') return;
+    if (picked.kind === 'denied') throw { code: '22023', message: 'CAMERA_DENIED' };
+    checkPickedPhoto(picked.photo);
+    if (active.current) setNewPhoto(picked.photo);
+  }, 'photo', householdPhotoErrorMessage);
+
+  // COM002_GroupImage for the selected household: its admin replaces or removes it.
+  const changeCover = (householdId: string, source: PhotoSource) => manage(async () => {
+    const picked = await choosePhoto(source);
+    if (picked.kind === 'canceled') return;
+    if (picked.kind === 'denied') throw { code: '22023', message: 'CAMERA_DENIED' };
+    await changeHouseholdPhoto(householdId, picked.photo);
+    if (!active.current) return;
+    setMessage('대표 사진을 바꿨어요.'); await load();
+  }, 'manage', householdPhotoErrorMessage);
+  const removeCover = (householdId: string) => manage(async () => {
+    await removeHouseholdPhoto(householdId);
+    if (!active.current) return;
+    setMessage('대표 사진을 지웠어요.'); await load();
+  }, 'manage', householdPhotoErrorMessage);
 
   const join = () => manage(async () => {
     const normalized = parseInviteInput(token);
@@ -196,6 +238,15 @@ function FamilyContent({ mode = 'manage', onContinue, onOpenActivity, onOpenProf
     <Button label={refreshing ? '가족 공간 확인 중…' : '가족 공간 새로고침'} disabled={busy !== null || refreshing || confirmation !== null} onPress={() => { setEditName(null); setInvite(null); refreshMembers(); void load(); }} />
     {selected && mode === 'manage' && <Card>
       <Heading>{selected.name} 관리</Heading>
+      <View className="flex-row items-center gap-3">
+        <HouseholdCover path={selected.photo_path ?? null} name={selected.name} />
+        {!selected.photo_path && <Body>아직 대표 사진이 없어요.</Body>}
+      </View>
+      {isAdmin && <>
+        <Button variant="outline" label="앨범에서 대표 사진 고르기" disabled={managementDisabled} onPress={() => void changeCover(selected.id, 'library')} />
+        <Button variant="outline" label="대표 사진 찍기" disabled={managementDisabled} onPress={() => void changeCover(selected.id, 'camera')} />
+        {!!selected.photo_path && <Button variant="outline" label="대표 사진 지우기" disabled={managementDisabled} onPress={() => void removeCover(selected.id)} />}
+      </>}
       {onOpenActivity && <Button variant="outline" label="가족 활동 보기" onPress={onOpenActivity} />}
       <Field label="가족 공간 이름" value={selectedName} onChangeText={(name) => setEditName({ householdId: selected.id, name })} />
       <Button label="이름 저장" disabled={managementDisabled} onPress={() => void manage(async () => {
@@ -259,7 +310,21 @@ function FamilyContent({ mode = 'manage', onContinue, onOpenActivity, onOpenProf
     </Card>}
     {!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{error}</Text>}
     {!!message && <StatusMessage>{message}</StatusMessage>}
-    <Card><Heading>가족 공간 만들기</Heading><Field label="이름" value={name} onChangeText={setName} /><Button label={busy === 'create' ? '만드는 중…' : '가족 공간 만들기'} onPress={() => void create()} disabled={!configured || busy !== null || refreshing || confirmation !== null} /></Card>
+    <Card>
+      <Heading>가족 공간 만들기</Heading>
+      <Field label="이름" value={name} onChangeText={setName} />
+      <Body>대표 사진(선택) · JPG·PNG·WEBP, 10MB까지</Body>
+      {newPhoto && <Image source={{ uri: newPhoto.uri }} style={styles.preview} accessibilityLabel="고른 대표 사진" />}
+      <Button variant="outline" label={newPhoto ? '앨범에서 다른 사진 고르기' : '앨범에서 사진 고르기'} disabled={!configured || busy !== null || refreshing || confirmation !== null}
+        onPress={() => void pickNewPhoto('library')} />
+      <Button variant="outline" label="사진 찍기" disabled={!configured || busy !== null || refreshing || confirmation !== null} onPress={() => void pickNewPhoto('camera')} />
+      {newPhoto && <Button variant="outline" label="고른 사진 빼기" disabled={busy !== null} onPress={() => setNewPhoto(null)} />}
+      <Button label={busy === 'create' ? '만드는 중…' : '가족 공간 만들기'} onPress={() => void create()} disabled={!configured || busy !== null || refreshing || confirmation !== null} />
+    </Card>
     <Card><Heading>초대로 참여하기</Heading><Body>관리자가 보낸 초대 링크를 붙여 넣거나 8자리 코드를 입력해 주세요.</Body><Field label="초대 링크 또는 코드" value={token} onChangeText={setToken} /><Button label={busy === 'join' ? '참여하는 중…' : '참여하기'} onPress={() => void join()} disabled={!configured || busy !== null || refreshing || confirmation !== null} /></Card>
   </Screen>;
 }
+
+const styles = StyleSheet.create({
+  preview: { width: 96, height: 96, borderRadius: 16 },
+});

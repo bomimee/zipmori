@@ -67,9 +67,10 @@ S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 
 | 18 | `20261211001400_notification_inbox.sql` | [알림](NOTIFICATION_DB.md) | [`s17_notification_inbox_check.sql`](../supabase/verification/s17_notification_inbox_check.sql) | `s17_catalog_ok=true` | 미적용 |
 | 19 | `20261211001500_profiles.sql` | [프로필](PROFILE_DB.md) | [`s18_profile_check.sql`](../supabase/verification/s18_profile_check.sql) | `s18_catalog_ok=true` | 미적용 |
 | 20 | `20261211001600_item_tasks.sql` | [할 일](TASK_DB.md) | [`s19_item_task_check.sql`](../supabase/verification/s19_item_task_check.sql) | `s19_catalog_ok=true` | 미적용 |
+| 21 | `20261214000100_household_photo.sql` | [가구](HOUSEHOLD_DB.md) | [`s19e_household_photo_check.sql`](../supabase/verification/s19e_household_photo_check.sql) | `s19e_catalog_ok=true` | 미적용 |
 
 - 새 베타·운영 프로젝트는 1부터 차례로 적용한다. 지금 개발 프로젝트는 6부터 적용한다.
-- 앞 단계의 점검 SQL은 뒤 단계를 적용한 뒤에도 true여야 한다. 로컬에서는 `scripts/release-db.test.mjs`가 마이그레이션 20개를 모두 적용한 PGlite에서 점검 SQL 15개 전부가 true인지 확인한다(이력은 LF 원문). 서버에서도 전부 적용한 뒤 모든 점검을 한 번 더 실행한다.
+- 앞 단계의 점검 SQL은 뒤 단계를 적용한 뒤에도 true여야 한다. 로컬에서는 `scripts/release-db.test.mjs`가 마이그레이션 21개를 모두 적용한 PGlite에서 점검 SQL 16개 전부가 true인지 확인한다(이력은 LF 원문). 서버에서도 전부 적용한 뒤 모든 점검을 한 번 더 실행한다.
 - 점검 SQL은 객체·권한·이력만 본다. 실제 JWT·PostgREST 경로, 두 계정 격리, 별도 세션 경쟁은 앱과 [QA seed](QA_SEED.md)의 확인 SQL·실기기 표로 확인한다.
 - 이 표가 저장소와 어긋나지 않게 `scripts/release-doc.test.mjs`(하네스)가 마이그레이션 순서·점검 SQL 연결·함수·비밀·환경 변수가 모두 이 문서에 있는지 검사한다.
 
@@ -116,7 +117,7 @@ S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 
 ## 6. 백업과 복원
 
 - 데이터베이스: 운영 전에 프로젝트 플랜의 자동 백업 방식(일일 백업, 시점 복구 사용 여부)과 보관 기간을 확인하고 이 절에 적는다(**사용자 확인 필요**). 마이그레이션을 적용하기 전에는 수동 덤프를 받아 둔다(예: `supabase db dump`로 스키마·데이터를 따로, 접속 정보는 명령줄 기록에 남기지 않는다).
-- Storage: 비공개 버킷의 파일(물건·장소 사진 `item-photos`, 프로필 사진 `profile-photos`, 아직 쓰지 않는 `household-photos`)은 DB 덤프에 들어 있지 않다. 파일 백업 방식을 따로 정한다.
+- Storage: 비공개 버킷의 파일(물건·장소 사진 `item-photos`, 프로필 사진 `profile-photos`, 가족 공간 대표 사진 `household-photos`)은 DB 덤프에 들어 있지 않다. 파일 백업 방식을 따로 정한다.
 - 복원 연습: 운영 전에 베타 백업을 새 프로젝트에 복원하고 2절의 점검 SQL 전체, [QA seed](QA_SEED.md) 확인 SQL, 로그인·목록 조회로 확인한다. 결과는 이 절에 적는다(아직 하지 않음).
 - 계정 삭제·보존(D-08)이 정해지기 전에는 백업 보관 기간과 삭제 요청 처리 방식을 확정하지 않는다.
 
@@ -139,7 +140,7 @@ S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 
 | 단계 | 확인 | 상태 |
 | --- | --- | --- |
 | 코드 | `check`·`export:all` 종료 코드 0, 열린 PR 병합(사용자) | 로컬 통과(PROJECT_STATE 기준), 병합은 사용자 |
-| 서버 | 2절 6~20 적용과 점검 true, 3절 함수·비밀·예약, 4절 Auth | 미실행(승인 필요) |
+| 서버 | 2절 6~21 적용과 점검 true, 3절 함수·비밀·예약, 4절 Auth | 미실행(승인 필요) |
 | 데이터 | 베타에 QA seed와 확인 16행 ok, 정리 | 미실행 |
 | 앱 | 환경별 이름·식별자 규칙·빌드 프로필(1·5절), 식별자 값·아이콘·EAS 프로젝트·푸시 자격 증명, 설치 후보 빌드 | 설정·검사 로컬 준비(S20-B). 값·계정·빌드는 미준비(사용자 확인·계정 필요) |
 | 실기기 | QA seed 실기기 표 전체, Android·iOS 각각 | 미실행 |
@@ -150,7 +151,6 @@ S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 
 
 - 앱 안 계정 삭제가 없다(D-08·D-03 대기, S18-C). 계정을 만드는 앱은 스토어 심사에서 앱 안 계정 삭제를 요구받을 수 있으므로, 결정 전에는 스토어 제출을 하지 않는다.
 - 소셜 로그인이 없다(D-03).
-- 가구 사진이 없다(선택 필드, 후속).
 - 실제 서버에 S07 이후가 없다. Android·iOS 실기기, 실제 JWT, 별도 세션 경쟁, 푸시 실발송을 확인하지 않았다([QA 보고서](QA_REPORT.md) 미검증).
 - 오류 수집 도구가 없다(8절).
 - 환경마다 scheme이 같다(`zipmori`).

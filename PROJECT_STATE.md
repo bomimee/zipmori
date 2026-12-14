@@ -6,7 +6,19 @@ Git 반영 요청(2026-12-04): 사용자가 기존 원격 `bomimee/zipmori`의 `
 
 ## 다음 작업
 
-- **최신 작업(2026-12-14): S20-B 환경별 앱 설정의 로컬 준비**. 사용자가 PR #1~#12를 모두 병합한 뒤(원격 `develop` 삭제, 모두 `main`에 있음) "다음 계획 진행"을 지시했다. `main`(`fde6592`)에서 `feat/s20-env-config`를 땄고, 이후 PR은 `main`을 대상으로 연다.
+- **최신 작업(2026-12-14): S19-E 가족 공간 대표 사진(COM002_GroupImage)**. S20-B를 `feat/s20-env-config`에 커밋(`a4aa6bf`)·푸시하고 `main` 대상 PR #13을 연 뒤(CI push·PR 모두 통과) 자동 진행했다. 이 작업은 S19의 남은 미완료 가운데 외부 결정이 필요 없는 유일한 항목이다. 브랜치는 `feat/s19-household-photo`(S20-B에서 분기)이고, PR은 `main` 대상이다.
+  - **DB**: 새 마이그레이션 `20261214000100_household_photo.sql`(**로컬 PGlite만, 실제 서버 미적용**).
+    - `households.photo_path`(그 가구 폴더만 허용하는 표 제약)를 더했다.
+    - `household-photos` 버킷을 명세대로 10MB로 올렸다(S03은 5MB).
+    - `set_household_photo`: 관리자만, 가구 행 잠금 아래 실행한다. 이전 파일 이름을 돌려주고, 가구 버전은 그대로 둔다.
+  - **앱**:
+    - 생성 폼에서 선택 사진을 고르면(형식·크기만 먼저 검사) 가족 공간을 만든 뒤 올린다. 사진이 실패해도 가족 공간은 유지하고 이유를 안내한다.
+    - 관리 화면의 `HouseholdCover`(1시간 서명 링크, 없으면 이름 첫 글자). 관리자는 바꾸기·지우기를 할 수 있고, 구성원은 보기만 한다.
+    - 프로필 사진과 같은 흐름이라 공통 `singlePhoto.ts`로 모았고, `profile.ts`·`MemberPhoto`도 이 함수를 쓴다.
+  - **배포 절차**: 21번 행과 점검 SQL `s19e_household_photo_check.sql`을 더했다. `release-db`의 점검 키 규칙을 `s19e`까지 받도록 넓혔다.
+  - **검증**: DB 4 / API 5 / 화면 5 테스트를 새로 만들었다. 마이그레이션 변이 11가지, 화면·API 변이 11가지가 모두 실패했다. 최종 `check` **13:47~13:54 KST 종료 코드 0**(앱 **62 suites/334 tests**, 하네스 15, DB **117**). `export:all` **13:54~13:55 KST 종료 코드 0**.
+  - 추적표의 필드 집계는 **구현 182·변경 20·미완료 2**가 됐다. 상세는 하단 **S19-E** 기록을 따른다. 부모 S19는 실기기·서버 확인 전까지 **미완료**다.
+- **이전 작업(2026-12-14): S20-B 환경별 앱 설정의 로컬 준비**. 사용자가 PR #1~#12를 모두 병합한 뒤(원격 `develop` 삭제, 모두 `main`에 있음) "다음 계획 진행"을 지시했다. `main`(`fde6592`)에서 `feat/s20-env-config`를 땄고, 이후 PR은 `main`을 대상으로 연다.
   - **환경별 설정**: `app.config.js`가 `app.json` 위에 `APP_VARIANT`(development 기본·preview·production)별 이름(집모리 개발·베타·집모리)을 더한다.
   - **식별자**: `ZIPMORI_APP_ID` 기반 식별자(`.dev`·`.beta`·그대로)를 더한다. 베타·운영은 식별자가 없거나 형식이 틀리면 설정을 거절한다.
   - **푸시 설정 값**: `EAS_PROJECT_ID`→`extra.eas.projectId`(충돌 거절), `GOOGLE_SERVICES_JSON`→Android FCM.
@@ -67,10 +79,12 @@ Git 반영 요청(2026-12-04): 사용자가 기존 원격 `bomimee/zipmori`의 `
    - 재개할 때는 먼저 `gh pr list --state all`로 열린 PR의 병합 여부를 확인한다.
    - PR #1~#12는 2026-12-14 모두 병합됐고, 원격 `develop`은 삭제됐다. 새 브랜치는 `main`에서 따고 PR도 `main`을 대상으로 연다.
    - 앞 계획의 PR이 아직 병합 전이면 그 브랜치에서 딴다.
-2. **다음 로컬 작업: 가족 공간 대표 사진(COM002_GroupImage, S19의 남은 미완료 중 외부 결정이 필요 없는 유일한 항목)**.
-   - 읽을 것: [추적표](docs/QA_TRACE.md)의 COM-002 행, [가구 계약](docs/HOUSEHOLD_DB.md)의 `household-photos` 절, 기반 마이그레이션의 버킷·정책 부분, 물건 사진(S07-C, `docs/ITEM_DB.md` 사진 절과 사진 기능)의 재사용할 부분.
-   - 나머지 미완료(소셜·탈퇴·약관 주소)는 사용자 결정이나 외부 문서를 기다린다.
-   - **S20-B는 로컬 완료**다. 남은 S20 작업(식별자 값, EAS 프로젝트, 빌드, 서버 적용)은 건마다 승인이 필요하다. 서버 적용을 승인받으면 [배포 절차](docs/RELEASE.md) 2절의 순서와 점검 SQL을 따른다(지금 개발 서버는 6번 `20261211000200`부터). S18-C(탈퇴)를 재개할 때는 DECISIONS의 D-08·D-03과 S18 절, [프로필 계약](docs/PROFILE_DB.md), `src/features/profile/AccountSettingsView.tsx`의 `onWithdraw`만 읽는다.
+2. **외부 결정 없이 할 수 있는 로컬 계획은 남아 있지 않다**(2026-12-14 S19-E 뒤). 다음은 모두 사용자 결정·승인·외부 준비가 필요하다.
+   - **S18-C 탈퇴**: D-08(삭제·보존)·D-03(소셜) 결정. 추적표의 소셜 로그인·탈퇴 버튼도 이 결정을 기다린다.
+   - **약관·개인정보 주소**: 외부 문서 준비 뒤 `EXPO_PUBLIC_TERMS_URL`·`EXPO_PUBLIC_PRIVACY_URL`.
+   - **S20-C 이후**: 식별자 값(`ZIPMORI_APP_ID`)·아이콘, EAS 프로젝트·자격 증명·`expo-dev-client` 여부, 서버 적용 6~21(건마다 승인), 함수 배포·비밀·예약, 빌드·설치 후보·실기기.
+   - **S02-B·S04-B·S05-G-C**: 실기기, 메일, 서비스 확인.
+   - **S20-B·S19-E는 로컬 완료**다. 남은 S20 작업(식별자 값, EAS 프로젝트, 빌드, 서버 적용)은 건마다 승인이 필요하다. 서버 적용을 승인받으면 [배포 절차](docs/RELEASE.md) 2절의 순서와 점검 SQL을 따른다(지금 개발 서버는 6번 `20261211000200`부터). S18-C(탈퇴)를 재개할 때는 DECISIONS의 D-08·D-03과 S18 절, [프로필 계약](docs/PROFILE_DB.md), `src/features/profile/AccountSettingsView.tsx`의 `onWithdraw`만 읽는다.
 3. S04/S05 외부 검증 재개 시: 하단 **2026-12-04 기존 비밀번호 재사용 안내 수정** 기록과 [복구 계약·외부 재개 조건](docs/AUTH_RECOVERY.md), [서비스 검증 기록](docs/S05_SERVICE_VERIFICATION.md), [개발 하네스](docs/DEVELOPMENT_HARNESS.md). 네트워크 오류가 재발하면 같은 날 **복구 메일 요청의 DNS 오류 진단** 기록을 읽는다.
 4. S04 복구 검증에는 `app/reset-password.tsx`, `src/features/auth/{auth,AuthProvider,AuthScreen,ResetPasswordScreen,recoveryLinks,passwordApi}`와 인접 테스트, `src/lib/supabase.ts`를 필요한 범위만 읽는다. DEVELOPMENT_PLAN.md는 S04~S05 절, DECISIONS.md는 D-03과 S04-B 구현 기록만 읽는다.
 5. S05-G-C 재개 때만 읽기 전용 사전 점검 SQL·HOUSEHOLD_DB.md의 관련 절·가구 기능/테스트를 읽는다. 이미 적용한 SQL을 다시 실행하지 않는다. 환경 변수는 이름만 확인하고 비밀값을 출력하지 않는다.
@@ -743,3 +757,45 @@ npm.cmd run export:all
   - 부모 S20은 설치 후보 확인 전까지 미완료다.
 - **변경 파일**: `app.config.js`·`eas.json`·`scripts/app-config.test.mjs`(신규), `app.json`, `.env.example`, `package.json`(test:harness), `scripts/{release-doc,qa-trace}.test.mjs`, `docs/{RELEASE,DECISIONS,DEVELOPMENT_HARNESS}.md`, `README.md`, 이 파일.
 - **다음 읽을 파일**: 이 문서 상단의 다음 읽을 파일 2번(가족 공간 대표 사진).
+
+## S19-E 가족 공간 대표 사진 (COM002_GroupImage, 2026-12-14)
+
+- **진행 판단**: S20-B 커밋(`a4aa6bf`)·푸시·PR #13(CI 통과) 뒤 자동 진행했다. 추적표의 미완료 5개 가운데 외부 결정 없이 할 수 있는 것은 이것 하나였다. 원본 명세는 "그룹 사진, Image, 선택, 10MB 이내"다. 브랜치는 `feat/s19-household-photo`(S20-B에서 분기)이다.
+- **DB**: `supabase/migrations/20261214000100_household_photo.sql`(**로컬 PGlite만, 실제 서버 미적용**).
+  - `households.photo_path`와 표 제약(`<가구 UUID>/<1~64자>.<jpg|jpeg|png|webp>`, 폴더가 그 가구).
+  - `household-photos` 버킷을 10MB로 올렸다.
+  - `set_household_photo(household, object_name|null)`: definer, 빈 search_path, authenticated만 실행.
+    - 가구 행 `for update` 잠금 아래 관리자인지 본다. 아니면 `42501 FORBIDDEN`.
+    - 이름·폴더가 틀리면 `22023`, 파일이 없으면 `PT404 PHOTO_NOT_UPLOADED`, 주체가 없으면 `42501 NOT_SIGNED_IN`.
+    - 이전 이름을 돌려주고(같으면 null), 가구 버전은 그대로 둔다.
+  - S03 Storage 정책(구성원 읽기, 관리자 쓰기·지우기)은 그대로 쓴다.
+- **앱**:
+  - `src/features/photos/singlePhoto.ts`(신규): 공통 올리기·교체·정리, 서명 링크, `useSignedPhoto`. `profile.ts`·`MemberPhoto`를 이 함수로 옮겼다.
+  - `photos.ts`에 `checkPickedPhoto`(읽지 않는 검사)를 더했다.
+  - `src/features/household/householdPhoto.ts`(API·오류 문구), `HouseholdCover.tsx`(보기)를 새로 만들었다. `Household.photo_path`와 `listHouseholds`의 열을 더했다.
+  - `FamilyScreen`:
+    - 생성 카드에 선택 사진(고르기·찍기·빼기·미리보기)을 넣었다. 생성 뒤 올리고, 사진이 실패하면 생성 메시지와 함께 이유·재시도 위치를 안내한다.
+    - 관리 카드에 대표 사진을 보이고, 관리자에게 바꾸기·찍기·지우기를 준다.
+- **배포 절차·점검**:
+  - `docs/RELEASE.md` 2절에 21번 행을 더했다(마이그레이션 21개·점검 16개). 알려진 한계에서 가구 사진을 뺐다.
+  - `supabase/verification/s19e_household_photo_check.sql`: 열·제약, 명령 권한·잠금·문구, 버킷 10MB·정책 3개, 이력 LF md5 `8f36e53c…`·2845바이트를 본다.
+  - `scripts/release-db.test.mjs`의 점검 키 규칙을 `s\d+[a-z]?`로 넓혔다.
+- **검사**:
+  - `scripts/household-photo-db.test.mjs`(test:db 4).
+    - Supabase 기본 함수 권한을 흉내 낸 뒤 anon·service_role 회수를 본다.
+    - 주체 없는 authenticated 호출의 거절을 본다.
+    - 관리자 이전·구성원 제거·가구 닫힘 뒤의 권한을 본다.
+  - 앱 테스트: `householdPhoto.test.ts` 5개, `FamilyPhoto.test.tsx` 5개.
+  - 변이: 마이그레이션 11가지, 화면·API·공통 함수 11가지가 모두 실패했다. 임시 변이 스크립트는 scratchpad에 두었고, 복구를 `git status`로 확인했다. 기존 프로필·사진 39개, 가족 51개 테스트도 그대로 통과했다.
+  - 최종 `npm run check` **13:47:54~13:54:15 KST 종료 코드 0**: typecheck·lint, 앱 62 suites/334 tests, 하네스 15, DB 117.
+  - `npm run export:all` **13:54:15~13:55:28 KST 종료 코드 0**.
+- **문서**:
+  - `docs/QA_TRACE.md`: COM002_GroupImage를 구현으로 바꿨다. 필드 구현 182·변경 20·미완료 2.
+  - `docs/QA_REPORT.md`(미완료 4), `docs/HOUSEHOLD_DB.md`(S19-E 절, 버킷 10MB), `docs/DECISIONS.md`(S19-E), `docs/DEVELOPMENT_HARNESS.md`(S19-E 검사).
+- **미검증·남은 일**:
+  - 실제 서버 적용(21번, 앞의 6~20 다음), 실제 Storage 업로드·서명 링크, 실기기 사진 선택·카메라는 확인하지 않았다.
+  - 닫힌 가구의 사진 파일 정리는 D-08과 함께 정한다.
+- **변경 파일**:
+  - 신규: 위 마이그레이션·점검 SQL·DB 검사, `src/features/photos/singlePhoto.ts`, `src/features/household/{householdPhoto.ts,HouseholdCover.tsx}`, `src/features/household/__tests__/{householdPhoto.test.ts,FamilyPhoto.test.tsx}`.
+  - 수정: `src/features/household/{FamilyScreen.tsx,household.ts}`, `src/features/photos/photos.ts`, `src/features/profile/{profile.ts,MemberPhoto.tsx}`, `package.json`(test:db), `scripts/release-db.test.mjs`, `docs/{RELEASE,QA_TRACE,QA_REPORT,HOUSEHOLD_DB,DECISIONS,DEVELOPMENT_HARNESS}.md`, 이 파일.
+- **다음 읽을 파일**: 이 문서 상단의 다음 읽을 파일 2번(남은 일은 모두 사용자 결정·승인 필요).

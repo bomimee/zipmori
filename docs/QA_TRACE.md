@@ -16,7 +16,7 @@
 | 화면 | 이름 | 필드 구현 / 변경 / 미완료 | 이벤트 구현 / 변경 / 미완료 |
 | --- | --- | --- | --- |
 | [COM-001](#com-001-로그인회원가입) | 로그인·회원가입 | 7 / 0 / 0 | 4 / 0 / 1 |
-| [COM-002](#com-002-가족-그룹-생성참여) | 가족 그룹 생성·참여 | 2 / 2 / 1 | 0 / 3 / 0 |
+| [COM-002](#com-002-가족-그룹-생성참여) | 가족 그룹 생성·참여 | 3 / 2 / 0 | 0 / 3 / 0 |
 | [COM-003](#com-003-통합-검색) | 통합 검색 | 3 / 1 / 0 | 4 / 1 / 0 |
 | [COM-004](#com-004-통합-알림함) | 통합 알림함 | 2 / 2 / 0 | 3 / 2 / 0 |
 | [HOM-001](#hom-001-메인-대시보드) | 메인 대시보드 | 6 / 1 / 0 | 8 / 0 / 0 |
@@ -45,14 +45,13 @@
 | [SET-001](#set-001-내-프로필) | 내 프로필 | 5 / 0 / 0 | 4 / 0 / 0 |
 | [SET-002](#set-002-알림-설정) | 알림 설정 | 7 / 1 / 0 | 5 / 0 / 0 |
 | [SET-003](#set-003-서비스계정-설정) | 서비스·계정 설정 | 3 / 0 / 2 | 6 / 1 / 1 |
-| **합계** | 30화면 | **181 / 20 / 3** (204) | **145 / 23 / 2** (170) |
+| **합계** | 30화면 | **182 / 20 / 2** (204) | **145 / 23 / 2** (170) |
 
 ## 미완료
 
 | ID | 화면 | 이유 | 다음 |
 | --- | --- | --- | --- |
 | COM001_BTN_Social | COM-001 | D-03 소셜 제공자가 '사용자 확인 필요'라 OAuth를 연결하지 않았고 버튼도 노출하지 않음. | D-03 결정 뒤 |
-| COM002_GroupImage | COM-002 | 비공개 household-photos 버킷(5MB)만 있고 가구 사진 열·업로드 화면은 만들지 않음. | 선택 필드, 베타 차단 아님(후속) |
 | SET003_PrivacyUrl | SET-003 | 빌드 변수 https 주소를 받는 부분만 있고 정책 문서·주소가 없음(운영자 외부 준비, S18 임시 가정). | 문서 준비 뒤 빌드 변수(S20) |
 | SET003_TermsUrl | SET-003 | 빌드 변수 https 주소를 받는 부분만 있고 약관 문서·주소가 없음(운영자 외부 준비, S18 임시 가정). | 문서 준비 뒤 빌드 변수(S20) |
 | SET003_BTN_Withdraw | SET-003 | S18-C가 D-08·D-03 사용자 결정 대기라 탈퇴 흐름이 없고 onWithdraw 미전달로 버튼을 숨김. | D-08·D-03 결정 뒤 S18-C |
@@ -95,7 +94,7 @@
 | --- | --- | --- | --- | --- | --- |
 | COM002_Mode | 생성/참여 | 필드 | **변경** | [`household/FamilyScreen.tsx`](../src/features/household/FamilyScreen.tsx), [`app/households.tsx`](../app/households.tsx), [`household/__tests__/household-entry.test.tsx`](../src/features/household/__tests__/household-entry.test.tsx) | 모드 선택 없이 생성 카드와 참여 카드를 한 화면에 함께 보여 줌(S05-E 기존 폼 재사용). |
 | COM002_HouseholdName | 그룹명 | 필드 | 구현 | [`household/FamilyScreen.tsx`](../src/features/household/FamilyScreen.tsx), [`supabase/migrations/20261119000100_household_foundation.sql`](../supabase/migrations/20261119000100_household_foundation.sql), [`household/__tests__/household-entry.test.tsx`](../src/features/household/__tests__/household-entry.test.tsx) | 앞뒤 공백을 지운 1~50자를 앱과 create_household RPC에서 함께 검사. |
-| COM002_GroupImage | 그룹 사진 | 필드 | **미완료** | [`supabase/migrations/20261119000100_household_foundation.sql`](../supabase/migrations/20261119000100_household_foundation.sql), [`docs/HOUSEHOLD_DB.md`](../docs/HOUSEHOLD_DB.md) | 비공개 household-photos 버킷(5MB)만 있고 가구 사진 열·업로드 화면은 만들지 않음. |
+| COM002_GroupImage | 그룹 사진 | 필드 | 구현 | [`household/FamilyScreen.tsx`](../src/features/household/FamilyScreen.tsx), [`household/householdPhoto.ts`](../src/features/household/householdPhoto.ts), [`supabase/migrations/20261214000100_household_photo.sql`](../supabase/migrations/20261214000100_household_photo.sql), [`household/__tests__/FamilyPhoto.test.tsx`](../src/features/household/__tests__/FamilyPhoto.test.tsx), [`scripts/household-photo-db.test.mjs`](../scripts/household-photo-db.test.mjs) | 선택 사진(JPG·PNG·WEBP, 10MB)을 생성 폼에서 고르면 가족 공간을 만든 뒤 올린다. 사진이 실패해도 가족 공간은 만들어지고 이유를 안내한다. 관리 화면에서 관리자만 바꾸거나 지우고, 활성 구성원은 함께 본다(S19-E). |
 | COM002_InviteCode | 초대 코드 | 필드 | 구현 | [`household/FamilyScreen.tsx`](../src/features/household/FamilyScreen.tsx), [`household/inviteLinks.ts`](../src/features/household/inviteLinks.ts), [`household/__tests__/FamilyScreen.test.tsx`](../src/features/household/__tests__/FamilyScreen.test.tsx) | 참여 시 8자리 코드나 초대 링크 필수·형식 검사, 서버는 계정별 15분 5회 시도 제한(S05-F). |
 | COM002_DisplayName | 그룹 닉네임 | 필드 | **변경** | [`profile/ProfileView.tsx`](../src/features/profile/ProfileView.tsx), [`supabase/migrations/20261211001500_profiles.sql`](../supabase/migrations/20261211001500_profiles.sql), [`scripts/profile-db.test.mjs`](../scripts/profile-db.test.mjs) | 그룹별 닉네임 입력 없이 계정당 닉네임 하나(가입 이름·SET-001)를 모든 가족 공간에 같게 씀(DECISIONS S18). |
 | COM002_BTN_Create | 그룹 생성 | 이벤트 | **변경** | [`household/FamilyScreen.tsx`](../src/features/household/FamilyScreen.tsx), [`household/__tests__/household-entry.test.tsx`](../src/features/household/__tests__/household-entry.test.tsx), [`scripts/household-db.test.mjs`](../scripts/household-db.test.mjs) | 가구·관리자 멤버십은 RPC로 원자 저장하나 바로 홈으로 가지 않고 서버 목록 확인 뒤 '가족 공간으로 계속'으로 이동(S05-E). |

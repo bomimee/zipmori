@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
+import { useSignedPhoto } from '@/features/photos/singlePhoto';
 import { colors } from '@/shared/ui/theme';
 import { profilePhotoUrl } from './profile';
 
@@ -8,14 +8,7 @@ import { profilePhotoUrl } from './profile';
  * without a photo, or if it cannot be read, the first letter of the name stands in (the name is read next to it).
  */
 export function MemberPhoto({ path, name }: { path: string | null; name: string }) {
-  const [loaded, setLoaded] = useState<{ path: string; url: string | null } | null>(null);
-  useEffect(() => {
-    if (!path) return;
-    let active = true;
-    void profilePhotoUrl(path).then((url) => { if (active) setLoaded({ path, url }); });
-    return () => { active = false; };
-  }, [path]);
-  const url = path && loaded?.path === path ? loaded.url : null;
+  const url = useSignedPhoto(path, profilePhotoUrl);
   if (url) return <Image source={{ uri: url }} style={styles.photo} accessibilityLabel={`${name} 프로필 사진`} />;
   return <View style={[styles.photo, styles.empty]} accessible={false} importantForAccessibility="no-hide-descendants">
     <Text style={styles.initial}>{[...name.trim()][0] ?? '?'}</Text>
