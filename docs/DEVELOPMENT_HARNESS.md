@@ -78,7 +78,7 @@ UI mock 통과로 서버 권한·동시성 검증을 대신하지 않는다. 커
 
 ## 모바일·CI 검증
 
-GitHub Actions는 `npm ci → check → check:deps → export:all`을 수행하고 검사 보고서를 보관한다. job 제한은 30분이다. 설정은 로컬 작성 상태이며 원격 CI는 아직 실행하지 않았다. Android·iOS JS 번들 검사는 웹 전용 라이브러리나 플랫폼 import 문제를 일찍 찾기 위한 것으로, APK/IPA 네이티브 빌드·설치 검증과 다르다.
+GitHub Actions는 `npm ci → check → check:deps → export:all`을 수행하고 검사 보고서를 보관한다. job 제한은 30분이다. 원격 CI는 2026-12-04 `main`부터 push·PR마다 실행됐다. `main`, `develop`, PR #1~#10은 모두 `check`를 통과했지만 `check:deps`(아래 의존성 검토)에서 실패했다. 그래서 `export:all`까지는 가지 못했다. Android·iOS JS 번들 검사는 웹 전용 라이브러리나 플랫폼 import 문제를 일찍 찾기 위한 것으로, APK/IPA 네이티브 빌드·설치 검증과 다르다.
 
 Android 실행에는 SDK/adb·기기 또는 호환 Expo Go가 필요하다. iOS 로컬 시뮬레이터는 Mac, 클라우드 development build는 관련 계정·기기가 필요하다. 카메라·인증 딥링크·푸시는 해당 기기에서 검증한다. S02-B 기기가 없어도 독립적인 S03 DB 작업은 진행하며 기기 검증은 미완료로 남긴다.
 
@@ -107,6 +107,23 @@ S05-D에서 SDK 호환 `expo-clipboard`를 추가했다. 기존 development buil
 2026-11-17 온라인 SDK 호환 검사는 통과했다. 같은 날 npm audit은 moderate 22건(high/critical 0)을 보고했다. minimatch/glob와 Jest·Expo fingerprint 등 전이 도구 체인이 관련되며 자동 제안에는 Expo 52·Jest 29로의 변경도 포함됐다. 현재 SDK 조합을 깨는 강제 수정은 하지 않았다. 베타·배포 준비 때 수정 버전과 실제 사용 경로를 다시 확인한다. SDK 호환 통과는 취약점이 없다는 뜻이 아니다.
 
 2026-11-19 S05-C 온라인 `check:deps`는 종료 코드 1이다. 추가한 `expo-crypto ~58.0.8`는 불일치 목록에 없고, 기존 `expo 58.0.25 → ~58.0.26`, `expo-router 58.0.31 → ~58.0.32`, `jest-expo 58.0.14 → ~58.0.15`가 새 권장 패치로 보고됐다. 이번 기능 작업에서 기존 패키지 버전을 임의 갱신하지 않았다. 초기 제한 환경에서는 EACCES로 실패해 네트워크 허용 후 재검사한 실제 결과다. 설치 시 audit은 moderate 22건을 계속 보고했다. 후속 호환 패치 정리 때 검사와 번들을 다시 실행한다.
+
+2026-12-14 SDK 권장 패치를 정리했다(브랜치 `chore/expo-sdk-patches`). 이 패치를 정리하지 않아 CI의 `check:deps`가 계속 실패하고 있었다. `npx expo install --fix`로 아래 8개를 권장 버전에 맞췄고, 이후 `check:deps`는 `Dependencies are up to date`다.
+
+| 패키지 | 이전 | 이후 |
+| --- | --- | --- |
+| expo | 58.0.25 | ~58.1.3 |
+| expo-crypto | 58.0.8 | ~58.0.9 |
+| expo-router | 58.0.31 | ~58.1.0 |
+| expo-secure-store | 58.0.3 | ~58.0.4 |
+| expo-status-bar | 58.0.5 | ~58.0.6 |
+| react-native | 0.88.1 | 0.88.2 |
+| react-native-screens | 4.30.1 | ~4.31.0 |
+| jest-expo | 58.0.14 | ~58.0.16 |
+
+- **app.json 플러그인은 되돌렸다.** 같은 명령이 `app.json`에 `expo-secure-store`·`expo-status-bar` config plugin을 추가했다. 두 플러그인은 그전까지 자동 적용 대상이 아니었다. 특히 secure-store 플러그인은 iOS에 쓰지 않는 Face ID 권한 문구(영문 기본값)를 넣고 Android 자동 백업 규칙을 바꾼다. SecureStore 값을 Android 백업에서 빼는 설정은 S20-B 환경 설정 때 `faceIDPermission: false`와 함께 검토한다.
+- **audit**: 이전 lockfile 29건(low 1·moderate 27·critical 1)에서 28건(moderate 27·critical 1)으로 줄었다. critical은 원래 있던 개발 도구 전이 의존성 `cross-spawn`(Windows 명령 인자 처리)이다. 강제 수정은 하지 않았다.
+- **재빌드 필요**: react-native와 react-native-screens의 네이티브 코드가 바뀌었다. 기존 development build는 다시 빌드해야 하고, 실기기 동작은 미검증이다.
 
 설정 근거: [Expo Jest](https://docs.expo.dev/develop/unit-testing/), [Expo ESLint](https://docs.expo.dev/guides/using-eslint/), [Expo export 옵션](https://docs.expo.dev/more/expo-cli/). 버전은 공식 SDK 58 조합과 lockfile을 따른다.
 
