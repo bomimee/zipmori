@@ -13,6 +13,6 @@ PowerShell은 npm.cmd/npx.cmd, macOS/Linux는 npm/npx를 사용한다. 홈·물�
 
 `npm.cmd run check`는 타입·린트·앱 테스트·하네스·DB 테스트, `npm.cmd run export:all`은 Android·iOS·웹 번들을 확인한다. 번들 성공은 실기기 동작이나 네이티브 빌드 성공을 뜻하지 않는다.
 
-검사 안내는 [개발 하네스](docs/DEVELOPMENT_HARNESS.md), 다음 작업은 [상태 파일](PROJECT_STATE.md)을 읽는다.
+검사 안내는 [개발 하네스](docs/DEVELOPMENT_HARNESS.md), 서버 적용·배포 순서는 [배포 절차](docs/RELEASE.md)(S20-A 초안, 아직 배포 없음), 다음 작업은 [상태 파일](PROJECT_STATE.md)을 읽는다.
 
 UI 기반은 React Native Reusables + NativeWind 4입니다. 추가 설치와 Windows 대체 명령은 [UI 컴포넌트 안내](docs/UI_COMPONENTS.md)를 읽습니다. 설정 변경 후 개발 서버는 npm.cmd start -- --clear로 재시작하고, 기존 development build는 네이티브 의존성 변경을 반영해 재빌드합니다.
