@@ -92,6 +92,29 @@ select started_at, finished_at, stats, error from zipmori_private.notification_r
 - 장애 복구: worker가 멈추면 다음 실행이 임대가 끝난 작업을 다시 가져간다(최대 5번). 예약 처리는 트랜잭션이라 중간에 멈추면 아무것도 남지 않고 다음 실행이 다시 처리한다. 오래 멈췄다 돌아오면 날짜가 지난 예약은 `EXPIRED`, 하루 지난 푸시는 `STALE`로 버린다(D-06, 지난 알림 몰아 보내지 않음).
 - 같은 시각에 두 worker가 돌아도 잠금 건너뛰기와 유일 제약으로 알림함은 중복되지 않는다. 실제 동시 세션은 PGlite로 재현할 수 없어 서버에서 확인해야 한다.
 
+## 사용자 명령 (S17-A, `20261211001400_notification_inbox.sql`)
+
+읽기는 행 정책을 따르는 INVOKER, 쓰기는 호출자 본인 행만 바꾸는 DEFINER다. 모두 authenticated만 실행한다(anon·PUBLIC·service_role 없음).
+
+| RPC | 동작 |
+| --- | --- |
+| `list_notifications(household, kind ALL·TASK·CONSUMABLE·DEADLINE·FAMILY, unread_only, before_at, before_id, limit 1~50)` | INVOKER. COM004_NotificationList·Filter·ReadStatus. 그 가구에서 내 행만, `shown_at`·ID 최신순, 커서는 마지막 행의 두 값(둘 다 또는 둘 다 없음). 반환: ID, 종류, 원본 ID, 기한, 일 전, 보인 시각, 읽은 시각, 미룬 적 있음, **지금 제목**, **원본 상태**(`OPEN`·`DONE` 완료/교체/갱신됨·`DELETED` 삭제/읽을 수 없음, 가족 활동은 없음), 할 일 시각, 활동 종류·행위자 ID(이름은 앱이 구성원 목록에서 찾음). 입력 오류 `22023`, 비구성원 `42501` |
+| `count_unread_notifications(household)` | INVOKER. COM004_UnreadCount: 그 가구에서 지금 보이는 내 안 읽은 행 수 |
+| `mark_notifications_read(household, ids[] 1~100 또는 null)` | COM004_EVT_Open(한 행)·BTN_ReadAll(null=그 가구의 안 읽은 행 전부). 지금 보이는 내 행만, 이미 읽은 행은 시각 유지. 바꾼 행 수를 돌려준다. 원본은 바꾸지 않는다(읽음과 완료는 별도 사건) |
+| `snooze_notification(notification, until 기본 하루 뒤, 30일 이내)` | COM004_BTN_Snooze(D-12). 내 행만 `snoozed_until`까지 알림함에서 빠졌다가 안 읽음으로 돌아온다(`shown_at`이 그 시각). 그 행의 푸시 작업을 그 시각으로 다시 대기시키고(시도 0, 이전 티켓·영수증은 지움) 보낼 때 S16의 재확인을 모두 거친다. 원본 기한과 다른 받는 사람은 그대로. 가족 활동 `22023 NOT_SNOOZABLE`, 완료·삭제된 원본 `PT409 SOURCE_CHANGED`, 남의 행·미룬 중·읽을 수 없음 `PT404` |
+| `get_notification_settings()` | SET-002. 내 설정, 저장 전이면 기본값과 버전 0 |
+| `save_notification_settings(expected_version, push, task, consumable, deadline, family, quiet, quiet_start, quiet_end)` | 토글·방해금지 저장·기본값을 모두 전체 값 저장으로 처리한다. 읽은 버전과 다르면 `PT409 SETTINGS_CHANGED`(다른 기기에서 먼저 저장), 시작=종료·초 단위 `22023 QUIET_WINDOW`, 빈 값 `22023` |
+| `register_push_token(token, ios·android)` | 이 기기의 Expo 토큰(`ExponentPushToken[…]`·`ExpoPushToken[…]`, 512자 이하). 다른 계정으로 로그인한 기기면 토큰을 지금 계정으로 옮기고(이전 계정은 이 기기로 받지 않음), 꺼진 토큰은 다시 켠다 |
+| `unregister_push_token(token)` | 이 기기에서 로그아웃: 내 토큰만 `SIGNED_OUT`으로 끈다. 남의 토큰은 건드리지 않고 `false` |
+
+테이블 변경: `notifications`에 `snoozed_until`과 생성 열 `shown_at = coalesce(snoozed_until, created_at)`, 인덱스 `notifications_shown(recipient_id, household_id, shown_at desc, id desc)`. 읽기 정책은 받는 사람 본인·**미룬 시각이 지남**·지금 원본을 읽을 수 있음. 점검 SQL은 [S17 점검](../supabase/verification/s17_notification_inbox_check.sql).
+
+## 앱 연결 (S17-B·C)
+
+- COM-004(`/notifications`)은 위 명령만 쓴다. 바로 완료는 원본의 기존 명령(`change_task_status`, 소모품은 지금 회차·다음 교체일을 다시 읽어 `replace_consumable`)을 부르고 성공하면 읽음 처리한다. 홈의 알림 버튼은 안 읽은 수를 보여 준다. SET-002(`/notifications/settings`)는 설정 전체를 읽은 버전과 함께 저장한다.
+- 기기 토큰: 허용된 기기는 로그인할 때·OS 토큰이 바뀔 때 `register_push_token`을 부르고, 토큰을 기기 보안 저장소에 둔다(로그에 남기지 않음). 로그아웃은 `unregister_push_token`을 먼저 부른 뒤 세션을 지운다. 웹은 푸시가 없다.
+- 푸시 데이터(S16 worker): `notificationId`, `householdId`, `kind`, 원본이 있으면 `subjectId`만 보낸다. 앱은 형식을 확인한 뒤 가구 소속을 새 목록으로 확인하고 원본 상세를 연다. 제목은 데이터에 없다.
+
 ## 검증과 서버 적용 전 조건
 
 로컬: `scripts/notification-db.test.mjs`(PGlite, worker 모듈은 가짜 Expo·가짜 클라이언트로 실제 함수 호출)와 S12·S13 테스트(`claim_due_reminders` 새 동작). 결과는 [상태 파일](../PROJECT_STATE.md)을 따른다.

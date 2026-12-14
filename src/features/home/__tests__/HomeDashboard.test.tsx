@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { listConsumables, type ConsumableSummary } from '@/features/consumables/consumables';
 import { listDeadlines, type DeadlineSummary } from '@/features/deadlines/deadlines';
+import { countUnreadNotifications } from '@/features/notifications/notifications';
 import { addDays, formatDay, householdToday } from '@/shared/dates';
 import { HomeDashboard } from '../HomeDashboard';
 import { getHomeSummary, listHomeTasks, mergeUpcoming, type HomeTask } from '../home';
@@ -14,6 +15,9 @@ jest.mock('@/features/auth/AuthProvider', () => ({ useAuth: () => ({ session: { 
 jest.mock('../home', () => ({ ...jest.requireActual('../home'), getHomeSummary: jest.fn(), listHomeTasks: jest.fn() }));
 jest.mock('@/features/consumables/consumables', () => ({ ...jest.requireActual('@/features/consumables/consumables'), listConsumables: jest.fn() }));
 jest.mock('@/features/deadlines/deadlines', () => ({ ...jest.requireActual('@/features/deadlines/deadlines'), listDeadlines: jest.fn() }));
+jest.mock('@/features/notifications/notifications', () => ({
+  ...jest.requireActual('@/features/notifications/notifications'), countUnreadNotifications: jest.fn(),
+}));
 
 const today = householdToday();
 const other = 'other-account-id';
@@ -36,7 +40,7 @@ const show = (element: ReactElement) => render(<SafeAreaProvider initialMetrics=
 }}>{element}</SafeAreaProvider>);
 const callbacks = () => ({
   onOpenTask: jest.fn(), onOpenUpcoming: jest.fn(), onAddTask: jest.fn(), onAddItem: jest.fn(), onAddDeadline: jest.fn(),
-  onViewTasks: jest.fn(), onViewCalendar: jest.fn(), onSearch: jest.fn(),
+  onViewTasks: jest.fn(), onViewCalendar: jest.fn(), onSearch: jest.fn(), onNotifications: jest.fn(),
 });
 
 const filter = consumable('c1', '공기청정기 필터', addDays(today, 2));
@@ -53,6 +57,7 @@ beforeEach(() => {
     : []));
   jest.mocked(listConsumables).mockResolvedValue({ rows: [filter], next: null });
   jest.mocked(listDeadlines).mockResolvedValue({ rows: [passport, car], next: null });
+  jest.mocked(countUnreadNotifications).mockResolvedValue(3);
 });
 afterEach(() => { jest.restoreAllMocks(); });
 
@@ -85,9 +90,10 @@ test('HOM-001 shows the counts, my and shared open work, and what comes next; ev
   await fireEvent.press(screen.getByRole('button', { name: /^여권, / }));
   expect(on.onOpenUpcoming).toHaveBeenLastCalledWith({ kind: 'DEADLINE', date: passport.expires_on, deadline: passport });
 
+  expect(await screen.findByText('알림 3')).toBeTruthy();
   for (const [name, handler] of [['할 일 추가', on.onAddTask], ['물건 추가', on.onAddItem], ['만료 추가', on.onAddDeadline],
     ['전체 할 일', on.onViewTasks], ['일정 보기', on.onViewCalendar],
-    ['물건·장소·할 일·만료일 검색', on.onSearch]] as const) {
+    ['물건·장소·할 일·만료일 검색', on.onSearch], ['알림함, 안 읽은 알림 3개', on.onNotifications]] as const) {
     await fireEvent.press(screen.getByRole('button', { name }));
     expect(handler).toHaveBeenCalledTimes(1);
   }
@@ -101,6 +107,7 @@ test('HOM-001 cards fail on their own: a failed count, a failed list and a half-
     return [];
   });
   jest.mocked(listConsumables).mockRejectedValue(new Error('offline'));
+  jest.mocked(countUnreadNotifications).mockRejectedValue(new Error('offline'));
   await show(<HomeDashboard householdId="home" householdName="우리 가족" {...callbacks()} />);
 
   expect(await screen.findByRole('button', { name: '오늘 현황 다시 불러오기' })).toBeTruthy();
@@ -108,6 +115,8 @@ test('HOM-001 cards fail on their own: a failed count, a failed list and a half-
   expect(await screen.findByRole('button', { name: '공동 작업 다시 불러오기' })).toBeTruthy();
   expect(await screen.findByText('소모품 교체 일정을 불러오지 못했어요.')).toBeTruthy();
   expect(screen.getByRole('button', { name: /^여권, / })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '알림함' })).toBeTruthy();
+  expect(screen.getByText('알림')).toBeTruthy();
 
   await fireEvent.press(screen.getByRole('button', { name: '오늘 현황 다시 불러오기' }));
   expect(await screen.findByText('오늘 할 일 0개')).toBeTruthy();
@@ -134,12 +143,15 @@ test('HOM-001 reads again when the tab is shown, so a completion or renewal show
   const on = callbacks();
   const view = await show(<HomeDashboard householdId="home" householdName="우리 가족" {...on} />);
   expect(await screen.findByText('오늘 할 일 2개 · 기한 지난 할 일 1개')).toBeTruthy();
+  expect(await screen.findByText('알림 3')).toBeTruthy();
   jest.mocked(getHomeSummary).mockResolvedValue({ today_task_count: 1, overdue_task_count: 0, replace_count: 3, expiry_count: 0 });
+  jest.mocked(countUnreadNotifications).mockResolvedValue(0);
   await view.rerender(<SafeAreaProvider initialMetrics={{
     frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, bottom: 0, left: 0, right: 0 },
   }}><HomeDashboard householdId="home" householdName="우리 가족" refreshSignal={1} {...on} /></SafeAreaProvider>);
   expect(await screen.findByText('오늘 할 일 1개')).toBeTruthy();
   expect(screen.getByText('만료 임박 0개 (30일 안·만료됨)')).toBeTruthy();
+  expect(await screen.findByRole('button', { name: '알림함, 안 읽은 알림 0개' })).toBeTruthy();
   await waitFor(() => expect(listHomeTasks).toHaveBeenCalledTimes(4));
   expect(listConsumables).toHaveBeenCalledTimes(2);
 });
