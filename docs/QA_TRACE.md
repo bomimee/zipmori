@@ -1,6 +1,6 @@
 # 집모리 화면·필드·이벤트 추적표 (S19-B)
 
-원본 화면 정의(30화면·204필드·170이벤트)의 ID마다 지금 코드의 상태와 근거 파일을 적는다. 기준은 2026-12-11 `feat/s19-trace` 브랜치의 로컬 코드이고, S19-D(`feat/s19-item-tasks`)에서 고친 ITM003_LinkedTasks 행, S19-E의 COM002_GroupImage 행, S18-C(`feat/s18-social-login`)의 COM001_BTN_Social 행을 갱신했다. **'구현'은 로컬 코드와 자동 테스트 기준이며 실기기·실제 서버 확인이 아니다.** 그 범위는 [QA 보고서](QA_REPORT.md)의 미검증 절을 따른다.
+원본 화면 정의(30화면·204필드·170이벤트)의 ID마다 지금 코드의 상태와 근거 파일을 적는다. 기준은 2026-12-11 `feat/s19-trace` 브랜치의 로컬 코드이고, S19-D(`feat/s19-item-tasks`)에서 고친 ITM003_LinkedTasks 행, S19-E의 COM002_GroupImage 행, S18-C(`feat/s18-social-login`)의 COM001_BTN_Social 행, S18-D(`feat/s18-account-deletion`)의 SET003_BTN_Withdraw 행을 갱신했다. **'구현'은 로컬 코드와 자동 테스트 기준이며 실기기·실제 서버 확인이 아니다.** 그 범위는 [QA 보고서](QA_REPORT.md)의 미검증 절을 따른다.
 
 ## 읽는 법
 
@@ -44,8 +44,8 @@
 | [FAM-003](#fam-003-가족-활동-내역) | 가족 활동 내역 | 6 / 0 / 0 | 4 / 0 / 0 |
 | [SET-001](#set-001-내-프로필) | 내 프로필 | 5 / 0 / 0 | 4 / 0 / 0 |
 | [SET-002](#set-002-알림-설정) | 알림 설정 | 7 / 1 / 0 | 5 / 0 / 0 |
-| [SET-003](#set-003-서비스계정-설정) | 서비스·계정 설정 | 3 / 0 / 2 | 6 / 1 / 1 |
-| **합계** | 30화면 | **182 / 20 / 2** (204) | **146 / 23 / 1** (170) |
+| [SET-003](#set-003-서비스계정-설정) | 서비스·계정 설정 | 3 / 0 / 2 | 6 / 2 / 0 |
+| **합계** | 30화면 | **182 / 20 / 2** (204) | **146 / 24 / 0** (170) |
 
 ## 미완료
 
@@ -53,7 +53,6 @@
 | --- | --- | --- | --- |
 | SET003_PrivacyUrl | SET-003 | 빌드 변수 https 주소를 받는 부분만 있고 정책 문서·주소가 없음(운영자 외부 준비, S18 임시 가정). | 문서 준비 뒤 빌드 변수(S20) |
 | SET003_TermsUrl | SET-003 | 빌드 변수 https 주소를 받는 부분만 있고 약관 문서·주소가 없음(운영자 외부 준비, S18 임시 가정). | 문서 준비 뒤 빌드 변수(S20) |
-| SET003_BTN_Withdraw | SET-003 | D-08은 2026-12-14 사용자 확정(30일 유예 후 삭제)됐지만 탈퇴 흐름은 아직 없고 onWithdraw 미전달로 버튼을 숨김. | S18-D |
 
 ## 명세에 없는 코드 ID
 
@@ -592,4 +591,4 @@
 | SET003_BTN_Terms | 약관 | 이벤트 | 구현 | [`profile/AccountSettingsView.tsx`](../src/features/profile/AccountSettingsView.tsx), [`profile/__tests__/AccountSettingsView.test.tsx`](../src/features/profile/__tests__/AccountSettingsView.test.tsx) | 주소가 있으면 expo-web-browser 인앱 브라우저(웹뷰)로 열고 없거나 실패하면 안내. |
 | SET003_BTN_Privacy | 개인정보 | 이벤트 | 구현 | [`profile/AccountSettingsView.tsx`](../src/features/profile/AccountSettingsView.tsx), [`profile/__tests__/AccountSettingsView.test.tsx`](../src/features/profile/__tests__/AccountSettingsView.test.tsx) | 주소가 있으면 expo-web-browser 인앱 브라우저(웹뷰)로 열고 없거나 실패하면 안내. |
 | SET003_BTN_Logout | 로그아웃 | 이벤트 | 구현 | [`profile/AccountSettingsView.tsx`](../src/features/profile/AccountSettingsView.tsx), [`profile/AccountStackRoute.tsx`](../src/features/profile/AccountStackRoute.tsx), [`profile/__tests__/AccountSettingsView.test.tsx`](../src/features/profile/__tests__/AccountSettingsView.test.tsx) | 확인 뒤 이 기기 푸시를 끄고 세션만 종료, 세션이 없어지면 /start(COM-001)로 이동. |
-| SET003_BTN_Withdraw | 탈퇴 | 이벤트 | **미완료** | [`profile/AccountSettingsView.tsx`](../src/features/profile/AccountSettingsView.tsx), [`app/settings/index.tsx`](../app/settings/index.tsx), [`profile/__tests__/AccountSettingsView.test.tsx`](../src/features/profile/__tests__/AccountSettingsView.test.tsx) | D-08은 2026-12-14 사용자 확정(30일 유예 후 삭제)됐지만 탈퇴 흐름은 S18-D에서 만든다. onWithdraw 미전달로 버튼을 숨김. |
+| SET003_BTN_Withdraw | 탈퇴 | 이벤트 | **변경** | [`app/settings/delete-account.tsx`](../app/settings/delete-account.tsx), [`profile/DeleteAccountView.tsx`](../src/features/profile/DeleteAccountView.tsx), [`profile/AccountRestoreGate.tsx`](../src/features/profile/AccountRestoreGate.tsx), [`supabase/migrations/20261214000200_account_deletion.sql`](../supabase/migrations/20261214000200_account_deletion.sql), [`supabase/functions/account-purge/purge.mts`](../supabase/functions/account-purge/purge.mts), [`profile/__tests__/DeleteAccountView.test.tsx`](../src/features/profile/__tests__/DeleteAccountView.test.tsx), [`profile/__tests__/AccountRestoreGate.test.tsx`](../src/features/profile/__tests__/AccountRestoreGate.test.tsx), [`scripts/account-deletion-db.test.mjs`](../scripts/account-deletion-db.test.mjs) | **S18-D**: 바로 지우지 않고 D-08(사용자 확정 2026-12-14)대로 30일 뒤 지운다. 설명·확인 뒤 10분 안의 재로그인을 요구하고, 다른 구성원이 있는 가족 공간의 관리자는 먼저 넘기게 한다. 요청하면 모든 가족 공간에서 나가고 모든 기기에서 로그아웃하며, 30일 안에 다시 로그인하면 복구할 수 있다(DECISIONS S18-D, [탈퇴 계약](ACCOUNT_DELETION.md)). 서버 적용·정리 함수 배포는 미검증. |

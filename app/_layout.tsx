@@ -8,7 +8,8 @@ import { SignupConsentGate } from '@/features/auth/SignupConsentGate';
 import { HouseholdProvider } from '@/features/household/HouseholdProvider';
 import { MemberNamesProvider } from '@/features/household/MemberNames';
 import { PushNotificationBridge } from '@/features/notifications/PushNotificationBridge';
+import { AccountRestoreGate } from '@/features/profile/AccountRestoreGate';
 
 export default function RootLayout() {
-  return <SafeAreaProvider><AuthProvider><HouseholdProvider><MemberNamesProvider><StatusBar style="dark" /><Stack screenOptions={{ headerShown: false }} /><SignupConsentGate /><PushNotificationBridge /><PortalHost /></MemberNamesProvider></HouseholdProvider></AuthProvider></SafeAreaProvider>;
+  return <SafeAreaProvider><AuthProvider><HouseholdProvider><MemberNamesProvider><StatusBar style="dark" /><Stack screenOptions={{ headerShown: false }} /><SignupConsentGate /><AccountRestoreGate /><PushNotificationBridge /><PortalHost /></MemberNamesProvider></HouseholdProvider></AuthProvider></SafeAreaProvider>;
 }

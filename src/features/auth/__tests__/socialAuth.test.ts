@@ -2,7 +2,8 @@ import type { User, UserIdentity } from '@supabase/supabase-js';
 import { createURL } from 'expo-linking';
 import { supabase } from '@/lib/supabase';
 import {
-  consentKey, enabledSocialProviders, linkSocial, needsSignupConsent, parseOAuthCallback, providerNickname, signInWithSocial,
+  consentKey, enabledSocialProviders, linkedSocialProviders, linkSocial, needsSignupConsent, parseOAuthCallback, providerNickname,
+  reauthenticateWithSocial, signInWithSocial,
   SocialAuthError, socialErrorMessage, socialProviderOf, unlinkSocial, type SocialDeps,
 } from '../socialAuth';
 
@@ -184,4 +185,41 @@ test('errors become plain Korean guidance', () => {
   expect(socialErrorMessage(new Error('Network request failed'))).toContain('네트워크');
   expect(socialErrorMessage(new Error('Supabase is not configured'))).toBe('인증 서버 설정이 아직 준비되지 않았어요.');
   expect(socialErrorMessage(new SocialAuthError('invalid_callback'))).toBe('로그인하지 못했어요. 잠시 후 다시 시도해 주세요.');
+});
+
+// S18-D: proving it is you before withdrawing, for an account without a password.
+test('signing in again asks the provider to log in again and must come back as the same account', async () => {
+  const { client, openSession, value } = deps('zipmori://auth-callback?code=pkce-code');
+  expect(await reauthenticateWithSocial('kakao', 'me', value)).toBe('done');
+  expect(client.signInWithOAuth).toHaveBeenCalledWith({ provider: 'kakao', options: {
+    redirectTo: 'zipmori://auth-callback', skipBrowserRedirect: true, queryParams: { prompt: 'login' } } });
+  expect(openSession).toHaveBeenCalledTimes(1);
+  expect(main.setSession).toHaveBeenCalledWith({ access_token: 'new-access', refresh_token: 'new-refresh' });
+
+  const naver = deps('zipmori://auth-callback?code=pkce-code');
+  await reauthenticateWithSocial('naver', 'me', naver.value);
+  expect(naver.client.signInWithOAuth.mock.calls[0][0]).toMatchObject({ provider: 'custom:naver', options: { queryParams: { auth_type: 'reauthenticate' } } });
+  const google = deps('zipmori://auth-callback?code=pkce-code');
+  await reauthenticateWithSocial('google', 'me', google.value);
+  expect(google.client.signInWithOAuth.mock.calls[0][0]).toMatchObject({ provider: 'google', options: { queryParams: { prompt: 'select_account' } } });
+});
+
+test('another account, a cancel or the web never replaces this device\'s session', async () => {
+  const other = deps('zipmori://auth-callback?code=pkce-code');
+  other.client.exchangeCodeForSession.mockResolvedValue({ data: { session: { ...issued, user: { id: 'someone-else' } } }, error: null });
+  await expect(reauthenticateWithSocial('google', 'me', other.value)).rejects.toMatchObject({ code: 'other_account' });
+  expect(other.client.signOut).toHaveBeenCalledWith({ scope: 'local' });
+
+  const cancelled = deps(null);
+  expect(await reauthenticateWithSocial('naver', 'me', cancelled.value)).toBe('cancelled');
+  await expect(reauthenticateWithSocial('kakao', 'me', { web: true })).rejects.toMatchObject({ code: 'reauth_web_unsupported' });
+  expect(main.setSession).not.toHaveBeenCalled();
+});
+
+test('the social logins an account has come from its app metadata, in the app\'s order', () => {
+  const user = (providers: unknown) => ({ app_metadata: { providers } }) as unknown as User;
+  expect(linkedSocialProviders(user(['email', 'custom:naver', 'google']))).toEqual(['google', 'naver']);
+  expect(linkedSocialProviders(user(['email']))).toEqual([]);
+  expect(linkedSocialProviders(user('kakao'))).toEqual([]);
+  expect(linkedSocialProviders(null)).toEqual([]);
 });

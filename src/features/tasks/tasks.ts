@@ -173,7 +173,8 @@ export function describeTaskEvent(event: TaskEvent, actorId: string | undefined,
     const after = event.detail.after;
     what = `${what} (${Number(after.slice(5, 7))}월 ${Number(after.slice(8, 10))}일 회차까지)`;
   }
-  if (event.kind === 'UNASSIGNED' && typeof userId === 'string') {
+  // A null user_id is an account deleted after withdrawing (S18-D): the event stays, named '탈퇴한 구성원'.
+  if (event.kind === 'UNASSIGNED' && (typeof userId === 'string' || userId === null)) {
     const why = event.detail.reason === 'ACCESS_REVOKED' ? '만료일을 볼 수 있는 범위에서 빠짐' : '가족 공간에서 나감';
     what = `${memberLabel(userId, actorId, names)} ${stepId ? '단계 ' : ''}${what} (${why})`;
   }

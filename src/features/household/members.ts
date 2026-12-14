@@ -5,7 +5,7 @@ import type { HouseholdMember } from './household';
  * (or no longer in the household) the first 8 characters of their account id.
  */
 export const memberLabel = (userId: string | null, actorId: string | undefined, names?: ReadonlyMap<string, string>) =>
-  !userId ? '알 수 없는 구성원' : userId === actorId ? '나' : names?.get(userId) ?? `구성원 ${userId.slice(0, 8)}`;
+  !userId ? '탈퇴한 구성원' : userId === actorId ? '나' : names?.get(userId) ?? `구성원 ${userId.slice(0, 8)}`;
 
 /** Active members with the signed-in member first, the rest in joining order. */
 export const orderMembers = (members: readonly HouseholdMember[], actorId: string | undefined) =>

@@ -32,7 +32,7 @@ test('a row says who did what, the change, when, and whether its source is gone;
   expect(activityDetail(row({ kind: 'DEADLINE', action: 'RENEWED', detail: { previous_expires_on: today, expires_on: '2027-12-11' } }), 'me', today))
     .toBe('나 · 만료일 갱신 · 새 만료일 2027년 12월 11일 (토) · 12월 11일 09:30');
   expect(activityDetail(row({ kind: 'TASK', action: 'STEP_COMPLETED', actor_id: null, source_deleted: true }), 'me', today))
-    .toBe('알 수 없는 구성원 · 단계 완료 · 12월 11일 09:30 · 삭제된 항목');
+    .toBe('탈퇴한 구성원 · 단계 완료 · 12월 11일 09:30 · 삭제된 항목');
   expect(activityDetail(row({ kind: 'TASK', action: 'SOMETHING_NEW' }), 'me', today)).toBe('나 · 기록 · 12월 11일 09:30');
 
   expect(['TASK', 'ITEM', 'CONSUMABLE', 'DEADLINE'].map((kind) => activityPath(row({ kind: kind as Activity['kind'] }))))
