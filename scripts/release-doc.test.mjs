@@ -6,8 +6,9 @@ import { readFile, readdir } from 'node:fs/promises';
 import { test } from 'node:test';
 
 const repo = new URL('../', import.meta.url);
-const read = (path) => readFile(new URL(path, repo), 'utf8');
-const doc = (await read('docs/RELEASE.md')).replace(/\r\n/g, '\n');
+// A Windows checkout (core.autocrlf) writes CRLF; the patterns below expect LF.
+const read = async (path) => (await readFile(new URL(path, repo), 'utf8')).replace(/\r\n/g, '\n');
+const doc = await read('docs/RELEASE.md');
 const sqlFiles = async (folder) => (await readdir(new URL(folder, repo))).filter((name) => name.endsWith('.sql')).sort();
 
 // Section 2 rows: | n | `migration.sql` | contract | [`check.sql`](../supabase/verification/check.sql) or 위와 같음 | … |

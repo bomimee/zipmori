@@ -8,7 +8,8 @@ import { fileURLToPath } from 'node:url';
 // The original screen definition has 30 screens, 204 fields and 170 events.
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const docs = join(root, 'docs');
-const text = readFileSync(join(docs, 'QA_TRACE.md'), 'utf8');
+// A Windows checkout (core.autocrlf) writes CRLF; the section and row patterns expect LF.
+const text = readFileSync(join(docs, 'QA_TRACE.md'), 'utf8').replace(/\r\n/g, '\n');
 const statuses = { '구현': '구현', '**변경**': '변경', '**미완료**': '미완료' };
 
 const cells = (line) => line.slice(1, -1).split(/(?<!\\)\|/).map((cell) => cell.trim());
