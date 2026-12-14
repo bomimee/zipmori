@@ -1,25 +1,28 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { Button, Card, Field, Screen, Body, StatusMessage } from '@/shared/ui/components';
+import { Button, Card, Field, Screen, Body, Heading, StatusMessage } from '@/shared/ui/components';
 import { PasswordField } from '@/shared/ui/PasswordField';
 import { validateNickname } from '@/features/profile/profile';
 import { authErrorMessage, emailMaxLength, passwordRule, sendPasswordReset, signIn, signUp, validateEmail, validateNewPassword } from './auth';
 import { useAuth } from './AuthProvider';
+import { Agreement, privacyLabel, termsLabel } from './Agreement';
+import { enabledSocialProviders, signInWithSocial, socialErrorMessage, socialProviders, type SocialDeps, type SocialProvider } from './socialAuth';
 
 type Mode = 'login' | 'signup' | 'reset';
 /** A field rule names its field, so the message shows (and is announced) once, under that field. */
 type Problem = { field?: 'nickname' | 'email' | 'password' | 'confirmation'; text: string };
 
-const termsLabel = '서비스 이용약관에 동의해요. (필수)';
-const privacyLabel = '개인정보 수집·이용에 동의해요. (필수)';
+type Props = {
+  notice?: string;
+  onCancel?: () => void;
+  initialMode?: Mode;
+  onAuthenticated?: () => void;
+  /** COM001_BTN_Social: the providers switched on for this build (EXPO_PUBLIC_AUTH_PROVIDERS). */
+  providers?: SocialProvider[];
+  socialDeps?: SocialDeps;
+};
 
-function Agreement({ checked, label, onToggle }: { checked: boolean; label: string; onToggle: () => void }) {
-  return <Pressable accessibilityRole="checkbox" accessibilityLabel={label} accessibilityState={{ checked }} onPress={onToggle}>
-    <Text>{checked ? '✓ ' : '○ '}{label}</Text>
-  </Pressable>;
-}
-
-export function AuthScreen({ notice, onCancel, onAuthenticated, initialMode = 'login' }: { notice?: string; onCancel?: () => void; initialMode?: Mode; onAuthenticated?: () => void } = {}) {
+export function AuthScreen({ notice, onCancel, onAuthenticated, initialMode = 'login', providers = enabledSocialProviders(), socialDeps }: Props = {}) {
   const { configured } = useAuth();
   const [mode, setMode] = useState<Mode>(initialMode);
   const [email, setEmail] = useState('');
@@ -58,6 +61,19 @@ export function AuthScreen({ notice, onCancel, onAuthenticated, initialMode = 'l
     } catch (nextError) { setError({ text: authErrorMessage(nextError) }); } finally { setBusy(false); }
   };
 
+  // COM001_BTN_Social: the provider's page opens over the app. A first sign-in makes a new account, which then
+  // owes a nickname and the two agreements (SignupConsentGate).
+  const continueWith = async (provider: SocialProvider) => {
+    setError(null); setMessage('');
+    setBusy(true);
+    try {
+      const result = await signInWithSocial(provider, socialDeps);
+      if (result === 'done') onAuthenticated?.();
+      if (result === 'cancelled') setMessage(`${socialProviders[provider].name} 로그인을 취소했어요.`);
+    } catch (nextError) { setError({ text: socialErrorMessage(nextError) }); } finally { setBusy(false); }
+  };
+  const social = configured && mode !== 'reset' && providers.length > 0;
+
   return <Screen title="집모리 시작하기"><Card>
     {!!notice && <Body>{notice}</Body>}
     <Body>{mode === 'login' ? '가족 공간에 로그인해요.' : mode === 'signup' ? '이메일로 새 계정을 만들어요.' : '가입한 이메일로 재설정 링크를 보내요.'}</Body>
@@ -74,6 +90,11 @@ export function AuthScreen({ notice, onCancel, onAuthenticated, initialMode = 'l
     {!!error && !error.field && <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{error.text}</Text>}
     {!!message && <StatusMessage>{message}</StatusMessage>}
     <Button label={busy ? '처리 중…' : mode === 'login' ? '로그인' : mode === 'signup' ? '가입하기' : '재설정 메일 보내기'} onPress={() => void submit()} disabled={busy || !configured} />
+    {social && <View>
+      <Heading>다른 방법으로 계속하기</Heading>
+      {providers.map((provider) => <Button key={provider} variant="outline" label={`${socialProviders[provider].name}로 계속하기`} disabled={busy} onPress={() => void continueWith(provider)} />)}
+      <Body>처음 쓰는 방법이면 새 계정이 만들어져요. 이메일 계정에 붙이려면 이메일로 로그인한 뒤 계정 설정에서 연결해 주세요.</Body>
+    </View>}
     {onCancel && <Button label="초대 닫기" onPress={onCancel} disabled={busy} />}
     <View><Pressable accessibilityRole="button" disabled={busy} onPress={() => changeMode(mode === 'login' ? 'signup' : 'login')}><Text>{mode === 'login' ? '처음 오셨나요? 가입하기' : '이미 계정이 있나요? 로그인'}</Text></Pressable>
     <Pressable accessibilityRole="button" disabled={busy} onPress={() => changeMode('reset')}><Text>비밀번호를 잊으셨나요?</Text></Pressable></View>

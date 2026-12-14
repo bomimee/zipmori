@@ -6,7 +6,20 @@ Git 반영 요청(2026-12-04): 사용자가 기존 원격 `bomimee/zipmori`의 `
 
 ## 다음 작업
 
-- **최신 작업(2026-12-14): S19-E 가족 공간 대표 사진(COM002_GroupImage)**. S20-B를 `feat/s20-env-config`에 커밋(`a4aa6bf`)·푸시하고 `main` 대상 PR #13을 연 뒤(CI push·PR 모두 통과) 자동 진행했다. 이 작업은 S19의 남은 미완료 가운데 외부 결정이 필요 없는 유일한 항목이다. 브랜치는 `feat/s19-household-photo`(S20-B에서 분기)이고, PR은 `main` 대상이다.
+- **최신 작업(2026-12-14): S18-C 소셜 로그인(Google·카카오·네이버)과 계정 연결**. 사용자가 PR #13·#14를 병합한 뒤 "1.먼저하고 소셜로그인은 구글, 카카오, 네이버 넣어줘"라고 지시했다. D-08(탈퇴)도 같은 날 질문으로 확정했다: 30일 유예 후 삭제, 공유 기록은 남기고 이름만 지움, 선택 공개 만료일은 유지, 혼자인 가족 공간은 모두 삭제. 일은 S18-C(소셜·연결, D-03)와 S18-D(탈퇴, D-08)로 나눴다. 브랜치는 `feat/s18-social-login`(`main` `e180ad8`에서 분기)이고, PR은 `main` 대상이다.
+  - **Google·카카오**: Supabase 기본 공급자를 쓴다.
+  - **네이버**: Supabase 사용자 지정 공급자 `custom:naver`와 새 Edge Function `naver-oauth`를 함께 쓴다. 이 함수는 상태를 저장하지 않는 브리지로, 네이버의 `state` 요구와 `response.id` 형식을 맞춘다. 토큰은 AES-GCM으로 봉인한다. 이메일은 넘기지 않는다.
+  - **앱 흐름**: 기본 클라이언트는 implicit을 유지한다(복구 메일 S04-B 보호). 네이티브는 일회용 PKCE 클라이언트와 `openAuthSessionAsync`를 쓰고, 웹은 `/auth-callback` 이동을 쓴다.
+  - **화면**:
+    - 로그인 화면에 "다른 방법으로 계속하기" 버튼을 넣었다. `EXPO_PUBLIC_AUTH_PROVIDERS`에 넣은 공급자만 보인다.
+    - 소셜 첫 가입은 '가입 마무리'(닉네임·약관 동의)를 거친다. 동의 시각은 user_metadata `zipmori_terms_agreed_at`에 남긴다.
+    - 설정에 '로그인 방법' 카드를 넣었다(수동 연결·해제, 해제는 로그인 방법이 둘 이상일 때만).
+  - **검증**:
+    - 새 테스트: 하네스 8, 앱 30(5 suites).
+    - 브리지·앱 변이 30가지가 모두 실패했다.
+    - 최종 `check` **15:00:04~15:06:40 KST 종료 코드 0**(앱 **67 suites/364 tests**, 하네스 **23**, DB 117). `export:all` **15:07:00~15:08:58 KST 종료 코드 0**.
+  - **미검증**: 외부 설정(Supabase 공급자·Google/카카오/네이버 콘솔·함수 배포·비밀), 실제 로그인, 실기기. 추적표의 이벤트 집계는 **구현 146·변경 23·미완료 1**(탈퇴만 남음)이다. 상세는 하단 **S18-C** 기록을 따른다. 다음은 **S18-D 탈퇴**다.
+- **이전 작업(2026-12-14): S19-E 가족 공간 대표 사진(COM002_GroupImage)**. S20-B를 `feat/s20-env-config`에 커밋(`a4aa6bf`)·푸시하고 `main` 대상 PR #13을 연 뒤(CI push·PR 모두 통과) 자동 진행했다. 이 작업은 S19의 남은 미완료 가운데 외부 결정이 필요 없는 유일한 항목이다. 브랜치는 `feat/s19-household-photo`(S20-B에서 분기)이고, PR은 `main` 대상이다.
   - **DB**: 새 마이그레이션 `20261214000100_household_photo.sql`(**로컬 PGlite만, 실제 서버 미적용**).
     - `households.photo_path`(그 가구 폴더만 허용하는 표 제약)를 더했다.
     - `household-photos` 버킷을 명세대로 10MB로 올렸다(S03은 5MB).
@@ -77,14 +90,18 @@ Git 반영 요청(2026-12-04): 사용자가 기존 원격 `bomimee/zipmori`의 `
 
 1. 이 파일과 [AGENTS.md](AGENTS.md).
    - 재개할 때는 먼저 `gh pr list --state all`로 열린 PR의 병합 여부를 확인한다.
-   - PR #1~#12는 2026-12-14 모두 병합됐고, 원격 `develop`은 삭제됐다. 새 브랜치는 `main`에서 따고 PR도 `main`을 대상으로 연다.
+   - PR #1~#14는 2026-12-14 모두 병합됐고, 원격 `develop`은 삭제됐다. 새 브랜치는 `main`에서 따고 PR도 `main`을 대상으로 연다.
    - 앞 계획의 PR이 아직 병합 전이면 그 브랜치에서 딴다.
-2. **외부 결정 없이 할 수 있는 로컬 계획은 남아 있지 않다**(2026-12-14 S19-E 뒤). 다음은 모두 사용자 결정·승인·외부 준비가 필요하다.
-   - **S18-C 탈퇴**: D-08(삭제·보존)·D-03(소셜) 결정. 추적표의 소셜 로그인·탈퇴 버튼도 이 결정을 기다린다.
+2. **다음 로컬 계획: S18-D 탈퇴(D-08 확정, 2026-12-14)**. S18-C 브랜치 `feat/s18-social-login`에서 `feat/s18-account-deletion`을 딴다.
+   - 읽을 것: DECISIONS의 D-08 행과 S18-C 절, [소셜 로그인 계약](docs/SOCIAL_AUTH.md), [프로필 계약](docs/PROFILE_DB.md), `src/features/profile/AccountSettingsView.tsx`의 `onWithdraw`, profiles 마이그레이션의 `leave_household`.
+   - 범위: 30일 유예 마이그레이션, 정리용 Edge Function `account-purge`, 재인증·탈퇴 화면, 로그인 뒤 복구 화면, '탈퇴한 구성원' 표시, 배포 절차 22번 행.
+   - 서버 동작 주의: 남는 공유 사진의 Storage 소유자(`storage.objects.owner` FK)가 Auth 사용자 삭제를 막을 수 있다. 정리 함수에서 소유자를 비우고, 점검 SQL로 FK가 있는지 본다.
+   - 그 뒤는 모두 사용자 결정·승인·외부 준비가 필요하다.
+   - **소셜 로그인 외부 설정**: [소셜 로그인 계약](docs/SOCIAL_AUTH.md)의 설정 순서(공급자 콘솔·Supabase·함수 배포·비밀). 서버 적용은 건마다 승인.
    - **약관·개인정보 주소**: 외부 문서 준비 뒤 `EXPO_PUBLIC_TERMS_URL`·`EXPO_PUBLIC_PRIVACY_URL`.
    - **S20-C 이후**: 식별자 값(`ZIPMORI_APP_ID`)·아이콘, EAS 프로젝트·자격 증명·`expo-dev-client` 여부, 서버 적용 6~21(건마다 승인), 함수 배포·비밀·예약, 빌드·설치 후보·실기기.
    - **S02-B·S04-B·S05-G-C**: 실기기, 메일, 서비스 확인.
-   - **S20-B·S19-E는 로컬 완료**다. 남은 S20 작업(식별자 값, EAS 프로젝트, 빌드, 서버 적용)은 건마다 승인이 필요하다. 서버 적용을 승인받으면 [배포 절차](docs/RELEASE.md) 2절의 순서와 점검 SQL을 따른다(지금 개발 서버는 6번 `20261211000200`부터). S18-C(탈퇴)를 재개할 때는 DECISIONS의 D-08·D-03과 S18 절, [프로필 계약](docs/PROFILE_DB.md), `src/features/profile/AccountSettingsView.tsx`의 `onWithdraw`만 읽는다.
+   - **S20-B·S19-E·S18-C는 로컬 완료**다. 남은 S20 작업(식별자 값, EAS 프로젝트, 빌드, 서버 적용)은 건마다 승인이 필요하다. 서버 적용을 승인받으면 [배포 절차](docs/RELEASE.md) 2절의 순서와 점검 SQL을 따른다(지금 개발 서버는 6번 `20261211000200`부터).
 3. S04/S05 외부 검증 재개 시: 하단 **2026-12-04 기존 비밀번호 재사용 안내 수정** 기록과 [복구 계약·외부 재개 조건](docs/AUTH_RECOVERY.md), [서비스 검증 기록](docs/S05_SERVICE_VERIFICATION.md), [개발 하네스](docs/DEVELOPMENT_HARNESS.md). 네트워크 오류가 재발하면 같은 날 **복구 메일 요청의 DNS 오류 진단** 기록을 읽는다.
 4. S04 복구 검증에는 `app/reset-password.tsx`, `src/features/auth/{auth,AuthProvider,AuthScreen,ResetPasswordScreen,recoveryLinks,passwordApi}`와 인접 테스트, `src/lib/supabase.ts`를 필요한 범위만 읽는다. DEVELOPMENT_PLAN.md는 S04~S05 절, DECISIONS.md는 D-03과 S04-B 구현 기록만 읽는다.
 5. S05-G-C 재개 때만 읽기 전용 사전 점검 SQL·HOUSEHOLD_DB.md의 관련 절·가구 기능/테스트를 읽는다. 이미 적용한 SQL을 다시 실행하지 않는다. 환경 변수는 이름만 확인하고 비밀값을 출력하지 않는다.
@@ -799,3 +816,40 @@ npm.cmd run export:all
   - 신규: 위 마이그레이션·점검 SQL·DB 검사, `src/features/photos/singlePhoto.ts`, `src/features/household/{householdPhoto.ts,HouseholdCover.tsx}`, `src/features/household/__tests__/{householdPhoto.test.ts,FamilyPhoto.test.tsx}`.
   - 수정: `src/features/household/{FamilyScreen.tsx,household.ts}`, `src/features/photos/photos.ts`, `src/features/profile/{profile.ts,MemberPhoto.tsx}`, `package.json`(test:db), `scripts/release-db.test.mjs`, `docs/{RELEASE,QA_TRACE,QA_REPORT,HOUSEHOLD_DB,DECISIONS,DEVELOPMENT_HARNESS}.md`, 이 파일.
 - **다음 읽을 파일**: 이 문서 상단의 다음 읽을 파일 2번(남은 일은 모두 사용자 결정·승인 필요).
+
+## S18-C 소셜 로그인(Google·카카오·네이버)과 계정 연결 (2026-12-14)
+
+- **진행 판단**: 사용자가 PR #13·#14를 병합한 뒤 "1.먼저하고 소셜로그인은 구글, 카카오, 네이버 넣어줘"라고 지시했다.
+  - D-08은 질문으로 확정했다: 30일 유예 후 삭제, 공유 기록은 남기고 이름만 지움, 선택 공개 만료일은 선택한 가족에게 계속 보임, 혼자인 가족 공간은 데이터·사진 모두 삭제.
+  - 일을 S18-C(소셜·연결, D-03)와 S18-D(탈퇴, D-08)로 나눴다. 브랜치는 `feat/s18-social-login`(`main` `e180ad8`에서 분기)이다.
+- **네이버 브리지**: `supabase/functions/naver-oauth/{bridge.mts,index.ts}`.
+  - Supabase 사용자 지정 공급자 `custom:naver`만으로는 두 가지가 맞지 않는다. 네이버는 사용자 ID를 `response.id`에 두고, 토큰 교환에 `state`를 요구한다.
+  - 브리지는 상태를 저장하지 않는다. 경로는 `authorize`, `callback`, `token`, `userinfo` 네 개다.
+  - 코드와 토큰은 AES-GCM으로 봉인한다. 종류·만료·변조를 검사하고, 코드는 5분, 토큰은 10분 이하다.
+  - `userinfo`는 `sub`·이름·닉네임·https 사진만 돌려준다. 이메일은 넘기지 않는다(확인되지 않은 이메일로 자동 연결되는 것을 막는다).
+  - 함수 비밀: `NAVER_CLIENT_ID`·`NAVER_CLIENT_SECRET`·`NAVER_BRIDGE_KEY`(32바이트 base64). `config.toml`에 `verify_jwt = false`를 넣었다.
+- **앱**:
+  - `src/lib/supabase.ts`의 `createOAuthClient()`: 일회용 PKCE 클라이언트. 저장하지 않고 자동 갱신도 하지 않는다. 기본 클라이언트는 implicit을 유지한다(S04-B 다른 기기 복구 메일 보호).
+  - `src/features/auth/socialAuth.ts`:
+    - 네이티브는 `openAuthSessionAsync` 뒤 코드를 교환하고, 기본 클라이언트에 세션을 옮긴다. 웹은 `/auth-callback`으로 이동한다.
+    - 수동 연결 `linkSocial`, 해제 `unlinkSocial`, 공급자 목록 `enabledSocialProviders`(`EXPO_PUBLIC_AUTH_PROVIDERS`), 오류 문구를 둔다.
+  - `AuthScreen`: "다른 방법으로 계속하기"와 "{공급자}로 계속하기" 버튼, 취소·오류 문구. 약관 동의 부분은 `Agreement.tsx`로 뺐다.
+  - `SignupConsentGate`(`app/_layout.tsx`): 이메일 가입이 아니면서 동의 기록이 없는 계정에 '가입 마무리'를 띄운다(닉네임, 약관·개인정보 동의, 다른 계정으로 로그인).
+  - 이메일 가입도 `zipmori_terms_agreed_at`을 남긴다(`auth.ts`).
+  - `app/auth-callback.tsx`: 웹 콜백. `next=settings`일 때만 설정으로 돌아가고, 오류를 안내한다.
+  - `LoginMethods`(설정 '로그인 방법' 카드): 연결된 로그인 방법을 보이고, 연결하기와 해제(확인 후, 둘 이상일 때만)를 준다.
+- **검사**:
+  - `scripts/naver-oauth.test.mjs`(하네스 8): 가짜 네이버로 경로·봉인·만료·변조·인증·거절 응답을 본다.
+  - 앱 테스트: `socialAuth` 11, `AuthSocial` 4, `SignupConsentGate` 5, `auth-callback-route` 4, `LoginMethods` 6. `AuthScreen.test`의 가입 기대 값에 동의 시각을 더했다.
+  - 변이 30가지(브리지·앱)가 모두 실패했다. 처음에는 29가지였다. 살아남은 '네이버 거절 무시' 변이를 잡으려고 거절 응답에 본문이 있는 사례를 더했다. 임시 변이 스크립트는 scratchpad에 두었고, 복구를 `git status`로 확인했다.
+  - 첫 전체 `check`(14:53~14:59 KST)는 `LoginMethods.test`의 타입 오류 하나로 종료 코드 1이었다. 고친 뒤 최종 `npm.cmd run check` **15:00:04~15:06:40 KST 종료 코드 0**: typecheck·lint, 앱 67 suites/364 tests, 하네스 23, DB 117.
+  - `npm.cmd run export:all` **15:07:00~15:08:58 KST 종료 코드 0**.
+- **문서**: `docs/SOCIAL_AUTH.md`(신규: 계약·오류·브리지·비밀·외부 설정 순서). `docs/DECISIONS.md`(D-03·D-08 사용자 확정, S18-C 절). `docs/RELEASE.md`(앱 공개 값 다섯 개, 네이버 비밀, `naver-oauth` 함수, Auth 설정 행). `docs/QA_TRACE.md`(COM001_BTN_Social 구현, 이벤트 구현 146·변경 23·미완료 1). `docs/QA_REPORT.md`, `docs/DEVELOPMENT_HARNESS.md`, `.env.example`.
+- **미검증·남은 일**:
+  - 외부 설정 전부: Supabase Google·카카오 공급자, `custom:naver` 공급자, 수동 연결 허용, Redirect URL. Google·카카오·네이버 개발자 콘솔. `naver-oauth` 배포와 비밀. 실제 로그인·연결·해제, 실기기 브라우저 복귀.
+  - 카카오 이메일은 비즈 앱만 받을 수 있다. 그 전에는 "이메일 없는 사용자 허용"을 켜야 한다.
+  - 서버 적용은 건마다 사용자 승인이 필요하다. 부모 S18은 S18-D와 외부 확인 전까지 미완료다.
+- **변경 파일**:
+  - 신규: `supabase/functions/naver-oauth/{bridge.mts,index.ts}`, `scripts/naver-oauth.test.mjs`, `src/features/auth/{socialAuth.ts,Agreement.tsx,SignupConsentGate.tsx}`, `app/auth-callback.tsx`, `src/features/profile/LoginMethods.tsx`, 위 앱 테스트 5개, `docs/SOCIAL_AUTH.md`.
+  - 수정: `src/lib/supabase.ts`, `src/features/auth/{AuthScreen.tsx,auth.ts}`, `src/features/auth/__tests__/AuthScreen.test.tsx`, `src/features/profile/AccountSettingsView.tsx`, `app/_layout.tsx`, `supabase/config.toml`, `package.json`(test:harness), `.env.example`, `docs/{DECISIONS,RELEASE,QA_TRACE,QA_REPORT,DEVELOPMENT_HARNESS}.md`, 이 파일.
+- **다음 읽을 파일**: 이 문서 상단의 다음 읽을 파일 2번(S18-D 탈퇴).
