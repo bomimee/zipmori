@@ -106,9 +106,10 @@ export async function revokeHouseholdInvite(householdId: string, inviteId: strin
   return data as { household_id: string; invite_id: string; revoked: boolean };
 }
 
-export async function removeHouseholdMember(householdId: string, userId: string) {
+/** FAM002_BTN_RemoveMember: pass the confirmation's request ID so a retry after a lost reply gets the first receipt. */
+export async function removeHouseholdMember(householdId: string, userId: string, requestId = createHouseholdRequestId()) {
   const client = requireSupabase();
-  const { data, error } = await client.rpc('remove_household_member', { p_request_id: createHouseholdRequestId(), p_household_id: householdId, p_user_id: userId });
+  const { data, error } = await client.rpc('remove_household_member', { p_request_id: requestId, p_household_id: householdId, p_user_id: userId });
   if (error) throw error;
   return data as { household_id: string; user_id: string; removed: boolean };
 }

@@ -1,38 +1,8 @@
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { readFile, readdir } from 'node:fs/promises';
 import { test } from 'node:test';
-import { PGlite } from '@electric-sql/pglite';
-import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
+import { asUser, code, guest, member, outsider, owner, rpc, setup } from './db-harness.mjs';
 
-const fixtures = new URL('../supabase/fixtures/', import.meta.url);
-const migrations = new URL('../supabase/migrations/', import.meta.url);
-const [owner, outsider, member, guest] = [1, 2, 3, 4].map(
-  (i) => `00000000-0000-4000-8000-00000000000${i}`
-);
-
-async function setup(t) {
-  const db = new PGlite({ extensions: { pgcrypto } });
-  t.after(() => db.close());
-  await db.exec(await readFile(new URL('platform.sql', fixtures), 'utf8'));
-  for (const file of (await readdir(migrations)).filter((name) => name.endsWith('.sql')).sort()) {
-    await db.exec(await readFile(new URL(file, migrations), 'utf8'));
-  }
-  await db.exec(await readFile(new URL('households.sql', fixtures), 'utf8'));
-  return db;
-}
-
-async function asUser(db, user, run) {
-  await db.exec(user ? 'set role authenticated' : 'set role anon');
-  await db.query("select set_config('request.jwt.claim.sub', $1, false)", [user ?? '']);
-  try {
-    return await run();
-  } finally {
-    await db.exec('reset role');
-  }
-}
-
-const code = (expected) => ({ code: expected });
 const newToken = () => randomBytes(32).toString('hex');
 const create = (db, request, name) => rpc(db, 'select public.create_household($1, $2) as result', [request, name]);
 const issue = (db, request, id, token) => rpc(db, 'select public.issue_household_invite($1, $2, $3) as result', [request, id, token]);
@@ -44,11 +14,6 @@ const revoke = (db, request, id, invite) => rpc(db, 'select public.revoke_househ
 const remove = (db, request, id, user) => rpc(db, 'select public.remove_household_member($1, $2, $3) as result', [request, id, user]);
 const transfer = (db, request, id, user, version = 1) => rpc(db, 'select public.transfer_household_admin($1, $2, $3, $4) as result', [request, id, user, version]);
 
-async function rpc(db, sql, params) {
-  const { rows } = await db.query(sql, params);
-  return rows[0].result;
-}
-
 test('profiles, two-household isolation, membership revocation and private cover policies', async (t) => {
   const db = await setup(t);
   const request = randomUUID();
@@ -57,8 +22,9 @@ test('profiles, two-household isolation, membership revocation and private cover
     assert.deepEqual(await create(db, request, '우리 가족'), household);
     await assert.rejects(create(db, request, '다른 이름'), code('PT409'));
     assert.deepEqual((await db.query('select user_id from public.profiles')).rows, [{ user_id: owner }]);
-    await db.query('update public.profiles set display_name = $1 where user_id = $2', ['테스트', owner]);
-    assert.equal((await db.query('update public.profiles set display_name = $1 where user_id = $2', ['무효', outsider])).affectedRows, 0);
+    // S18: the nickname is written through update_my_profile only (1~30 characters, trimmed).
+    assert.equal((await db.query("select display_name from public.update_my_profile(' 테스트 ')")).rows[0].display_name, '테스트');
+    await assert.rejects(db.query('update public.profiles set display_name = $1 where user_id = $2', ['무효', outsider]), code('42501'));
     await assert.rejects(db.query('update public.profiles set user_id = $1', [outsider]), code('42501'));
     await db.query("insert into storage.objects values ('household-photos', $1)", [`${household.household_id}/cover.png`]);
     await assert.rejects(db.query("insert into storage.objects values ('household-photos', 'invalid/cover.png')"), code('42501'));
@@ -159,7 +125,7 @@ test('a failed outbox write rolls back household creation and invite consumption
   assert.equal((await asUser(db, member, () => join(db, joinRequest, token))).role, 'MEMBER');
 });
 
-test('administrator management commands protect membership and invite boundaries', async (t) => {
+test('TC-017 (FAM-002): administrator management commands protect membership and invite boundaries', async (t) => {
   const db = await setup(t);
   const { household_id: home } = await asUser(db, owner, () => create(db, randomUUID(), '관리 가족'));
   const token = newToken();
@@ -283,7 +249,7 @@ test('admin transfer rolls back both roles, invites, version and receipt if acti
   assert.equal((await asUser(db, owner, () => transfer(db, request, home, member))).version, 2);
 });
 
-test('manual codes share token consumption, lifecycle and private credential boundaries', async (t) => {
+test('TC-002 (COM-002): a valid code creates the membership; manual codes share token consumption, lifecycle and private credential boundaries', async (t) => {
   const db = await setup(t);
   const { household_id: home } = await asUser(db, owner, () => create(db, randomUUID(), '코드 가족'));
   const token = newToken();
@@ -313,6 +279,8 @@ test('manual codes share token consumption, lifecycle and private credential bou
     assert.deepEqual(await join(db, randomUUID(), token), result);
     assert.deepEqual(await joinCode(db, joinRequest, 'EFGH6789'), { error_code: 'PT409' });
   });
+  const { rows: joined } = await db.query('select role from public.household_memberships where household_id = $1 and user_id = $2 and removed_at is null', [home, member]);
+  assert.deepEqual(joined, [{ role: 'MEMBER' }], 'one active membership');
   await asUser(db, guest, async () => {
     assert.deepEqual(await joinCode(db, randomUUID(), 'ABCD2345'), { error_code: 'PT404' });
     await assert.rejects(join(db, randomUUID(), token), code('PT404'));

@@ -5,7 +5,7 @@
 ## 현재 설정
 
 - NativeWind 4.2.7 + Tailwind CSS 3.4.17, Expo 호환 Reanimated 4.7.1·Worklets 0.13.0
-- 공식 생성 요소: Button·Text·Input·Card·Icon, `src/components/ui/`
+- 공식 생성 요소: Button·Text·Input·Card·Icon·Switch(S17, `@rn-primitives/switch`), `src/components/ui/`
 - import: `@/components/ui/button` 등. `@/*`는 `src/*`
 - `src/shared/ui/components.tsx`는 생성 요소를 조합하는 앱 공통 레이아웃·한국어 폼/상태 어댑터
 - NativeWind: babel.config.js·metro.config.js·tailwind.config.js·global.css·nativewind-env.d.ts
@@ -16,6 +16,7 @@
 - 비밀번호 입력은 `src/shared/ui/PasswordField.tsx`에서 기존 Input·Button과 공식 Icon의 Lucide Eye/EyeOff를 조합한다. 기본 마스킹·48px 전환 버튼·한국어 접근성 이름을 제공하며 인증 모드를 바꾸면 다시 가린다. SVG는 Expo SDK 호환 `react-native-svg 15.16.0`, 아이콘은 `lucide-react-native ^1.77.0`을 사용한다.
 - 런타임 아이콘은 `lucide-react-native/icons/eye`·`eye-off`의 공식 개별 export를 사용한다. Metro가 전체 아이콘 카탈로그를 포함하지 않도록 패키지 루트의 런타임 import는 피한다. 공식 Icon의 루트 type import는 유지한다.
 - 성공 안내는 공통 `StatusMessage`의 `role="status"`·`accessibilityLiveRegion="polite"`를 사용한다. `accessibilityRole="status"`는 TypeScript에서 허용돼도 Android 네이티브 enum이 거절해 화면이 중단된다.
+- 켜고 끄는 설정은 공통 `ToggleRow`를 쓴다. 공식 Switch에 라벨·설명 문구, 48px 행, `hitSlop`, "라벨, 설명" 접근성 이름과 `checked`·`disabled` 상태를 붙인다(SET-002). Switch는 2026-12-11 공식 CLI(`add switch --styling-library nativewind`)로 추가했다. 같은 CLI의 `doctor`가 알리는 `Missing Files: Theme`는 Reusables 예제의 React Navigation 테마 파일(`lib/theme.ts`)이 없다는 뜻이다. 이 앱의 테마는 global.css·tailwind.config.js·`src/shared/ui/theme.ts`에 있어 Switch 동작과 무관하다.
 
 ## 새 요소를 추가하는 방법
 

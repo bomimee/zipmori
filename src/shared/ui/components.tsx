@@ -1,14 +1,16 @@
 import { Button as ReusableButton } from '@/components/ui/button';
 import { Card as ReusableCard } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { Switch } from '@/components/ui/switch';
 import { Text as ReusableText } from '@/components/ui/text';
 import type { ComponentProps, ReactNode } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, spacing } from './theme';
 
-export function Screen({ title, children }: { title: string; children: ReactNode }) {
-  return <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}><ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+// `belowHeader`: a native stack header already covers the top inset.
+export function Screen({ title, children, belowHeader = false }: { title: string; children: ReactNode; belowHeader?: boolean }) {
+  return <SafeAreaView style={styles.screen} edges={belowHeader ? ['left', 'right'] : ['top', 'left', 'right']}><ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
     <Text accessibilityRole="header" style={styles.title}>{title}</Text>{children}
   </ScrollView></SafeAreaView>;
 }
@@ -19,10 +21,70 @@ export function StatusMessage({ children }: { children: ReactNode }) {
   // Android supports ARIA role="status", but rejects accessibilityRole="status".
   return <Text role="status" accessibilityLiveRegion="polite">{children}</Text>;
 }
-export function Button({ label, onPress, disabled = false }: { label: string; onPress: () => void; disabled?: boolean }) {
-  return <ReusableButton accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={[styles.button, disabled && { opacity: 0.45 }]}><ReusableText style={styles.buttonText}>{label}</ReusableText></ReusableButton>;
+type ButtonVariant = 'primary' | 'outline' | 'danger';
+// `accessibilityLabel` names a short visible label in full, e.g. "완료" read as "분리수거 바로 완료".
+export function Button({ label, onPress, disabled = false, variant = 'primary', accessibilityLabel }: { label: string; onPress: () => void; disabled?: boolean; variant?: ButtonVariant; accessibilityLabel?: string }) {
+  return <ReusableButton variant={variant === 'outline' ? 'outline' : variant === 'danger' ? 'destructive' : 'default'} accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
+    style={[styles.button, variant === 'outline' && styles.outlineButton, variant === 'danger' && styles.dangerButton, disabled && { opacity: 0.45 }]}>
+    <ReusableText style={[styles.buttonText, variant === 'outline' && { color: colors.primary }]}>{label}</ReusableText>
+  </ReusableButton>;
 }
-export type FieldProps = ComponentProps<typeof Input> & { label: string; error?: string; endAdornment?: ReactNode };
+// A tappable list entry: a title with an optional secondary line, read as one label.
+export function ListRow({ title, detail, onPress, disabled = false }: { title: string; detail?: string; onPress: () => void; disabled?: boolean }) {
+  return <ReusableButton variant="outline" accessibilityRole="button" accessibilityLabel={detail ? `${title}, ${detail}` : title} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={[styles.row, disabled && { opacity: 0.45 }]}>
+    <View style={styles.rowText}><ReusableText style={styles.rowTitle}>{title}</ReusableText>{!!detail && <ReusableText style={styles.rowDetail}>{detail}</ReusableText>}</View>
+  </ReusableButton>;
+}
+export type Choice<T extends string> = { value: T; label: string };
+// Single choice from a short fixed list, exposed as a radio group.
+export function ChoiceGroup<T extends string>({ label, options, value, onChange, error, disabled = false }: {
+  label: string; options: readonly Choice<T>[]; value: T | ''; onChange: (value: T) => void; error?: string; disabled?: boolean;
+}) {
+  return <View style={styles.field}>
+    <Text style={styles.label}>{label}</Text>
+    <View role="radiogroup" accessibilityLabel={label} style={styles.choices}>
+      {options.map((option) => {
+        const checked = option.value === value;
+        // The Reusables Button defaults to role="button", which outranks accessibilityRole.
+        return <ReusableButton key={option.value} variant={checked ? 'default' : 'outline'} role="radio" accessibilityLabel={option.label} accessibilityState={{ checked, disabled }} disabled={disabled} onPress={() => onChange(option.value)}
+          style={[styles.choice, checked ? undefined : styles.outlineButton, disabled && { opacity: 0.45 }]}>
+          <ReusableText style={[styles.buttonText, !checked && { color: colors.primary }]}>{option.label}</ReusableText>
+        </ReusableButton>;
+      })}
+    </View>
+    {!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>{error}</Text>}
+  </View>;
+}
+// Several choices from a short list, exposed as checkboxes; a check mark shows the choice besides the fill.
+export function MultiChoiceGroup<T extends string>({ label, options, values, onChange, error, disabled = false }: {
+  label: string; options: readonly Choice<T>[]; values: readonly T[]; onChange: (values: T[]) => void; error?: string; disabled?: boolean;
+}) {
+  return <View style={styles.field}>
+    <Text style={styles.label}>{label}</Text>
+    <View role="group" accessibilityLabel={label} style={styles.choices}>
+      {options.map((option) => {
+        const checked = values.includes(option.value);
+        const toggle = () => onChange(checked ? values.filter((value) => value !== option.value) : [...values, option.value]);
+        return <ReusableButton key={option.value} variant={checked ? 'default' : 'outline'} role="checkbox" accessibilityLabel={option.label} accessibilityState={{ checked, disabled }} disabled={disabled} onPress={toggle}
+          style={[styles.choice, checked ? undefined : styles.outlineButton, disabled && { opacity: 0.45 }]}>
+          <ReusableText style={[styles.buttonText, !checked && { color: colors.primary }]}>{checked ? `✓ ${option.label}` : option.label}</ReusableText>
+        </ReusableButton>;
+      })}
+    </View>
+    {!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>{error}</Text>}
+  </View>;
+}
+// An on/off setting: the label (and detail) name the switch, which reads as on or off; a wide touch area.
+export function ToggleRow({ label, detail, value, onChange, disabled = false }: {
+  label: string; detail?: string; value: boolean; onChange: (value: boolean) => void; disabled?: boolean;
+}) {
+  return <View style={styles.toggle}>
+    <View style={styles.rowText}><Text style={styles.label}>{label}</Text>{!!detail && <Text style={styles.rowDetail}>{detail}</Text>}</View>
+    <Switch checked={value} onCheckedChange={onChange} disabled={disabled} hitSlop={14}
+      accessibilityLabel={detail ? `${label}, ${detail}` : label} accessibilityState={{ checked: value, disabled }} />
+  </View>;
+}
+export type FieldProps =ComponentProps<typeof Input> & { label: string; error?: string; endAdornment?: ReactNode };
 export function Field({ label, error, endAdornment, style, ...inputProps }: FieldProps) {
   return <View style={styles.field}><Text style={styles.label}>{label}</Text><View>
     <Input {...inputProps} accessibilityLabel={label} accessibilityHint={error} style={[styles.input, endAdornment ? { paddingRight: 60 } : undefined, error ? { borderColor: colors.danger } : undefined, style]} />
@@ -43,4 +105,11 @@ const styles = StyleSheet.create({
   endAdornment: { position: 'absolute', right: 0, top: 0, bottom: 0, justifyContent: 'center' },
   error: { color: colors.danger, fontSize: 14 }, button: { minHeight: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary, borderRadius: 12, padding: 12 },
   buttonText: { color: colors.surface, fontSize: 16, fontWeight: '600' },
+  outlineButton: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
+  dangerButton: { backgroundColor: colors.danger },
+  row: { height: 'auto', minHeight: 56, justifyContent: 'flex-start', paddingVertical: 12, paddingHorizontal: 16, borderRadius: 12, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
+  rowText: { flexShrink: 1, gap: 2 }, rowTitle: { fontSize: 16, fontWeight: '600', color: colors.text }, rowDetail: { fontSize: 14, color: colors.muted },
+  choices: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.small },
+  toggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.medium, minHeight: 48 },
+  choice: { minHeight: 44, paddingHorizontal: 16, borderRadius: 22 },
 });

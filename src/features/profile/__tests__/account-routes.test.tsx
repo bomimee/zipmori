@@ -1,0 +1,94 @@
+import type { PropsWithChildren } from 'react';
+import { Text } from 'react-native';
+import { router, Stack } from 'expo-router';
+import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import TabLayout from '../../../../app/(tabs)/_layout';
+import Family from '../../../../app/(tabs)/family';
+import AccountSettingsRoute from '../../../../app/settings';
+import ProfileRoute from '../../../../app/settings/profile';
+import NotificationSettingsRoute from '../../../../app/notifications/settings';
+import { getInitialSession } from '@/features/auth/auth';
+import { AuthProvider } from '@/features/auth/AuthProvider';
+import { listHouseholdMembers } from '@/features/household/household';
+import { HouseholdProvider } from '@/features/household/HouseholdProvider';
+import { MemberNamesProvider } from '@/features/household/MemberNames';
+import { getNotificationSettings, defaultNotificationSettings } from '@/features/notifications/notifications';
+import { getMyProfile, listMemberProfiles, profilePhotoUrl } from '../profile';
+
+jest.setTimeout(30_000);
+jest.mock('@/features/auth/auth', () => ({ ...jest.requireActual('@/features/auth/auth'), getInitialSession: jest.fn() }));
+jest.mock('@/features/notifications/devicePush', () => ({
+  ...jest.requireActual('@/features/notifications/devicePush'), getDevicePushState: jest.fn().mockResolvedValue('UNSUPPORTED'),
+}));
+jest.mock('@/lib/supabase', () => ({ supabase: { auth: { onAuthStateChange: jest.fn(() => ({ data: { subscription: { unsubscribe: jest.fn() } } })) } } }));
+jest.mock('@/features/household/household', () => ({
+  ...jest.requireActual('@/features/household/household'),
+  listHouseholds: jest.fn().mockResolvedValue([{ id: 'synthetic-home', name: '우리 가족', version: 1 }]), listHouseholdMembers: jest.fn(),
+}));
+jest.mock('@/features/household/selectionStorage', () => ({ readHouseholdSelection: jest.fn().mockResolvedValue(null), writeHouseholdSelection: jest.fn().mockResolvedValue(undefined) }));
+jest.mock('@/features/notifications/notifications', () => ({ ...jest.requireActual('@/features/notifications/notifications'), getNotificationSettings: jest.fn(), countUnreadNotifications: jest.fn().mockResolvedValue(0) }));
+jest.mock('../profile', () => ({ ...jest.requireActual('../profile'), getMyProfile: jest.fn(), listMemberProfiles: jest.fn(), profilePhotoUrl: jest.fn() }));
+
+const me = '11111111-1111-4111-8111-111111111111';
+
+beforeEach(() => {
+  jest.mocked(getInitialSession).mockResolvedValue({ user: { id: me, email: 'me@example.com', created_at: '2026-11-19T00:00:00Z', user_metadata: {} } } as never);
+  jest.mocked(listHouseholdMembers).mockResolvedValue([{ household_id: 'synthetic-home', user_id: me, role: 'ADMIN', joined_at: '2026-11-19T00:00:00Z' }]);
+  jest.mocked(listMemberProfiles).mockResolvedValue([{ user_id: me, display_name: '엄마', avatar_path: null }]);
+  jest.mocked(getMyProfile).mockResolvedValue({ display_name: '엄마', avatar_path: null, created_at: 'c', updated_at: 'u' });
+  jest.mocked(profilePhotoUrl).mockResolvedValue(null);
+  jest.mocked(getNotificationSettings).mockResolvedValue({ ...defaultNotificationSettings, version: 0 });
+});
+
+function Providers({ children }: PropsWithChildren) {
+  return <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, right: 0, bottom: 0, left: 0 } }}>
+    <AuthProvider><HouseholdProvider><MemberNamesProvider>{children}</MemberNamesProvider></HouseholdProvider></AuthProvider>
+  </SafeAreaProvider>;
+}
+const stub = (text: string) => function Stub() { return <Text>{text}</Text>; };
+const routes = {
+  _layout: () => <Stack screenOptions={{ headerShown: false }} />,
+  '(tabs)/_layout': TabLayout, '(tabs)/index': stub('홈'), '(tabs)/family': Family,
+  'settings/index': AccountSettingsRoute, 'settings/profile': ProfileRoute, 'notifications/settings': NotificationSettingsRoute,
+  start: stub('시작 화면'), households: stub('가족 공간 선택'),
+};
+
+test('FAM001_BTN_Profile opens SET-001; SET-003 links the profile, notifications and back to the family tab', async () => {
+  await renderRouter(routes, { initialUrl: '/family', wrapper: Providers });
+  await fireEvent.press(await screen.findByRole('button', { name: '내 프로필' }));
+  await waitFor(() => expect(screen).toHavePathname('/settings/profile'));
+  expect(await screen.findByDisplayValue('엄마')).toBeTruthy();
+  expect(await screen.findByText('역할: 우리 가족 관리자')).toBeTruthy();
+
+  await fireEvent.press(screen.getByRole('button', { name: '계정 설정' }));
+  await waitFor(() => expect(screen).toHavePathname('/settings'));
+  expect(await screen.findByText('계정 이메일: me@example.com')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: '알림 설정' }));
+  await waitFor(() => expect(screen).toHavePathname('/notifications/settings'));
+  expect(await screen.findByRole('switch', { name: '푸시 알림 받기, 꺼도 알림함에는 남아요' })).toBeTruthy();
+
+  await act(async () => { router.back(); });
+  await waitFor(() => expect(screen).toHavePathname('/settings'));
+  // Back to the existing family tab, not a second copy stacked above the settings.
+  await fireEvent.press(await screen.findByRole('button', { name: '가족 설정' }));
+  await waitFor(() => expect(screen).toHavePathname('/family'));
+  // The settings screens are gone: back now follows the tabs to home instead of returning to /settings.
+  await act(async () => { router.back(); });
+  await waitFor(() => expect(screen).toHavePathname('/'));
+});
+
+test('opened directly, SET-003 shows the account and its family button replaces it with the family tab', async () => {
+  jest.mocked(getInitialSession).mockResolvedValueOnce({ user: { id: me, email: 'me@example.com' } } as never);
+  await renderRouter(routes, { initialUrl: '/settings', wrapper: Providers });
+  expect(await screen.findByText('계정 이메일: me@example.com')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: '가족 설정' }));
+  await waitFor(() => expect(screen).toHavePathname('/family'));
+});
+
+test('without a session the account routes redirect to the start', async () => {
+  jest.mocked(getInitialSession).mockResolvedValue(null);
+  await renderRouter(routes, { initialUrl: '/settings/profile', wrapper: Providers });
+  expect(await screen.findByText('시작 화면')).toBeTruthy();
+  expect(getMyProfile).not.toHaveBeenCalled();
+});

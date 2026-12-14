@@ -8,7 +8,7 @@ import { FamilyScreen } from '../FamilyScreen';
 import { HouseholdProvider } from '../HouseholdProvider';
 import { readHouseholdSelection } from '../selectionStorage';
 import {
-  createHouseholdRequestId, issueHouseholdInvite, listHouseholdMembers, listHouseholds,
+  createHouseholdRequestId, issueHouseholdInvite, listHouseholdMembers, listHouseholds, removeHouseholdMember,
   joinHousehold, revokeHouseholdInvite, transferHouseholdAdmin, type AdminTransferResult, type HouseholdMember,
 } from '../household';
 
@@ -20,7 +20,7 @@ jest.mock('../household', () => ({
   ...jest.requireActual('../household'),
   createHouseholdRequestId: jest.fn(), listHouseholds: jest.fn(), listHouseholdMembers: jest.fn(),
   transferHouseholdAdmin: jest.fn(), issueHouseholdInvite: jest.fn(),
-  joinHousehold: jest.fn(), revokeHouseholdInvite: jest.fn(),
+  joinHousehold: jest.fn(), revokeHouseholdInvite: jest.fn(), removeHouseholdMember: jest.fn(),
 }));
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn() }));
 jest.mock('../selectionStorage', () => ({ readHouseholdSelection: jest.fn(), writeHouseholdSelection: jest.fn().mockResolvedValue(undefined) }));
@@ -137,12 +137,36 @@ test('a stale-version response requires refreshing before a new target can be ch
   expect(transferHouseholdAdmin).toHaveBeenCalledTimes(1);
 });
 
-test('ordinary members have no administrator transfer action', async () => {
+test('TC-017 (FAM-002): ordinary members have no management actions', async () => {
   jest.mocked(useAuth).mockReturnValue({ configured: true, loading: false, session: { user: { id: member } } as Session, refresh: jest.fn() });
   await openScreen();
   await screen.findByText('22222222 · 구성원 · 나');
   expect(screen.queryByRole('button', { name: /에게 관리자 이전/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: /님 제거$/ })).toBeNull();
   expect(screen.getByRole('button', { name: '이름 저장' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: '초대 발급' })).toBeDisabled();
+});
+
+test('FAM002_BTN_RemoveMember asks first and keeps one request for a retry after a lost reply', async () => {
+  let made = 0;
+  jest.mocked(createHouseholdRequestId).mockImplementation(() => `remove-${++made}`);
+  jest.mocked(removeHouseholdMember).mockRejectedValueOnce(new Error('Network request failed'))
+    .mockResolvedValueOnce({ household_id: home.id, user_id: member, removed: true });
+  await openScreen();
+  await fireEvent.press(await screen.findByRole('button', { name: '22222222님 제거' }));
+  expect(screen.getByText(/22222222님을 이 가족 공간에서 제거할까요\? .*다시 함께하려면 새 초대가 필요해요\./)).toBeTruthy();
+  expect(removeHouseholdMember).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByRole('button', { name: '제거 취소' }));
+  expect(screen.queryByRole('button', { name: '제거 확인' })).toBeNull();
+
+  await fireEvent.press(screen.getByRole('button', { name: '22222222님 제거' }));
+  await fireEvent.press(screen.getByRole('button', { name: '제거 확인' }));
+  expect(await screen.findByText('네트워크를 확인하고 다시 시도해 주세요.')).toBeTruthy();
+  jest.mocked(listHouseholdMembers).mockResolvedValue([initialMembers[0]]);
+  await fireEvent.press(screen.getByRole('button', { name: '제거 확인' }));
+  expect(await screen.findByText('구성원을 제거했어요.')).toBeTruthy();
+  expect(jest.mocked(removeHouseholdMember).mock.calls).toEqual([[home.id, member, 'remove-2'], [home.id, member, 'remove-2']]);
+  await waitFor(() => expect(screen.queryByText('22222222 · 구성원')).toBeNull());
 });
 
 test('a delayed response from another household cannot restore administrator controls', async () => {
@@ -207,7 +231,7 @@ test('foreground revalidation blocks old administrator actions while current rol
   expect(screen.getByRole('button', { name: '초대 발급' })).toBeDisabled();
 });
 
-test('manual code join preserves input and UUID through throttling and blocks duplicate retries', async () => {
+test('TC-002 (COM-002): manual code join preserves input and UUID through throttling and blocks duplicate retries', async () => {
   const command = deferred<{ household_id: string; role: 'MEMBER' }>();
   jest.mocked(joinHousehold).mockRejectedValueOnce({ code: 'PT429', retryAfterSeconds: 900 })
     .mockReturnValueOnce(command.promise);
