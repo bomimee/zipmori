@@ -1,6 +1,6 @@
-import { randomUUID } from 'expo-crypto';
 import { supabase } from '@/lib/supabase';
-import { readCheckedPhoto, photoErrorMessage, type PickedPhoto } from '@/features/photos/photos';
+import { photoErrorMessage, type PickedPhoto } from '@/features/photos/photos';
+import { clearSinglePhoto, replaceSinglePhoto, signedPhotoUrl } from '@/features/photos/singlePhoto';
 import { commonErrorMessage, errorCode, errorText } from '@/shared/errors';
 
 // S18: SET-001 (own profile, shared with the people in your households) and leaving a household.
@@ -8,9 +8,6 @@ export const profilePhotoBucket = 'profile-photos';
 export const maxNicknameLength = 30;
 export type Profile = { display_name: string | null; avatar_path: string | null; created_at: string; updated_at: string };
 export type MemberProfile = { user_id: string; display_name: string | null; avatar_path: string | null };
-
-const extensions = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' } as const;
-const signedUrlSeconds = 60 * 60;
 
 function requireSupabase() {
   if (!supabase) throw new Error('Supabase is not configured');
@@ -70,45 +67,15 @@ export async function listMemberProfiles(householdId: string): Promise<MemberPro
 }
 
 /** A signed link for a profile photo, or null when there is none or it could not be made. */
-export async function profilePhotoUrl(path: string | null): Promise<string | null> {
-  if (!path) return null;
-  try {
-    const { data, error } = await requireSupabase().storage.from(profilePhotoBucket).createSignedUrl(path, signedUrlSeconds);
-    return error ? null : data.signedUrl;
-  } catch {
-    return null;
-  }
-}
-
-// The previous file goes once the new one is current; a file left behind only its owner can see.
-async function removeFile(path: string | null) {
-  if (!path) return;
-  try {
-    await requireSupabase().storage.from(profilePhotoBucket).remove([path]);
-  } catch { /* owner-only and never shared once replaced */ }
-}
+export const profilePhotoUrl = (path: string | null) => signedPhotoUrl(profilePhotoBucket, path);
 
 /** SET001_BTN_EditPhoto: uploads into the caller's folder, then makes it the profile photo. */
-export async function changeProfilePhoto(userId: string, photo: PickedPhoto) {
-  const { contentType, body } = await readCheckedPhoto(photo);
-  const client = requireSupabase();
-  const path = `${userId}/${randomUUID()}.${extensions[contentType]}`;
-  const stored = await client.storage.from(profilePhotoBucket).upload(path, body, { contentType, upsert: false });
-  if (stored.error) throw stored.error;
-  const { data, error } = await client.rpc('set_profile_photo', { p_object_name: path });
-  if (error) {
-    // Only a refusal the server answered proves the file is unused; after a lost reply it may already be current.
-    if (errorCode(error)) await removeFile(path);
-    throw error;
-  }
-  await removeFile(data as string | null);
-  return path;
+export function changeProfilePhoto(userId: string, photo: PickedPhoto) {
+  return replaceSinglePhoto(profilePhotoBucket, userId, photo, (path) => requireSupabase().rpc('set_profile_photo', { p_object_name: path }));
 }
 
-export async function removeProfilePhoto() {
-  const { data, error } = await requireSupabase().rpc('set_profile_photo', { p_object_name: null });
-  if (error) throw error;
-  await removeFile(data as string | null);
+export function removeProfilePhoto() {
+  return clearSinglePhoto(profilePhotoBucket, () => requireSupabase().rpc('set_profile_photo', { p_object_name: null }));
 }
 
 /** Leaving a household (D-08): a retry with the same request gets the first receipt. */

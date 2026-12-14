@@ -77,11 +77,17 @@ async function readPhoto(uri: string) {
   }
 }
 
-/** The picked image's bytes, refused before any upload when its type, size or contents are wrong (10MB, JPG·PNG·WEBP). */
-export async function readCheckedPhoto(photo: PickedPhoto): Promise<{ contentType: PhotoType; body: ArrayBuffer }> {
+/** The checks that need no reading (JPG·PNG·WEBP, the declared size within 10MB), for a photo kept until later. */
+export function checkPickedPhoto(photo: PickedPhoto): PhotoType {
   const contentType = photoTypeOf(photo);
   if (!contentType) throw failure('PHOTO_TYPE');
   if ((photo.fileSize ?? 0) > maxPhotoBytes) throw failure('PHOTO_TOO_LARGE');
+  return contentType;
+}
+
+/** The picked image's bytes, refused before any upload when its type, size or contents are wrong (10MB, JPG·PNG·WEBP). */
+export async function readCheckedPhoto(photo: PickedPhoto): Promise<{ contentType: PhotoType; body: ArrayBuffer }> {
+  const contentType = checkPickedPhoto(photo);
   const body = await readPhoto(photo.uri);
   if (!body.byteLength) throw failure('PHOTO_UNREADABLE');
   if (body.byteLength > maxPhotoBytes) throw failure('PHOTO_TOO_LARGE');
