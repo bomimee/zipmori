@@ -148,7 +148,7 @@ test('CNS-003 shows the schedule, place, product details and history, opens the 
   expect(screen.getByText('보관 위치: 거실 › 선반')).toBeTruthy();
   expect(screen.getByText('담당: 구성원 other-ac')).toBeTruthy();
   expect(screen.getByText('알림 받는 사람: 구성원 other-ac')).toBeTruthy();
-  expect(screen.getByText('알림: 3일 전, 당일 오전 9시 (알림 보내기는 준비 중이에요)')).toBeTruthy();
+  expect(screen.getByText('알림: 3일 전, 당일 오전 9시')).toBeTruthy();
   expect(screen.getByText('규격: HF-200')).toBeTruthy();
   expect(screen.getByText('거실 창가 쪽')).toBeTruthy();
   expect(screen.getByText('보안 연결(https)이 아닌 주소예요. 열기 전에 주소를 확인해 주세요.')).toBeTruthy();
@@ -204,7 +204,7 @@ test('CNS-003 re-reads after a round closed elsewhere, deletes after confirmatio
   expect(await screen.findByText('담당: 지정 안 함')).toBeTruthy();
   expect(screen.getByText('알림 받는 사람: 나 (등록한 사람)')).toBeTruthy();
   expect(screen.queryByText(/알림을 보낼 사람이 없어요/)).toBeNull();
-  expect(screen.getByText('알림: 알림 없음 오전 9시 (알림 보내기는 준비 중이에요)')).toBeTruthy();
+  expect(screen.getByText('알림: 없음')).toBeTruthy();
   expect(screen.getByRole('button', { name: '구매 링크 열기' })).toBeTruthy();
   expect(screen.queryByText('보안 연결(https)이 아닌 주소예요. 열기 전에 주소를 확인해 주세요.')).toBeNull();
   expect(await screen.findByText('아직 교체 기록이 없어요.')).toBeTruthy();

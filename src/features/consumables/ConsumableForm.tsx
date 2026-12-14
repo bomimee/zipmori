@@ -156,7 +156,7 @@ export function ConsumableForm({ householdId, consumable, initialItem = null, on
       : '담당자를 정하지 않으면 등록한 사람에게 알려요.'}</Body>}
     <MultiChoiceGroup label={`알림 시점 (${maxReminders}개까지)`} options={reminderOptions} values={draft.reminders.map(String)} disabled={busy}
       error={errors.reminders} onChange={(values) => edit({ reminders: values.map(Number).sort((a, b) => a - b) })} />
-    <Body>{draft.reminders.length ? '알림은 고른 날 오전 9시예요. 알림 보내기는 준비 중이고, 고른 시점은 저장돼요.' : '알림을 고르지 않으면 목록에서만 교체 시기를 보여 줘요.'}</Body>
+    <Body>{draft.reminders.length ? '알림은 고른 날 오전 9시에 알림 받는 사람에게 보내요.' : '알림을 고르지 않으면 목록에서만 교체 시기를 보여 줘요.'}</Body>
     <Field label="규격 (선택, 예: HF-200)" value={draft.modelNumber} onChangeText={(modelNumber) => edit({ modelNumber })} error={errors.modelNumber} maxLength={100} />
     <Field label="재구매 링크 (선택, https://…)" value={draft.purchaseUrl} onChangeText={(purchaseUrl) => edit({ purchaseUrl })} error={errors.purchaseUrl}
       maxLength={2000} autoCapitalize="none" keyboardType="url" />

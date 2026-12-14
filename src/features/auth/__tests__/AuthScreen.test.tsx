@@ -38,7 +38,8 @@ test('passwords start masked, toggle without changing their value, and remask ac
   await fireEvent.press(screen.getByRole('button', { name: '처음 오셨나요? 가입하기' }));
   expect(screen.getByLabelText('비밀번호')).toHaveProp('secureTextEntry', true);
   expect(screen.getByLabelText('비밀번호')).toHaveProp('autoComplete', 'new-password');
-  await fireEvent.press(screen.getByRole('button', { name: '비밀번호 표시' }));
+  expect(screen.getByLabelText('비밀번호 확인')).toHaveProp('secureTextEntry', true);
+  await fireEvent.press(screen.getAllByRole('button', { name: '비밀번호 표시' })[0]);
   expect(screen.getByLabelText('비밀번호')).toHaveProp('secureTextEntry', false);
   await fireEvent.press(screen.getByRole('button', { name: '비밀번호를 잊으셨나요?' }));
   expect(screen.queryByLabelText('비밀번호')).toBeNull();
@@ -50,10 +51,12 @@ test('passwords start masked, toggle without changing their value, and remask ac
 test('signup success announces confirmation without an invalid Android accessibilityRole and allows login', async () => {
   await open();
   await fireEvent.press(screen.getByRole('button', { name: '처음 오셨나요? 가입하기' }));
-  await fireEvent.changeText(screen.getByLabelText('이름'), '테스트');
+  await fireEvent.changeText(screen.getByLabelText('닉네임'), '테스트');
   await fireEvent.changeText(screen.getByLabelText('이메일'), 'member@example.com');
   await fireEvent.changeText(screen.getByLabelText('비밀번호'), 'example-password');
-  await fireEvent.press(screen.getByRole('checkbox'));
+  await fireEvent.changeText(screen.getByLabelText('비밀번호 확인'), 'example-password');
+  await fireEvent.press(screen.getByRole('checkbox', { name: '서비스 이용약관에 동의해요. (필수)' }));
+  await fireEvent.press(screen.getByRole('checkbox', { name: '개인정보 수집·이용에 동의해요. (필수)' }));
   await fireEvent.press(screen.getByRole('button', { name: '가입하기' }));
   expect(supabase!.auth.signUp).toHaveBeenCalledWith({
     email: 'member@example.com', password: 'example-password', options: { data: { display_name: '테스트' } },
@@ -77,4 +80,46 @@ test('reset email success uses the same native-safe status announcement', async 
   const status = await screen.findByRole('status');
   expect(status).toHaveTextContent('비밀번호 재설정 메일을 보냈어요.');
   expect(status.props.accessibilityRole).toBeUndefined();
+});
+
+test('COM-001 sign-up checks every original field rule before calling the server; login still takes an older short password', async () => {
+  await open();
+  await fireEvent.press(screen.getByRole('button', { name: '처음 오셨나요? 가입하기' }));
+  const attempt = async (expected: string) => {
+    await fireEvent.press(screen.getByRole('button', { name: '가입하기' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(expected);
+  };
+  await attempt('닉네임을 입력해 주세요.');
+  await fireEvent.changeText(screen.getByLabelText('닉네임'), '가'.repeat(31));
+  await attempt('닉네임은 30자 이하로 입력해 주세요.');
+  await fireEvent.changeText(screen.getByLabelText('닉네임'), ' 하늘 ');
+  await fireEvent.changeText(screen.getByLabelText('이메일'), 'member@example');
+  await attempt('이메일을 확인해 주세요.');
+  expect(screen.getByLabelText('이메일')).toHaveProp('maxLength', 254);
+  await fireEvent.changeText(screen.getByLabelText('이메일'), 'member@example.com');
+  await fireEvent.changeText(screen.getByLabelText('비밀번호'), 'nine-char');
+  await attempt('비밀번호는 10~128자로 입력해 주세요.');
+  await fireEvent.changeText(screen.getByLabelText('비밀번호'), 'p'.repeat(129));
+  await attempt('비밀번호는 10~128자로 입력해 주세요.');
+  await fireEvent.changeText(screen.getByLabelText('비밀번호'), 'ten-chars!');
+  await fireEvent.changeText(screen.getByLabelText('비밀번호 확인'), 'ten-chars?');
+  await attempt('두 비밀번호가 같지 않아요. 다시 확인해 주세요.');
+  await fireEvent.changeText(screen.getByLabelText('비밀번호 확인'), 'ten-chars!');
+  await fireEvent.press(screen.getByRole('checkbox', { name: '서비스 이용약관에 동의해요. (필수)' }));
+  await attempt('이용약관과 개인정보 수집·이용에 모두 동의해 주세요.');
+  expect(screen.getByRole('checkbox', { name: '서비스 이용약관에 동의해요. (필수)' })).toHaveProp('accessibilityState', { checked: true });
+  expect(supabase!.auth.signUp).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByRole('checkbox', { name: '개인정보 수집·이용에 동의해요. (필수)' }));
+  await fireEvent.press(screen.getByRole('button', { name: '가입하기' }));
+  await waitFor(() => expect(supabase!.auth.signUp).toHaveBeenCalledWith({
+    email: 'member@example.com', password: 'ten-chars!', options: { data: { display_name: '하늘' } },
+  }));
+  await fireEvent.press(screen.getByRole('button', { name: '이미 계정이 있나요? 로그인' }));
+  expect(screen.queryByLabelText('비밀번호 확인')).toBeNull();
+  await fireEvent.changeText(screen.getByLabelText('비밀번호'), '');
+  await fireEvent.press(screen.getByRole('button', { name: '로그인' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('비밀번호를 입력해 주세요.');
+  await fireEvent.changeText(screen.getByLabelText('비밀번호'), 'old-6ch');
+  await fireEvent.press(screen.getByRole('button', { name: '로그인' }));
+  await waitFor(() => expect(supabase!.auth.signInWithPassword).toHaveBeenCalledWith({ email: 'member@example.com', password: 'old-6ch' }));
 });

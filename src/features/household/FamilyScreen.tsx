@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { Button, Body, Card, Field, Heading, Screen, StatusMessage } from '@/shared/ui/components';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { MemberPhoto } from '@/features/profile/MemberPhoto';
 import { leaveHousehold, profileErrorMessage } from '@/features/profile/profile';
+import { householdToday } from '@/shared/dates';
 import {
   createHousehold, createHouseholdRequestId, householdErrorMessage, issueHouseholdInvite,
   joinHousehold, listHouseholdMembers, removeHouseholdMember,
@@ -13,15 +15,16 @@ import { InviteShareActions } from './InviteShareActions';
 import { inviteJoinErrorMessage, isFinalInviteError, parseInviteInput } from './inviteLinks';
 import { useHousehold } from './HouseholdProvider';
 import { HouseholdStatus } from './HouseholdStatus';
-import { useMemberNames } from './MemberNames';
+import { useMemberNames, useMemberPhotos } from './MemberNames';
 
 type MemberSnapshot = { householdId: string; actorId: string; revision: number; rows: HouseholdMember[] };
 type BusyAction = 'create' | 'join' | 'manage' | 'transfer';
 
 // `onOpenActivity`: FAM-003, offered while managing the selected household. `onOpenProfile` (FAM001_BTN_Profile → SET-001)
-// and `onOpenSettings` (SET-003) open the account screens.
+// and `onOpenSettings` (SET-003) open the account screens. `onOpenMemberActivity`: FAM001_EVT_SelectMember, that member's activity.
 type FamilyScreenProps = {
   mode?: 'manage' | 'entry'; onContinue?: () => void; onOpenActivity?: () => void; onOpenProfile?: () => void; onOpenSettings?: () => void;
+  onOpenMemberActivity?: (userId: string) => void;
 };
 
 export function FamilyScreen(props: FamilyScreenProps = {}) {
@@ -29,7 +32,7 @@ export function FamilyScreen(props: FamilyScreenProps = {}) {
   return <FamilyContent key={session?.user.id ?? ''} {...props} />;
 }
 
-function FamilyContent({ mode = 'manage', onContinue, onOpenActivity, onOpenProfile, onOpenSettings }: FamilyScreenProps) {
+function FamilyContent({ mode = 'manage', onContinue, onOpenActivity, onOpenProfile, onOpenSettings, onOpenMemberActivity }: FamilyScreenProps) {
   const { configured, session } = useAuth();
   const actorId = session?.user.id ?? '';
   const { households, selected, status, refreshing, revision, refresh: load, select } = useHousehold();
@@ -60,6 +63,7 @@ function FamilyContent({ mode = 'manage', onContinue, onOpenActivity, onOpenProf
   // Removing a member is confirmed first (FAM002_BTN_RemoveMember '확인·권한 철회'), with one request ID per confirmation.
   const [removing, setRemoving] = useState<{ householdId: string; userId: string; requestId: string } | null>(null);
   const names = useMemberNames();
+  const photos = useMemberPhotos();
   const who = (userId: string) => names.get(userId) ?? userId.slice(0, 8);
 
   // Never carry role information from another household or signed-in account.
@@ -199,10 +203,18 @@ function FamilyContent({ mode = 'manage', onContinue, onOpenActivity, onOpenProf
         if (value.length < 1 || value.length > 50) { setError('가족 공간 이름은 1~50자로 입력해 주세요.'); return; }
         await renameHousehold(selected.id, value); setEditName(null); setMessage('가족 공간 이름을 바꿨어요.'); await load();
       })} />
-      <Heading>구성원</Heading>
+      <Heading>{members.length ? `구성원 ${members.length}명` : '구성원'}</Heading>
       {members.length === 0 && <Body>구성원과 권한을 확인하고 있어요.</Body>}
       {members.map((member) => <View key={member.user_id} className="gap-3">
-        <Body>{who(member.user_id)} · {member.role === 'ADMIN' ? '관리자' : '구성원'}{member.user_id === actorId ? ' · 나' : ''}</Body>
+        <View className="flex-row items-center gap-3">
+          <MemberPhoto path={photos.get(member.user_id) ?? null} name={who(member.user_id)} />
+          <View className="flex-1">
+            <Body>{who(member.user_id)} · {member.role === 'ADMIN' ? '관리자' : '구성원'}{member.user_id === actorId ? ' · 나' : ''}</Body>
+            <Body>{`${householdToday(new Date(member.joined_at))} 가입`}</Body>
+          </View>
+        </View>
+        {onOpenMemberActivity && <Button variant="outline" label={member.user_id === actorId ? '내 활동 보기' : `${who(member.user_id)}님 활동 보기`}
+          onPress={() => onOpenMemberActivity(member.user_id)} />}
         {isAdmin && member.user_id !== actorId && member.role === 'MEMBER' && <>
           <Button label={`${who(member.user_id)}에게 관리자 이전`} disabled={managementDisabled} onPress={() => prepareTransfer(member)} />
           {removeConfirm?.userId === member.user_id ? <View className="gap-3">
