@@ -6,7 +6,7 @@ import { useDeadlineDetail } from './useDeadlines';
 type Shared = { householdId: string; onSaved: (deadlineId: string) => void; onCancel: () => void };
 
 /** EXP-002 create: the caller becomes the owner. */
-export function NewDeadline(props: Shared) {
+export function NewDeadline(props: Shared & { initialExpiresOn?: string }) {
   return <DeadlineForm {...props} />;
 }
 

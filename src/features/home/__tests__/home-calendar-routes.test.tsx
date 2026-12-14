@@ -1,0 +1,129 @@
+import type { PropsWithChildren } from 'react';
+import { Text } from 'react-native';
+import { router, Stack } from 'expo-router';
+import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import TabLayout from '../../../../app/(tabs)/_layout';
+import Home from '../../../../app/(tabs)';
+import Calendar from '../../../../app/(tabs)/calendar';
+import DeadlinesRoute from '../../../../app/deadlines';
+import NewDeadlineRoute from '../../../../app/deadlines/new';
+import NewTaskRoute from '../../../../app/tasks/new';
+import { getInitialSession } from '@/features/auth/auth';
+import { AuthProvider } from '@/features/auth/AuthProvider';
+import { dayCellLabel, listCalendarEvents, monthStart, type CalendarEvent } from '@/features/calendar/calendar';
+import { listDeadlines } from '@/features/deadlines/deadlines';
+import { HouseholdProvider } from '@/features/household/HouseholdProvider';
+import { addDays, householdToday } from '@/shared/dates';
+import { getHomeSummary, listHomeTasks, listUpcoming, type HomeTask } from '../home';
+
+jest.setTimeout(30_000);
+jest.mock('@/features/auth/auth', () => ({ getInitialSession: jest.fn() }));
+jest.mock('@/lib/supabase', () => ({ supabase: { auth: { onAuthStateChange: jest.fn(() => ({ data: { subscription: { unsubscribe: jest.fn() } } })) } } }));
+jest.mock('@/features/household/household', () => ({
+  ...jest.requireActual('@/features/household/household'),
+  listHouseholds: jest.fn().mockResolvedValue([{ id: 'synthetic-home', name: '우리 가족', version: 1 }]),
+  listHouseholdMembers: jest.fn().mockResolvedValue([{ household_id: 'synthetic-home', user_id: 'synthetic-account', role: 'ADMIN', joined_at: '2026-01-01T00:00:00Z' }]),
+}));
+jest.mock('@/features/household/selectionStorage', () => ({ readHouseholdSelection: jest.fn().mockResolvedValue(null), writeHouseholdSelection: jest.fn().mockResolvedValue(undefined) }));
+jest.mock('../home', () => ({ ...jest.requireActual('../home'), getHomeSummary: jest.fn(), listHomeTasks: jest.fn(), listUpcoming: jest.fn() }));
+jest.mock('@/features/calendar/calendar', () => ({ ...jest.requireActual('@/features/calendar/calendar'), listCalendarEvents: jest.fn() }));
+jest.mock('@/features/deadlines/deadlines', () => ({ ...jest.requireActual('@/features/deadlines/deadlines'), listDeadlines: jest.fn() }));
+
+const today = householdToday();
+// A day of this month other than today, so a prefilled date cannot be mistaken for the form's default.
+const picked = today.endsWith('-01') ? addDays(today, 1) : monthStart(today);
+const homeTask: HomeTask = {
+  occurrence_id: 'o1', task_id: 't1', title: '분리수거', priority: 'NORMAL', due_date: today, due_time: null, status: 'READY', overdue: false,
+  assignees: ['synthetic-account'], step_count: 0, done_step_count: 0, repeating: false, total_count: 1,
+};
+const event = (kind: CalendarEvent['kind'], id: string, title: string): CalendarEvent => ({
+  kind, id, title, event_date: today, event_time: null, status: kind === 'TASK' ? 'READY' : 'DUE_SOON', late: false, assignees: [],
+  item_name: kind === 'CONSUMABLE' ? '공기청정기' : null, category: kind === 'DEADLINE' ? 'CAR' : null,
+  visibility: kind === 'DEADLINE' ? 'HOUSEHOLD' : null, repeating: false,
+});
+
+beforeEach(() => {
+  jest.mocked(getInitialSession).mockResolvedValue({ user: { id: 'synthetic-account' } } as never);
+  jest.mocked(getHomeSummary).mockResolvedValue({ today_task_count: 1, overdue_task_count: 0, replace_count: 0, expiry_count: 1 });
+  jest.mocked(listHomeTasks).mockImplementation(async (_household, view) => (view === 'MY' ? [homeTask] : []));
+  jest.mocked(listUpcoming).mockResolvedValue({ entries: [{
+    kind: 'CONSUMABLE', date: today, consumable: {
+      consumable_id: 'c1', item_id: 'i1', item_name: '공기청정기', name: '공기청정기 필터', last_replaced_on: addDays(today, -90),
+      next_replace_on: today, cycle_value: 3, cycle_unit: 'MONTH', status: 'DUE_SOON', days_left: 0, assignee_id: null,
+      reminder_to: 'synthetic-account', round: 1, version: 1, updated_at: '2026-12-11T00:00:00Z', total_count: 1, due_count: 1,
+    },
+  }, {
+    kind: 'DEADLINE', date: today, deadline: {
+      deadline_id: 'd1', category: 'CAR', title: '자동차 보험', expires_on: today, status: 'DUE_SOON', days_left: 0, target_member_id: null,
+      assignee_id: null, visibility: 'HOUSEHOLD', owner_id: 'synthetic-account', can_edit: true, reminder_to: 'synthetic-account', round: 1,
+      version: 1, updated_at: '2026-12-11T00:00:00Z', sort_key: today, total_count: 1, due_count: 1,
+    },
+  }], failed: [] });
+  jest.mocked(listCalendarEvents).mockResolvedValue([event('TASK', 'o1', '세탁소'), event('CONSUMABLE', 'c1', '공기청정기 필터'), event('DEADLINE', 'd1', '자동차 보험')]);
+  jest.mocked(listDeadlines).mockResolvedValue({ rows: [], next: null });
+});
+
+function Providers({ children }: PropsWithChildren) {
+  return <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, right: 0, bottom: 0, left: 0 } }}>
+    <AuthProvider><HouseholdProvider>{children}</HouseholdProvider></AuthProvider>
+  </SafeAreaProvider>;
+}
+const stub = (text: string) => function Stub() { return <Text>{text}</Text>; };
+const routes = {
+  _layout: () => <Stack screenOptions={{ headerShown: false }} />,
+  '(tabs)/_layout': TabLayout, '(tabs)/index': Home, '(tabs)/calendar': Calendar, '(tabs)/tasks': stub('할 일 목록'),
+  'deadlines/index': DeadlinesRoute, 'deadlines/new': NewDeadlineRoute, 'deadlines/[id]': stub('만료일 상세'),
+  'tasks/new': NewTaskRoute, 'tasks/[id]': stub('할 일 상세'), 'consumables/[id]': stub('소모품 상세'), 'items/new': stub('물건 등록'),
+  start: stub('시작 화면'), households: stub('가족 공간 선택'),
+};
+async function backTo(pathname: string) {
+  await act(async () => { router.back(); });
+  await waitFor(() => expect(screen).toHavePathname(pathname));
+}
+
+test('HOM-001 leads to each next step: a task, an upcoming date, the calendar and every add', async () => {
+  await renderRouter(routes, { initialUrl: '/', wrapper: Providers });
+  expect(await screen.findByText('오늘 할 일 1개')).toBeTruthy();
+  const steps: [RegExp | string, string][] = [
+    [/^분리수거, /, '/tasks/o1'], [/^자동차 보험, /, '/deadlines/d1'], [/^공기청정기 필터, /, '/consumables/c1'], ['일정 보기', '/calendar'], ['전체 할 일', '/tasks'],
+    ['할 일 추가', '/tasks/new'], ['물건 추가', '/items/new'], ['만료 추가', '/deadlines/new'],
+  ];
+  for (const [name, pathname] of steps) {
+    await fireEvent.press(await screen.findByRole('button', { name }));
+    await waitFor(() => expect(screen).toHavePathname(pathname));
+    await backTo('/');
+  }
+});
+
+test('CAL-001 opens each kind of event at its own detail and adds on the chosen day', async () => {
+  await renderRouter(routes, { initialUrl: '/calendar', wrapper: Providers });
+  const kinds: [RegExp, string][] = [[/^세탁소, /, '/tasks/o1'], [/^공기청정기 필터, /, '/consumables/c1'], [/^자동차 보험, /, '/deadlines/d1']];
+  for (const [name, pathname] of kinds) {
+    await fireEvent.press(await screen.findByRole('button', { name }));
+    await waitFor(() => expect(screen).toHavePathname(pathname));
+    await backTo('/calendar');
+  }
+
+  await fireEvent.press(await screen.findByRole('button', { name: dayCellLabel(picked, today, undefined) }));
+  await fireEvent.press(screen.getByRole('button', { name: '이 날 할 일 등록' }));
+  await waitFor(() => expect(screen).toHavePathname('/tasks/new'));
+  expect(screen).toHaveSearchParams({ due: picked });
+  expect((await screen.findByLabelText('기한 (선택, 예: 2026-03-01)')).props.value).toBe(picked);
+  await backTo('/calendar');
+  await fireEvent.press(await screen.findByRole('button', { name: '이 날 만료 등록' }));
+  await waitFor(() => expect(screen).toHavePathname('/deadlines/new'));
+  expect(screen).toHaveSearchParams({ expires: picked });
+  expect((await screen.findByLabelText('만료일 (예: 2027-03-01)')).props.value).toBe(picked);
+});
+
+test('a date link that is not a real day is ignored, and EXP-001 links to the calendar', async () => {
+  await renderRouter(routes, { initialUrl: '/tasks/new?due=2027-02-30', wrapper: Providers });
+  expect((await screen.findByLabelText('기한 (선택, 예: 2026-03-01)')).props.value).toBe(today);
+  await act(async () => { router.replace('/deadlines/new?expires=soon'); });
+  expect((await screen.findByLabelText('만료일 (예: 2027-03-01)')).props.value).toBe('');
+  await act(async () => { router.replace('/deadlines'); });
+  await fireEvent.press(await screen.findByRole('button', { name: '달력으로 보기' }));
+  await waitFor(() => expect(screen).toHavePathname('/calendar'));
+  expect(await screen.findByRole('button', { name: /^세탁소, / })).toBeTruthy();
+});

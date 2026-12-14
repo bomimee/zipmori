@@ -17,6 +17,8 @@ type Props = {
   onOpen: (deadline: DeadlineSummary) => void;
   /** EXP001_BTN_Add: EXP-002. */
   onAdd: () => void;
+  /** EXP001_BTN_Calendar: CAL-001. */
+  onCalendar?: () => void;
 };
 
 const categoryChoices = deadlineCategoryFilters.map((value) => ({ value, label: value === 'ALL' ? '전체' : deadlineCategoryLabels[value] }));
@@ -31,7 +33,7 @@ const emptyTexts = {
 } as const;
 
 /** EXP-001: the deadlines the caller may read, soonest first or by name, with the due count, filters and search. */
-export function DeadlineList({ householdId, refreshSignal = 0, onOpen, onAdd }: Props) {
+export function DeadlineList({ householdId, refreshSignal = 0, onOpen, onAdd, onCalendar }: Props) {
   const { session } = useAuth();
   const me = session?.user.id;
   const [filters, setFilters] = useState<DeadlineFilters>(defaultDeadlineFilters);
@@ -61,6 +63,7 @@ export function DeadlineList({ householdId, refreshSignal = 0, onOpen, onAdd }: 
       <Body>{list.dueCount ? `만료 임박·만료됨 ${list.dueCount}개` : '30일 안에 만료되는 항목이 없어요. 다가오면 여기에 모아 보여 줘요.'}</Body>
     </Card>}
     <Button label="만료 추가" onPress={onAdd} />
+    {onCalendar && <Button variant="outline" label="달력으로 보기" onPress={onCalendar} />}
     <ChoiceGroup label="카테고리" options={categoryChoices} value={filters.category} onChange={(category) => change({ category })} />
     <ChoiceGroup label="상태" options={statusChoices} value={filters.status} onChange={(status) => change({ status })} />
     {members.status === 'ready' && <ChoiceGroup label="대상 가족" options={targetChoices} value={filters.target ?? everyone}

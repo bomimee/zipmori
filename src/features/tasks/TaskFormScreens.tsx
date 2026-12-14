@@ -10,9 +10,11 @@ import { useTaskDetail } from './useTasks';
 type Shared = { householdId: string; onSaved: (occurrenceId: string, next?: 'REPEAT') => void; onCancel: () => void };
 
 /** TSK-002 create. A requested item (ITM003_BTN_AddTask) or deadline (EXP003_BTN_CreateTask) is read first so its name is shown. */
-export function NewTask({ itemId, deadlineId, repeat = false, ...props }: Shared & { itemId?: string; deadlineId?: string; repeat?: boolean }) {
+export function NewTask({ itemId, deadlineId, dueDate, repeat = false, ...props }: Shared & {
+  itemId?: string; deadlineId?: string; dueDate?: string; repeat?: boolean;
+}) {
   if (deadlineId) return <NewPrepTask deadlineId={deadlineId} {...props} />;
-  return itemId ? <NewTaskFor itemId={itemId} initialRepeat={repeat} {...props} /> : <TaskForm initialRepeat={repeat} {...props} />;
+  return itemId ? <NewTaskFor itemId={itemId} initialRepeat={repeat} {...props} /> : <TaskForm initialRepeat={repeat} initialDueDate={dueDate} {...props} />;
 }
 
 // D-10: a prep task never loses its deadline, so a deadline that cannot be read ends here instead of making a plain task.
