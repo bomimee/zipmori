@@ -3,10 +3,12 @@ import { Text } from 'react-native';
 import Constants from 'expo-constants';
 import { openBrowserAsync } from 'expo-web-browser';
 import type { Session } from '@supabase/supabase-js';
+import type { SocialProvider } from '@/features/auth/socialAuth';
 import { authErrorMessage, sendPasswordReset, signOutOfDevice } from '@/features/auth/auth';
 import { useHousehold } from '@/features/household/HouseholdProvider';
 import { useCommand } from '@/shared/commands';
 import { Body, Button, Card, Heading, StatusMessage } from '@/shared/ui/components';
+import { LoginMethods, type LoginMethodsApi } from './LoginMethods';
 import { policyLinks } from './profile';
 
 type Props = {
@@ -20,6 +22,9 @@ type Props = {
   openUrl?: (url: string) => Promise<unknown>;
   links?: { terms: string | null; privacy: string | null };
   appVersion?: string;
+  /** S18-C login methods card; defaults to this build's providers and Supabase Auth. */
+  socialProviders?: SocialProvider[];
+  loginMethodsApi?: LoginMethodsApi;
 };
 type Confirm = 'password' | 'logout' | null;
 
@@ -29,7 +34,7 @@ const openPolicyPage = (url: string) => openBrowserAsync(url);
 /** SET-003: app and account details, policy pages, password reset, sign-out and withdrawal. */
 export function AccountSettingsView({
   session, onProfile, onNotifications, onHousehold, onWithdraw, openUrl = openPolicyPage, links = policyLinks(),
-  appVersion = Constants.expoConfig?.version ?? '확인할 수 없음',
+  appVersion = Constants.expoConfig?.version ?? '확인할 수 없음', socialProviders, loginMethodsApi,
 }: Props) {
   const { selected } = useHousehold();
   const email = session.user.email ?? '';
@@ -81,6 +86,7 @@ export function AccountSettingsView({
       <Button variant="outline" label="알림 설정" onPress={onNotifications} />
       <Button variant="outline" label="가족 설정" onPress={onHousehold} />
     </Card>
+    <LoginMethods providers={socialProviders} api={loginMethodsApi} />
     <Card>
       <Heading>보안</Heading>
       {confirm === 'password' ? <>

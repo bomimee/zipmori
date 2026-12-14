@@ -12,9 +12,9 @@ S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 
 | 베타 | 개발과 분리된 새 프로젝트(권장, **사용자 확인 필요**) | 내부 배포 빌드(EAS 등) | [QA seed](QA_SEED.md)와 베타 참여자 데이터 |
 | 운영 | 베타와 분리된 새 프로젝트(**사용자 확인 필요**) | 스토어 빌드 | 실제 가족 데이터. seed 금지 |
 
-- 앱이 읽는 값은 [`.env.example`](../.env.example)의 `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `EXPO_PUBLIC_TERMS_URL`, `EXPO_PUBLIC_PRIVACY_URL`뿐이다. 모두 앱에 그대로 들어가는 공개 값이다. service_role 키, 비밀 키, 사용자 JWT는 앱 환경 변수에 두지 않는다.
+- 앱이 읽는 값은 [`.env.example`](../.env.example)의 `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `EXPO_PUBLIC_TERMS_URL`, `EXPO_PUBLIC_PRIVACY_URL`, `EXPO_PUBLIC_AUTH_PROVIDERS`(S18-C, 켠 소셜 로그인)뿐이다. 모두 앱에 그대로 들어가는 공개 값이다. service_role 키, 비밀 키, 사용자 JWT는 앱 환경 변수에 두지 않는다.
 - 환경마다 이 값을 따로 둔다. 빌드 도구의 환경별 변수(예: EAS 환경 변수)를 쓰고, `.env`는 개발 PC에만 둔다(저장소 제외).
-- 서버 쪽 비밀(`NOTIFICATION_WORKER_SECRET`, `PHOTO_CLEANUP_SECRET`, `EXPO_ACCESS_TOKEN`)은 환경마다 다른 값으로 Supabase 함수 비밀과 Vault에만 둔다.
+- 서버 쪽 비밀(`NOTIFICATION_WORKER_SECRET`, `PHOTO_CLEANUP_SECRET`, `EXPO_ACCESS_TOKEN`, 네이버 로그인의 `NAVER_CLIENT_ID`·`NAVER_CLIENT_SECRET`·`NAVER_BRIDGE_KEY`)은 환경마다 다른 값으로 Supabase 함수 비밀과 Vault에만 둔다.
 ### 환경별 앱 설정 (S20-B)
 
 [`app.config.js`](../app.config.js)는 `app.json`을 기반으로 두고 환경마다 다른 값만 더한다. 빌드 프로필은 [`eas.json`](../eas.json)에 있다. 세 앱은 식별자가 달라 한 기기에 함께 설치할 수 있다.
@@ -32,7 +32,7 @@ S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 
   - 앱의 `extra.eas.projectId`가 되어 푸시 토큰에 쓰인다. 없으면 앱은 푸시를 설정 안 됨으로 안내한다(S17).
   - `app.json`의 `extra.eas.projectId`에 넣어도 된다. 두 값이 다르면 설정을 거절한다.
 - **`GOOGLE_SERVICES_JSON`**: Android FCM 설정 파일의 경로다(EAS 파일 변수). Android 푸시에 필요하다.
-- **앱 공개 값 네 개**(`EXPO_PUBLIC_*`): `eas.json`에 적지 않는다. EAS의 `preview`·`production` 환경 변수에 환경마다 넣고, 각 프로필의 `environment`가 그 값을 고른다.
+- **앱 공개 값 다섯 개**(`EXPO_PUBLIC_*`): `eas.json`에 적지 않는다. EAS의 `preview`·`production` 환경 변수에 환경마다 넣고, 각 프로필의 `environment`가 그 값을 고른다.
 - **scheme**: 모든 환경에서 `zipmori`다. 초대 링크가 `zipmori:///invite`로 고정되어 있기 때문이다(10절 한계).
 - **아이콘·스플래시**: 아직 없다(**사용자 확인 필요**).
 - **검사**: `scripts/app-config.test.mjs`(하네스)가 다음을 확인한다.
@@ -82,8 +82,12 @@ S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 
 | --- | --- | --- | --- |
 | `photo-cleanup` | `PHOTO_CLEANUP_SECRET`(헤더 `x-cleanup-secret`) | 하루 1회(pg_cron+pg_net 또는 외부 스케줄러, Vault에 비밀) | [물건 계약](ITEM_DB.md)의 정리 작업 절 |
 | `notification-worker` | `NOTIFICATION_WORKER_SECRET`(헤더 `x-worker-secret`), Expo 보안 푸시를 켜면 `EXPO_ACCESS_TOKEN` | 1분마다(pg_cron+pg_net, Vault에 비밀) | [알림 계약](NOTIFICATION_DB.md)의 운영 명령 절 |
+| `naver-oauth` | `NAVER_CLIENT_ID`·`NAVER_CLIENT_SECRET`(네이버 앱), `NAVER_BRIDGE_KEY`(32바이트 base64) | 없음(네이버 로그인 때 브라우저·Auth 서버가 부름) | [소셜 로그인](SOCIAL_AUTH.md)의 변환 함수 절 |
 
-- 두 함수는 `supabase/config.toml`에서 `verify_jwt=false`다. 대신 함수가 자기 비밀 헤더를 직접 확인한다. `POST`가 아니거나 헤더가 틀리면 403을 돌려준다. 비밀을 정하지 않고 배포하면 503(설정 안 됨)을 돌려주고 아무것도 처리하지 않는다.
+- 세 함수 모두 `supabase/config.toml`에서 `verify_jwt=false`다.
+  - `photo-cleanup`·`notification-worker`는 자기 비밀 헤더를 직접 확인한다. `POST`가 아니거나 헤더가 틀리면 403을 돌려준다.
+  - `naver-oauth`는 경로마다 Supabase Auth 콜백·네이버 클라이언트 비밀·봉인 값을 확인한다.
+  - 비밀을 정하지 않고 배포하면 503(설정 안 됨)을 돌려주고 아무것도 처리하지 않는다.
 - `SUPABASE_URL`·`SUPABASE_SERVICE_ROLE_KEY`는 Edge 런타임이 준다. 앱에는 넣지 않는다.
 - 사진 정리 함수를 배포하기 전에는, 지운 사진의 파일이 버킷에 남을 수 있다([물건 계약](ITEM_DB.md)). worker를 배포하기 전에는 알림함과 푸시가 생기지 않는다. 앱 안내는 그대로 보인다.
 
@@ -92,10 +96,11 @@ S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 
 | 항목 | 지금 | 베타·운영 전 |
 | --- | --- | --- |
 | 비밀번호 최소 길이 | 기본값(6). 앱은 가입·복구에서 10~128자를 검사 | Auth 최소 길이를 10으로(QA-03, 승인 필요) |
-| Redirect URL | 개발 프로젝트에 `http://localhost:8081/reset-password` 한 건. Site URL `http://localhost:3000` | 환경마다 앱 scheme의 `zipmori://reset-password`와 웹 주소만 등록. 넓은 wildcard는 쓰지 않는다([복구 계약](AUTH_RECOVERY.md)) |
+| Redirect URL | 개발 프로젝트에 `http://localhost:8081/reset-password` 한 건. Site URL `http://localhost:3000` | 환경마다 앱 scheme의 `zipmori://reset-password`·`zipmori://auth-callback`과 웹 주소(`/reset-password`·`/auth-callback`)만 등록. 넓은 wildcard는 쓰지 않는다([복구 계약](AUTH_RECOVERY.md), [소셜 로그인](SOCIAL_AUTH.md)) |
 | 메일 발송 | 사용자 지정 SMTP 꺼짐(기본 발송) | 운영 메일 발송 방식과 발신 주소를 정하고 템플릿 확인(**사용자 확인 필요**) |
-| 소셜 로그인 | 없음 | D-03 결정 뒤 |
-| 동의 기록 | 앱이 가입 때 두 동의를 받지만 서버에 시각·문서 버전을 남기지 않음 | 약관·개인정보 문서와 함께 보관 방식 결정(임시 가정) |
+| 소셜 로그인 | 꺼짐. 앱 흐름과 `naver-oauth`는 로컬 테스트만(S18-C) | Google·카카오 제공자, 네이버 사용자 지정 제공자(`custom:naver`), 제공자 앱 등록, 앱 변수 `EXPO_PUBLIC_AUTH_PROVIDERS`([소셜 로그인](SOCIAL_AUTH.md) 외부 설정 순서, 승인 필요) |
+| 로그인 연결 | manual linking 꺼짐(기본) | SET-003 '로그인 방법'의 연결하기를 쓰려면 켠다 |
+| 동의 기록 | 앱이 가입 때(소셜은 가입 마무리에서) 두 동의를 받고 시각만 계정 메타데이터 `zipmori_terms_agreed_at`에 남김. 문서 버전은 없음 | 약관·개인정보 문서와 함께 보관 방식 결정(임시 가정) |
 
 ## 5. 앱 빌드와 푸시
 
@@ -145,12 +150,12 @@ S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 
 | 앱 | 환경별 이름·식별자 규칙·빌드 프로필(1·5절), 식별자 값·아이콘·EAS 프로젝트·푸시 자격 증명, 설치 후보 빌드 | 설정·검사 로컬 준비(S20-B). 값·계정·빌드는 미준비(사용자 확인·계정 필요) |
 | 실기기 | QA seed 실기기 표 전체, Android·iOS 각각 | 미실행 |
 | 문서 | 약관·개인정보 주소(`EXPO_PUBLIC_TERMS_URL`·`EXPO_PUBLIC_PRIVACY_URL`), 동의 기록 방식 | 미준비(외부 문서) |
-| 스토어 | 계정 삭제(D-08·S18-C), 소셜 로그인 결정(D-03), 개인정보 표기, 심사용 계정 | 미결정. 제출 전 각 스토어의 최신 공식 요구사항으로 다시 확인 |
+| 스토어 | 계정 삭제(D-08 확정, S18-D), 소셜 로그인(D-03 확정, S18-C 로컬 구현), 개인정보 표기, 심사용 계정 | 계정 삭제 미구현. 제출 전 각 스토어의 최신 공식 요구사항으로 다시 확인 |
 
 ## 10. 알려진 한계 (2026-12-14)
 
-- 앱 안 계정 삭제가 없다(D-08·D-03 대기, S18-C). 계정을 만드는 앱은 스토어 심사에서 앱 안 계정 삭제를 요구받을 수 있으므로, 결정 전에는 스토어 제출을 하지 않는다.
-- 소셜 로그인이 없다(D-03).
+- 앱 안 계정 삭제가 아직 없다. D-08은 2026-12-14 사용자 확정(30일 유예 후 삭제)됐고 S18-D에서 만든다. 계정을 만드는 앱은 스토어 심사에서 앱 안 계정 삭제를 요구받을 수 있으므로, 그 전에는 스토어 제출을 하지 않는다.
+- 소셜 로그인(S18-C)은 로컬 테스트만 했다. 제공자 설정·`naver-oauth` 배포·실제 왕복은 미검증이다. 네이버는 Supabase 사용자 지정 도메인을 쓰면 함수 수정이 필요하다([소셜 로그인](SOCIAL_AUTH.md)).
 - 실제 서버에 S07 이후가 없다. Android·iOS 실기기, 실제 JWT, 별도 세션 경쟁, 푸시 실발송을 확인하지 않았다([QA 보고서](QA_REPORT.md) 미검증).
 - 오류 수집 도구가 없다(8절).
 - 환경마다 scheme이 같다(`zipmori`).

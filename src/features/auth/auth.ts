@@ -3,6 +3,7 @@ import type { Session } from '@supabase/supabase-js';
 import { releaseDevicePush } from '@/features/notifications/devicePush';
 import { supabase, updateRecoveryPassword } from '@/lib/supabase';
 import { recoveryRedirectUrl, type RecoveryCallback } from './recoveryLinks';
+import { consentKey } from './socialAuth';
 
 export type AuthMode = 'login' | 'signup' | 'reset';
 
@@ -42,7 +43,8 @@ export async function signIn(email: string, password: string) {
 
 export async function signUp(email: string, password: string, displayName: string) {
   if (!supabase) throw new Error('Supabase is not configured');
-  return supabase.auth.signUp({ email: email.trim(), password, options: { data: { display_name: displayName.trim() } } });
+  // The form checked both agreements; the time goes with the account (the same key a social sign-up sets).
+  return supabase.auth.signUp({ email: email.trim(), password, options: { data: { display_name: displayName.trim(), [consentKey]: new Date().toISOString() } } });
 }
 
 export async function sendPasswordReset(email: string) {

@@ -1,6 +1,6 @@
 # 집모리 화면·필드·이벤트 추적표 (S19-B)
 
-원본 화면 정의(30화면·204필드·170이벤트)의 ID마다 지금 코드의 상태와 근거 파일을 적는다. 기준은 2026-12-11 `feat/s19-trace` 브랜치의 로컬 코드이고, S19-D(`feat/s19-item-tasks`)에서 고친 ITM003_LinkedTasks 행을 갱신했다. **'구현'은 로컬 코드와 자동 테스트 기준이며 실기기·실제 서버 확인이 아니다.** 그 범위는 [QA 보고서](QA_REPORT.md)의 미검증 절을 따른다.
+원본 화면 정의(30화면·204필드·170이벤트)의 ID마다 지금 코드의 상태와 근거 파일을 적는다. 기준은 2026-12-11 `feat/s19-trace` 브랜치의 로컬 코드이고, S19-D(`feat/s19-item-tasks`)에서 고친 ITM003_LinkedTasks 행, S19-E의 COM002_GroupImage 행, S18-C(`feat/s18-social-login`)의 COM001_BTN_Social 행을 갱신했다. **'구현'은 로컬 코드와 자동 테스트 기준이며 실기기·실제 서버 확인이 아니다.** 그 범위는 [QA 보고서](QA_REPORT.md)의 미검증 절을 따른다.
 
 ## 읽는 법
 
@@ -15,7 +15,7 @@
 
 | 화면 | 이름 | 필드 구현 / 변경 / 미완료 | 이벤트 구현 / 변경 / 미완료 |
 | --- | --- | --- | --- |
-| [COM-001](#com-001-로그인회원가입) | 로그인·회원가입 | 7 / 0 / 0 | 4 / 0 / 1 |
+| [COM-001](#com-001-로그인회원가입) | 로그인·회원가입 | 7 / 0 / 0 | 5 / 0 / 0 |
 | [COM-002](#com-002-가족-그룹-생성참여) | 가족 그룹 생성·참여 | 3 / 2 / 0 | 0 / 3 / 0 |
 | [COM-003](#com-003-통합-검색) | 통합 검색 | 3 / 1 / 0 | 4 / 1 / 0 |
 | [COM-004](#com-004-통합-알림함) | 통합 알림함 | 2 / 2 / 0 | 3 / 2 / 0 |
@@ -45,16 +45,15 @@
 | [SET-001](#set-001-내-프로필) | 내 프로필 | 5 / 0 / 0 | 4 / 0 / 0 |
 | [SET-002](#set-002-알림-설정) | 알림 설정 | 7 / 1 / 0 | 5 / 0 / 0 |
 | [SET-003](#set-003-서비스계정-설정) | 서비스·계정 설정 | 3 / 0 / 2 | 6 / 1 / 1 |
-| **합계** | 30화면 | **182 / 20 / 2** (204) | **145 / 23 / 2** (170) |
+| **합계** | 30화면 | **182 / 20 / 2** (204) | **146 / 23 / 1** (170) |
 
 ## 미완료
 
 | ID | 화면 | 이유 | 다음 |
 | --- | --- | --- | --- |
-| COM001_BTN_Social | COM-001 | D-03 소셜 제공자가 '사용자 확인 필요'라 OAuth를 연결하지 않았고 버튼도 노출하지 않음. | D-03 결정 뒤 |
 | SET003_PrivacyUrl | SET-003 | 빌드 변수 https 주소를 받는 부분만 있고 정책 문서·주소가 없음(운영자 외부 준비, S18 임시 가정). | 문서 준비 뒤 빌드 변수(S20) |
 | SET003_TermsUrl | SET-003 | 빌드 변수 https 주소를 받는 부분만 있고 약관 문서·주소가 없음(운영자 외부 준비, S18 임시 가정). | 문서 준비 뒤 빌드 변수(S20) |
-| SET003_BTN_Withdraw | SET-003 | S18-C가 D-08·D-03 사용자 결정 대기라 탈퇴 흐름이 없고 onWithdraw 미전달로 버튼을 숨김. | D-08·D-03 결정 뒤 S18-C |
+| SET003_BTN_Withdraw | SET-003 | D-08은 2026-12-14 사용자 확정(30일 유예 후 삭제)됐지만 탈퇴 흐름은 아직 없고 onWithdraw 미전달로 버튼을 숨김. | S18-D |
 
 ## 명세에 없는 코드 ID
 
@@ -84,7 +83,7 @@
 | COM001_PrivacyAgree | 개인정보 동의 | 필드 | 구현 | [`auth/AuthScreen.tsx`](../src/features/auth/AuthScreen.tsx), [`auth/__tests__/AuthScreen.test.tsx`](../src/features/auth/__tests__/AuthScreen.test.tsx) | 가입 시 개인정보 수집·이용 동의(필수)를 따로 받음, 동의 기록 보관 방식은 문서와 함께 결정(S19-B 수정·임시 가정) |
 | COM001_BTN_Login | 로그인 | 이벤트 | 구현 | [`app/index.tsx`](../app/index.tsx), [`auth/AuthScreen.tsx`](../src/features/auth/AuthScreen.tsx), [`household/__tests__/household-entry.test.tsx`](../src/features/household/__tests__/household-entry.test.tsx) | 로그인 뒤 서버 가구 목록 확인, 선택된 가구가 있으면 홈·없으면 /households(여러 가구는 선택, D-01). |
 | COM001_BTN_SignUp | 가입 | 이벤트 | 구현 | [`auth/auth.ts`](../src/features/auth/auth.ts), [`auth/AuthScreen.tsx`](../src/features/auth/AuthScreen.tsx), [`auth/__tests__/AuthScreen.test.tsx`](../src/features/auth/__tests__/AuthScreen.test.tsx) | Supabase Auth로 계정 생성·확인 메일 발송, 중복 이메일 오류는 '이미 가입된 이메일' 안내로 바꿈. |
-| COM001_BTN_Social | 소셜 로그인 | 이벤트 | **미완료** | [`auth/AuthScreen.tsx`](../src/features/auth/AuthScreen.tsx), [`docs/DECISIONS.md`](../docs/DECISIONS.md) | D-03 소셜 제공자가 '사용자 확인 필요'라 OAuth를 연결하지 않았고 버튼도 노출하지 않음. |
+| COM001_BTN_Social | 소셜 로그인 | 이벤트 | 구현 | [`auth/AuthScreen.tsx`](../src/features/auth/AuthScreen.tsx), [`auth/socialAuth.ts`](../src/features/auth/socialAuth.ts), [`auth/SignupConsentGate.tsx`](../src/features/auth/SignupConsentGate.tsx), [`supabase/functions/naver-oauth/bridge.mts`](../supabase/functions/naver-oauth/bridge.mts), [`auth/__tests__/AuthSocial.test.tsx`](../src/features/auth/__tests__/AuthSocial.test.tsx), [`auth/__tests__/socialAuth.test.ts`](../src/features/auth/__tests__/socialAuth.test.ts), [`auth/__tests__/SignupConsentGate.test.tsx`](../src/features/auth/__tests__/SignupConsentGate.test.tsx), [`scripts/naver-oauth.test.mjs`](../scripts/naver-oauth.test.mjs) | **S18-C**: Google·카카오·네이버(D-03 사용자 확정 2026-12-14). 이 빌드에서 켠 제공자만 버튼을 보이고(`EXPO_PUBLIC_AUTH_PROVIDERS`), 처음 소셜 로그인한 계정은 닉네임·두 동의를 받는다. 실제 제공자 왕복은 외부 설정 뒤라 미검증([소셜 로그인](SOCIAL_AUTH.md)). |
 | COM001_BTN_ResetPassword | 계정 복구 | 이벤트 | 구현 | [`auth/AuthScreen.tsx`](../src/features/auth/AuthScreen.tsx), [`auth/auth.ts`](../src/features/auth/auth.ts), [`auth/__tests__/AuthScreen.test.tsx`](../src/features/auth/__tests__/AuthScreen.test.tsx) | '비밀번호를 잊으셨나요?'로 재설정 모드 전환 후 복구 메일 발송, 링크는 /reset-password에서 처리(S04-B). |
 | COM001_BTN_ToggleMode | 모드 전환 | 이벤트 | 구현 | [`auth/AuthScreen.tsx`](../src/features/auth/AuthScreen.tsx), [`auth/__tests__/AuthScreen.test.tsx`](../src/features/auth/__tests__/AuthScreen.test.tsx) | 로그인↔가입 전환 링크, 전환 시 오류·안내를 지우고 비밀번호 마스킹을 다시 적용. |
 
@@ -593,4 +592,4 @@
 | SET003_BTN_Terms | 약관 | 이벤트 | 구현 | [`profile/AccountSettingsView.tsx`](../src/features/profile/AccountSettingsView.tsx), [`profile/__tests__/AccountSettingsView.test.tsx`](../src/features/profile/__tests__/AccountSettingsView.test.tsx) | 주소가 있으면 expo-web-browser 인앱 브라우저(웹뷰)로 열고 없거나 실패하면 안내. |
 | SET003_BTN_Privacy | 개인정보 | 이벤트 | 구현 | [`profile/AccountSettingsView.tsx`](../src/features/profile/AccountSettingsView.tsx), [`profile/__tests__/AccountSettingsView.test.tsx`](../src/features/profile/__tests__/AccountSettingsView.test.tsx) | 주소가 있으면 expo-web-browser 인앱 브라우저(웹뷰)로 열고 없거나 실패하면 안내. |
 | SET003_BTN_Logout | 로그아웃 | 이벤트 | 구현 | [`profile/AccountSettingsView.tsx`](../src/features/profile/AccountSettingsView.tsx), [`profile/AccountStackRoute.tsx`](../src/features/profile/AccountStackRoute.tsx), [`profile/__tests__/AccountSettingsView.test.tsx`](../src/features/profile/__tests__/AccountSettingsView.test.tsx) | 확인 뒤 이 기기 푸시를 끄고 세션만 종료, 세션이 없어지면 /start(COM-001)로 이동. |
-| SET003_BTN_Withdraw | 탈퇴 | 이벤트 | **미완료** | [`profile/AccountSettingsView.tsx`](../src/features/profile/AccountSettingsView.tsx), [`app/settings/index.tsx`](../app/settings/index.tsx), [`profile/__tests__/AccountSettingsView.test.tsx`](../src/features/profile/__tests__/AccountSettingsView.test.tsx) | S18-C가 D-08·D-03 사용자 결정 대기라 탈퇴 흐름이 없고 onWithdraw 미전달로 버튼을 숨김. |
+| SET003_BTN_Withdraw | 탈퇴 | 이벤트 | **미완료** | [`profile/AccountSettingsView.tsx`](../src/features/profile/AccountSettingsView.tsx), [`app/settings/index.tsx`](../app/settings/index.tsx), [`profile/__tests__/AccountSettingsView.test.tsx`](../src/features/profile/__tests__/AccountSettingsView.test.tsx) | D-08은 2026-12-14 사용자 확정(30일 유예 후 삭제)됐지만 탈퇴 흐름은 S18-D에서 만든다. onWithdraw 미전달로 버튼을 숨김. |

@@ -59,7 +59,7 @@ test('signup success announces confirmation without an invalid Android accessibi
   await fireEvent.press(screen.getByRole('checkbox', { name: '개인정보 수집·이용에 동의해요. (필수)' }));
   await fireEvent.press(screen.getByRole('button', { name: '가입하기' }));
   expect(supabase!.auth.signUp).toHaveBeenCalledWith({
-    email: 'member@example.com', password: 'example-password', options: { data: { display_name: '테스트' } },
+    email: 'member@example.com', password: 'example-password', options: { data: { display_name: '테스트', zipmori_terms_agreed_at: expect.any(String) } },
   });
   const confirmation = await screen.findByRole('status');
   expect(confirmation).toHaveTextContent('가입 확인 메일을 보냈어요. 메일의 링크를 열어 주세요.');
@@ -112,7 +112,7 @@ test('COM-001 sign-up checks every original field rule before calling the server
   await fireEvent.press(screen.getByRole('checkbox', { name: '개인정보 수집·이용에 동의해요. (필수)' }));
   await fireEvent.press(screen.getByRole('button', { name: '가입하기' }));
   await waitFor(() => expect(supabase!.auth.signUp).toHaveBeenCalledWith({
-    email: 'member@example.com', password: 'ten-chars!', options: { data: { display_name: '하늘' } },
+    email: 'member@example.com', password: 'ten-chars!', options: { data: { display_name: '하늘', zipmori_terms_agreed_at: expect.any(String) } },
   }));
   await fireEvent.press(screen.getByRole('button', { name: '이미 계정이 있나요? 로그인' }));
   expect(screen.queryByLabelText('비밀번호 확인')).toBeNull();
