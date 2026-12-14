@@ -2,7 +2,8 @@ import type { RefObject } from 'react';
 import { requestFor as requestWith, type PendingRequest } from '@/shared/commands';
 import { useLoaded, usePagedList } from '@/shared/data';
 import {
-  createTaskRequestId, getTask, listTaskEvents, listTaskSteps, listTasks, taskErrorMessage, type TaskCursor, type TaskFilters,
+  createTaskRequestId, getTask, itemTaskErrorMessage, listItemTasks, listTaskEvents, listTaskSteps, listTasks, taskErrorMessage,
+  type TaskCursor, type TaskFilters,
 } from './tasks';
 import { fillTaskOccurrences } from './repeat';
 
@@ -19,6 +20,16 @@ const fetchTasks = async (params: ListParams, after: TaskCursor | null) => {
   }
   return listTasks({ ...params, after });
 };
+type ItemParams = { householdId: string; itemId: string };
+// D-06 as in TSK-001: a repeating task shows its next occurrence, so fill first; a failed fill still lists.
+const fetchItemTasks = async ({ householdId, itemId }: ItemParams) => {
+  try {
+    await fillTaskOccurrences(householdId);
+  } catch {
+    // Listed anyway; nothing is lost.
+  }
+  return listItemTasks(householdId, itemId);
+};
 const fetchTask = ({ householdId, occurrenceId }: OccurrenceParams) => getTask(householdId, occurrenceId);
 const fetchEvents = ({ householdId, occurrenceId }: OccurrenceParams) => listTaskEvents(householdId, occurrenceId);
 const fetchSteps = ({ householdId, occurrenceId }: OccurrenceParams) => listTaskSteps(householdId, occurrenceId);
@@ -27,6 +38,12 @@ const fetchSteps = ({ householdId, occurrenceId }: OccurrenceParams) => listTask
 export function useTaskList({ householdId, filters, signal = 0 }: { householdId: string; filters: TaskFilters; signal?: number }) {
   const list = usePagedList(fetchTasks, { householdId, filters }, taskErrorMessage, signal);
   return { ...list, total: list.rows[0]?.total_count ?? 0 } as const;
+}
+
+/** ITM003_LinkedTasks: the item's tasks, read again with the item detail. */
+export function useItemTasks(householdId: string, itemId: string, signal = 0) {
+  const { value, ...state } = useLoaded(fetchItemTasks, { householdId, itemId }, itemTaskErrorMessage, signal);
+  return { ...state, tasks: value ?? [], total: value?.[0]?.total_count ?? 0 } as const;
 }
 
 /** The latest copy of one task occurrence; `missing` when it was deleted or is no longer visible. */

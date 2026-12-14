@@ -1,6 +1,6 @@
 # 집모리 화면·필드·이벤트 추적표 (S19-B)
 
-원본 화면 정의(30화면·204필드·170이벤트)의 ID마다 지금 코드의 상태와 근거 파일을 적는다. 기준은 2026-12-11 `feat/s19-trace` 브랜치의 로컬 코드다. **'구현'은 로컬 코드와 자동 테스트 기준이며 실기기·실제 서버 확인이 아니다.** 그 범위는 [QA 보고서](QA_REPORT.md)의 미검증 절을 따른다.
+원본 화면 정의(30화면·204필드·170이벤트)의 ID마다 지금 코드의 상태와 근거 파일을 적는다. 기준은 2026-12-11 `feat/s19-trace` 브랜치의 로컬 코드이고, S19-D(`feat/s19-item-tasks`)에서 고친 ITM003_LinkedTasks 행을 갱신했다. **'구현'은 로컬 코드와 자동 테스트 기준이며 실기기·실제 서버 확인이 아니다.** 그 범위는 [QA 보고서](QA_REPORT.md)의 미검증 절을 따른다.
 
 ## 읽는 법
 
@@ -8,7 +8,7 @@
 - **변경**: 기능은 있으나 명세와 다르게 만들었다. 비고에 차이와 근거(`docs/DECISIONS.md`의 세션 절, 계약 문서)를 적었다.
 - **미완료**: 화면에 없거나 사용자 결정·외부 준비를 기다린다. 아래 [미완료](#미완료) 표에 다음 단계를 적었다.
 - **근거**: 구현 파일을 먼저, 그 동작을 검사하는 테스트를 함께 적었다. `src/features/` 아래 파일은 앞부분을 줄여 `auth/AuthScreen.tsx`처럼 적는다.
-- 비고의 **S19-B 수정**은 이 추적에서 찾아 고친 항목이다([QA 보고서 결함](QA_REPORT.md#결함) QA-03~05).
+- 비고의 **S19-B 수정**·**S19-D 수정**은 이 추적에서 찾아 고친 항목이다([QA 보고서 결함](QA_REPORT.md#결함) QA-03~05, QA-02).
 - 작성 방법: 화면마다 원본 명세 행을 `app/`·`src/features/`·DB 마이그레이션·테스트와 대조했다. 모든 ID가 명세 순서대로 한 번씩 있고 상태가 셋 중 하나이며 근거 파일이 저장소에 있는지 스크립트로 확인했고, 구현 행 일부를 표본으로 다시 확인했다.
 
 ## 요약
@@ -22,7 +22,7 @@
 | [HOM-001](#hom-001-메인-대시보드) | 메인 대시보드 | 6 / 1 / 0 | 8 / 0 / 0 |
 | [ITM-001](#itm-001-전체-물건-목록) | 전체 물건 목록 | 6 / 0 / 0 | 7 / 0 / 0 |
 | [ITM-002](#itm-002-물건-등록수정) | 물건 등록·수정 | 8 / 2 / 0 | 4 / 2 / 0 |
-| [ITM-003](#itm-003-물건-상세) | 물건 상세 | 5 / 2 / 1 | 6 / 1 / 0 |
+| [ITM-003](#itm-003-물건-상세) | 물건 상세 | 6 / 2 / 0 | 6 / 1 / 0 |
 | [LOC-001](#loc-001-보관-장소-목록) | 보관 장소 목록 | 5 / 0 / 0 | 5 / 0 / 0 |
 | [LOC-002](#loc-002-보관-장소-등록수정) | 보관 장소 등록·수정 | 4 / 1 / 0 | 4 / 1 / 0 |
 | [LOC-003](#loc-003-보관-장소-상세) | 보관 장소 상세 | 6 / 0 / 0 | 6 / 1 / 0 |
@@ -45,7 +45,7 @@
 | [SET-001](#set-001-내-프로필) | 내 프로필 | 5 / 0 / 0 | 4 / 0 / 0 |
 | [SET-002](#set-002-알림-설정) | 알림 설정 | 7 / 1 / 0 | 5 / 0 / 0 |
 | [SET-003](#set-003-서비스계정-설정) | 서비스·계정 설정 | 3 / 0 / 2 | 6 / 1 / 1 |
-| **합계** | 30화면 | **180 / 20 / 4** (204) | **145 / 23 / 2** (170) |
+| **합계** | 30화면 | **181 / 20 / 3** (204) | **145 / 23 / 2** (170) |
 
 ## 미완료
 
@@ -53,7 +53,6 @@
 | --- | --- | --- | --- |
 | COM001_BTN_Social | COM-001 | D-03 소셜 제공자가 '사용자 확인 필요'라 OAuth를 연결하지 않았고 버튼도 노출하지 않음. | D-03 결정 뒤 |
 | COM002_GroupImage | COM-002 | 비공개 household-photos 버킷(5MB)만 있고 가구 사진 열·업로드 화면은 만들지 않음. | 선택 필드, 베타 차단 아님(후속) |
-| ITM003_LinkedTasks | ITM-003 | 물건 상세에 연관 할 일 목록이 없음(추가 버튼만), list_tasks에 물건 조건이 없어 DB 변경 필요(QA-02, S19-D) | S19-D(새 마이그레이션) |
 | SET003_PrivacyUrl | SET-003 | 빌드 변수 https 주소를 받는 부분만 있고 정책 문서·주소가 없음(운영자 외부 준비, S18 임시 가정). | 문서 준비 뒤 빌드 변수(S20) |
 | SET003_TermsUrl | SET-003 | 빌드 변수 https 주소를 받는 부분만 있고 약관 문서·주소가 없음(운영자 외부 준비, S18 임시 가정). | 문서 준비 뒤 빌드 변수(S20) |
 | SET003_BTN_Withdraw | SET-003 | S18-C가 D-08·D-03 사용자 결정 대기라 탈퇴 흐름이 없고 onWithdraw 미전달로 버튼을 숨김. | D-08·D-03 결정 뒤 S18-C |
@@ -201,12 +200,12 @@
 | ITM003_LastVerifiedAt | 마지막 확인일 | 필드 | **변경** | [`items/ItemDetail.tsx`](../src/features/items/ItemDetail.tsx), [`supabase/migrations/20261211000200_items.sql`](../supabase/migrations/20261211000200_items.sql), [`items/__tests__/ItemScreens.test.tsx`](../src/features/items/__tests__/ItemScreens.test.tsx) | 마지막 확인 시각을 표시하나 등록·이동 때도 갱신하고 확인 이력 목록은 없음(DECISIONS S07 개발 채택) |
 | ITM003_LastVerifiedBy | 마지막 확인자 | 필드 | **변경** | [`items/ItemDetail.tsx`](../src/features/items/ItemDetail.tsx), [`supabase/migrations/20261211000200_items.sql`](../supabase/migrations/20261211000200_items.sql), [`items/__tests__/ItemScreens.test.tsx`](../src/features/items/__tests__/ItemScreens.test.tsx) | 구성원 이름으로 표시하나 등록·이동한 사람도 확인자로 기록(DECISIONS S07 개발 채택) |
 | ITM003_LinkedConsumables | 연결 소모품 | 필드 | 구현 | [`consumables/ItemConsumables.tsx`](../src/features/consumables/ItemConsumables.tsx), [`app/items/[id].tsx`](../app/items/%5Bid%5D.tsx), [`consumables/__tests__/consumable-routes.test.tsx`](../src/features/consumables/__tests__/consumable-routes.test.tsx) | 이 물건의 소모품을 목록·0건 안내로 표시하고 행을 누르면 CNS-003으로 이동 |
-| ITM003_LinkedTasks | 연관 할 일 | 필드 | **미완료** | [`items/ItemDetail.tsx`](../src/features/items/ItemDetail.tsx), [`app/items/[id].tsx`](../app/items/%5Bid%5D.tsx) | 물건 상세에 연관 할 일 목록이 없음(추가 버튼만), list_tasks에 물건 조건이 없어 DB 변경 필요(QA-02, S19-D) |
+| ITM003_LinkedTasks | 연관 할 일 | 필드 | 구현 | [`tasks/ItemTasks.tsx`](../src/features/tasks/ItemTasks.tsx), [`app/items/[id].tsx`](../app/items/%5Bid%5D.tsx), [`supabase/migrations/20261211001600_item_tasks.sql`](../supabase/migrations/20261211001600_item_tasks.sql), [`tasks/__tests__/ItemTasks.test.tsx`](../src/features/tasks/__tests__/ItemTasks.test.tsx), [`scripts/item-task-db.test.mjs`](../scripts/item-task-db.test.mjs) | S19-D 수정(QA-02): list_item_tasks로 할 일마다 한 줄(가장 가까운 미완료 회차, 모두 끝났으면 마지막 완료), 미완료 먼저 기한순, 상태·기한·담당·반복 표시, 행을 누르면 TSK-003. 만료일 준비 할 일은 그 만료일을 볼 수 있는 가족에게만 보임 |
 | ITM003_BTN_Edit | 수정 | 이벤트 | 구현 | [`items/ItemDetail.tsx`](../src/features/items/ItemDetail.tsx), [`app/items/edit.tsx`](../app/items/edit.tsx), [`items/__tests__/item-routes.test.tsx`](../src/features/items/__tests__/item-routes.test.tsx) | /items/edit?id=(ITM-002 EDIT)를 열고 저장 후 다시 읽은 상세로 복귀 |
 | ITM003_BTN_Move | 위치 이동 | 이벤트 | 구현 | [`items/ItemDetail.tsx`](../src/features/items/ItemDetail.tsx), [`items/items.ts`](../src/features/items/items.ts), [`items/__tests__/ItemScreens.test.tsx`](../src/features/items/__tests__/ItemScreens.test.tsx) | 장소 선택 모드로 새 장소를 골라 버전 확인 move_item, 충돌 시 재조회 |
 | ITM003_BTN_Verify | 위치 확인 | 이벤트 | 구현 | [`items/ItemDetail.tsx`](../src/features/items/ItemDetail.tsx), [`items/__tests__/ItemScreens.test.tsx`](../src/features/items/__tests__/ItemScreens.test.tsx), [`scripts/item-db.test.mjs`](../scripts/item-db.test.mjs) | 직전에 최신 위치를 다시 읽어 같을 때만 확인자·시각 기록, 바뀌면 안내 |
 | ITM003_BTN_AddConsumable | 소모품 | 이벤트 | 구현 | [`consumables/ItemConsumables.tsx`](../src/features/consumables/ItemConsumables.tsx), [`app/items/[id].tsx`](../app/items/%5Bid%5D.tsx), [`consumables/__tests__/consumable-routes.test.tsx`](../src/features/consumables/__tests__/consumable-routes.test.tsx) | 이 물건의 소모품 등록이 /consumables/new?item=(CNS-002 ItemId)로 이동 |
-| ITM003_BTN_AddTask | 할 일 | 이벤트 | 구현 | [`items/ItemDetail.tsx`](../src/features/items/ItemDetail.tsx), [`app/items/[id].tsx`](../app/items/%5Bid%5D.tsx), [`tasks/__tests__/task-routes.test.tsx`](../src/features/tasks/__tests__/task-routes.test.tsx) | 이 물건 관련 할 일 추가가 /tasks/new?item=(TSK-002 ItemId)로 물건을 미리 연결 |
+| ITM003_BTN_AddTask | 할 일 | 이벤트 | 구현 | [`tasks/ItemTasks.tsx`](../src/features/tasks/ItemTasks.tsx), [`app/items/[id].tsx`](../app/items/%5Bid%5D.tsx), [`tasks/__tests__/task-routes.test.tsx`](../src/features/tasks/__tests__/task-routes.test.tsx) | 이 물건 관련 할 일 추가가 /tasks/new?item=(TSK-002 ItemId)로 물건을 미리 연결 |
 | ITM003_BTN_Delete | 삭제 | 이벤트 | **변경** | [`items/ItemDetail.tsx`](../src/features/items/ItemDetail.tsx), [`app/items/[id].tsx`](../app/items/%5Bid%5D.tsx), [`items/__tests__/ItemScreens.test.tsx`](../src/features/items/__tests__/ItemScreens.test.tsx) | 확인 후 논리 삭제하나 ITM-001 고정이 아니라 이전 화면(없으면 물건 탭)으로 복귀 |
 | ITM003_BTN_Location | 장소 상세 | 이벤트 | 구현 | [`items/ItemDetail.tsx`](../src/features/items/ItemDetail.tsx), [`app/items/[id].tsx`](../app/items/%5Bid%5D.tsx) | 보관 장소 보기가 /locations/[id](LOC-003)로 이동 |
 

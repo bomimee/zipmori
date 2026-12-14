@@ -29,7 +29,7 @@ test('the QA seed builds the family through the public commands and every check 
   await accounts(db);
   await seed(db);
   const rows = await check(db);
-  assert.equal(rows.length, 15);
+  assert.equal(rows.length, 16);
   assert.deepEqual(rows.filter((row) => !row.ok), []);
   // The seed and the check leave the session as they found it.
   assert.deepEqual((await db.query("select current_user as role, coalesce(current_setting('request.jwt.claim.sub', true), '') as sub")).rows,
@@ -78,6 +78,11 @@ test('the check notices a broken visibility rule', async (t) => {
   assert.deepEqual(failed, [
     'deadlines seen by owner (P-05)', 'deadlines seen by guest (P-05)', 'private deadline not searchable by others (COM-003)',
   ]);
+  // A task that lost its item link (as if QA-02 came back).
+  await db.query("update public.deadlines set visibility = 'PRIVATE' where title = '여권'");
+  await db.query("update public.tasks set item_id = null where title = '공기청정기 필터 청소'");
+  assert.deepEqual((await check(db)).filter((row) => !row.ok).map((row) => [row.name, row.detail]),
+    [['tasks linked to an item (ITM-003, QA-02)', '-']]);
 });
 
 test('cleanup closes only the QA family, and the same accounts can be seeded again', async (t) => {

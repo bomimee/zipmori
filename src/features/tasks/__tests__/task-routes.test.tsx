@@ -17,7 +17,9 @@ import { AuthProvider } from '@/features/auth/AuthProvider';
 import { HouseholdProvider } from '@/features/household/HouseholdProvider';
 import { getItem, type Item } from '@/features/items/items';
 import { fillTaskOccurrences, setTaskRepeat } from '../repeat';
-import { addTaskStep, changeTaskStatus, createTask, getTask, listTaskSteps, listTasks, updateTask, type Task, type TaskStep } from '../tasks';
+import {
+  addTaskStep, changeTaskStatus, createTask, getTask, listItemTasks, listTaskSteps, listTasks, updateTask, type Task, type TaskStep,
+} from '../tasks';
 
 jest.setTimeout(30_000);
 jest.mock('@/features/auth/auth', () => ({ getInitialSession: jest.fn() }));
@@ -41,6 +43,7 @@ jest.mock('../tasks', () => ({
   ...jest.requireActual('../tasks'),
   listTasks: jest.fn(), getTask: jest.fn(), listTaskEvents: jest.fn(async () => []), createTask: jest.fn(), updateTask: jest.fn(),
   changeTaskStatus: jest.fn(), createTaskRequestId: jest.fn(() => 'request'), listTaskSteps: jest.fn(), addTaskStep: jest.fn(),
+  listItemTasks: jest.fn(),
 }));
 jest.mock('../repeat', () => ({
   ...jest.requireActual('../repeat'), fillTaskOccurrences: jest.fn(async () => ({ household_id: 'synthetic-home', through: '2027-03-11', generated: 0 })),
@@ -70,6 +73,11 @@ beforeEach(() => {
     return { ...row, step_count: steps.length, done_step_count: steps.filter((step) => step.completed_at).length };
   });
   jest.mocked(listTaskSteps).mockImplementation(async () => steps);
+  // ITM003_LinkedTasks: the tasks saved with that item.
+  jest.mocked(listItemTasks).mockImplementation(async (_household, itemId) => stored.filter((row) => row.item_id === itemId).map((row) => ({
+    occurrence_id: row.occurrence_id, task_id: row.task_id, title: row.title, status: row.status, due_date: row.due_date, due_time: row.due_time,
+    overdue: row.overdue, assignees: row.assignees, repeating: row.repeating, completed_at: row.completed_at, total_count: 1,
+  })));
   jest.mocked(addTaskStep).mockImplementation(async (input) => {
     steps = [...steps, { id: `step-${steps.length + 1}`, title: input.title.trim(), description: null, assignee_id: input.assignee,
       step_position: steps.length + 1, completed_at: null, completed_by: null, version: 1 }];
@@ -145,8 +153,9 @@ test('the tasks tab adds a task, opens it, completes it and returns to it after 
   expect(await screen.findByRole('header', { name: '분리수거 (화요일)' })).toBeTruthy();
 });
 
-test('ITM003_BTN_AddTask opens a new task linked to the item; a missing item can be left out', async () => {
+test('ITM003_BTN_AddTask opens a new task linked to the item, and ITM003_LinkedTasks lists and opens it', async () => {
   await renderRouter(routes, { initialUrl: '/items/purifier', wrapper: Providers });
+  expect(await screen.findByText('이 물건과 연결된 할 일이 없어요. 청소나 점검처럼 이 물건으로 할 일을 만들어 보세요.')).toBeTruthy();
   await fireEvent.press(await screen.findByRole('button', { name: '이 물건 관련 할 일 추가' }));
   await waitFor(() => expect(screen).toHavePathname('/tasks/new'));
   expect(screen).toHaveSearchParams({ item: 'purifier' });
@@ -156,6 +165,12 @@ test('ITM003_BTN_AddTask opens a new task linked to the item; a missing item can
   await waitFor(() => expect(screen).toHavePathname('/tasks/occ-1'));
   expect(createTask).toHaveBeenCalledWith(expect.objectContaining({ title: '필터 교체', item: { id: 'purifier', name: '공기청정기' } }), 'request');
   expect(await screen.findByRole('button', { name: '관련 물건: 공기청정기' })).toBeTruthy();
+
+  await fireEvent.press(screen.getByRole('button', { name: '관련 물건: 공기청정기' }));
+  await waitFor(() => expect(screen).toHavePathname('/items/purifier'));
+  await fireEvent.press(await screen.findByRole('button', { name: /필터 교체/ }));
+  await waitFor(() => expect(screen).toHavePathname('/tasks/occ-1'));
+  expect(listItemTasks).toHaveBeenCalledWith('synthetic-home', 'purifier');
 });
 
 test('a task link to an item that is gone offers to continue without it', async () => {

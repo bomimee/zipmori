@@ -92,6 +92,8 @@ begin
   bulb := (public.create_task(gen_random_uuid(), home, '전구 교체', null, 'LOW', today - 3, null, array[owner_id], null, false)
     ->>'occurrence_id')::uuid;
   perform public.change_task_status(gen_random_uuid(), home, bulb, 'COMPLETE');
+  -- ITM003_LinkedTasks (S19-D): a task linked to the purifier, with no due date so the home counts stay the same.
+  perform public.create_task(gen_random_uuid(), home, '공기청정기 필터 청소', null, 'NORMAL', null, null, array[member_id], purifier, true);
   perform set_config('request.jwt.claim.sub', member_id::text, true);
   recycling := (public.create_task(gen_random_uuid(), home, '분리수거', null, 'NORMAL', next_monday, '20:00', array[member_id], null, true)
     ->>'occurrence_id')::uuid;
