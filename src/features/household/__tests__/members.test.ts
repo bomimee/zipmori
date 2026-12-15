@@ -16,6 +16,6 @@ test('memberLabel uses the nickname from names, else the first 8 characters of t
 });
 
 test('memberLabel names a missing account as unknown', () => {
-  expect(memberLabel(null, 'me-account', names)).toBe('알 수 없는 구성원');
-  expect(memberLabel(null, 'me-account')).toBe('알 수 없는 구성원');
+  expect(memberLabel(null, 'me-account', names)).toBe('탈퇴한 구성원');
+  expect(memberLabel(null, 'me-account')).toBe('탈퇴한 구성원');
 });

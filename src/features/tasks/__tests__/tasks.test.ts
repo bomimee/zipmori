@@ -136,11 +136,15 @@ test('rows and history name me first and read in household time', () => {
   expect(describeTaskEvent({ id: 2, actor_id: 'abcdefgh-x', kind: 'UPDATED', detail: { fields: ['title', 'due', 'assignees'] }, created_at: at }, 'me'))
     .toBe('수정 (이름·기한·담당자) · 구성원 abcdefgh · 12월 11일 09:30');
   expect(describeTaskEvent({ id: 3, actor_id: null, kind: 'UPDATED', detail: { fields: [] }, created_at: at }, 'me'))
-    .toBe('수정 (바뀐 내용 없음) · 알 수 없는 구성원 · 12월 11일 09:30');
+    .toBe('수정 (바뀐 내용 없음) · 탈퇴한 구성원 · 12월 11일 09:30');
   expect(describeTaskEvent({ id: 4, actor_id: 'admin-123456', kind: 'UNASSIGNED', detail: { user_id: 'leaver-12345', reason: 'MEMBER_REMOVED' }, created_at: at }, 'me'))
     .toBe('구성원 leaver-1 담당 해제 (가족 공간에서 나감) · 구성원 admin-12 · 12월 11일 09:30');
   expect(describeTaskEvent({ id: 6, actor_id: 'owner-123456', kind: 'UNASSIGNED', detail: { user_id: 'reader-12345', reason: 'ACCESS_REVOKED' }, created_at: at }, 'me'))
     .toBe('구성원 reader-1 담당 해제 (만료일을 볼 수 있는 범위에서 빠짐) · 구성원 owner-12 · 12월 11일 09:30');
+  // S18-D: the purge blanks a deleted account's id in history; the event stays and names it as withdrawn.
+  expect(describeTaskEvent({ id: 7, actor_id: null, kind: 'UNASSIGNED', detail: { user_id: null, reason: 'MEMBER_REMOVED' }, created_at: at }, 'me'))
+    .toBe('탈퇴한 구성원 담당 해제 (가족 공간에서 나감) · 탈퇴한 구성원 · 12월 11일 09:30');
+  expect(describeTaskEvent({ id: 8, actor_id: 'me', kind: 'UNASSIGNED', detail: {}, created_at: at }, 'me')).toBe('담당 해제 · 나 · 12월 11일 09:30');
   expect(describeTaskEvent({ id: 5, actor_id: 'me', kind: 'REOPENED', detail: { from: 'DONE', to: 'READY' }, created_at: at }, 'me')).toBe('완료 취소 · 나 · 12월 11일 09:30');
 });
 

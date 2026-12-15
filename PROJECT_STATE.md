@@ -6,7 +6,16 @@ Git 반영 요청(2026-12-04): 사용자가 기존 원격 `bomimee/zipmori`의 `
 
 ## 다음 작업
 
-- **최신 작업(2026-12-14): S18-C 소셜 로그인(Google·카카오·네이버)과 계정 연결**. 사용자가 PR #13·#14를 병합한 뒤 "1.먼저하고 소셜로그인은 구글, 카카오, 네이버 넣어줘"라고 지시했다. D-08(탈퇴)도 같은 날 질문으로 확정했다: 30일 유예 후 삭제, 공유 기록은 남기고 이름만 지움, 선택 공개 만료일은 유지, 혼자인 가족 공간은 모두 삭제. 일은 S18-C(소셜·연결, D-03)와 S18-D(탈퇴, D-08)로 나눴다. 브랜치는 `feat/s18-social-login`(`main` `e180ad8`에서 분기)이고, PR은 `main` 대상이다.
+- **최신 작업(2026-12-14): S18-D 탈퇴(SET003_BTN_Withdraw, D-08 30일 유예 후 삭제)**. S18-C를 `feat/s18-social-login`에 커밋(`b1bc736`)·푸시하고 `main` 대상 PR #15를 연 뒤 자동 진행했다. 브랜치는 `feat/s18-account-deletion`(S18-C 브랜치에서 분기)이고, PR은 `main` 대상이다(#15 위에 쌓임).
+  - **DB**: 새 마이그레이션 `20261214000200_account_deletion.sql`(**로컬 PGlite만, 실제 서버 미적용**).
+    - 요청: 10분 안 로그인(JWT `amr`)만, 다른 구성원이 있는 관리자는 먼저 이전. 통과하면 모든 가족에서 바로 나가고(S18 나가기 정리) 혼자 남은 공간은 닫고 푸시 토큰을 지운다.
+    - 복구: 30일 안에 로그인하면 같은 역할로 돌아가고 요청이 닫은 공간은 다시 연다. 그 사이 닫혔거나 인원이 찬 공간은 건너뛴다.
+    - 정리(service_role): 혼자 쓰던 공간 전체·나만 보기 만료일·프로필 사진을 지우고 공유 기록의 사람 참조를 비운다. 예전 Storage `owner` 외래 키를 위해 소유자도 비운다.
+  - **정리 함수**: `supabase/functions/account-purge`(**미배포**). DB 정리→파일→Auth 사용자 삭제→마무리, 실패하면 다음 실행이 이어 간다. `ACCOUNT_PURGE_SECRET` 헤더.
+  - **앱**: `/settings/delete-account`(비밀번호·제공자 재인증, 웹 소셜은 안내), 요청 뒤 모든 기기 로그아웃과 로그인 화면 안내, 로그인 뒤 복구 화면(`AccountRestoreGate`), `탈퇴한 구성원` 표시.
+  - **검증**: DB 4·하네스 5·앱 17(새 3 suites + 기존 보강) 테스트. 마이그레이션 변이 32가지 모두 실패, 앱·함수 변이 23가지 중 22가지 실패(남은 1가지는 테스트를 더해 잡음), 점검 SQL 손상 25가지 모두 false. 최종 `check` **17:11:08~17:17:30 KST 종료 코드 0**(앱 **70 suites/381 tests**, 하네스 **28**, DB **121**). `export:all` **17:17:40~17:19:41 KST 종료 코드 0**.
+  - **미검증**: 서버 적용(22번)·점검 SQL, 함수 배포·비밀·Cron, 실제 JWT `amr`·Storage 삭제·Auth 삭제, 실기기 소셜 재인증. 추적표 이벤트 집계는 **구현 146·변경 24·미완료 0**이다. 상세는 하단 **S18-D** 기록을 따른다.
+- **이전 작업(2026-12-14): S18-C 소셜 로그인(Google·카카오·네이버)과 계정 연결**(커밋 `b1bc736`, PR #15). 사용자가 PR #13·#14를 병합한 뒤 "1.먼저하고 소셜로그인은 구글, 카카오, 네이버 넣어줘"라고 지시했다. D-08(탈퇴)도 같은 날 질문으로 확정했다: 30일 유예 후 삭제, 공유 기록은 남기고 이름만 지움, 선택 공개 만료일은 유지, 혼자인 가족 공간은 모두 삭제. 일은 S18-C(소셜·연결, D-03)와 S18-D(탈퇴, D-08)로 나눴다. 브랜치는 `feat/s18-social-login`(`main` `e180ad8`에서 분기)이고, PR은 `main` 대상이다.
   - **Google·카카오**: Supabase 기본 공급자를 쓴다.
   - **네이버**: Supabase 사용자 지정 공급자 `custom:naver`와 새 Edge Function `naver-oauth`를 함께 쓴다. 이 함수는 상태를 저장하지 않는 브리지로, 네이버의 `state` 요구와 `response.id` 형식을 맞춘다. 토큰은 AES-GCM으로 봉인한다. 이메일은 넘기지 않는다.
   - **앱 흐름**: 기본 클라이언트는 implicit을 유지한다(복구 메일 S04-B 보호). 네이티브는 일회용 PKCE 클라이언트와 `openAuthSessionAsync`를 쓰고, 웹은 `/auth-callback` 이동을 쓴다.
@@ -81,27 +90,26 @@ Git 반영 요청(2026-12-04): 사용자가 기존 원격 `bomimee/zipmori`의 `
 - **다음 단계 재개 점검(2026-11-24 11:17 KST)**: 공유 앱은 로그인 화면이며 웹 복구 redirect 한 건도 Dashboard에 유지되어 있다. 최신 메일의 비밀번호 저장·재로그인 결과는 아직 확인되지 않아 사용자에게 진행 상태만 요청했다. 새 메일 요청·비밀번호 변경·가구 생성은 실행하지 않았다. 아래 재개 점검 기록을 따른다.
 - **S05-G-A/B 서버 사전 점검·스키마 준비 완료**: 이미 승인된 `20261119000200`→`20261119000300`→`20261119000400`을 적용했고 RPC 9개·관련 테이블 9개·코드 해시·권한·정책의 `catalog_prerequisites_met=true`와 이력 3건을 확인했다. 세 파일을 재적용·재승인 요청하지 않는다. 기반의 과거 수동 적용 이력 대조/복구 전 자동 `db push` 금지. [서비스 검증 기록](docs/S05_SERVICE_VERIFICATION.md)
 - 이전 사용자 요청 완료: 이메일 확인을 마친 테스트 계정 1개 생성·비밀번호 로그인(Auth HTTP 200)·JWT/PostgREST 빈 가구 목록(HTTP 200)·검증 세션 로그아웃(HTTP 204). 자격증명은 저장하지 않는다. 가입 이메일 중복 안내는 SDK의 모호한 응답을 구분하지 못하는 기존 한계가 남아 있으며 하단 기록을 따른다.
-- 코드 구현·로컬 검증 완료: S01·S02-A, React Native Reusables 설정, S02-B 코드 수준 탭 검증, S03 DB 기반, S04-A 이메일 인증, S04-B 복구 구현, S05-A/B 가족 생성·참여·관리, S05-C 관리자 이전, S05-D 초대 링크/OS 공유·참여 진입, S05-E 가구 없는 세션·선택, S05-F 수동 8자리 코드·계정별 시도 제한·정원 경계, S06-A/B 보관 장소 계층(서버 적용·카탈로그 확인, 실제 JWT 미검증), S07-A/B 물건 등록·조회(서버 미적용), S07-C 물건·장소 사진(서버 미적용·정리 함수 미배포·실기기 미검증), S08 상자 일괄 등록(서버 미적용), S09-A/B 할 일 데이터·명령·화면(서버 미적용), S10 세부 단계·진행률(서버 미적용), S11-A/B 반복 규칙·회차 생성·반복 설정 화면(서버 미적용), S12-A/B 소모품 교체 관리(서버 미적용·실제 발송 S16), S13-A/B 만료일과 공개 범위(서버 미적용·실제 JWT 격리 미검증·실제 발송 S16), S14-A/B 홈과 통합 캘린더(서버 미적용·실제 JWT 건수 격리·서버 시계 미검증), S15-A/B 통합 검색과 가족 활동(서버 미적용·실제 JWT 격리·서버 시계 미검증), S16-A/B 서버 알림 예약과 재시도(서버 미적용·worker 미배포·Cron·실제 Expo 발송·실제 동시 worker 미검증), S17-A/B/C 푸시 알림함·알림 설정·기기 푸시(서버 미적용·EAS/FCM/APNs 미설정·실기기 푸시 미검증), S18-A/B 프로필·계정 설정·가족 공간 나가기(서버 미적용·실기기 사진/인앱 브라우저 미검증, S18-C 탈퇴는 D-08·D-03 결정 대기). 실제 서비스·기기 완료와 구분한다.
+- 코드 구현·로컬 검증 완료: S01·S02-A, React Native Reusables 설정, S02-B 코드 수준 탭 검증, S03 DB 기반, S04-A 이메일 인증, S04-B 복구 구현, S05-A/B 가족 생성·참여·관리, S05-C 관리자 이전, S05-D 초대 링크/OS 공유·참여 진입, S05-E 가구 없는 세션·선택, S05-F 수동 8자리 코드·계정별 시도 제한·정원 경계, S06-A/B 보관 장소 계층(서버 적용·카탈로그 확인, 실제 JWT 미검증), S07-A/B 물건 등록·조회(서버 미적용), S07-C 물건·장소 사진(서버 미적용·정리 함수 미배포·실기기 미검증), S08 상자 일괄 등록(서버 미적용), S09-A/B 할 일 데이터·명령·화면(서버 미적용), S10 세부 단계·진행률(서버 미적용), S11-A/B 반복 규칙·회차 생성·반복 설정 화면(서버 미적용), S12-A/B 소모품 교체 관리(서버 미적용·실제 발송 S16), S13-A/B 만료일과 공개 범위(서버 미적용·실제 JWT 격리 미검증·실제 발송 S16), S14-A/B 홈과 통합 캘린더(서버 미적용·실제 JWT 건수 격리·서버 시계 미검증), S15-A/B 통합 검색과 가족 활동(서버 미적용·실제 JWT 격리·서버 시계 미검증), S16-A/B 서버 알림 예약과 재시도(서버 미적용·worker 미배포·Cron·실제 Expo 발송·실제 동시 worker 미검증), S17-A/B/C 푸시 알림함·알림 설정·기기 푸시(서버 미적용·EAS/FCM/APNs 미설정·실기기 푸시 미검증), S18-A/B 프로필·계정 설정·가족 공간 나가기(서버 미적용·실기기 사진/인앱 브라우저 미검증), S18-C 소셜 로그인·계정 연결(외부 설정·실제 로그인 미검증), S18-D 탈퇴(서버 미적용·`account-purge` 미배포·실기기 미검증). 실제 서비스·기기 완료와 구분한다.
 - 별도 미완료: **S02-B Android/iOS 실기기 실행·키보드/자동 완성·접근성·인증 딥링크**. QR 서버의 이전 manifest/개발 번들 HTTP 200 기록은 기기 통과가 아니다. 2026-11-24에는 기존 8081 `/status`·웹 개발 번들 HTTP 200과 실제 로그인·복구 메일 폼을 확인했고 서버를 재시작하지 않았다. 웹 개발 번들 로딩 약 69초 사례를 기록하며 바로 준비된 상태로 가정하지 않는다. [S02 검증](docs/S02_VERIFICATION.md)
 - UI: React Native Reusables 우선, NativeWind 4.2.7·Tailwind CSS 3.4.17·보라색 테마 유지. 기본 요소는 `src/components/ui/`, 조합은 `src/shared/ui/`. 복구 화면도 기존 PasswordField·Button·Card·StatusMessage를 재사용한다. S07-C에서 `expo-image-picker`(SDK 58 호환 58.0.10), S17에서 `expo-notifications`(~58.1.11), S18에서 `expo-web-browser`(~58.1.0, 약관·개인정보 인앱 브라우저)를 `npx expo install`로 추가했고, S17에서 공식 CLI로 Reusables Switch(`@rn-primitives/switch`)를 추가했다. `expo-notifications` 네이티브 모듈이 없는 기존 development build는 재빌드가 필요하다.
-- 제품 P/D 임시 가정 유지. **D-03 소셜 제공자·D-08 계정 삭제/보존**은 해당 외부 구현 전에 확인한다. 둘 다 S18-C(탈퇴·재인증·소셜 연결/해제)를 막고 있다: 삭제할 것과 남길 것(가족 공유 기록·PRIVATE 항목·사진), 보존 기간·복구 가능 기간, 공유 이력 익명화, 백업 만료, 소셜 제공자 범위를 정해야 한다. 마지막 의존성 호환 검사에서 나온 기존 SDK 권장 패치 불일치 3건과 audit 후속 항목은 그대로 남아 있다.
+- 제품 P/D 임시 가정 유지. **D-03 소셜 제공자·D-08 계정 삭제/보존**은 2026-12-14 사용자가 확정했고 S18-C·S18-D에서 로컬 구현했다. 백업 보관 기간은 2026-12-15 **플랜 기본값**으로 확정했다(Pro 7일·Team 14일·Enterprise 최대 30일·Free 없음, 플랜·PITR을 바꾸면 처리방침도 고친다). 남은 사용자 확인: 운영 플랜, 처리방침 내용, 백업 복원 시 그 사이 탈퇴한 사람의 처리([배포 절차](docs/RELEASE.md) 6절. 제안: 계정 ID·시각만 담은 탈퇴 처리 기록을 백업 기간 동안 남기고 복원 뒤 다시 적용). 마지막 의존성 호환 검사에서 나온 기존 SDK 권장 패치 불일치 3건과 audit 후속 항목은 그대로 남아 있다.
 
 ## 다음 읽을 파일
 
 1. 이 파일과 [AGENTS.md](AGENTS.md).
    - 재개할 때는 먼저 `gh pr list --state all`로 열린 PR의 병합 여부를 확인한다.
    - PR #1~#14는 2026-12-14 모두 병합됐고, 원격 `develop`은 삭제됐다. 새 브랜치는 `main`에서 따고 PR도 `main`을 대상으로 연다.
+   - PR #15(S18-C)와 S18-D PR은 병합 대기다. S18-D PR은 #15 위에 쌓여 있어 #15를 먼저 병합한다.
    - 앞 계획의 PR이 아직 병합 전이면 그 브랜치에서 딴다.
-2. **다음 로컬 계획: S18-D 탈퇴(D-08 확정, 2026-12-14)**. S18-C 브랜치 `feat/s18-social-login`에서 `feat/s18-account-deletion`을 딴다.
-   - 읽을 것: DECISIONS의 D-08 행과 S18-C 절, [소셜 로그인 계약](docs/SOCIAL_AUTH.md), [프로필 계약](docs/PROFILE_DB.md), `src/features/profile/AccountSettingsView.tsx`의 `onWithdraw`, profiles 마이그레이션의 `leave_household`.
-   - 범위: 30일 유예 마이그레이션, 정리용 Edge Function `account-purge`, 재인증·탈퇴 화면, 로그인 뒤 복구 화면, '탈퇴한 구성원' 표시, 배포 절차 22번 행.
-   - 서버 동작 주의: 남는 공유 사진의 Storage 소유자(`storage.objects.owner` FK)가 Auth 사용자 삭제를 막을 수 있다. 정리 함수에서 소유자를 비우고, 점검 SQL로 FK가 있는지 본다.
-   - 그 뒤는 모두 사용자 결정·승인·외부 준비가 필요하다.
+2. **S18-D까지 로컬 계획은 끝났다**. 남은 일은 모두 사용자 결정·승인·외부 준비가 필요하다.
+   - **탈퇴 서버 적용(승인 필요)**: [탈퇴 계약](docs/ACCOUNT_DELETION.md)의 배포·예약 절차. 22번 마이그레이션 → `s18d_account_deletion_check.sql`(`storage_owner_fk_present`가 true면 `storage_owner_ok`도 true인지) → `ACCOUNT_PURGE_SECRET`·함수 배포 → Vault·Cron. 그 뒤 실제 계정으로 요청·복구·정리를 확인한다.
+   - **사용자 확인**: 운영 플랜(백업 기간은 플랜 기본값으로 확정), 처리방침 내용(빈칸 있는 초안 작성 제안), 백업 복원 시 그 사이 탈퇴한 사람의 처리(탈퇴 처리 기록·재적용 제안).
    - **소셜 로그인 외부 설정**: [소셜 로그인 계약](docs/SOCIAL_AUTH.md)의 설정 순서(공급자 콘솔·Supabase·함수 배포·비밀). 서버 적용은 건마다 승인.
    - **약관·개인정보 주소**: 외부 문서 준비 뒤 `EXPO_PUBLIC_TERMS_URL`·`EXPO_PUBLIC_PRIVACY_URL`.
-   - **S20-C 이후**: 식별자 값(`ZIPMORI_APP_ID`)·아이콘, EAS 프로젝트·자격 증명·`expo-dev-client` 여부, 서버 적용 6~21(건마다 승인), 함수 배포·비밀·예약, 빌드·설치 후보·실기기.
+   - **S20-C 이후**: 식별자 값(`ZIPMORI_APP_ID`)·아이콘, EAS 프로젝트·자격 증명·`expo-dev-client` 여부, 서버 적용 6~22(건마다 승인), 함수 배포·비밀·예약, 빌드·설치 후보·실기기.
    - **S02-B·S04-B·S05-G-C**: 실기기, 메일, 서비스 확인.
-   - **S20-B·S19-E·S18-C는 로컬 완료**다. 남은 S20 작업(식별자 값, EAS 프로젝트, 빌드, 서버 적용)은 건마다 승인이 필요하다. 서버 적용을 승인받으면 [배포 절차](docs/RELEASE.md) 2절의 순서와 점검 SQL을 따른다(지금 개발 서버는 6번 `20261211000200`부터).
+   - **S20-B·S19-E·S18-C·S18-D는 로컬 완료**다. 부모 S18은 서버 적용·외부 설정·실기기 확인 전까지 미완료다. 남은 S20 작업(식별자 값, EAS 프로젝트, 빌드, 서버 적용)은 건마다 승인이 필요하다. 서버 적용을 승인받으면 [배포 절차](docs/RELEASE.md) 2절의 순서와 점검 SQL을 따른다(지금 개발 서버는 6번 `20261211000200`부터).
 3. S04/S05 외부 검증 재개 시: 하단 **2026-12-04 기존 비밀번호 재사용 안내 수정** 기록과 [복구 계약·외부 재개 조건](docs/AUTH_RECOVERY.md), [서비스 검증 기록](docs/S05_SERVICE_VERIFICATION.md), [개발 하네스](docs/DEVELOPMENT_HARNESS.md). 네트워크 오류가 재발하면 같은 날 **복구 메일 요청의 DNS 오류 진단** 기록을 읽는다.
 4. S04 복구 검증에는 `app/reset-password.tsx`, `src/features/auth/{auth,AuthProvider,AuthScreen,ResetPasswordScreen,recoveryLinks,passwordApi}`와 인접 테스트, `src/lib/supabase.ts`를 필요한 범위만 읽는다. DEVELOPMENT_PLAN.md는 S04~S05 절, DECISIONS.md는 D-03과 S04-B 구현 기록만 읽는다.
 5. S05-G-C 재개 때만 읽기 전용 사전 점검 SQL·HOUSEHOLD_DB.md의 관련 절·가구 기능/테스트를 읽는다. 이미 적용한 SQL을 다시 실행하지 않는다. 환경 변수는 이름만 확인하고 비밀값을 출력하지 않는다.
@@ -853,3 +861,40 @@ npm.cmd run export:all
   - 신규: `supabase/functions/naver-oauth/{bridge.mts,index.ts}`, `scripts/naver-oauth.test.mjs`, `src/features/auth/{socialAuth.ts,Agreement.tsx,SignupConsentGate.tsx}`, `app/auth-callback.tsx`, `src/features/profile/LoginMethods.tsx`, 위 앱 테스트 5개, `docs/SOCIAL_AUTH.md`.
   - 수정: `src/lib/supabase.ts`, `src/features/auth/{AuthScreen.tsx,auth.ts}`, `src/features/auth/__tests__/AuthScreen.test.tsx`, `src/features/profile/AccountSettingsView.tsx`, `app/_layout.tsx`, `supabase/config.toml`, `package.json`(test:harness), `.env.example`, `docs/{DECISIONS,RELEASE,QA_TRACE,QA_REPORT,DEVELOPMENT_HARNESS}.md`, 이 파일.
 - **다음 읽을 파일**: 이 문서 상단의 다음 읽을 파일 2번(S18-D 탈퇴).
+
+## S18-D 탈퇴 (D-08 30일 유예 후 삭제, 2026-12-14)
+
+- **진행 판단**: S18-C를 커밋(`b1bc736`)·푸시하고 PR #15를 연 뒤 자동 진행했다. 정책은 2026-12-14 사용자 답(30일 유예 후 삭제, 함께 쓴 기록은 남기고 이름만 지움, 선택한 가족 만료일은 계속 보임, 혼자 쓰던 공간은 데이터·사진까지 삭제)을 따른다. 브랜치는 `feat/s18-account-deletion`(S18-C 브랜치에서 분기)이다.
+- **DB**: `supabase/migrations/20261214000200_account_deletion.sql`(로컬 PGlite만).
+  - 대기 표 `zipmori_private.account_deletions`(Auth 외래 키 없음, 정리 뒤 지울 파일 목록 보관)·`account_deletion_households`(요청이 나간 가족과 닫았는지). 행 보안을 켜고 모든 역할 권한을 회수했다.
+  - 사람용: `request_account_deletion`(10분 재인증 `REAUTH_REQUIRED`, `TRANSFER_ADMIN_FIRST`, 바로 나가기·닫기·푸시 토큰 삭제, 다시 부르면 같은 날짜), `get_account_deletion`, `cancel_account_deletion`(같은 역할로 복구·다시 열기, 닫혔거나 인원이 찬 공간은 건너뜀, 30일 뒤 `DELETION_IN_PROGRESS`).
+  - 정리용(service_role): `due_account_deletions`, `purge_account_data`(기다리는 동안 참여한 가족은 나가기·관리자 이전, 혼자 쓰던 공간은 카탈로그를 따라 모든 표에서 삭제, 나만 보기 만료일과 알림·준비 할 일 삭제, Storage 소유자 비움, 이벤트·반복 규칙의 ID 지움, 구성원 참조는 null 가능하면 비우고 버전+1, 아니면 행 삭제), `finish_account_deletion`(Auth 사용자가 남아 있으면 `USER_NOT_DELETED`).
+  - 같은 계정의 요청·복구·정리는 advisory lock으로 하나씩 실행한다.
+- **정리 함수**: `supabase/functions/account-purge/{purge.mts,index.ts}`. 계정마다 DB 정리→버킷별 100개씩 파일 삭제→`auth.admin.deleteUser`(이미 없으면 성공)→마무리. 한 계정이 실패해도 다음 계정은 계속한다. 파일 목록은 정해진 버킷과 안전한 이름만 받는다. `x-purge-secret`을 고정 시간 비교, `config.toml`에 `verify_jwt = false`.
+- **앱**:
+  - `src/features/profile/accountDeletion.ts`(명령·비밀번호 재확인·오류 문구), `DeleteAccountView.tsx`(`/settings/delete-account`), `AccountRestoreGate.tsx`(`app/_layout.tsx`), `src/features/auth/authNotice.ts`(로그인 화면 안내 10분).
+  - `socialAuth.ts`에 `reauthenticateWithSocial`·`linkedSocialProviders`, `auth.ts`에 `signOutEverywhere`. 설정 화면의 탈퇴 버튼을 연결했다.
+  - 이름이 없는 구성원은 `탈퇴한 구성원`(`members.ts`, 할 일 이력의 담당 해제 문구 `tasks.ts`).
+- **검사**:
+  - `scripts/account-deletion-db.test.mjs`(test:db 4): 재인증·관리자·나가기 정리·반복 요청, 복구·건너뜀·기한, 권한(기본 권한 흉내), QA seed 가족 정리 뒤 Auth 삭제와 모든 스키마의 ID 흔적 없음. 플랫폼 픽스처에 `auth.jwt()`와 Storage `owner` 외래 키를 더했다.
+  - `scripts/account-purge.test.mjs`(하네스 5): 순서·재시도·404·100개 단위·실패 격리·파일 목록 거절·대상 목록.
+  - 앱: `accountDeletion` 4, `DeleteAccountView` 5, `AccountRestoreGate` 4, `socialAuth` +3, `sign-out` +1, 구성원·할 일·활동 테스트의 표시 문구.
+  - 변이: 마이그레이션 32가지 모두 실패. 앱·함수 23가지 중 22가지 실패, 남은 1가지(탈퇴 뒤 로그아웃 범위)는 `sign-out.test.ts`에 검사를 더해 잡았다. 임시 변이 스크립트는 scratchpad에 두었고 원본 복구를 확인했다.
+  - 점검 SQL `s18d_account_deletion_check.sql`: 이력 해시를 최종 원문(LF md5 `834047f7…`, 23895바이트)으로 채웠다. `release-db`·`release-doc` 5/5 통과. PGlite 리허설에서 손상 25가지 모두 false, 되돌리면 true, 예전 Storage 외래 키가 없으면 true.
+  - 첫 전체 `check`(17:00:42~17:06:57 KST)는 종료 코드 1이었다.
+    - `AccountRestoreGate`의 상태 타입이 좁혀지지 않는 오류 2건: `checking`·`none`을 따로 둬서 고쳤다.
+    - DB 테스트 파일 5개가 병렬 실행 중 V8 메모리 부족(`Fatal process out of memory: Zone`)으로 멈췄다. 단언 실패는 아니었다. 혼자 다시 돌린 `test:db`는 17:08:31~17:10:56 KST에 121/121 통과했다. 다시 생기면 `node --test`의 동시 실행 수를 줄이는 것을 검토한다.
+  - 최종 `npm.cmd run check` **17:11:08~17:17:30 KST 종료 코드 0**: typecheck·lint, 앱 70 suites/381 tests, 하네스 28, DB 121.
+  - `npm.cmd run export:all` **17:17:40~17:19:41 KST 종료 코드 0**.
+- **문서**: `docs/ACCOUNT_DELETION.md`(신규), `docs/DECISIONS.md`(S18-D 절, D-08 행), `docs/RELEASE.md`(22번 행·`account-purge`·비밀·백업·한계), `docs/QA_TRACE.md`(SET003_BTN_Withdraw 변경, 이벤트 146·24·0), `docs/QA_REPORT.md`, `docs/SOCIAL_AUTH.md`(재인증), `docs/PROFILE_DB.md`, `docs/DEVELOPMENT_HARNESS.md`(S18-D, S18-C 커밋에서 사라진 `- S19-A:` 줄 머리 복구).
+- **미검증·남은 일**:
+  - 서버 적용(22번, 승인 필요)과 점검 SQL, `account-purge` 배포·`ACCOUNT_PURGE_SECRET`·Vault·Cron.
+  - 실제 JWT의 `amr` 시각, 실제 Storage 파일 삭제, `auth.admin.deleteUser`, Supabase의 `postgres` 역할이 `storage.objects`를 갱신할 수 있는지(점검 SQL의 `storage_owner_ok`).
+  - 실기기 소셜 재인증, 특히 `custom:naver`에 `auth_type`이 넘어가는지.
+  - 다른 기기에서 이미 열려 있던 앱은 전역 로그아웃이 토큰 만료로 반영될 때까지 빈 가족 화면을 볼 수 있다(멤버십은 이미 끝남).
+  - 사용자 확인: 백업 보관 기간과 처리방침 표기, 백업 복원 시 그 사이 탈퇴한 사람의 처리.
+  - 부모 S18은 S18-C·S18-D의 외부 확인 전까지 미완료다.
+- **변경 파일**:
+  - 신규: `supabase/migrations/20261214000200_account_deletion.sql`, `supabase/functions/account-purge/{purge.mts,index.ts}`, `supabase/verification/s18d_account_deletion_check.sql`, `scripts/{account-deletion-db,account-purge}.test.mjs`, `src/features/profile/{accountDeletion.ts,DeleteAccountView.tsx,AccountRestoreGate.tsx}`와 테스트 3개, `src/features/auth/authNotice.ts`, `app/settings/delete-account.tsx`, `docs/ACCOUNT_DELETION.md`.
+  - 수정: `app/{_layout,index}.tsx`, `app/settings/index.tsx`, `src/features/auth/{auth,socialAuth}.ts`, `src/features/auth/__tests__/{socialAuth,sign-out}.test.ts`, `src/features/profile/AccountSettingsView.tsx`, `src/features/household/members.ts`, `src/features/tasks/tasks.ts`, 구성원·할 일·활동 테스트, `supabase/{config.toml,fixtures/platform.sql}`, `package.json`(test:harness·test:db), `docs/{DECISIONS,RELEASE,QA_TRACE,QA_REPORT,SOCIAL_AUTH,PROFILE_DB,DEVELOPMENT_HARNESS}.md`, 이 파일.
+- **다음 읽을 파일**: 이 문서 상단의 다음 읽을 파일 2번(남은 일은 모두 사용자 결정·승인 필요).

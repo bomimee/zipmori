@@ -17,7 +17,7 @@ type Props = {
   onNotifications: () => void;
   /** SET003_BTN_Household → FAM-002 (the family tab) */
   onHousehold: () => void;
-  /** SET003_BTN_Withdraw (S18-C) */
+  /** SET003_BTN_Withdraw (S18-D): the withdrawal screen. */
   onWithdraw?: () => void;
   openUrl?: (url: string) => Promise<unknown>;
   links?: { terms: string | null; privacy: string | null };

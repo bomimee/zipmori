@@ -113,6 +113,22 @@ export async function signOutOfDevice(): Promise<{ pushReleased: boolean }> {
   return { pushReleased };
 }
 
+/**
+ * After withdrawing (S18-D): every device's session ends, not just this one. The request already forgot the account's
+ * push devices on the server; this device also drops its kept token. Fails only if this device stays signed in.
+ */
+export async function signOutEverywhere(): Promise<void> {
+  if (!supabase) throw new Error('Supabase is not configured');
+  await releaseDevicePush().catch(() => false);
+  let failure: unknown;
+  try {
+    failure = (await supabase.auth.signOut({ scope: 'global' })).error;
+  } catch (error) { failure = error; }
+  const remaining = await supabase.auth.getSession();
+  if (remaining.error) throw remaining.error;
+  if (remaining.data.session) throw failure ?? new Error('Session was not cleared');
+}
+
 export function recoveryErrorMessage(error: unknown, opening = false): string {
   const detail = error as { code?: string; message?: string; status?: number } | null;
   const code = detail?.code ?? '';

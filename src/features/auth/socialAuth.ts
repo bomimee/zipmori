@@ -146,6 +146,43 @@ export async function signInWithSocial(id: SocialProvider, deps: SocialDeps = {}
   return 'done';
 }
 
+// Asking the provider to sign in again rather than reuse its session (Naver through the bridge, docs/SOCIAL_AUTH.md).
+const reauthParams = (id: SocialProvider): Record<string, string> =>
+  id === 'google' ? { prompt: 'select_account' } : id === 'kakao' ? { prompt: 'login' } : { auth_type: 'reauthenticate' };
+
+/**
+ * S18-D: proving it is you before withdrawing, for an account without a password. A new sign-in with the provider
+ * (its time goes into the token the server checks) that must come back as the same account; anything else is
+ * signed out of the one-off client and refused, and this device keeps its session. Native only: on the web the
+ * page would leave the app, so the screen asks to sign out and in again instead.
+ */
+export async function reauthenticateWithSocial(id: SocialProvider, userId: string, deps: SocialDeps = {}): Promise<'done' | 'cancelled'> {
+  const main = requireSupabase();
+  if (deps.web ?? Platform.OS === 'web') throw new SocialAuthError('reauth_web_unsupported');
+  const { provider } = socialProviders[id];
+  const redirectTo = oauthRedirectUrl();
+  const auth = (deps.oauthClient ?? createOAuthClient)();
+  const { data, error } = await auth.signInWithOAuth({ provider, options: { redirectTo, skipBrowserRedirect: true, queryParams: reauthParams(id) } });
+  if (error) throw error;
+  if (!data.url) throw new SocialAuthError('invalid_callback');
+  const session = await finishInBrowser(auth, data.url, redirectTo, deps.openSession ?? openAuthSessionAsync);
+  if (!session) return 'cancelled';
+  if (session.user.id !== userId) {
+    await auth.signOut({ scope: 'local' }).catch(() => undefined);
+    throw new SocialAuthError('other_account');
+  }
+  const moved = await main.auth.setSession({ access_token: session.access_token, refresh_token: session.refresh_token });
+  if (moved.error) throw moved.error;
+  return 'done';
+}
+
+/** The social providers this account signed in with, in the app's order (from the session's app metadata). */
+export function linkedSocialProviders(user: User | null | undefined): SocialProvider[] {
+  const providers = user?.app_metadata?.providers;
+  const names = Array.isArray(providers) ? providers.filter((value): value is string => typeof value === 'string') : [];
+  return order.filter((id) => names.includes(socialProviders[id].provider));
+}
+
 /** The ways this account can sign in (email and social), from Auth itself. */
 export async function listIdentities(): Promise<UserIdentity[]> {
   const { data, error } = await requireSupabase().auth.getUserIdentities();

@@ -14,7 +14,7 @@ S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 
 
 - 앱이 읽는 값은 [`.env.example`](../.env.example)의 `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `EXPO_PUBLIC_TERMS_URL`, `EXPO_PUBLIC_PRIVACY_URL`, `EXPO_PUBLIC_AUTH_PROVIDERS`(S18-C, 켠 소셜 로그인)뿐이다. 모두 앱에 그대로 들어가는 공개 값이다. service_role 키, 비밀 키, 사용자 JWT는 앱 환경 변수에 두지 않는다.
 - 환경마다 이 값을 따로 둔다. 빌드 도구의 환경별 변수(예: EAS 환경 변수)를 쓰고, `.env`는 개발 PC에만 둔다(저장소 제외).
-- 서버 쪽 비밀(`NOTIFICATION_WORKER_SECRET`, `PHOTO_CLEANUP_SECRET`, `EXPO_ACCESS_TOKEN`, 네이버 로그인의 `NAVER_CLIENT_ID`·`NAVER_CLIENT_SECRET`·`NAVER_BRIDGE_KEY`)은 환경마다 다른 값으로 Supabase 함수 비밀과 Vault에만 둔다.
+- 서버 쪽 비밀(`NOTIFICATION_WORKER_SECRET`, `PHOTO_CLEANUP_SECRET`, `ACCOUNT_PURGE_SECRET`, `EXPO_ACCESS_TOKEN`, 네이버 로그인의 `NAVER_CLIENT_ID`·`NAVER_CLIENT_SECRET`·`NAVER_BRIDGE_KEY`)은 환경마다 다른 값으로 Supabase 함수 비밀과 Vault에만 둔다.
 ### 환경별 앱 설정 (S20-B)
 
 [`app.config.js`](../app.config.js)는 `app.json`을 기반으로 두고 환경마다 다른 값만 더한다. 빌드 프로필은 [`eas.json`](../eas.json)에 있다. 세 앱은 식별자가 달라 한 기기에 함께 설치할 수 있다.
@@ -68,9 +68,10 @@ S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 
 | 19 | `20261211001500_profiles.sql` | [프로필](PROFILE_DB.md) | [`s18_profile_check.sql`](../supabase/verification/s18_profile_check.sql) | `s18_catalog_ok=true` | 미적용 |
 | 20 | `20261211001600_item_tasks.sql` | [할 일](TASK_DB.md) | [`s19_item_task_check.sql`](../supabase/verification/s19_item_task_check.sql) | `s19_catalog_ok=true` | 미적용 |
 | 21 | `20261214000100_household_photo.sql` | [가구](HOUSEHOLD_DB.md) | [`s19e_household_photo_check.sql`](../supabase/verification/s19e_household_photo_check.sql) | `s19e_catalog_ok=true` | 미적용 |
+| 22 | `20261214000200_account_deletion.sql` | [탈퇴](ACCOUNT_DELETION.md) | [`s18d_account_deletion_check.sql`](../supabase/verification/s18d_account_deletion_check.sql) | `s18d_catalog_ok=true`(`storage_owner_fk_present`는 참고 값) | 미적용 |
 
 - 새 베타·운영 프로젝트는 1부터 차례로 적용한다. 지금 개발 프로젝트는 6부터 적용한다.
-- 앞 단계의 점검 SQL은 뒤 단계를 적용한 뒤에도 true여야 한다. 로컬에서는 `scripts/release-db.test.mjs`가 마이그레이션 21개를 모두 적용한 PGlite에서 점검 SQL 16개 전부가 true인지 확인한다(이력은 LF 원문). 서버에서도 전부 적용한 뒤 모든 점검을 한 번 더 실행한다.
+- 앞 단계의 점검 SQL은 뒤 단계를 적용한 뒤에도 true여야 한다. 로컬에서는 `scripts/release-db.test.mjs`가 마이그레이션 22개를 모두 적용한 PGlite에서 점검 SQL 17개 전부가 true인지 확인한다(이력은 LF 원문). 서버에서도 전부 적용한 뒤 모든 점검을 한 번 더 실행한다.
 - 점검 SQL은 객체·권한·이력만 본다. 실제 JWT·PostgREST 경로, 두 계정 격리, 별도 세션 경쟁은 앱과 [QA seed](QA_SEED.md)의 확인 SQL·실기기 표로 확인한다.
 - 이 표가 저장소와 어긋나지 않게 `scripts/release-doc.test.mjs`(하네스)가 마이그레이션 순서·점검 SQL 연결·함수·비밀·환경 변수가 모두 이 문서에 있는지 검사한다.
 
@@ -83,13 +84,14 @@ S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 
 | `photo-cleanup` | `PHOTO_CLEANUP_SECRET`(헤더 `x-cleanup-secret`) | 하루 1회(pg_cron+pg_net 또는 외부 스케줄러, Vault에 비밀) | [물건 계약](ITEM_DB.md)의 정리 작업 절 |
 | `notification-worker` | `NOTIFICATION_WORKER_SECRET`(헤더 `x-worker-secret`), Expo 보안 푸시를 켜면 `EXPO_ACCESS_TOKEN` | 1분마다(pg_cron+pg_net, Vault에 비밀) | [알림 계약](NOTIFICATION_DB.md)의 운영 명령 절 |
 | `naver-oauth` | `NAVER_CLIENT_ID`·`NAVER_CLIENT_SECRET`(네이버 앱), `NAVER_BRIDGE_KEY`(32바이트 base64) | 없음(네이버 로그인 때 브라우저·Auth 서버가 부름) | [소셜 로그인](SOCIAL_AUTH.md)의 변환 함수 절 |
+| `account-purge` | `ACCOUNT_PURGE_SECRET`(헤더 `x-purge-secret`) | 하루 1회(pg_cron+pg_net 또는 외부 스케줄러, Vault에 비밀) | [탈퇴 계약](ACCOUNT_DELETION.md)의 정리 함수 절 |
 
-- 세 함수 모두 `supabase/config.toml`에서 `verify_jwt=false`다.
-  - `photo-cleanup`·`notification-worker`는 자기 비밀 헤더를 직접 확인한다. `POST`가 아니거나 헤더가 틀리면 403을 돌려준다.
+- 네 함수 모두 `supabase/config.toml`에서 `verify_jwt=false`다.
+  - `photo-cleanup`·`notification-worker`·`account-purge`는 자기 비밀 헤더를 직접 확인한다. `POST`가 아니거나 헤더가 틀리면 403을 돌려준다.
   - `naver-oauth`는 경로마다 Supabase Auth 콜백·네이버 클라이언트 비밀·봉인 값을 확인한다.
   - 비밀을 정하지 않고 배포하면 503(설정 안 됨)을 돌려주고 아무것도 처리하지 않는다.
 - `SUPABASE_URL`·`SUPABASE_SERVICE_ROLE_KEY`는 Edge 런타임이 준다. 앱에는 넣지 않는다.
-- 사진 정리 함수를 배포하기 전에는, 지운 사진의 파일이 버킷에 남을 수 있다([물건 계약](ITEM_DB.md)). worker를 배포하기 전에는 알림함과 푸시가 생기지 않는다. 앱 안내는 그대로 보인다.
+- 사진 정리 함수를 배포하기 전에는, 지운 사진의 파일이 버킷에 남을 수 있다([물건 계약](ITEM_DB.md)). worker를 배포하기 전에는 알림함과 푸시가 생기지 않는다. 앱 안내는 그대로 보인다. `account-purge`를 배포하기 전에는 30일이 지난 탈퇴 계정이 지워지지 않고 '삭제 중'으로 남는다(스토어 제출 전 필수).
 
 ## 4. Auth 설정
 
@@ -121,10 +123,10 @@ S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 
 
 ## 6. 백업과 복원
 
-- 데이터베이스: 운영 전에 프로젝트 플랜의 자동 백업 방식(일일 백업, 시점 복구 사용 여부)과 보관 기간을 확인하고 이 절에 적는다(**사용자 확인 필요**). 마이그레이션을 적용하기 전에는 수동 덤프를 받아 둔다(예: `supabase db dump`로 스키마·데이터를 따로, 접속 정보는 명령줄 기록에 남기지 않는다).
+- 데이터베이스: 백업은 **프로젝트 플랜의 기본 자동 백업**을 쓴다(사용자 확정 2026-12-15, 나중에 바꿀 수 있음). Supabase 문서 기준 일일 백업은 Pro 7일·Team 14일·Enterprise 최대 30일이고, Free 플랜은 자동 백업이 없다. 시점 복구(PITR, 7·14·28일)를 켜면 일일 백업 대신 그 기간이 된다. 운영 프로젝트의 플랜과 실제 보관 기간은 플랜을 정한 뒤 이 절에 적는다(**사용자 확인 필요**). 플랜이나 PITR을 바꾸면 개인정보 처리방침의 백업 기간도 함께 고친다. 복원은 같은 프로젝트의 DB 전체를 덮는다. 지금 데이터를 남기려면 새 프로젝트에 먼저 복원한다. 마이그레이션을 적용하기 전에는 수동 덤프를 받아 둔다(예: `supabase db dump`로 스키마·데이터를 따로, 접속 정보는 명령줄 기록에 남기지 않는다).
 - Storage: 비공개 버킷의 파일(물건·장소 사진 `item-photos`, 프로필 사진 `profile-photos`, 가족 공간 대표 사진 `household-photos`)은 DB 덤프에 들어 있지 않다. 파일 백업 방식을 따로 정한다.
 - 복원 연습: 운영 전에 베타 백업을 새 프로젝트에 복원하고 2절의 점검 SQL 전체, [QA seed](QA_SEED.md) 확인 SQL, 로그인·목록 조회로 확인한다. 결과는 이 절에 적는다(아직 하지 않음).
-- 계정 삭제·보존(D-08)이 정해지기 전에는 백업 보관 기간과 삭제 요청 처리 방식을 확정하지 않는다.
+- 탈퇴(D-08, S18-D): 요청 30일 뒤 `account-purge`가 계정과 그 계정만의 데이터·파일을 지운다. 이미 받은 DB 백업에는 플랜의 백업 보관 기간 동안 남는다. Supabase 백업에는 Storage 파일이 없어 지운 사진은 복원해도 돌아오지 않는다(따로 파일 백업을 두면 그 기간 동안 남는다). 실제 보관 기간과 이 사실을 개인정보 처리방침에 적는다(처리방침 내용은 **사용자 확인 필요**). 백업을 복원하면 백업 시점 뒤의 탈퇴 요청은 사라진다. 백업 시점에 대기 중이던 계정은 복원 뒤 `account-purge`가 다시 지운다. 복원 시점과 범위를 운영 기록에 적고, 그 사이 탈퇴한 사람을 어떻게 처리할지는 **사용자 확인 필요**다.
 
 ## 7. 알림 장애 대응
 
@@ -145,16 +147,17 @@ S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 
 | 단계 | 확인 | 상태 |
 | --- | --- | --- |
 | 코드 | `check`·`export:all` 종료 코드 0, 열린 PR 병합(사용자) | 로컬 통과(PROJECT_STATE 기준), 병합은 사용자 |
-| 서버 | 2절 6~21 적용과 점검 true, 3절 함수·비밀·예약, 4절 Auth | 미실행(승인 필요) |
+| 서버 | 2절 6~22 적용과 점검 true, 3절 함수·비밀·예약, 4절 Auth | 미실행(승인 필요) |
 | 데이터 | 베타에 QA seed와 확인 16행 ok, 정리 | 미실행 |
 | 앱 | 환경별 이름·식별자 규칙·빌드 프로필(1·5절), 식별자 값·아이콘·EAS 프로젝트·푸시 자격 증명, 설치 후보 빌드 | 설정·검사 로컬 준비(S20-B). 값·계정·빌드는 미준비(사용자 확인·계정 필요) |
 | 실기기 | QA seed 실기기 표 전체, Android·iOS 각각 | 미실행 |
 | 문서 | 약관·개인정보 주소(`EXPO_PUBLIC_TERMS_URL`·`EXPO_PUBLIC_PRIVACY_URL`), 동의 기록 방식 | 미준비(외부 문서) |
-| 스토어 | 계정 삭제(D-08 확정, S18-D), 소셜 로그인(D-03 확정, S18-C 로컬 구현), 개인정보 표기, 심사용 계정 | 계정 삭제 미구현. 제출 전 각 스토어의 최신 공식 요구사항으로 다시 확인 |
+| 스토어 | 계정 삭제(D-08 확정, S18-D 로컬 구현), 소셜 로그인(D-03 확정, S18-C 로컬 구현), 개인정보 표기, 심사용 계정 | 서버 적용·`account-purge` 배포·예약 전. 제출 전 각 스토어의 최신 공식 요구사항으로 다시 확인 |
 
 ## 10. 알려진 한계 (2026-12-14)
 
-- 앱 안 계정 삭제가 아직 없다. D-08은 2026-12-14 사용자 확정(30일 유예 후 삭제)됐고 S18-D에서 만든다. 계정을 만드는 앱은 스토어 심사에서 앱 안 계정 삭제를 요구받을 수 있으므로, 그 전에는 스토어 제출을 하지 않는다.
+- 앱 안 탈퇴(S18-D)는 로컬 테스트만 했다. 22번 적용, `account-purge` 배포·비밀·예약, 실제 재로그인·삭제는 미검증이다. 계정을 만드는 앱은 스토어 심사에서 앱 안 계정 삭제를 요구받을 수 있으므로, 이것들을 확인하기 전에는 스토어 제출을 하지 않는다.
+- 웹에서는 소셜 로그인만 있는 계정이 탈퇴 화면에서 다시 로그인할 수 없다. 로그아웃 뒤 다시 로그인하고 10분 안에 탈퇴하도록 안내한다([탈퇴 계약](ACCOUNT_DELETION.md)).
 - 소셜 로그인(S18-C)은 로컬 테스트만 했다. 제공자 설정·`naver-oauth` 배포·실제 왕복은 미검증이다. 네이버는 Supabase 사용자 지정 도메인을 쓰면 함수 수정이 필요하다([소셜 로그인](SOCIAL_AUTH.md)).
 - 실제 서버에 S07 이후가 없다. Android·iOS 실기기, 실제 JWT, 별도 세션 경쟁, 푸시 실발송을 확인하지 않았다([QA 보고서](QA_REPORT.md) 미검증).
 - 오류 수집 도구가 없다(8절).

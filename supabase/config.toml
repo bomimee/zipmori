@@ -14,3 +14,7 @@ verify_jwt = false
 [functions.naver-oauth]
 # Browsers and Supabase Auth call it without a user JWT; each route checks its own proof (docs/SOCIAL_AUTH.md).
 verify_jwt = false
+
+[functions.account-purge]
+# The function checks its own x-purge-secret header (docs/ACCOUNT_DELETION.md).
+verify_jwt = false
