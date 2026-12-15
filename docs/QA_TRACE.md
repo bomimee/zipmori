@@ -52,7 +52,7 @@
 | ID | 화면 | 이유 | 다음 |
 | --- | --- | --- | --- |
 | SET003_PrivacyUrl | SET-003 | 빌드 변수 https 주소를 받는 부분만 있고 정책 문서·주소가 없음(운영자 외부 준비, S18 임시 가정). | 문서 준비 뒤 빌드 변수(S20) |
-| SET003_TermsUrl | SET-003 | 빌드 변수 https 주소를 받는 부분만 있고 약관 문서·주소가 없음(운영자 외부 준비, S18 임시 가정). | 문서 준비 뒤 빌드 변수(S20) |
+| SET003_TermsUrl | SET-003 | 빌드 변수 https 주소를 받는 부분만 있고 약관은 초안([`TERMS_DRAFT.md`](TERMS_DRAFT.md), S18-H)뿐이라 게시 주소가 없음(운영자 외부 준비, S18 임시 가정). | 문서 준비 뒤 빌드 변수(S20) |
 
 ## 명세에 없는 코드 ID
 
@@ -583,7 +583,7 @@
 | SET003_AccountEmail | 계정 이메일 | 필드 | 구현 | [`profile/AccountSettingsView.tsx`](../src/features/profile/AccountSettingsView.tsx), [`profile/__tests__/AccountSettingsView.test.tsx`](../src/features/profile/__tests__/AccountSettingsView.test.tsx) | 세션 계정 이메일을 표시하고 없으면 '없음'. |
 | SET003_Household | 가족 그룹 | 필드 | 구현 | [`profile/AccountSettingsView.tsx`](../src/features/profile/AccountSettingsView.tsx), [`profile/__tests__/AccountSettingsView.test.tsx`](../src/features/profile/__tests__/AccountSettingsView.test.tsx) | 사용 중인 가족 공간 이름을 표시하고 없으면 '사용 중인 가족 공간 없음'. |
 | SET003_PrivacyUrl | 개인정보 정책 | 필드 | **미완료** | [`profile/profile.ts`](../src/features/profile/profile.ts), [`.env.example`](../.env.example), [`profile/__tests__/profile.test.ts`](../src/features/profile/__tests__/profile.test.ts) | 빌드 변수 https 주소를 받는 부분만 있고 정책 문서·주소가 없음(운영자 외부 준비, S18 임시 가정). |
-| SET003_TermsUrl | 이용약관 | 필드 | **미완료** | [`profile/profile.ts`](../src/features/profile/profile.ts), [`.env.example`](../.env.example), [`profile/__tests__/profile.test.ts`](../src/features/profile/__tests__/profile.test.ts) | 빌드 변수 https 주소를 받는 부분만 있고 약관 문서·주소가 없음(운영자 외부 준비, S18 임시 가정). |
+| SET003_TermsUrl | 이용약관 | 필드 | **미완료** | [`profile/profile.ts`](../src/features/profile/profile.ts), [`.env.example`](../.env.example), [`profile/__tests__/profile.test.ts`](../src/features/profile/__tests__/profile.test.ts) | 빌드 변수 https 주소를 받는 부분만 있고 약관은 초안([`TERMS_DRAFT.md`](TERMS_DRAFT.md), S18-H)뿐이라 게시 주소가 없음(운영자 외부 준비, S18 임시 가정). |
 | SET003_BTN_Profile | 프로필 | 이벤트 | 구현 | [`app/settings/index.tsx`](../app/settings/index.tsx), [`profile/AccountSettingsView.tsx`](../src/features/profile/AccountSettingsView.tsx), [`profile/__tests__/account-routes.test.tsx`](../src/features/profile/__tests__/account-routes.test.tsx) | '프로필'로 /settings/profile(SET-001)에 이동. |
 | SET003_BTN_Notification | 알림 설정 | 이벤트 | 구현 | [`app/settings/index.tsx`](../app/settings/index.tsx), [`profile/AccountSettingsView.tsx`](../src/features/profile/AccountSettingsView.tsx), [`profile/__tests__/account-routes.test.tsx`](../src/features/profile/__tests__/account-routes.test.tsx) | '알림 설정'으로 /notifications/settings(SET-002)에 이동. |
 | SET003_BTN_Household | 가족 설정 | 이벤트 | 구현 | [`app/settings/index.tsx`](../app/settings/index.tsx), [`profile/AccountSettingsView.tsx`](../src/features/profile/AccountSettingsView.tsx), [`profile/__tests__/account-routes.test.tsx`](../src/features/profile/__tests__/account-routes.test.tsx) | FAM-002 관리 기능이 있는 기존 가족 탭(/family)으로 돌아감(S18 계정 화면 경로). |
