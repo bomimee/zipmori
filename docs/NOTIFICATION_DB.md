@@ -111,6 +111,12 @@ select started_at, finished_at, stats, error from zipmori_private.notification_r
 
 테이블 변경: `notifications`에 `snoozed_until`과 생성 열 `shown_at = coalesce(snoozed_until, created_at)`, 인덱스 `notifications_shown(recipient_id, household_id, shown_at desc, id desc)`. 읽기 정책은 받는 사람 본인·**미룬 시각이 지남**·지금 원본을 읽을 수 있음. 점검 SQL은 [S17 점검](../supabase/verification/s17_notification_inbox_check.sql).
 
+**읽기 정책의 호출자 계산(S17-D, `20261216000100_notification_policy_initplan.sql`)**: `read_own_notification_settings`와 `read_own_notifications`가 `auth.uid()`를 그대로 불러, 서버 Performance Advisor가 'Auth RLS Initialization Plan' 경고 2개를 냈다(2026-12-15). 행마다 다시 계산될 수 있다는 뜻이다. 두 정책을 `alter policy`로 `(select auth.uid())`로 감싸 문장마다 한 번(init plan) 계산한다. 다른 정책은 처음부터 이 형식이었다.
+- 읽는 행은 그대로다: 같은 표·SELECT·`authenticated`·조건(받는 사람 본인, 미룬 시각이 지남, 지금 원본을 읽을 수 있음).
+- 로컬 검사 `scripts/notification-policy-db.test.mjs`: 적용 전후로 네 사람이 읽는 알림·설정 행이 같은지, 실행 계획에 `InitPlan`이 생기는지, public·storage의 모든 정책에 감싸지 않은 `auth.*()`·`current_setting()` 호출이 없는지 본다.
+- 점검 SQL은 [S17-D 점검](../supabase/verification/s17d_notification_policy_check.sql)이다. 두 정책의 조건 전체와 역할을 비교하고, public·storage 정책의 감싸지 않은 호출을 정책 이름과 함께 센다.
+- **서버 미적용**: 적용은 [배포 절차](RELEASE.md) 2절의 24번 행이며 사용자 승인 뒤 한다.
+
 ## 앱 연결 (S17-B·C)
 
 - COM-004(`/notifications`)은 위 명령만 쓴다. 바로 완료는 원본의 기존 명령(`change_task_status`, 소모품은 지금 회차·다음 교체일을 다시 읽어 `replace_consumable`)을 부르고 성공하면 읽음 처리한다. 홈의 알림 버튼은 안 읽은 수를 보여 준다. SET-002(`/notifications/settings`)는 설정 전체를 읽은 버전과 함께 저장한다.

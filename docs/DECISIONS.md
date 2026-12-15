@@ -277,6 +277,13 @@ T-06의 실제 도구는 TypeScript 6, ESLint 9 + eslint-config-expo 58, Jest 30
 - **임시 가정(EAS 프로젝트)**: Expo 푸시 토큰에는 EAS projectId가 필요하다. 아직 `eas init` 전이라 앱 설정에 projectId가 없으면 이 빌드는 푸시 없음(`UNCONFIGURED`)으로 안내한다. projectId·FCM(Android)·APNs(iOS) 자격 증명과 development build는 사용자 계정이 필요한 외부 설정이다.
 - 마이그레이션 `20261211001400_notification_inbox.sql`은 로컬만 적용했다. RPC·오류는 [알림 계약](NOTIFICATION_DB.md)의 사용자 명령 절에 정리했다.
 
+### S17-D 알림 읽기 정책의 호출자 계산 (2026-12-16)
+
+- **배경**: 2026-12-15 서버 적용 뒤 Performance Advisor가 경고 2개('Auth RLS Initialization Plan')를 냈다. `notification_settings`·`notifications` 읽기 정책이 `auth.uid()`를 그대로 불러 행마다 다시 계산될 수 있다. 다른 정책은 처음부터 `(select auth.uid())`였다.
+- **개발 채택**: 새 마이그레이션 `20261216000100_notification_policy_initplan.sql`이 두 정책을 `alter policy`로 바꾼다. 이미 서버에 적용한 마이그레이션 파일은 고치지 않는다(S20 서버 적용 기준). 표·명령·역할·조건은 그대로라 누가 어떤 행을 읽는지는 바뀌지 않는다.
+- **개발 채택(재발 방지)**: 앞으로 정책에서 `auth.*()`·`current_setting()`은 `(select …)`로 감싼다. 로컬 DB 테스트와 S17-D 점검 SQL이 public·storage의 모든 정책에서 감싸지 않은 호출을 찾는다.
+- **서버 적용은 사용자 승인 뒤**다([배포 절차](RELEASE.md) 2절 24번). 적용 뒤 Performance Advisor를 다시 실행해 경고가 0인지 확인한다. Info(FK 인덱스·미사용 인덱스·`search_history` 기본 키)는 실제 데이터가 쌓인 뒤 따로 검토한다.
+
 ## S18 프로필·계정 설정과 가족 공간 나가기 개발 기준 (2026-12-11)
 
 - S18을 A(프로필·프로필 사진·구성원 이름 조회·가족 공간 나가기 DB 명령), B(SET-001·SET-003 화면, FAM-002 나가기·내 계정, 모든 화면의 닉네임 표시), C(계정 삭제·탈퇴 재인증·소셜 계정 연결/해제)로 나눈다. **C는 D-08(삭제·보존·복구·공유 이력 익명화·백업 만료)과 D-03(소셜 제공자) 사용자 결정 전이라 진행하지 않는다.** 탈퇴 버튼은 흐름이 있을 때만 보이게 두고 연결하지 않았다. S18 부모 세션은 C 전까지 완료가 아니다. (2026-12-14: 두 결정을 받아 C를 **S18-C 소셜 로그인·계정 연결**과 **S18-D 탈퇴**로 나눴다. 아래 S18-C 절.)
