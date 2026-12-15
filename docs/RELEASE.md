@@ -70,9 +70,10 @@ S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 
 | 21 | `20261214000100_household_photo.sql` | [가구](HOUSEHOLD_DB.md) | [`s19e_household_photo_check.sql`](../supabase/verification/s19e_household_photo_check.sql) | `s19e_catalog_ok=true` | 적용(2026-12-15) |
 | 22 | `20261214000200_account_deletion.sql` | [탈퇴](ACCOUNT_DELETION.md) | [`s18d_account_deletion_check.sql`](../supabase/verification/s18d_account_deletion_check.sql) | `s18d_catalog_ok=true`(`storage_owner_fk_present`는 참고 값) | 적용(2026-12-15) |
 | 23 | `20261215000100_account_deletion_log.sql` | [탈퇴](ACCOUNT_DELETION.md) | [`s18e_account_deletion_log_check.sql`](../supabase/verification/s18e_account_deletion_log_check.sql) | `s18e_catalog_ok=true` | 적용(2026-12-15) |
+| 24 | `20261216000100_notification_policy_initplan.sql` | [알림](NOTIFICATION_DB.md) | [`s17d_notification_policy_check.sql`](../supabase/verification/s17d_notification_policy_check.sql) | `s17d_catalog_ok=true` | 미적용(승인 필요) |
 
-- 새 베타·운영 프로젝트는 1부터 차례로 적용한다. 지금 프로젝트는 23까지 적용했다(아래 적용 기록). 새 마이그레이션은 다음 번호부터 같은 방식으로 적용한다.
-- 앞 단계의 점검 SQL은 뒤 단계를 적용한 뒤에도 true여야 한다. 로컬에서는 `scripts/release-db.test.mjs`가 마이그레이션 23개를 모두 적용한 PGlite에서 점검 SQL 19개 전부가 true인지 확인한다(이력은 LF 원문). 서버에서도 전부 적용한 뒤 모든 점검을 한 번 더 실행한다.
+- 새 베타·운영 프로젝트는 1부터 차례로 적용한다. 지금 프로젝트는 23까지 적용했다(아래 적용 기록). 새 마이그레이션은 다음 번호(24)부터 같은 방식으로 적용한다.
+- 앞 단계의 점검 SQL은 뒤 단계를 적용한 뒤에도 true여야 한다. 로컬에서는 `scripts/release-db.test.mjs`가 마이그레이션 24개를 모두 적용한 PGlite에서 점검 SQL 20개 전부가 true인지 확인한다(이력은 LF 원문). 서버에서도 전부 적용한 뒤 모든 점검을 한 번 더 실행한다.
 - 점검 SQL은 객체·권한·이력만 본다. 실제 JWT·PostgREST 경로, 두 계정 격리, 별도 세션 경쟁은 앱과 [QA seed](QA_SEED.md)의 확인 SQL·실기기 표로 확인한다.
 - 이 표가 저장소와 어긋나지 않게 `scripts/release-doc.test.mjs`(하네스)가 마이그레이션 순서·점검 SQL 연결·함수·비밀·환경 변수가 모두 이 문서에 있는지 검사한다.
 
@@ -104,7 +105,7 @@ S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 
   - 나머지 경고 1개는 Auth 'Leaked Password Protection Disabled'다. 같은 날 사용자 승인으로 켜려 했으나 Free 플랜이라 저장이 거절됐다(4절).
   - Info 13개는 'RLS Enabled No Policy'다(`zipmori_private` 표 12개와 `public.item_events`). 의도된 설계다: 직접 접근 권한을 모두 회수했고 DEFINER 함수로만 읽는다.
 - **Performance Advisor**: 오류 0, 경고 2, Info 77.
-  - 경고 2개는 'Auth RLS Initialization Plan'이다. `notifications`·`notification_settings` 읽기 정책이 `auth.uid()`를 행마다 다시 계산한다. 후속 마이그레이션에서 `(select auth.uid())`로 바꿀 수 있다(별도 승인).
+  - 경고 2개는 'Auth RLS Initialization Plan'이다. `notifications`·`notification_settings` 읽기 정책이 `auth.uid()`를 행마다 다시 계산한다. 24번(`20261216000100_notification_policy_initplan.sql`, S17-D)이 두 정책을 `(select auth.uid())`로 바꾼다. 로컬만 적용했고 서버 적용은 별도 승인이다. 적용 뒤 Performance Advisor를 다시 실행해 이 경고가 0인지 본다.
   - Info는 FK 인덱스 없음 44, 미사용 인덱스 32(방금 만든 빈 표), 기본 키 없음 1이다. 기본 키가 없는 표는 `search_history`이고, 고유 인덱스로 중복을 막는다. 후속 성능 검토로 둔다.
 - **이 적용에서 하지 않은 것**: 마이그레이션만 적용했다. 함수 배포와 세 함수의 비밀·Vault·Cron은 같은 날 건마다 따로 승인받아 했다(3절 배포 기록, 예약 실행 기록).
   - 그래서 이제 알림 처리, 지운 사진 정리, 30일이 지난 탈퇴 정리는 예약대로 돈다.
