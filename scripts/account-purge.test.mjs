@@ -1,4 +1,4 @@
-// S18-D: the account-purge Edge Function's steps against a fake Supabase client (no network, no real accounts).
+// S18-D/E: the account-purge Edge Function's steps against a fake Supabase client (no network, no real accounts).
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { runAccountPurge } from '../supabase/functions/account-purge/purge.mts';
@@ -12,10 +12,12 @@ function fakeClient({ due = [first, second], files = {}, fail = {} } = {}) {
   return {
     calls,
     rpc: async (name, args) => {
-      calls.push(`${name}:${args.p_user_id ?? args.max_rows}`);
+      const arg = args.p_user_id ?? args.max_rows;
+      calls.push(arg === undefined ? name : `${name}:${arg}`);
       if (name === 'due_account_deletions') return answer(name, due.map((user_id) => ({ user_id })));
       if (name === 'purge_account_data') return answer(`${name}:${args.p_user_id}`, args.p_user_id in files ? files[args.p_user_id] : []);
       if (name === 'finish_account_deletion') return answer(`${name}:${args.p_user_id}`, true);
+      if (name === 'prune_account_deletion_log') return answer(name, 3);
       throw new Error(`unexpected rpc ${name}`);
     },
     storage: {
@@ -55,6 +57,7 @@ test('each due account: its data, then its files by bucket, then the Auth user, 
     `purge_account_data:${first}`, 'remove:household-photos:1', 'remove:item-photos:2', 'remove:profile-photos:1',
     `deleteUser:${first}`, `finish_account_deletion:${first}`,
     `purge_account_data:${second}`, `deleteUser:${second}`, `finish_account_deletion:${second}`,
+    'prune_account_deletion_log',
   ]);
 });
 
@@ -97,7 +100,7 @@ test('a file list it does not expect is refused before anything is removed or de
     const summary = await runAccountPurge(client);
     assert.equal(summary.purged, 0, JSON.stringify(files));
     assert.match(summary.failures[0], /^purge_account_data: /);
-    assert.deepEqual(client.calls, ['due_account_deletions:20', `purge_account_data:${first}`]);
+    assert.deepEqual(client.calls, ['due_account_deletions:20', `purge_account_data:${first}`, 'prune_account_deletion_log']);
   }
 });
 
@@ -106,4 +109,15 @@ test('nothing due is a complete run; a full page is not; the due list failing fa
   assert.equal((await runAccountPurge(fakeClient(), { maxAccounts: 2 })).complete, false);
   await assert.rejects(runAccountPurge(fakeClient({ fail: { due_account_deletions: { message: 'down' } } })),
     { message: 'due_account_deletions: down' });
+});
+
+test('S18-E: every run then prunes the withdrawal log; a failed prune is reported and deletes nothing less', async () => {
+  const quiet = fakeClient({ due: [] });
+  assert.deepEqual(await runAccountPurge(quiet), { accounts: 0, purged: 0, files: 0, failures: [], complete: true });
+  assert.deepEqual(quiet.calls, ['due_account_deletions:20', 'prune_account_deletion_log']);
+  const client = fakeClient({ fail: { prune_account_deletion_log: { message: 'down', status: 500 } } });
+  assert.deepEqual(await runAccountPurge(client),
+    { accounts: 2, purged: 2, files: 0, failures: ['prune_account_deletion_log: down'], complete: false });
+  assert.equal(client.calls.at(-1), 'prune_account_deletion_log');
+  assert.ok(client.calls.indexOf(`finish_account_deletion:${second}`) < client.calls.indexOf('prune_account_deletion_log'));
 });
