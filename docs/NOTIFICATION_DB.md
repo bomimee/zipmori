@@ -115,7 +115,7 @@ select started_at, finished_at, stats, error from zipmori_private.notification_r
 - 읽는 행은 그대로다: 같은 표·SELECT·`authenticated`·조건(받는 사람 본인, 미룬 시각이 지남, 지금 원본을 읽을 수 있음).
 - 로컬 검사 `scripts/notification-policy-db.test.mjs`: 적용 전후로 네 사람이 읽는 알림·설정 행이 같은지, 실행 계획에 `InitPlan`이 생기는지, public·storage의 모든 정책에 감싸지 않은 `auth.*()`·`current_setting()` 호출이 없는지 본다.
 - 점검 SQL은 [S17-D 점검](../supabase/verification/s17d_notification_policy_check.sql)이다. 두 정책의 조건 전체와 역할을 비교하고, public·storage 정책의 감싸지 않은 호출을 정책 이름과 함께 센다.
-- **서버 미적용**: 적용은 [배포 절차](RELEASE.md) 2절의 24번 행이며 사용자 승인 뒤 한다.
+- **서버 적용(2026-12-16)**: 사용자 승인 뒤 [배포 절차](RELEASE.md) 2절 24번으로 적용했다. 점검 20개는 모두 true이고, 다시 실행한 Performance Advisor의 경고는 0이다.
 
 ## 앱 연결 (S17-B·C)
 

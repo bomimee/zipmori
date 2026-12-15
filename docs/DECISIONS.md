@@ -282,7 +282,7 @@ T-06의 실제 도구는 TypeScript 6, ESLint 9 + eslint-config-expo 58, Jest 30
 - **배경**: 2026-12-15 서버 적용 뒤 Performance Advisor가 경고 2개('Auth RLS Initialization Plan')를 냈다. `notification_settings`·`notifications` 읽기 정책이 `auth.uid()`를 그대로 불러 행마다 다시 계산될 수 있다. 다른 정책은 처음부터 `(select auth.uid())`였다.
 - **개발 채택**: 새 마이그레이션 `20261216000100_notification_policy_initplan.sql`이 두 정책을 `alter policy`로 바꾼다. 이미 서버에 적용한 마이그레이션 파일은 고치지 않는다(S20 서버 적용 기준). 표·명령·역할·조건은 그대로라 누가 어떤 행을 읽는지는 바뀌지 않는다.
 - **개발 채택(재발 방지)**: 앞으로 정책에서 `auth.*()`·`current_setting()`은 `(select …)`로 감싼다. 로컬 DB 테스트와 S17-D 점검 SQL이 public·storage의 모든 정책에서 감싸지 않은 호출을 찾는다.
-- **서버 적용은 사용자 승인 뒤**다([배포 절차](RELEASE.md) 2절 24번). 적용 뒤 Performance Advisor를 다시 실행해 경고가 0인지 확인한다. Info(FK 인덱스·미사용 인덱스·`search_history` 기본 키)는 실제 데이터가 쌓인 뒤 따로 검토한다.
+- **서버 적용**: 사용자 승인("응 24번 마이그레이션 적용 진행해")을 받아 2026-12-16에 적용했다([배포 절차](RELEASE.md) 2절 24번 적용 기록). 점검 20개가 모두 true이고, Performance Advisor 경고는 2에서 0이 되었다. Info(FK 인덱스·미사용 인덱스·`search_history` 기본 키, 63건)는 실제 데이터가 쌓인 뒤 따로 검토한다.
 
 ## S18 프로필·계정 설정과 가족 공간 나가기 개발 기준 (2026-12-11)
 

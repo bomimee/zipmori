@@ -1,6 +1,6 @@
 # 집모리 배포·운영 인수인계 (S20-A 초안, S20-B 앱 설정)
 
-베타·운영에 올릴 때 무엇을 어떤 순서로 하고 무엇으로 확인하는지 정리한 절차다. 실제 서버에는 2026-12-15에 마이그레이션 1~23(`20261119000100`~`20261215000100`)을 모두 적용했다(2절 적용 기록). Auth는 비밀번호 최소 길이만 10으로 바꿨다(2026-12-15, 4절). Edge Function 네 개도 배포했다(같은 날, 3절 배포 기록). 그중 `naver-oauth`를 뺀 세 함수는 비밀을 넣고 예약 실행을 걸었다(같은 날, 3절 예약 실행 기록). **`naver-oauth` 비밀, 그 밖의 Auth 설정, 앱 빌드는 아직 하지 않았다.** 아래의 서버 적용, 함수 배포, 비밀, 예약 실행, Auth 설정, 빌드, 스토어 제출은 모두 외부 반영이라 **건마다 사용자 승인 뒤에** 한다. 비밀값은 이 문서, 대화, 로그, 저장소에 남기지 않는다.
+베타·운영에 올릴 때 무엇을 어떤 순서로 하고 무엇으로 확인하는지 정리한 절차다. 실제 서버에는 2026-12-15에 마이그레이션 1~23(`20261119000100`~`20261215000100`)을, 2026-12-16에 24(`20261216000100`)를 적용했다(2절 적용 기록). Auth는 비밀번호 최소 길이만 10으로 바꿨다(2026-12-15, 4절). Edge Function 네 개도 배포했다(같은 날, 3절 배포 기록). 그중 `naver-oauth`를 뺀 세 함수는 비밀을 넣고 예약 실행을 걸었다(같은 날, 3절 예약 실행 기록). **`naver-oauth` 비밀, 그 밖의 Auth 설정, 앱 빌드는 아직 하지 않았다.** 아래의 서버 적용, 함수 배포, 비밀, 예약 실행, Auth 설정, 빌드, 스토어 제출은 모두 외부 반영이라 **건마다 사용자 승인 뒤에** 한다. 비밀값은 이 문서, 대화, 로그, 저장소에 남기지 않는다.
 
 S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 확인이 남아 있고([QA 보고서](QA_REPORT.md) 미검증), 외부 계정·자격 증명과 사용자 배포 지시도 없다. 그래서 이 문서는 로컬에서 준비할 수 있는 부분만 담는다. 빌드 후보 검증과 실제 배포 기록은 S20의 다음 단계에서 이 문서에 더한다.
 
@@ -8,7 +8,7 @@ S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 
 
 | 환경 | Supabase | 앱 | 데이터 |
 | --- | --- | --- | --- |
-| 개발 | 지금 쓰는 프로젝트 하나(마이그레이션 1~23 적용, Free·뭄바이) | `npm.cmd start`, Expo Go·웹 | 테스트 계정만 |
+| 개발 | 지금 쓰는 프로젝트 하나(마이그레이션 1~24 적용, Free·뭄바이) | `npm.cmd start`, Expo Go·웹 | 테스트 계정만 |
 | 베타 | 개발과 분리된 새 프로젝트(권장, **사용자 확인 필요**) | 내부 배포 빌드(EAS 등) | [QA seed](QA_SEED.md)와 베타 참여자 데이터 |
 | 운영 | 베타와 분리된 새 프로젝트(**사용자 확인 필요**) | 스토어 빌드 | 실제 가족 데이터. seed 금지 |
 
@@ -70,9 +70,9 @@ S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 
 | 21 | `20261214000100_household_photo.sql` | [가구](HOUSEHOLD_DB.md) | [`s19e_household_photo_check.sql`](../supabase/verification/s19e_household_photo_check.sql) | `s19e_catalog_ok=true` | 적용(2026-12-15) |
 | 22 | `20261214000200_account_deletion.sql` | [탈퇴](ACCOUNT_DELETION.md) | [`s18d_account_deletion_check.sql`](../supabase/verification/s18d_account_deletion_check.sql) | `s18d_catalog_ok=true`(`storage_owner_fk_present`는 참고 값) | 적용(2026-12-15) |
 | 23 | `20261215000100_account_deletion_log.sql` | [탈퇴](ACCOUNT_DELETION.md) | [`s18e_account_deletion_log_check.sql`](../supabase/verification/s18e_account_deletion_log_check.sql) | `s18e_catalog_ok=true` | 적용(2026-12-15) |
-| 24 | `20261216000100_notification_policy_initplan.sql` | [알림](NOTIFICATION_DB.md) | [`s17d_notification_policy_check.sql`](../supabase/verification/s17d_notification_policy_check.sql) | `s17d_catalog_ok=true` | 미적용(승인 필요) |
+| 24 | `20261216000100_notification_policy_initplan.sql` | [알림](NOTIFICATION_DB.md) | [`s17d_notification_policy_check.sql`](../supabase/verification/s17d_notification_policy_check.sql) | `s17d_catalog_ok=true` | 적용(2026-12-16) |
 
-- 새 베타·운영 프로젝트는 1부터 차례로 적용한다. 지금 프로젝트는 23까지 적용했다(아래 적용 기록). 새 마이그레이션은 다음 번호(24)부터 같은 방식으로 적용한다.
+- 새 베타·운영 프로젝트는 1부터 차례로 적용한다. 지금 프로젝트는 24까지 적용했다(아래 적용 기록). 새 마이그레이션은 다음 번호(25)부터 같은 방식으로 적용한다.
 - 앞 단계의 점검 SQL은 뒤 단계를 적용한 뒤에도 true여야 한다. 로컬에서는 `scripts/release-db.test.mjs`가 마이그레이션 24개를 모두 적용한 PGlite에서 점검 SQL 20개 전부가 true인지 확인한다(이력은 LF 원문). 서버에서도 전부 적용한 뒤 모든 점검을 한 번 더 실행한다.
 - 점검 SQL은 객체·권한·이력만 본다. 실제 JWT·PostgREST 경로, 두 계정 격리, 별도 세션 경쟁은 앱과 [QA seed](QA_SEED.md)의 확인 SQL·실기기 표로 확인한다.
 - 이 표가 저장소와 어긋나지 않게 `scripts/release-doc.test.mjs`(하네스)가 마이그레이션 순서·점검 SQL 연결·함수·비밀·환경 변수가 모두 이 문서에 있는지 검사한다.
@@ -105,12 +105,39 @@ S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 
   - 나머지 경고 1개는 Auth 'Leaked Password Protection Disabled'다. 같은 날 사용자 승인으로 켜려 했으나 Free 플랜이라 저장이 거절됐다(4절).
   - Info 13개는 'RLS Enabled No Policy'다(`zipmori_private` 표 12개와 `public.item_events`). 의도된 설계다: 직접 접근 권한을 모두 회수했고 DEFINER 함수로만 읽는다.
 - **Performance Advisor**: 오류 0, 경고 2, Info 77.
-  - 경고 2개는 'Auth RLS Initialization Plan'이다. `notifications`·`notification_settings` 읽기 정책이 `auth.uid()`를 행마다 다시 계산한다. 24번(`20261216000100_notification_policy_initplan.sql`, S17-D)이 두 정책을 `(select auth.uid())`로 바꾼다. 로컬만 적용했고 서버 적용은 별도 승인이다. 적용 뒤 Performance Advisor를 다시 실행해 이 경고가 0인지 본다.
+  - 경고 2개는 'Auth RLS Initialization Plan'이다. `notifications`·`notification_settings` 읽기 정책이 `auth.uid()`를 행마다 다시 계산한다. 24번(`20261216000100_notification_policy_initplan.sql`, S17-D)이 두 정책을 `(select auth.uid())`로 바꾼다. 2026-12-16에 적용했고, 다시 실행한 Advisor의 경고는 0이다(아래 24번 적용 기록).
   - Info는 FK 인덱스 없음 44, 미사용 인덱스 32(방금 만든 빈 표), 기본 키 없음 1이다. 기본 키가 없는 표는 `search_history`이고, 고유 인덱스로 중복을 막는다. 후속 성능 검토로 둔다.
 - **이 적용에서 하지 않은 것**: 마이그레이션만 적용했다. 함수 배포와 세 함수의 비밀·Vault·Cron은 같은 날 건마다 따로 승인받아 했다(3절 배포 기록, 예약 실행 기록).
   - 그래서 이제 알림 처리, 지운 사진 정리, 30일이 지난 탈퇴 정리는 예약대로 돈다.
   - 실제 JWT로 두 계정 격리와 앱 화면은 아직 확인하지 않았다.
 - **주의**: 22·23번은 아직 병합되지 않은 PR(#16·#17)에 있다. 1~21번은 `main`과 같다. 서버에 적용된 파일이므로 병합 전에도 바꾸지 않는다. 고칠 일이 생기면 새 마이그레이션을 더한다.
+
+### 적용 기록 (2026-12-16, 24번)
+
+- **승인**: 사용자 "응 24번 마이그레이션 적용 진행해"(2026-12-16). 대상은 같은 프로젝트(Free, 뭄바이)의 main/Production DB다.
+- **방식**: 6~23번과 같다. 로그인된 Dashboard SQL Editor에서 Claude in Chrome으로 했다.
+  - 적용 스크립트는 한 `DO` 문이다. MD5 `a509e01a0901b96fdf61c189d666c368`·912바이트, 24번 이력 없음, 23번 이력 있음을 확인한 뒤 마이그레이션과 이력 1건을 남긴다.
+  - 점검 SQL 20개는 각 점검을 하위 조회로 묶은 한 문장으로 실행했다(저장소 파일 그대로).
+  - 사전 조회·적용 스크립트·점검 묶음 세 파일을 페이지에 파일로 올렸고, SHA-256이 로컬과 같을 때만 편집기에 넣었다.
+- **리허설**: 서버와 같은 상태의 PGlite(1~23 적용, 이력 22건, 가족·구성원·알림 설정)에서 했다.
+  - 적용 전 점검은 19/20 true였다(s17d만 false).
+  - 원문을 바꾼 스크립트와 23번 이력이 없는 상태의 스크립트는 거절되고 아무것도 바꾸지 않았다.
+  - 적용 뒤 20개 모두 true였고, 구성원이 자기 설정을 그대로 읽었으며, 재적용은 거절됐다.
+- **사전 점검**(읽기 전용, 08:41 KST):
+  - PostgreSQL 17.12, 실행 역할 `postgres`, 이력 22건(마지막 `20261215000100`), 24번 이력 없음.
+  - 두 정책은 `auth.uid()`를 감싸지 않은 상태였다.
+  - 데이터: 알림 0, 알림 설정 0, 가족 공간 3, 구성원 3.
+  - 점검 기준선은 19/20 true였다. s17d는 false였고, 감싸지 않은 호출이 있는 정책은 이 두 개뿐이었다.
+- **적용**(08:42 KST): `Success. No rows returned`. 편집기의 '파괴적 작업' 확인 창은 뜨지 않았다. 점검 묶음은 권한 이름 문자열(`DELETE` 등) 때문에 확인 창이 떴고, 해시를 확인한 조회라 실행했다.
+- **재점검**(08:43:04 KST): 점검 SQL 20개 모두 true다.
+  - 이력을 대조하는 19개 모두 MD5·길이가 로컬과 같다.
+  - s17d: 정책 2/2, 이력 1건, 감싸지 않은 호출 0. `s18d`의 참고 값 `storage_owner_fk_present`는 false 그대로다.
+- **사후 요약**: 이력 23건(마지막 `20261216000100`). 두 정책은 `( SELECT auth.uid() AS uid)`가 되었다. 데이터 수는 그대로다.
+- **덤프**: 받지 않았다. 정책 두 개만 바꾸는 원자적 적용이고, 데이터가 여전히 테스트 계정뿐이다.
+- **Performance Advisor**(재실행 08:45 KST): 오류 0, **경고 0**(전에는 2), Info 63.
+  - Info는 FK 인덱스 없음, 미사용 인덱스, 기본 키 없음 1(`search_history`)이다.
+  - 2026-12-15의 77에서 줄었는데, 표가 쓰이면서 미사용 인덱스가 줄어든 것으로 보인다. 목록이 가상 스크롤이라 종류별 개수는 세지 않았다. 실제 데이터가 쌓인 뒤 따로 검토한다.
+- **미검증**: 실제 JWT로 두 계정이 읽는 알림·설정 행. 서버에 알림이 아직 0건이라, 로컬 테스트의 적용 전후 비교만 있다.
 
 ## 3. Edge Function·비밀·예약 실행
 
