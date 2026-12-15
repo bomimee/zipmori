@@ -1,6 +1,6 @@
 # 물건 데이터 계약 (S07)
 
-기준: `supabase/migrations/20261211000200_items.sql`. 화면 ITM-001~003과 LOC-003 물건 목록, 테스트 TC-003·004·007이 대상이다. 정책은 [DECISIONS.md](DECISIONS.md)의 P-01·P-06(임시 가정)과 S07 개발 기준을 따른다. **2026-12-15 실제 Supabase 서버에 적용했고 카탈로그 점검을 통과했다. `photo-cleanup`도 배포했다(비밀 없음). 실제 JWT·Storage API 서비스 검증과 정리 작업의 비밀·예약은 남아 있다.** 사진(S07-C)은 `20261211000300_photos.sql`로 추가했고 아래 사진 절을 따른다.
+기준: `supabase/migrations/20261211000200_items.sql`. 화면 ITM-001~003과 LOC-003 물건 목록, 테스트 TC-003·004·007이 대상이다. 정책은 [DECISIONS.md](DECISIONS.md)의 P-01·P-06(임시 가정)과 S07 개발 기준을 따른다. **2026-12-15 실제 Supabase 서버에 적용했고 카탈로그 점검을 통과했다. `photo-cleanup`도 배포했고, 같은 날 비밀·Vault·매일 04:00 KST 예약을 걸었다(시험 호출 200, 대상 0). 실제 JWT·Storage API 서비스 검증은 남아 있다.** 사진(S07-C)은 `20261211000300_photos.sql`로 추가했고 아래 사진 절을 따른다.
 
 ## 테이블
 
@@ -54,7 +54,23 @@
 
 앱 흐름(`src/features/photos/`): `pickPhoto`(expo-image-picker, 앨범은 시스템 선택기라 권한 요청 없음, 카메라는 권한 요청, JPEG 품질 0.8, iOS 호환 표현 JPEG). `uploadPhoto`는 형식·10MB를 기기에서 먼저 확인한다. 그다음 예약 → `upload(upsert:false)` → 완료 순서로 진행한다. 예약 뒤 실패하면 예약 삭제와 파일 제거를 시도하고 원래 오류를 보여준다. `deletePhoto`는 삭제 처리 후 파일을 지우며, 파일 제거 실패는 정리 작업에 맡긴다. 목록은 1시간 서명 URL로 표시하고 앱 복귀·새로고침 때 다시 발급한다. `PhotoSection`은 물건 상세(`/items/[id]`)와 장소 상세(`/locations/[id]`)에 있으며 추가·삭제는 즉시 저장된다. 등록·수정 폼은 최소 입력을 유지한다(DECISIONS S07-C).
 
-정리 작업(`supabase/functions/photo-cleanup/`): `photo_cleanup_candidates`가 삭제된 사진, 하루 넘게 버려진 예약, 행이 없는 버킷 파일을 이름순으로 준다. Storage API로 지우고 `mark_photo_objects_purged`로 표시한다. 살아 있는 사진은 표시되지 않는다. 100개씩 최대 10묶음을 처리하며, 파일 제거가 실패하면 표시하지 않고 멈춰 다음 실행에서 다시 시도한다. 함수는 `POST`와 `x-cleanup-secret` 헤더가 함수 비밀 `PHOTO_CLEANUP_SECRET`과 같을 때만 실행한다(`config.toml`의 `verify_jwt=false`). 핵심 로직 `cleanup.mts`는 `scripts/photo-db.test.mjs`에서 PGlite로 검증한다. **함수는 2026-12-15에 배포했다. 비밀 설정·예약 실행(예: 하루 1회 pg_cron+pg_net 또는 외부 스케줄러)은 아직 하지 않았다.** 정리가 돌기 전에는 앱의 파일 제거가 실패한 경우 지워진 사진 파일이 버킷에 남는다. 이 파일은 목록에 나오지 않는다. 다만 제거를 위해 SELECT를 허용하므로 파일 이름을 아는 같은 가구 구성원은 정리 전까지 접근할 수 있다(탈퇴·제외된 구성원과 다른 가구는 불가).
+정리 작업(`supabase/functions/photo-cleanup/`): `photo_cleanup_candidates`가 삭제된 사진, 하루 넘게 버려진 예약, 행이 없는 버킷 파일을 이름순으로 준다. Storage API로 지우고 `mark_photo_objects_purged`로 표시한다. 살아 있는 사진은 표시되지 않는다. 100개씩 최대 10묶음을 처리하며, 파일 제거가 실패하면 표시하지 않고 멈춰 다음 실행에서 다시 시도한다. 함수는 `POST`와 `x-cleanup-secret` 헤더가 함수 비밀 `PHOTO_CLEANUP_SECRET`과 같을 때만 실행한다(`config.toml`의 `verify_jwt=false`). 핵심 로직 `cleanup.mts`는 `scripts/photo-db.test.mjs`에서 PGlite로 검증한다. **함수는 2026-12-15에 배포했고, 같은 날 매일 04:00 KST 예약을 걸었다(아래 명령).** 정리는 하루 1회라, 다음 정리 전까지는 앱의 파일 제거가 실패한 경우 지워진 사진 파일이 버킷에 남는다. 이 파일은 목록에 나오지 않는다. 다만 제거를 위해 SELECT를 허용하므로 파일 이름을 아는 같은 가구 구성원은 정리 전까지 접근할 수 있다(탈퇴·제외된 구성원과 다른 가구는 불가).
+
+```sql
+-- 하루 1회(pg_cron + pg_net, 04:00 KST). 비밀은 Vault에 두고 SQL에 쓰지 않는다. 모두 사용자 승인 뒤 실행한다.
+-- 확장을 켜는 명령은 RELEASE.md 3절 예약 실행 기록에 있다. 운영 프로젝트는 2026-12-15에 이 명령으로 걸었다.
+--    select vault.create_secret('<PHOTO_CLEANUP_SECRET과 같은 값>', 'photo_cleanup_secret');
+select cron.schedule('photo-cleanup', '0 19 * * *', $$
+  select net.http_post(
+    url := 'https://<project-ref>.supabase.co/functions/v1/photo-cleanup',
+    headers := jsonb_build_object('content-type', 'application/json',
+      'x-cleanup-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'photo_cleanup_secret')),
+    body := '{}'::jsonb,
+    timeout_milliseconds := 30000);
+$$);
+-- 관측: 함수 응답 {removed, purged, batches, complete}. removed는 지운 파일, purged는 지움 표시한 행, complete=false면 다음 실행이 이어 간다.
+-- 멈춤: select cron.unschedule('photo-cleanup');
+```
 
 ## 상자 일괄 등록 (S08, `20261211000400_item_batches.sql`)
 

@@ -1,6 +1,6 @@
 # 탈퇴 계약 (S18-D·S18-E)
 
-기준: `supabase/migrations/20261214000200_account_deletion.sql`, `20261215000100_account_deletion_log.sql`(S18-E 탈퇴 처리 기록), Edge Function `account-purge`, 화면 SET003_BTN_Withdraw. 정책은 [DECISIONS.md](DECISIONS.md)의 D-08(2026-12-14 사용자 확정, 백업은 2026-12-15)을 따른다. **2026-12-15 실제 Supabase 서버에 적용했고 카탈로그 점검을 통과했다. `account-purge`도 배포했다(비밀 없음). 비밀·예약과 실제 탈퇴 흐름 검증은 남아 있다.**
+기준: `supabase/migrations/20261214000200_account_deletion.sql`, `20261215000100_account_deletion_log.sql`(S18-E 탈퇴 처리 기록), Edge Function `account-purge`, 화면 SET003_BTN_Withdraw. 정책은 [DECISIONS.md](DECISIONS.md)의 D-08(2026-12-14 사용자 확정, 백업은 2026-12-15)을 따른다. **2026-12-15 실제 Supabase 서버에 적용했고 카탈로그 점검을 통과했다. `account-purge`도 배포했고, 같은 날 비밀·Vault·매일 03:30 KST 예약을 걸었다(시험 호출 200, 대상 0). 실제 탈퇴 흐름 검증은 남아 있다.**
 
 ## 정책 (D-08)
 
@@ -90,14 +90,16 @@ supabase functions deploy account-purge --project-ref <project-ref>
 ```
 
 ```sql
--- 4) 하루 1회(pg_cron + pg_net). 비밀은 Vault에 두고 SQL에 쓰지 않는다.
+-- 4) 하루 1회(pg_cron + pg_net, 03:30 KST). 비밀은 Vault에 두고 SQL에 쓰지 않는다.
+--    확장을 켜는 명령은 RELEASE.md 3절 예약 실행 기록에 있다. 운영 프로젝트는 2026-12-15에 이 명령으로 걸었다.
 --    select vault.create_secret('<ACCOUNT_PURGE_SECRET과 같은 값>', 'account_purge_secret');
 select cron.schedule('account-purge', '30 18 * * *', $$
   select net.http_post(
     url := 'https://<project-ref>.supabase.co/functions/v1/account-purge',
     headers := jsonb_build_object('content-type', 'application/json',
       'x-purge-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'account_purge_secret')),
-    body := '{}'::jsonb);
+    body := '{}'::jsonb,
+    timeout_milliseconds := 30000);
 $$);
 -- 5) 관측: 함수 응답 {accounts, purged, files, failures[], complete}. failures에는 실패한 단계만 있다(ID·파일 이름 없음).
 --    대기 수: select count(*) from zipmori_private.account_deletions;  (SQL Editor)
@@ -150,6 +152,6 @@ $$);
 - `scripts/account-deletion-log-db.test.mjs`(PGlite, test:db 2, S18-E): 요청·복구·정리 기록과 열(ID·단계·시각·예정일만), 35일 정리, 권한. 실제 PGlite 스냅숏으로 백업을 만들고 다시 열어, 예약이 켜져 있으면 거절하는지와 다섯 경우(백업 뒤 복구·요청·복구 후 재요청·삭제·변화 없음)의 재적용, 두 번째 실행, 다시 정리를 확인한다.
 - `scripts/account-purge.test.mjs`(하네스 6): 가짜 클라이언트로 단계 순서, 재시도, 실패 격리, 파일 목록 검사, 실행마다 기록 정리와 그 실패 보고.
 - 앱 테스트: `accountDeletion`·`DeleteAccountView`·`AccountRestoreGate`, `socialAuth`의 재로그인.
-- **미검증**(서버 적용·점검은 2026-12-15 통과): 실제 JWT의 `amr`, 함수 비밀·예약(함수는 2026-12-15 배포), Storage 삭제, `auth.admin.deleteUser`, 실기기 공급자 재로그인, 실제 Supabase 백업 복원 뒤 재적용과 `cron.job` 확인.
+- **미검증**(서버 적용·점검은 2026-12-15 통과): 실제 JWT의 `amr`, 실제 30일 정리(함수 배포·비밀·예약은 2026-12-15, 대상 0), Storage 삭제, `auth.admin.deleteUser`, 실기기 공급자 재로그인, 실제 Supabase 백업 복원 뒤 재적용과 `cron.job` 확인.
   - 서버에 예전 Storage 외래 키가 있으면, 함수 소유자(`postgres`)가 `storage.objects`를 갱신할 수 있는지 점검 SQL의 `storage_owner_ok`로 먼저 확인한다.
   - 전역 로그아웃은 갱신 토큰만 끊는다. 다른 기기에서 열려 있던 앱은 접근 토큰이 끝날 때까지(Supabase 기본 1시간) 가족이 없는 화면을 본다. 멤버십은 요청 때 이미 끝났다.

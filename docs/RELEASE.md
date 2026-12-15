@@ -1,6 +1,6 @@
 # 집모리 배포·운영 인수인계 (S20-A 초안, S20-B 앱 설정)
 
-베타·운영에 올릴 때 무엇을 어떤 순서로 하고 무엇으로 확인하는지 정리한 절차다. 실제 서버에는 2026-12-15에 마이그레이션 1~23(`20261119000100`~`20261215000100`)을 모두 적용했다(2절 적용 기록). Auth는 비밀번호 최소 길이만 10으로 바꿨다(2026-12-15, 4절). Edge Function 네 개도 배포했다(같은 날, 비밀 없이, 3절 배포 기록). **함수 비밀, 예약 실행, 그 밖의 Auth 설정, 앱 빌드는 아직 하지 않았다.** 아래의 서버 적용, 함수 배포, 비밀, 예약 실행, Auth 설정, 빌드, 스토어 제출은 모두 외부 반영이라 **건마다 사용자 승인 뒤에** 한다. 비밀값은 이 문서, 대화, 로그, 저장소에 남기지 않는다.
+베타·운영에 올릴 때 무엇을 어떤 순서로 하고 무엇으로 확인하는지 정리한 절차다. 실제 서버에는 2026-12-15에 마이그레이션 1~23(`20261119000100`~`20261215000100`)을 모두 적용했다(2절 적용 기록). Auth는 비밀번호 최소 길이만 10으로 바꿨다(2026-12-15, 4절). Edge Function 네 개도 배포했다(같은 날, 3절 배포 기록). 그중 `naver-oauth`를 뺀 세 함수는 비밀을 넣고 예약 실행을 걸었다(같은 날, 3절 예약 실행 기록). **`naver-oauth` 비밀, 그 밖의 Auth 설정, 앱 빌드는 아직 하지 않았다.** 아래의 서버 적용, 함수 배포, 비밀, 예약 실행, Auth 설정, 빌드, 스토어 제출은 모두 외부 반영이라 **건마다 사용자 승인 뒤에** 한다. 비밀값은 이 문서, 대화, 로그, 저장소에 남기지 않는다.
 
 S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 확인이 남아 있고([QA 보고서](QA_REPORT.md) 미검증), 외부 계정·자격 증명과 사용자 배포 지시도 없다. 그래서 이 문서는 로컬에서 준비할 수 있는 부분만 담는다. 빌드 후보 검증과 실제 배포 기록은 S20의 다음 단계에서 이 문서에 더한다.
 
@@ -106,11 +106,9 @@ S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 
 - **Performance Advisor**: 오류 0, 경고 2, Info 77.
   - 경고 2개는 'Auth RLS Initialization Plan'이다. `notifications`·`notification_settings` 읽기 정책이 `auth.uid()`를 행마다 다시 계산한다. 후속 마이그레이션에서 `(select auth.uid())`로 바꿀 수 있다(별도 승인).
   - Info는 FK 인덱스 없음 44, 미사용 인덱스 32(방금 만든 빈 표), 기본 키 없음 1이다. 기본 키가 없는 표는 `search_history`이고, 고유 인덱스로 중복을 막는다. 후속 성능 검토로 둔다.
-- **아직 하지 않은 것**: 마이그레이션만 적용했다. Edge Function 네 개는 같은 날 배포했지만(3절 배포 기록), 비밀·Vault·Cron은 아직 없다(건마다 승인). 그래서 이 서버에서는 지금:
-  - 알림함 행과 푸시가 생기지 않는다.
-  - 지운 사진의 파일이 버킷에 남을 수 있다.
-  - 30일이 지난 탈퇴 계정이 '삭제 중'으로 남는다.
-  - 실제 JWT로 두 계정 격리와 앱 화면은 확인하지 않았다.
+- **이 적용에서 하지 않은 것**: 마이그레이션만 적용했다. 함수 배포와 세 함수의 비밀·Vault·Cron은 같은 날 건마다 따로 승인받아 했다(3절 배포 기록, 예약 실행 기록).
+  - 그래서 이제 알림 처리, 지운 사진 정리, 30일이 지난 탈퇴 정리는 예약대로 돈다.
+  - 실제 JWT로 두 계정 격리와 앱 화면은 아직 확인하지 않았다.
 - **주의**: 22·23번은 아직 병합되지 않은 PR(#16·#17)에 있다. 1~21번은 `main`과 같다. 서버에 적용된 파일이므로 병합 전에도 바꾸지 않는다. 고칠 일이 생기면 새 마이그레이션을 더한다.
 
 ## 3. Edge Function·비밀·예약 실행
@@ -119,17 +117,17 @@ S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 
 
 | 함수 | 필요한 비밀 | 예약 | 명령·관측 |
 | --- | --- | --- | --- |
-| `photo-cleanup` | `PHOTO_CLEANUP_SECRET`(헤더 `x-cleanup-secret`) | 하루 1회(pg_cron+pg_net 또는 외부 스케줄러, Vault에 비밀) | [물건 계약](ITEM_DB.md)의 정리 작업 절 |
-| `notification-worker` | `NOTIFICATION_WORKER_SECRET`(헤더 `x-worker-secret`), Expo 보안 푸시를 켜면 `EXPO_ACCESS_TOKEN` | 1분마다(pg_cron+pg_net, Vault에 비밀) | [알림 계약](NOTIFICATION_DB.md)의 운영 명령 절 |
+| `photo-cleanup` | `PHOTO_CLEANUP_SECRET`(헤더 `x-cleanup-secret`) | 하루 1회(pg_cron+pg_net, Vault `photo_cleanup_secret`). 운영: 매일 04:00 KST | [물건 계약](ITEM_DB.md)의 정리 작업 절 |
+| `notification-worker` | `NOTIFICATION_WORKER_SECRET`(헤더 `x-worker-secret`), Expo 보안 푸시를 켜면 `EXPO_ACCESS_TOKEN` | 1분마다(pg_cron+pg_net, Vault `notification_worker_secret`). 운영: 2026-12-15부터 | [알림 계약](NOTIFICATION_DB.md)의 운영 명령 절 |
 | `naver-oauth` | `NAVER_CLIENT_ID`·`NAVER_CLIENT_SECRET`(네이버 앱), `NAVER_BRIDGE_KEY`(32바이트 base64) | 없음(네이버 로그인 때 브라우저·Auth 서버가 부름) | [소셜 로그인](SOCIAL_AUTH.md)의 변환 함수 절 |
-| `account-purge` | `ACCOUNT_PURGE_SECRET`(헤더 `x-purge-secret`) | 하루 1회(pg_cron+pg_net 또는 외부 스케줄러, Vault에 비밀) | [탈퇴 계약](ACCOUNT_DELETION.md)의 정리 함수 절 |
+| `account-purge` | `ACCOUNT_PURGE_SECRET`(헤더 `x-purge-secret`) | 하루 1회(pg_cron+pg_net, Vault `account_purge_secret`). 운영: 매일 03:30 KST | [탈퇴 계약](ACCOUNT_DELETION.md)의 정리 함수 절 |
 
 - 네 함수 모두 `supabase/config.toml`에서 `verify_jwt=false`다.
   - `photo-cleanup`·`notification-worker`·`account-purge`는 자기 비밀 헤더를 직접 확인한다. `POST`가 아니거나 헤더가 틀리면 403을 돌려준다.
   - `naver-oauth`는 경로마다 Supabase Auth 콜백·네이버 클라이언트 비밀·봉인 값을 확인한다.
   - 비밀을 정하지 않고 배포하면 503(설정 안 됨)을 돌려주고 아무것도 처리하지 않는다.
 - `SUPABASE_URL`·`SUPABASE_SERVICE_ROLE_KEY`는 Edge 런타임이 준다. 앱에는 넣지 않는다.
-- 함수가 비밀과 예약으로 실제로 돌기 전에는 다음과 같다.
+- 새 환경에서 함수가 비밀과 예약으로 실제로 돌기 전에는 다음과 같다(운영 프로젝트는 2026-12-15부터 돈다).
   - 지운 사진의 파일이 버킷에 남을 수 있다([물건 계약](ITEM_DB.md)).
   - 알림함과 푸시가 생기지 않는다. 앱 안내는 그대로 보인다.
   - 30일이 지난 탈퇴 계정이 지워지지 않고 '삭제 중'으로 남는다(스토어 제출 전 필수).
@@ -146,10 +144,68 @@ S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 
   - 비밀 없이 호출하면 네 함수 모두 503과 함수 자신의 '설정 안 됨' 응답을 돌려준다: `photo cleanup is not configured`, `notification worker is not configured`, `naver login is not configured`(`/authorize`), `account purge is not configured`.
   - 이 응답으로 확인한 것: 함수 코드가 `.mts` 모듈과 함께 올라가 실행됐고, JWT 검증이 꺼졌다(켜져 있으면 401). 비밀이 없어 아무것도 처리하지 않는다.
 - **남은 것(건마다 승인)**:
-  - 비밀과 예약: `PHOTO_CLEANUP_SECRET`·`NOTIFICATION_WORKER_SECRET`·`ACCOUNT_PURGE_SECRET`을 함수 비밀과 Vault에 같은 값으로 넣고, `pg_cron`·`pg_net`을 켜서 예약을 건다.
+  - 비밀과 예약: 세 함수는 같은 날 했다(아래 예약 실행 기록).
   - `naver-oauth`: 네이버 앱 등록 뒤 `NAVER_CLIENT_ID`·`NAVER_CLIENT_SECRET`·`NAVER_BRIDGE_KEY`를 넣는다.
   - `EXPO_ACCESS_TOKEN`: Expo 보안 푸시를 켤 때만 필요하다.
 - **다시 배포할 때**: CLI(`supabase functions deploy <이름>`)는 `config.toml`의 `verify_jwt=false`를 따른다. 대시보드로 다시 배포하면 JWT 설정이 그대로인지 확인한다.
+
+### 예약 실행 기록 (2026-12-15)
+
+- **승인**: 사용자 "응 예약 실행 진행해"(2026-12-15). 범위는 `pg_cron`·`pg_net` 켜기, 비밀 세 개(함수 비밀과 Vault), Cron 세 개다. `naver-oauth`는 네이버 앱 등록이 먼저라 뺐다.
+- **방식**: 대시보드(SQL Editor, Edge Functions → Secrets, Integrations → Vault)에서 Claude in Chrome으로 했다. 프로젝트 zipmori main/Production이다. 확장 켜기와 예약은 운영 명령이라 마이그레이션으로 남기지 않는다(로컬 PGlite에는 `pg_cron`·`pg_net`이 없다).
+- **사전 점검**(16:30 KST, 읽기만):
+  - `pg_cron` 1.6.4와 `pg_net` 0.20.4는 설치할 수 있지만 꺼져 있었다. Vault는 비어 있었다.
+  - 탈퇴 대기 계정 0, Storage 파일 0, 푸시 토큰 0, 알림함 0, 처리 안 된 가족 활동 3건.
+  - DB 시간대는 UTC다. 그래서 Cron 일정도 UTC로 적는다.
+- **확장**: SQL Editor에서 켰다. `pg_cron`은 `pg_catalog`, `pg_net`은 `extensions` 스키마에 있다.
+
+  ```sql
+  create extension if not exists pg_cron with schema pg_catalog;
+  grant usage on schema cron to postgres;
+  grant all privileges on all tables in schema cron to postgres;
+  create extension if not exists pg_net with schema extensions;
+  ```
+
+- **비밀**: 값은 대화·문서·로그·SQL 어디에도 없다.
+  - 값마다 브라우저 안에서 임의 32바이트(base64url 43자)를 만들어, 대시보드 탭의 sessionStorage에만 두었다.
+  - Edge Functions → Secrets에 `PHOTO_CLEANUP_SECRET`·`NOTIFICATION_WORKER_SECRET`·`ACCOUNT_PURGE_SECRET`을 저장했다. 화면의 SHA-256 다이제스트가 브라우저에서 계산한 값과 같았다(3개 모두).
+  - Integrations → Vault에 같은 값을 `photo_cleanup_secret`·`notification_worker_secret`·`account_purge_secret`으로 넣었다. `vault.decrypted_secrets`의 SHA-256(`extensions.digest`)도 같았다(3개 모두).
+  - 비교가 끝난 뒤 sessionStorage에서 값을 지웠다.
+  - 비밀 없이 부르면 이제 세 함수 모두 403 `forbidden`이다(16:37 KST, 전에는 503). `naver-oauth`는 그대로 503이다.
+  - 비밀을 바꿀 때는 함수 비밀과 Vault를 같은 값으로 함께 바꾼다. 한쪽만 바꾸면 예약 호출이 403이 된다.
+- **시험 호출**(16:37:51 KST): SQL에서 Vault 비밀로 함수마다 `net.http_post`를 한 번 불렀다. 모두 200이다.
+  - `photo-cleanup`: `{"removed":0,"purged":0,"batches":0,"complete":true}`.
+  - `account-purge`: `{"accounts":0,"purged":0,"files":0,"failures":[],"complete":true}`.
+  - `notification-worker`: 실행 기록 1번. 가족 활동 3건은 알림 대상 종류(참여·관리자 변경)가 아니라 `ignored`로 표시만 됐다. 푸시 0, 오류 없음.
+- **예약**(16:38 KST 등록, `cron.job` 1~3, 모두 active, 실행 사용자 postgres):
+
+  | 작업 | 일정(UTC) | KST | 헤더 · Vault 이름 |
+  | --- | --- | --- | --- |
+  | `notification-worker` | `* * * * *` | 1분마다 | `x-worker-secret` · `notification_worker_secret` |
+  | `account-purge` | `30 18 * * *` | 매일 03:30 | `x-purge-secret` · `account_purge_secret` |
+  | `photo-cleanup` | `0 19 * * *` | 매일 04:00 | `x-cleanup-secret` · `photo_cleanup_secret` |
+
+  - 명령은 각 계약 문서의 운영 명령과 같다. `timeout_milliseconds := 30000`만 더했다. 기본값 5초가 지나면 함수가 끝나도 응답 대신 시간 초과로 기록되기 때문이다.
+  - 사진 정리 시각(04:00)은 이번에 정했다. 탈퇴 정리 뒤, 사용자가 적은 새벽에 돈다.
+- **확인**(16:48:59 KST):
+  - `cron.job_run_details` 10/10 `succeeded`(16:39:00~16:48:00, 1분 간격).
+  - `net._http_response` 13/13이 200이고 시간 초과가 없다(시험 3, 예약 10).
+  - `zipmori_private.notification_runs` 11/11 정상 종료, 오류 없음.
+  - 알림함 0, 푸시 작업 0, 남은 가족 활동 0.
+- **관측**:
+
+  ```sql
+  select jobid, jobname, schedule, active from cron.job order by jobid;
+  select jobid, status, return_message, start_time from cron.job_run_details order by start_time desc limit 20;
+  select id, status_code, timed_out, error_msg, created from net._http_response order by id desc limit 20;  -- pg_net이 몇 시간 뒤 지운다
+  select public.notification_queue_status();
+  ```
+
+- **멈춤**: `select cron.unschedule('<작업 이름>');`. 백업을 복원했다면 탈퇴 재적용 전에 `account-purge`부터 멈춘다([탈퇴 계약](ACCOUNT_DELETION.md)의 복원 절차).
+- **남은 것**:
+  - `cron.job_run_details`는 아무도 지우지 않는다. 1분 작업 때문에 하루 약 1,440행씩 쌓인다. 오래된 행을 지우는 예약을 더할지 정한다(별도 승인). `notification_runs`는 worker가 30일이 지난 행을 지운다.
+  - 실제 처리는 아직 확인하지 않았다. 대상이 없었기 때문이다(푸시 토큰·탈퇴 대기·지운 사진 0). 다음은 대상이 생긴 뒤 확인한다: 실제 푸시(기기 토큰·EAS projectId·FCM/APNs), 30일이 지난 탈퇴 정리와 Storage·Auth 삭제, 지운 사진 파일 정리.
+  - 대시보드에 Supabase 정기 점검 예고가 있다(12월 15일 23:15~16일 00:15, 대시보드 표시 시각). 점검 중 실행이 실패하면 알림은 다음 1분 실행이 이어서 처리한다. 하루 1회 작업은 다음 날 실행이 처리한다.
 
 ## 4. Auth 설정
 
@@ -209,20 +265,20 @@ S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 
 | 단계 | 확인 | 상태 |
 | --- | --- | --- |
 | 코드 | `check`·`export:all` 종료 코드 0, 열린 PR 병합(사용자) | 로컬 통과(PROJECT_STATE 기준), 병합은 사용자 |
-| 서버 | 2절 6~23 적용과 점검 true, 3절 함수·비밀·예약, 4절 Auth | 미실행(승인 필요) |
+| 서버 | 2절 6~23 적용과 점검 true, 3절 함수·비밀·예약, 4절 Auth | 6~23 적용·점검, 함수 4개 배포, 세 함수 비밀·예약, 최소 길이 10(모두 2026-12-15). `naver-oauth` 비밀과 유출 비밀번호 보호(Pro 필요)는 남음 |
 | 데이터 | 베타에 QA seed와 확인 16행 ok, 정리 | 미실행 |
 | 앱 | 환경별 이름·식별자 규칙·빌드 프로필(1·5절), 식별자 값·아이콘·EAS 프로젝트·푸시 자격 증명, 설치 후보 빌드 | 설정·검사 로컬 준비(S20-B). 값·계정·빌드는 미준비(사용자 확인·계정 필요) |
 | 실기기 | QA seed 실기기 표 전체, Android·iOS 각각 | 미실행 |
 | 문서 | 약관·개인정보 주소(`EXPO_PUBLIC_TERMS_URL`·`EXPO_PUBLIC_PRIVACY_URL`), 동의 기록 방식. 처리방침은 [초안](PRIVACY_POLICY_DRAFT.md)의 빈칸을 채워 게시한다(S18-F). 이용약관도 [초안](TERMS_DRAFT.md)의 빈칸을 채워 게시한다(S18-H). 앱에 공지 기능이 없어 변경 공지 방법을 정해야 한다 | 미준비(처리방침·약관 초안만 있음) |
 | 만 14세 미만 | 아동도 가입하는 가족 앱(사용자 확정 2026-12-15). 법정대리인 동의 절차(확인 방법은 시행령 제17조의2) | **미구현**(출시·처리방침 게시 전 필요) |
-| 스토어 | 계정 삭제(D-08 확정, S18-D 로컬 구현), 소셜 로그인(D-03 확정, S18-C 로컬 구현), 개인정보 표기, 심사용 계정 | `account-purge` 비밀·예약 전(마이그레이션 적용·함수 배포는 2026-12-15). 제출 전 각 스토어의 최신 공식 요구사항으로 다시 확인 |
+| 스토어 | 계정 삭제(D-08 확정, S18-D 로컬 구현), 소셜 로그인(D-03 확정, S18-C 로컬 구현), 개인정보 표기, 심사용 계정 | `account-purge`는 2026-12-15부터 매일 돈다. 실제 30일 정리는 대상이 없어 미검증. 제출 전 각 스토어의 최신 공식 요구사항으로 다시 확인 |
 
 ## 10. 알려진 한계 (2026-12-14)
 
-- 앱 안 탈퇴(S18-D)는 로컬 테스트만 했다(22·23번 마이그레이션은 2026-12-15 서버에 적용·점검). `account-purge` 배포·비밀·예약, 실제 재로그인·삭제, 백업 복원 뒤 탈퇴 기록 재적용(S18-E)은 미검증이다. 계정을 만드는 앱은 스토어 심사에서 앱 안 계정 삭제를 요구받을 수 있으므로, 이것들을 확인하기 전에는 스토어 제출을 하지 않는다.
+- 앱 안 탈퇴(S18-D)는 로컬 테스트만 했다(22·23번 마이그레이션은 2026-12-15 서버에 적용·점검). `account-purge`의 배포·비밀·예약은 2026-12-15에 했지만, 실제 재로그인·삭제, 백업 복원 뒤 탈퇴 기록 재적용(S18-E)은 미검증이다. 계정을 만드는 앱은 스토어 심사에서 앱 안 계정 삭제를 요구받을 수 있으므로, 이것들을 확인하기 전에는 스토어 제출을 하지 않는다.
 - 웹에서는 소셜 로그인만 있는 계정이 탈퇴 화면에서 다시 로그인할 수 없다. 로그아웃 뒤 다시 로그인하고 10분 안에 탈퇴하도록 안내한다([탈퇴 계약](ACCOUNT_DELETION.md)).
 - 소셜 로그인(S18-C)은 로컬 테스트만 했다. 제공자 설정·`naver-oauth` 배포·실제 왕복은 미검증이다. 네이버는 Supabase 사용자 지정 도메인을 쓰면 함수 수정이 필요하다([소셜 로그인](SOCIAL_AUTH.md)).
-- 실제 서버에 마이그레이션과 Edge Function은 있지만, 함수 비밀과 예약 실행이 없어 함수는 아무것도 처리하지 않는다. Android·iOS 실기기, 실제 JWT, 별도 세션 경쟁, 푸시 실발송을 확인하지 않았다([QA 보고서](QA_REPORT.md) 미검증).
+- 실제 서버에서 세 함수가 예약대로 돈다(2026-12-15). 다만 처리할 대상이 아직 없어(푸시 토큰·탈퇴 대기·지운 사진 0) 실제 발송·삭제는 확인하지 않았다. `naver-oauth`는 비밀이 없어 503이다. Android·iOS 실기기, 실제 JWT, 별도 세션 경쟁, 푸시 실발송을 확인하지 않았다([QA 보고서](QA_REPORT.md) 미검증).
 - 오류 수집 도구가 없다(8절).
 - 환경마다 scheme이 같다(`zipmori`).
   - 개발·베타·운영 앱을 한 기기에 함께 설치하면 초대·복구 링크를 어느 앱이 열지 OS가 정한다.
