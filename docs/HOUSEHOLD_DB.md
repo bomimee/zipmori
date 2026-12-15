@@ -91,7 +91,7 @@ S03의 기준은 `supabase/migrations/20261119000100_household_foundation.sql`�
 
 ## 가족 공간 대표 사진 (S19-E)
 
-[대표 사진 마이그레이션](../supabase/migrations/20261214000100_household_photo.sql)은 원본 COM002_GroupImage(선택, 10MB)를 구현한다. **로컬 PGlite 기준이며 실제 서버에는 아직 적용하지 않았다.**
+[대표 사진 마이그레이션](../supabase/migrations/20261214000100_household_photo.sql)은 원본 COM002_GroupImage(선택, 10MB)를 구현한다. **2026-12-15 실제 서버에 적용했고 카탈로그 점검을 통과했다.**
 
 | 항목 | 내용 |
 | --- | --- |

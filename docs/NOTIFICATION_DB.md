@@ -1,6 +1,6 @@
 # 서버 알림 예약·발송 계약 (S16)
 
-기준: `supabase/migrations/20261211001300_notifications.sql`(S16-A)과 `supabase/functions/notification-worker/`(S16-B). 화면은 없다(알림함 COM-004·알림 설정 SET-002·기기 토큰 등록은 S17). 정책은 [DECISIONS.md](DECISIONS.md)의 T-04·P-04·D-06·D-07·D-08·D-12와 S16 개발 기준을 따른다. **로컬 구현·검증 기준이며 실제 Supabase 서버 적용, Edge Function 배포, 예약 실행(Cron), Expo 실제 발송은 하지 않았다.** S12 소모품·S13 만료일의 예약 아웃박스와 S09~S11 할 일을 읽으므로 S15 마이그레이션 뒤에 적용한다.
+기준: `supabase/migrations/20261211001300_notifications.sql`(S16-A)과 `supabase/functions/notification-worker/`(S16-B). 화면은 없다(알림함 COM-004·알림 설정 SET-002·기기 토큰 등록은 S17). 정책은 [DECISIONS.md](DECISIONS.md)의 T-04·P-04·D-06·D-07·D-08·D-12와 S16 개발 기준을 따른다. **2026-12-15 실제 Supabase 서버에 적용했고 카탈로그 점검을 통과했다. Edge Function 배포, 예약 실행(Cron), Expo 실제 발송은 하지 않았다.** S12 소모품·S13 만료일의 예약 아웃박스와 S09~S11 할 일을 읽으므로 S15 마이그레이션 뒤에 적용한다.
 
 ## 흐름
 

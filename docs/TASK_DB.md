@@ -1,6 +1,6 @@
 # 할 일 데이터 계약 (S09~S11)
 
-기준: `supabase/migrations/20261211000500_tasks.sql`(S09), `20261211000600_task_steps.sql`(S10 세부 단계), `20261211000700_task_repeat.sql`(S11 반복). 화면 TSK-001~005와 TC-011~013이 대상이다. 정책은 [DECISIONS.md](DECISIONS.md)의 P-02·P-03·P-07·P-08·D-04·D-05·D-06·D-10·D-11과 S09~S11 개발 기준을 따른다. **로컬 구현·검증 기준이며 실제 Supabase 서버에는 아직 적용하지 않았다.** 물건 연결이 `public.items`를 참조하므로 S07 물건 마이그레이션 뒤에, S10·S11은 S09 뒤에 순서대로 적용한다.
+기준: `supabase/migrations/20261211000500_tasks.sql`(S09), `20261211000600_task_steps.sql`(S10 세부 단계), `20261211000700_task_repeat.sql`(S11 반복). 화면 TSK-001~005와 TC-011~013이 대상이다. 정책은 [DECISIONS.md](DECISIONS.md)의 P-02·P-03·P-07·P-08·D-04·D-05·D-06·D-10·D-11과 S09~S11 개발 기준을 따른다. **2026-12-15 실제 Supabase 서버에 적용했고 카탈로그 점검을 통과했다. 실제 JWT·별도 세션 서비스 검증은 남아 있다.** 물건 연결이 `public.items`를 참조하므로 S07 물건 마이그레이션 뒤에, S10·S11은 S09 뒤에 순서대로 적용한다.
 
 ## 구조
 

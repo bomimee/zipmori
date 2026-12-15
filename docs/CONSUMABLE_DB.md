@@ -1,6 +1,6 @@
 # 소모품 데이터 계약 (S12)
 
-기준: `supabase/migrations/20261211000800_consumables.sql`. 화면 CNS-001~003과 TC-008~010이 대상이다. 정책은 [DECISIONS.md](DECISIONS.md)의 P-02·D-04·D-07·D-08·D-09와 S12 개발 기준을 따른다. **로컬 구현·검증 기준이며 실제 Supabase 서버에는 아직 적용하지 않았다.** 물건(`public.items`)과 할 일의 가구 날짜 함수(`zipmori_private.household_today`)를 쓰므로 S07~S11 마이그레이션 뒤에 적용한다.
+기준: `supabase/migrations/20261211000800_consumables.sql`. 화면 CNS-001~003과 TC-008~010이 대상이다. 정책은 [DECISIONS.md](DECISIONS.md)의 P-02·D-04·D-07·D-08·D-09와 S12 개발 기준을 따른다. **2026-12-15 실제 Supabase 서버에 적용했고 카탈로그 점검을 통과했다. 실제 JWT·별도 세션 서비스 검증은 남아 있다.** 물건(`public.items`)과 할 일의 가구 날짜 함수(`zipmori_private.household_today`)를 쓰므로 S07~S11 마이그레이션 뒤에 적용한다.
 
 ## 데이터
 

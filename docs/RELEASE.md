@@ -1,6 +1,6 @@
 # 집모리 배포·운영 인수인계 (S20-A 초안, S20-B 앱 설정)
 
-베타·운영에 올릴 때 무엇을 어떤 순서로 하고 무엇으로 확인하는지 정리한 절차다. **2026-12-14 기준으로 아무것도 배포하지 않았다.** 실제 서버에는 S05(`20261119000100`~`000400`)와 S06(`20261211000100`)만 적용되어 있다. 아래의 서버 적용, 함수 배포, 비밀, 예약 실행, Auth 설정, 빌드, 스토어 제출은 모두 외부 반영이라 **건마다 사용자 승인 뒤에** 한다. 비밀값은 이 문서, 대화, 로그, 저장소에 남기지 않는다.
+베타·운영에 올릴 때 무엇을 어떤 순서로 하고 무엇으로 확인하는지 정리한 절차다. 실제 서버에는 2026-12-15에 마이그레이션 1~23(`20261119000100`~`20261215000100`)을 모두 적용했다(2절 적용 기록). **Edge Function, 비밀, 예약 실행, Auth 설정 변경, 앱 빌드는 아직 하지 않았다.** 아래의 서버 적용, 함수 배포, 비밀, 예약 실행, Auth 설정, 빌드, 스토어 제출은 모두 외부 반영이라 **건마다 사용자 승인 뒤에** 한다. 비밀값은 이 문서, 대화, 로그, 저장소에 남기지 않는다.
 
 S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 확인이 남아 있고([QA 보고서](QA_REPORT.md) 미검증), 외부 계정·자격 증명과 사용자 배포 지시도 없다. 그래서 이 문서는 로컬에서 준비할 수 있는 부분만 담는다. 빌드 후보 검증과 실제 배포 기록은 S20의 다음 단계에서 이 문서에 더한다.
 
@@ -8,7 +8,7 @@ S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 
 
 | 환경 | Supabase | 앱 | 데이터 |
 | --- | --- | --- | --- |
-| 개발 | 지금 쓰는 프로젝트 하나(S05·S06 적용) | `npm.cmd start`, Expo Go·웹 | 테스트 계정만 |
+| 개발 | 지금 쓰는 프로젝트 하나(마이그레이션 1~23 적용, Free·뭄바이) | `npm.cmd start`, Expo Go·웹 | 테스트 계정만 |
 | 베타 | 개발과 분리된 새 프로젝트(권장, **사용자 확인 필요**) | 내부 배포 빌드(EAS 등) | [QA seed](QA_SEED.md)와 베타 참여자 데이터 |
 | 운영 | 베타와 분리된 새 프로젝트(**사용자 확인 필요**) | 스토어 빌드 | 실제 가족 데이터. seed 금지 |
 
@@ -52,29 +52,66 @@ S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 
 | 3 | `20261119000300_household_admin_transfer.sql` | [가구](HOUSEHOLD_DB.md) | 위와 같음 | 위와 같음 | 적용 |
 | 4 | `20261119000400_household_invite_safety.sql` | [가구](HOUSEHOLD_DB.md) | 위와 같음 | 위와 같음 | 적용 |
 | 5 | `20261211000100_locations.sql` | [장소](LOCATION_DB.md) | [`s06_location_check.sql`](../supabase/verification/s06_location_check.sql) | `s06_catalog_ok=true` | 적용 |
-| 6 | `20261211000200_items.sql` | [물건](ITEM_DB.md) | [`s07_item_check.sql`](../supabase/verification/s07_item_check.sql) | `s07_catalog_ok=true` | 미적용 |
-| 7 | `20261211000300_photos.sql` | [물건](ITEM_DB.md) | [`s07c_photo_check.sql`](../supabase/verification/s07c_photo_check.sql) | `s07c_catalog_ok=true` | 미적용 |
-| 8 | `20261211000400_item_batches.sql` | [물건](ITEM_DB.md) | [`s08_batch_check.sql`](../supabase/verification/s08_batch_check.sql) | `s08_catalog_ok=true` | 미적용 |
-| 9 | `20261211000500_tasks.sql` | [할 일](TASK_DB.md) | [`s09_task_check.sql`](../supabase/verification/s09_task_check.sql) | `s09_catalog_ok=true` | 미적용 |
-| 10 | `20261211000600_task_steps.sql` | [할 일](TASK_DB.md) | [`s10_step_check.sql`](../supabase/verification/s10_step_check.sql) | `s10_catalog_ok=true` | 미적용 |
-| 11 | `20261211000700_task_repeat.sql` | [할 일](TASK_DB.md) | [`s11_repeat_check.sql`](../supabase/verification/s11_repeat_check.sql) | `s11_catalog_ok=true` | 미적용 |
-| 12 | `20261211000800_consumables.sql` | [소모품](CONSUMABLE_DB.md) | [`s12_consumable_check.sql`](../supabase/verification/s12_consumable_check.sql) | `s12_catalog_ok=true` | 미적용 |
-| 13 | `20261211000900_deadlines.sql` | [만료일](DEADLINE_DB.md) | [`s13_deadline_check.sql`](../supabase/verification/s13_deadline_check.sql) | `s13_catalog_ok=true` | 미적용 |
-| 14 | `20261211001000_home_calendar.sql` | [홈·캘린더](HOME_CALENDAR_DB.md) | [`s14_home_calendar_check.sql`](../supabase/verification/s14_home_calendar_check.sql) | `s14_catalog_ok=true` | 미적용 |
-| 15 | `20261211001100_search.sql` | [검색·활동](SEARCH_ACTIVITY_DB.md) | [`s15_search_activity_check.sql`](../supabase/verification/s15_search_activity_check.sql) | `s15_catalog_ok=true`(15·16 적용 뒤) | 미적용 |
-| 16 | `20261211001200_activity.sql` | [검색·활동](SEARCH_ACTIVITY_DB.md) | 위와 같음 | 위와 같음 | 미적용 |
-| 17 | `20261211001300_notifications.sql` | [알림](NOTIFICATION_DB.md) | [`s16_notification_check.sql`](../supabase/verification/s16_notification_check.sql) | `s16_catalog_ok=true` | 미적용 |
-| 18 | `20261211001400_notification_inbox.sql` | [알림](NOTIFICATION_DB.md) | [`s17_notification_inbox_check.sql`](../supabase/verification/s17_notification_inbox_check.sql) | `s17_catalog_ok=true` | 미적용 |
-| 19 | `20261211001500_profiles.sql` | [프로필](PROFILE_DB.md) | [`s18_profile_check.sql`](../supabase/verification/s18_profile_check.sql) | `s18_catalog_ok=true` | 미적용 |
-| 20 | `20261211001600_item_tasks.sql` | [할 일](TASK_DB.md) | [`s19_item_task_check.sql`](../supabase/verification/s19_item_task_check.sql) | `s19_catalog_ok=true` | 미적용 |
-| 21 | `20261214000100_household_photo.sql` | [가구](HOUSEHOLD_DB.md) | [`s19e_household_photo_check.sql`](../supabase/verification/s19e_household_photo_check.sql) | `s19e_catalog_ok=true` | 미적용 |
-| 22 | `20261214000200_account_deletion.sql` | [탈퇴](ACCOUNT_DELETION.md) | [`s18d_account_deletion_check.sql`](../supabase/verification/s18d_account_deletion_check.sql) | `s18d_catalog_ok=true`(`storage_owner_fk_present`는 참고 값) | 미적용 |
-| 23 | `20261215000100_account_deletion_log.sql` | [탈퇴](ACCOUNT_DELETION.md) | [`s18e_account_deletion_log_check.sql`](../supabase/verification/s18e_account_deletion_log_check.sql) | `s18e_catalog_ok=true` | 미적용 |
+| 6 | `20261211000200_items.sql` | [물건](ITEM_DB.md) | [`s07_item_check.sql`](../supabase/verification/s07_item_check.sql) | `s07_catalog_ok=true` | 적용(2026-12-15) |
+| 7 | `20261211000300_photos.sql` | [물건](ITEM_DB.md) | [`s07c_photo_check.sql`](../supabase/verification/s07c_photo_check.sql) | `s07c_catalog_ok=true` | 적용(2026-12-15) |
+| 8 | `20261211000400_item_batches.sql` | [물건](ITEM_DB.md) | [`s08_batch_check.sql`](../supabase/verification/s08_batch_check.sql) | `s08_catalog_ok=true` | 적용(2026-12-15) |
+| 9 | `20261211000500_tasks.sql` | [할 일](TASK_DB.md) | [`s09_task_check.sql`](../supabase/verification/s09_task_check.sql) | `s09_catalog_ok=true` | 적용(2026-12-15) |
+| 10 | `20261211000600_task_steps.sql` | [할 일](TASK_DB.md) | [`s10_step_check.sql`](../supabase/verification/s10_step_check.sql) | `s10_catalog_ok=true` | 적용(2026-12-15) |
+| 11 | `20261211000700_task_repeat.sql` | [할 일](TASK_DB.md) | [`s11_repeat_check.sql`](../supabase/verification/s11_repeat_check.sql) | `s11_catalog_ok=true` | 적용(2026-12-15) |
+| 12 | `20261211000800_consumables.sql` | [소모품](CONSUMABLE_DB.md) | [`s12_consumable_check.sql`](../supabase/verification/s12_consumable_check.sql) | `s12_catalog_ok=true` | 적용(2026-12-15) |
+| 13 | `20261211000900_deadlines.sql` | [만료일](DEADLINE_DB.md) | [`s13_deadline_check.sql`](../supabase/verification/s13_deadline_check.sql) | `s13_catalog_ok=true` | 적용(2026-12-15) |
+| 14 | `20261211001000_home_calendar.sql` | [홈·캘린더](HOME_CALENDAR_DB.md) | [`s14_home_calendar_check.sql`](../supabase/verification/s14_home_calendar_check.sql) | `s14_catalog_ok=true` | 적용(2026-12-15) |
+| 15 | `20261211001100_search.sql` | [검색·활동](SEARCH_ACTIVITY_DB.md) | [`s15_search_activity_check.sql`](../supabase/verification/s15_search_activity_check.sql) | `s15_catalog_ok=true`(15·16 적용 뒤) | 적용(2026-12-15) |
+| 16 | `20261211001200_activity.sql` | [검색·활동](SEARCH_ACTIVITY_DB.md) | 위와 같음 | 위와 같음 | 적용(2026-12-15) |
+| 17 | `20261211001300_notifications.sql` | [알림](NOTIFICATION_DB.md) | [`s16_notification_check.sql`](../supabase/verification/s16_notification_check.sql) | `s16_catalog_ok=true` | 적용(2026-12-15) |
+| 18 | `20261211001400_notification_inbox.sql` | [알림](NOTIFICATION_DB.md) | [`s17_notification_inbox_check.sql`](../supabase/verification/s17_notification_inbox_check.sql) | `s17_catalog_ok=true` | 적용(2026-12-15) |
+| 19 | `20261211001500_profiles.sql` | [프로필](PROFILE_DB.md) | [`s18_profile_check.sql`](../supabase/verification/s18_profile_check.sql) | `s18_catalog_ok=true` | 적용(2026-12-15) |
+| 20 | `20261211001600_item_tasks.sql` | [할 일](TASK_DB.md) | [`s19_item_task_check.sql`](../supabase/verification/s19_item_task_check.sql) | `s19_catalog_ok=true` | 적용(2026-12-15) |
+| 21 | `20261214000100_household_photo.sql` | [가구](HOUSEHOLD_DB.md) | [`s19e_household_photo_check.sql`](../supabase/verification/s19e_household_photo_check.sql) | `s19e_catalog_ok=true` | 적용(2026-12-15) |
+| 22 | `20261214000200_account_deletion.sql` | [탈퇴](ACCOUNT_DELETION.md) | [`s18d_account_deletion_check.sql`](../supabase/verification/s18d_account_deletion_check.sql) | `s18d_catalog_ok=true`(`storage_owner_fk_present`는 참고 값) | 적용(2026-12-15) |
+| 23 | `20261215000100_account_deletion_log.sql` | [탈퇴](ACCOUNT_DELETION.md) | [`s18e_account_deletion_log_check.sql`](../supabase/verification/s18e_account_deletion_log_check.sql) | `s18e_catalog_ok=true` | 적용(2026-12-15) |
 
-- 새 베타·운영 프로젝트는 1부터 차례로 적용한다. 지금 개발 프로젝트는 6부터 적용한다.
+- 새 베타·운영 프로젝트는 1부터 차례로 적용한다. 지금 프로젝트는 23까지 적용했다(아래 적용 기록). 새 마이그레이션은 다음 번호부터 같은 방식으로 적용한다.
 - 앞 단계의 점검 SQL은 뒤 단계를 적용한 뒤에도 true여야 한다. 로컬에서는 `scripts/release-db.test.mjs`가 마이그레이션 23개를 모두 적용한 PGlite에서 점검 SQL 19개 전부가 true인지 확인한다(이력은 LF 원문). 서버에서도 전부 적용한 뒤 모든 점검을 한 번 더 실행한다.
 - 점검 SQL은 객체·권한·이력만 본다. 실제 JWT·PostgREST 경로, 두 계정 격리, 별도 세션 경쟁은 앱과 [QA seed](QA_SEED.md)의 확인 SQL·실기기 표로 확인한다.
 - 이 표가 저장소와 어긋나지 않게 `scripts/release-doc.test.mjs`(하네스)가 마이그레이션 순서·점검 SQL 연결·함수·비밀·환경 변수가 모두 이 문서에 있는지 검사한다.
+
+### 적용 기록 (2026-12-15, 6~23번)
+
+- **승인**: 사용자 "응 마이그레이션 적용 진행해"(2026-12-15). 대상은 지금 프로젝트(Free, 뭄바이)의 main/Production DB다.
+- **방식**: Supabase CLI·MCP·접근 토큰이 없어, 로그인된 Dashboard SQL Editor에서 Claude in Chrome으로 했다. 마이그레이션마다 S06과 같은 적용 스크립트를 만들었다.
+  - 한 `DO` 문 안에 LF 원문을 문자열로 넣는다.
+  - MD5·바이트 수가 저장소와 다르거나, 같은 버전 이력이 이미 있거나, 바로 앞 버전 이력이 없으면 중단한다.
+  - 마이그레이션과 이력 1건을 한 트랜잭션으로 남긴다.
+  - 스크립트와 점검 SQL은 파일로 페이지에 올리고, SHA-256이 로컬과 같을 때만 편집기에 넣었다(37개 모두 일치).
+- **리허설**: 서버와 같은 상태의 PGlite에서 했다(1~5 적용, 이력 4건, 가족·구성원·장소 데이터). 18개를 차례로 적용했고 단계마다 점검 SQL이 true였으며, 마지막에 점검 19개 모두 true였다. 순서가 어긋난 스크립트, 원문을 바꾼 스크립트, 재적용은 모두 거절되고 아무것도 남기지 않았다.
+- **사전 점검**(읽기 전용): PostgreSQL 17.12, 실행 역할 `postgres`. 이력은 `20261119000200`·`300`·`400`·`20261211000100`이고 `public.items`는 없었다. 버킷은 `household-photos` 하나였다. 기준선은 `catalog_prerequisites_met=true`, `s06_catalog_ok=true`.
+- **덤프**: 받지 않았다(6절 권장과 다름).
+  - CLI와 DB 비밀번호 없이 SQL Editor로만 작업했다.
+  - 데이터는 테스트 계정 2개, 가족 공간 3개, 구성원 3명뿐이었다(장소·파일 0).
+  - 각 적용은 한 트랜잭션이라 실패하면 아무것도 남지 않는다.
+  - 실제 가족 데이터가 생긴 뒤에는 덤프를 받고 적용한다.
+- **적용**(14:20~14:24 KST): 18개 모두 `Success. No rows returned`였다.
+  - 편집기는 `drop`·`delete` 같은 단어가 있으면 '파괴적 작업' 확인 창을 띄운다. 해시를 확인한 스크립트와 점검 SQL에서만 확인을 눌렀다.
+  - 각 적용 직후 그 점검 SQL이 true였다. 15번은 16번 뒤에 `s15`로 확인했다(이력 2건 일치).
+- **전체 재점검**(14:24~14:26 KST): 점검 SQL 19개 모두 true였고, 이력 MD5·길이가 모두 로컬과 같았다. `s18d`의 참고 값 `storage_owner_fk_present`는 false다.
+- **사후 요약**:
+  - 이력 22건. 1번은 이력 도입 전에 수동으로 적용해 이력이 없다.
+  - 비공개 버킷 3개(`household-photos`·`item-photos`·`profile-photos`, 10MB).
+  - 데이터 수는 그대로다(계정 2, 가족 공간 3, 구성원 3, 물건·할 일·파일 0). 확장도 그대로라 `pg_cron`·`pg_net`이 없다.
+- **Security Advisor**(다시 실행): 오류 0, 경고 63, Info 13.
+  - 경고 62개는 인증 사용자가 실행하는 SECURITY DEFINER RPC다. S06과 같은 유형이고, 함수 안에서 `auth.uid()`와 가구 권한을 검사한다.
+  - 나머지 경고 1개는 Auth 'Leaked Password Protection Disabled'다. 기존 설정이라 바꾸지 않았고, 사용자 결정이 필요하다.
+  - Info 13개는 'RLS Enabled No Policy'다(`zipmori_private` 표 12개와 `public.item_events`). 의도된 설계다: 직접 접근 권한을 모두 회수했고 DEFINER 함수로만 읽는다.
+- **Performance Advisor**: 오류 0, 경고 2, Info 77.
+  - 경고 2개는 'Auth RLS Initialization Plan'이다. `notifications`·`notification_settings` 읽기 정책이 `auth.uid()`를 행마다 다시 계산한다. 후속 마이그레이션에서 `(select auth.uid())`로 바꿀 수 있다(별도 승인).
+  - Info는 FK 인덱스 없음 44, 미사용 인덱스 32(방금 만든 빈 표), 기본 키 없음 1이다. 기본 키가 없는 표는 `search_history`이고, 고유 인덱스로 중복을 막는다. 후속 성능 검토로 둔다.
+- **아직 하지 않은 것**: 마이그레이션만 적용했다. Edge Function 네 개와 비밀·Vault·Cron은 아직 없다(3절, 건마다 승인). 그래서 이 서버에서는 지금:
+  - 알림함 행과 푸시가 생기지 않는다.
+  - 지운 사진의 파일이 버킷에 남을 수 있다.
+  - 30일이 지난 탈퇴 계정이 '삭제 중'으로 남는다.
+  - 실제 JWT로 두 계정 격리와 앱 화면은 확인하지 않았다.
+- **주의**: 22·23번은 아직 병합되지 않은 PR(#16·#17)에 있다. 1~21번은 `main`과 같다. 서버에 적용된 파일이므로 병합 전에도 바꾸지 않는다. 고칠 일이 생기면 새 마이그레이션을 더한다.
 
 ## 3. Edge Function·비밀·예약 실행
 
@@ -158,10 +195,10 @@ S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 
 
 ## 10. 알려진 한계 (2026-12-14)
 
-- 앱 안 탈퇴(S18-D)는 로컬 테스트만 했다. 22·23번 적용, `account-purge` 배포·비밀·예약, 실제 재로그인·삭제, 백업 복원 뒤 탈퇴 기록 재적용(S18-E)은 미검증이다. 계정을 만드는 앱은 스토어 심사에서 앱 안 계정 삭제를 요구받을 수 있으므로, 이것들을 확인하기 전에는 스토어 제출을 하지 않는다.
+- 앱 안 탈퇴(S18-D)는 로컬 테스트만 했다(22·23번 마이그레이션은 2026-12-15 서버에 적용·점검). `account-purge` 배포·비밀·예약, 실제 재로그인·삭제, 백업 복원 뒤 탈퇴 기록 재적용(S18-E)은 미검증이다. 계정을 만드는 앱은 스토어 심사에서 앱 안 계정 삭제를 요구받을 수 있으므로, 이것들을 확인하기 전에는 스토어 제출을 하지 않는다.
 - 웹에서는 소셜 로그인만 있는 계정이 탈퇴 화면에서 다시 로그인할 수 없다. 로그아웃 뒤 다시 로그인하고 10분 안에 탈퇴하도록 안내한다([탈퇴 계약](ACCOUNT_DELETION.md)).
 - 소셜 로그인(S18-C)은 로컬 테스트만 했다. 제공자 설정·`naver-oauth` 배포·실제 왕복은 미검증이다. 네이버는 Supabase 사용자 지정 도메인을 쓰면 함수 수정이 필요하다([소셜 로그인](SOCIAL_AUTH.md)).
-- 실제 서버에 S07 이후가 없다. Android·iOS 실기기, 실제 JWT, 별도 세션 경쟁, 푸시 실발송을 확인하지 않았다([QA 보고서](QA_REPORT.md) 미검증).
+- 실제 서버에는 마이그레이션만 있고 Edge Function·예약 실행은 없다. Android·iOS 실기기, 실제 JWT, 별도 세션 경쟁, 푸시 실발송을 확인하지 않았다([QA 보고서](QA_REPORT.md) 미검증).
 - 오류 수집 도구가 없다(8절).
 - 환경마다 scheme이 같다(`zipmori`).
   - 개발·베타·운영 앱을 한 기기에 함께 설치하면 초대·복구 링크를 어느 앱이 열지 OS가 정한다.
