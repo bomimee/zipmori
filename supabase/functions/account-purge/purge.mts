@@ -1,6 +1,7 @@
 // S18-D (D-08): deletes the accounts whose 30-day wait is over. For each one: the database part first
 // (purge_account_data deletes its own rows and returns its files), then those files, then the Auth user, then the
 // last step. Every step can run again after a failure, so a failed account is simply retried on the next run.
+// Then the withdrawal log drops what no backup can need (S18-E).
 // Kept free of imports so Node tests can run it with a fake client.
 
 type Failure = { message: string; status?: number; code?: string };
@@ -79,6 +80,12 @@ export async function runAccountPurge(
       summary.failures.push(error instanceof StepError ? error.message : 'unexpected error');
       summary.complete = false;
     }
+  }
+  // S18-E: the withdrawal log keeps 35 days. Failing here deletes nothing less; the next run prunes again.
+  const pruned = await client.rpc('prune_account_deletion_log', {});
+  if (pruned.error) {
+    summary.failures.push(`prune_account_deletion_log: ${pruned.error.message}`);
+    summary.complete = false;
   }
   return summary;
 }

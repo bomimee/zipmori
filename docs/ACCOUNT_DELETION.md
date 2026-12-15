@@ -1,6 +1,6 @@
-# 탈퇴 계약 (S18-D)
+# 탈퇴 계약 (S18-D·S18-E)
 
-기준: `supabase/migrations/20261214000200_account_deletion.sql`, Edge Function `account-purge`, 화면 SET003_BTN_Withdraw. 정책은 [DECISIONS.md](DECISIONS.md)의 D-08(2026-12-14 사용자 확정)을 따른다. **로컬 구현·검증 기준이며 실제 Supabase 서버에는 아직 적용하지 않았다.**
+기준: `supabase/migrations/20261214000200_account_deletion.sql`, `20261215000100_account_deletion_log.sql`(S18-E 탈퇴 처리 기록), Edge Function `account-purge`, 화면 SET003_BTN_Withdraw. 정책은 [DECISIONS.md](DECISIONS.md)의 D-08(2026-12-14 사용자 확정, 백업은 2026-12-15)을 따른다. **로컬 구현·검증 기준이며 실제 Supabase 서버에는 아직 적용하지 않았다.**
 
 ## 정책 (D-08)
 
@@ -31,7 +31,7 @@
    3. `auth.admin.deleteUser`로 Auth 사용자를 지운다. 이미 없으면(404) 성공으로 본다.
    4. `finish_account_deletion`: Auth 사용자가 없어진 것을 확인하고 대기 행을 지운다.
 
-   한 계정이 실패해도 다음 계정은 계속한다. 실패한 계정은 다음 실행에서 다시 한다.
+   한 계정이 실패해도 다음 계정은 계속한다. 실패한 계정은 다음 실행에서 다시 한다. 계정을 다 처리한 뒤 `prune_account_deletion_log`로 35일이 지난 탈퇴 처리 기록을 지운다(S18-E). 이 단계가 실패해도 삭제는 그대로이고, 실패 목록에 남는다.
 
 ## 지우는 것과 남기는 것
 
@@ -47,7 +47,7 @@
 | 만료일의 대상 구성원·담당, 단계·소모품 담당 | 비우고 `version`을 올린다(예전 화면의 수정이 이름을 되돌리지 못한다) |
 | 공유 가족 공간의 사진 파일 | 남긴다. `storage.objects`의 `owner`·`owner_id`를 비운다(예전 Storage는 이 열의 외래 키가 Auth 삭제를 막는다) |
 
-PGlite 검사는 정리와 Auth 삭제 뒤 모든 표의 모든 행을 문자열로 훑어, 이 계정의 ID가 어디에도 남지 않는지 확인한다.
+PGlite 검사는 정리와 Auth 삭제 뒤 모든 표의 모든 행을 문자열로 훑어, 이 계정의 ID가 어디에도 남지 않는지 확인한다. 예외는 S18-E 탈퇴 처리 기록 하나다(ID·단계·시각만, 35일 뒤 정리).
 
 ## 명령
 
@@ -59,10 +59,12 @@ PGlite 검사는 정리와 Auth 삭제 뒤 모든 표의 모든 행을 문자열
 | `due_account_deletions(max_rows)` | service_role | 30일이 지난 계정(정리 중 멈춘 계정 포함), 오래된 순, 1~100 |
 | `purge_account_data(user_id)` | service_role | 위 4-1. 대기 중이 아니면 `PT404 NOT_PENDING`, 30일 전이면 `22023 NOT_DUE` |
 | `finish_account_deletion(user_id)` | service_role | Auth 사용자가 남아 있으면 `PT409 USER_NOT_DELETED` |
+| `prune_account_deletion_log()` | service_role | 35일이 지난 탈퇴 처리 기록을 지우고 지운 개수를 돌려준다(S18-E) |
+| `zipmori_private.reapply_account_deletion_log(exported)` | postgres(SQL Editor) | 백업 복원 뒤 재적용(아래 절). 다른 역할은 실행할 수 없다 |
 
 - 모두 `SECURITY DEFINER`·`search_path=''`다. 사람용 명령은 anon·PUBLIC·service_role이 실행할 수 없고, 정리용 명령은 사람이 실행할 수 없다. 내부 함수는 아무도 직접 실행할 수 없다.
 - 같은 계정의 요청·복구·정리는 advisory lock으로 하나씩 실행한다.
-- 대기 표 `zipmori_private.account_deletions`·`account_deletion_households`는 RLS를 켜고 모든 역할의 권한을 회수했다.
+- 대기 표 `zipmori_private.account_deletions`·`account_deletion_households`와 기록 표 `account_deletion_log`는 RLS를 켜고 모든 역할의 권한을 회수했다.
 
 ## 앱 연결
 
@@ -104,14 +106,50 @@ $$);
 
 - 응답은 실패가 있으면 500이다. `complete=false`이면 남은 계정은 다음 실행에서 처리한다.
 
+## 탈퇴 처리 기록과 백업 복원 (S18-E)
+
+백업을 복원하면 Auth를 포함한 DB 전체가 백업 시점으로 돌아간다. 그 뒤의 탈퇴 요청·복구·삭제가 사라져, 지운 계정이 다시 로그인되거나 복구한 계정이 예전 날짜에 지워질 수 있다. 이를 막으려고 탈퇴 단계마다 기록을 남기고, 복원 뒤 그 기록을 다시 적용한다(D-08, 2026-12-15 사용자 확정).
+
+- **기록** `zipmori_private.account_deletion_log`: 계정 ID, 단계(`REQUESTED`·`CANCELLED`·`PURGED`), 시각, 요청의 삭제 예정일만 담는다. 이름·이메일·가족 공간은 없다. 대기 행을 넣을 때(요청)와 지울 때(복구 또는 정리 끝) 트리거가 남긴다.
+- **보관 35일**: Supabase가 복원할 수 있는 가장 오래된 백업(Enterprise 일일 백업 30일)보다 5일 길다. 플랜을 바꿔도 고칠 필요가 없다. 플랜 밖의 백업을 더 오래 두면 이 기간도 늘려야 한다(새 마이그레이션).
+
+### 복원 절차 (운영, 건마다 승인)
+
+1. **복원 전**: 지금 DB에서 기록을 내려받는다. 복원은 이 표까지 덮는다. 결과에는 계정 ID가 있으므로 저장소·대화·로그에 남기지 않고, 일회용 파일로 두었다가 끝나면 지운다.
+   ```sql
+   select coalesce(jsonb_agg(to_jsonb(l)), '[]'::jsonb) from zipmori_private.account_deletion_log l;
+   ```
+2. 백업을 복원한다([배포 절차](RELEASE.md) 6절. 지금 데이터를 남기려면 새 프로젝트에 먼저 복원한다).
+3. 복원된 DB에서 정리 예약을 끈다: `select cron.unschedule('account-purge');`. 예약이 켜져 있으면 재적용은 `55000 ACCOUNT_PURGE_SCHEDULED`로 거절된다(복구한 계정을 먼저 지우지 않도록).
+4. 재적용(SQL Editor, postgres): `select zipmori_private.reapply_account_deletion_log('<1번 결과>'::jsonb);`. 결과는 개수만 담는다: `{imported, purge_now, withdrawn, rescheduled, rejoined}`.
+5. `account-purge`를 한 번 직접 실행해 `purge_now` 계정의 Auth 사용자를 지우고, 예약을 다시 건다('정리 함수 배포·예약'의 4) SQL). 결과 개수를 운영 기록에 적는다.
+
+### 재적용 규칙
+
+기록을 합친 뒤, 계정마다 **마지막 단계**를 일어난 순서대로 적용한다. 두 번 실행해도 더 바뀌지 않는다.
+
+| 마지막 단계 | 복원된 DB | 처리 |
+| --- | --- | --- |
+| `PURGED` | Auth 사용자가 다시 있다 | 모든 가족 공간에서 나가고 푸시 기기를 지운다. 대기 행은 바로 정리 대상이 된다(`purge_now`). Auth 사용자가 없거나 정리가 중간까지 된 계정은 `account-purge`가 마저 한다 |
+| `REQUESTED` | 대기 중이 아니다 | 기록된 날짜로 다시 대기하고, 모든 가족 공간에서 나가고, 푸시 기기를 지운다(`withdrawn`) |
+| `REQUESTED` | 대기 중인데 날짜가 다르다(백업 뒤 복구했다가 다시 요청) | 기록된 날짜로 바꾸고 나간다(`rescheduled`) |
+| `CANCELLED` | 대기 중이다 | 복구처럼 가족 공간에 돌아가고 대기를 푼다. 30일이 지났어도 푼다(`rejoined`) |
+
+- 가족 공간에서 나갈 때 관리자이고 다른 구성원이 있으면, 먼저 들어온 구성원에게 관리자를 넘긴다(정리 때와 같은 규칙). 백업 뒤의 관리자 넘기기는 기록에 없기 때문이다.
+- **한계**:
+  - 복원 전에 기록을 받지 못하면(프로젝트 전체 손실 등) 백업 뒤의 탈퇴 단계는 다시 적용할 수 없다.
+  - 백업 뒤 복구하며 건너뛴 공간과 다시 요청하며 나간 공간이 다르면, 대기 행의 공간 목록은 백업 때 것이 남을 수 있다.
+  - 탈퇴와 무관한 백업 뒤 변경은 복원과 함께 사라진다.
+
 ## 검증 범위
 
 - `scripts/account-deletion-db.test.mjs`(PGlite, test:db 4):
   - 재로그인·관리자 조건, 나가기 정리, 복구·건너뜀·기한.
   - 권한: Supabase 기본 함수 권한을 흉내 낸 뒤 회수했는지.
   - QA seed 가족에서 정리한 뒤 Auth 사용자를 지우고 흔적이 없는지(예전 Storage의 `owner` 외래 키를 둔 채).
-- `scripts/account-purge.test.mjs`(하네스 5): 가짜 클라이언트로 단계 순서, 재시도, 실패 격리, 파일 목록 검사.
+- `scripts/account-deletion-log-db.test.mjs`(PGlite, test:db 2, S18-E): 요청·복구·정리 기록과 열(ID·단계·시각·예정일만), 35일 정리, 권한. 실제 PGlite 스냅숏으로 백업을 만들고 다시 열어, 예약이 켜져 있으면 거절하는지와 다섯 경우(백업 뒤 복구·요청·복구 후 재요청·삭제·변화 없음)의 재적용, 두 번째 실행, 다시 정리를 확인한다.
+- `scripts/account-purge.test.mjs`(하네스 6): 가짜 클라이언트로 단계 순서, 재시도, 실패 격리, 파일 목록 검사, 실행마다 기록 정리와 그 실패 보고.
 - 앱 테스트: `accountDeletion`·`DeleteAccountView`·`AccountRestoreGate`, `socialAuth`의 재로그인.
-- **미검증**: 실제 서버 적용, 실제 JWT의 `amr`, 함수 배포·예약, Storage 삭제, `auth.admin.deleteUser`, 실기기 공급자 재로그인.
+- **미검증**: 실제 서버 적용, 실제 JWT의 `amr`, 함수 배포·예약, Storage 삭제, `auth.admin.deleteUser`, 실기기 공급자 재로그인, 실제 Supabase 백업 복원 뒤 재적용과 `cron.job` 확인.
   - 서버에 예전 Storage 외래 키가 있으면, 함수 소유자(`postgres`)가 `storage.objects`를 갱신할 수 있는지 점검 SQL의 `storage_owner_ok`로 먼저 확인한다.
   - 전역 로그아웃은 갱신 토큰만 끊는다. 다른 기기에서 열려 있던 앱은 접근 토큰이 끝날 때까지(Supabase 기본 1시간) 가족이 없는 화면을 본다. 멤버십은 요청 때 이미 끝났다.

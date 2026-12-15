@@ -311,8 +311,12 @@ test('after 30 days the purge deletes what was only theirs, keeps shared records
   assert.deepEqual(await service(db, 'select user_id from public.due_account_deletions(10)'), []);
   await assert.rejects(service(db, 'select public.purge_account_data($1)', [member]), code('PT404', 'NOT_PENDING'));
 
-  // Nothing anywhere names the account any more, and the family's household works as before.
-  assert.deepEqual(await traces(db, member), []);
+  // Nothing anywhere names the account any more, and the family's household works as before. The one exception is
+  // the withdrawal log (S18-E, D-08 backups): the id, each step and its time, kept 35 days so a restored backup can
+  // delete it again.
+  assert.deepEqual(await traces(db, member), ['zipmori_private.account_deletion_log 2']);
+  assert.deepEqual((await db.query(`select event, purge_after is not null as deadline from zipmori_private.account_deletion_log
+    where user_id = $1 order by happened_at`, [member])).rows, [{ event: 'REQUESTED', deadline: true }, { event: 'PURGED', deadline: false }]);
   assert.deepEqual(await asUser(db, owner, () => one(db, "select title, owner_id from public.deadlines where title = '건강검진'")),
     { title: '건강검진', owner_id: null });
   const left = await asUser(db, owner, async () => (await db.query('select user_id from public.list_member_profiles($1)', [home])).rows);
