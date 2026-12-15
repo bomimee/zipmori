@@ -6,7 +6,13 @@ Git 반영 요청(2026-12-04): 사용자가 기존 원격 `bomimee/zipmori`의 `
 
 ## 다음 작업
 
-- **최신 작업(2026-12-15): 실제 서버에 마이그레이션 6~23 적용**. S18-H를 커밋(`a2fc4ae`)·푸시하고 PR #20을 연 뒤, 사용자가 "응 마이그레이션 적용 진행해"로 승인했다. 기록 브랜치는 `ops/apply-migrations-6-23`(S18-H 브랜치에서 분기)이고, PR은 `main` 대상이다(#20 위에 쌓임). 앱 코드·마이그레이션은 바꾸지 않았고 결과만 문서에 남겼다.
+- **최신 작업(2026-12-15): Auth 비밀번호 설정**. 사용자가 "Auth 설정부터 진행해"로 승인했다. 대상은 최소 길이 10과 유출 비밀번호 보호, 두 가지다. 기록 브랜치는 `ops/auth-password-settings`(서버 적용 기록 브랜치에서 분기)이고, PR은 `main` 대상이다(#21 위에 쌓임).
+  - **최소 비밀번호 길이**: 6에서 **10으로 저장**했다. 대시보드 Authentication → Sign In / Providers → Email에서 'Successfully updated settings'가 떴고, 새로고침 뒤에도 10이다. 문자 조건은 기본값(없음) 그대로다. 앱 규칙(가입·복구 10~128자)과 서버 규칙이 이제 같다.
+  - **유출 비밀번호 보호**: 켜고 저장했으나 거절됐다("available on Pro Plans and up"). 저장되지 않은 변경은 취소했고, 새로고침 뒤 꺼짐이다. Pro 이상으로 올릴 때 다시 켠다.
+    - 켜기 전에 앱 안내를 고쳐야 한다. 지금 가입 화면은 이 거절(`weak_password`, 이유 `pwned`)을 '10~128자로 입력해 주세요'로 보여 준다.
+  - **미검증**: 9자 비밀번호 가입이 실제로 거절되는지(테스트 메일 주소 필요), 기존 6~9자 계정의 로그인.
+  - **검증**: 문서만 바꿨다. `npm.cmd run test:harness` **15:02:56~15:03:00 KST 종료 코드 0, 29/29**. 앱 코드 변경이 없어 전체 `check`는 다시 돌리지 않았다.
+- **이전 작업(2026-12-15): 실제 서버에 마이그레이션 6~23 적용**(PR #21). S18-H를 커밋(`a2fc4ae`)·푸시하고 PR #20을 연 뒤, 사용자가 "응 마이그레이션 적용 진행해"로 승인했다. 기록 브랜치는 `ops/apply-migrations-6-23`(S18-H 브랜치에서 분기)이고, PR은 `main` 대상이다(#20 위에 쌓임). 앱 코드·마이그레이션은 바꾸지 않았고 결과만 문서에 남겼다.
   - **적용**: 로그인된 Dashboard SQL Editor에서 Claude in Chrome으로 18개를 하나씩 적용했다(14:20~14:24 KST, 프로젝트 zipmori main/Production).
     - 스크립트마다 한 `DO` 문이다. 원문 MD5·바이트, 같은 버전 이력, 앞 버전 이력을 확인한 뒤 마이그레이션과 이력 1건을 한 트랜잭션으로 남긴다.
     - 스크립트·점검 SQL 37개는 파일로 페이지에 올렸고, SHA-256이 로컬과 같을 때만 편집기에 넣었다.
@@ -16,7 +22,7 @@ Git 반영 요청(2026-12-04): 사용자가 기존 원격 `bomimee/zipmori`의 `
   - **Advisor**:
     - Security: 오류 0, 경고 63(DEFINER RPC 62, 유출 비밀번호 보호 꺼짐 1), Info 13(의도된 '정책 없는 RLS' 표).
     - Performance: 오류 0, 경고 2, Info 77. 경고는 `notifications`·`notification_settings` 정책이 `auth.uid()`를 행마다 계산하는 것으로, 후속 마이그레이션 후보다.
-  - **남은 일(건마다 승인)**: Edge Function 네 개와 비밀·Vault·Cron, Auth 설정(최소 길이 10, 유출 비밀번호 보호), QA seed, 실제 JWT·두 계정 확인, 실기기.
+  - **남은 일(건마다 승인)**: Edge Function 네 개와 비밀·Vault·Cron, QA seed, 실제 JWT·두 계정 확인, 실기기.
     - 22·23번은 PR #16·#17 병합 전이지만 서버에 적용됐으므로 바꾸지 않는다.
   - **검증**: 문서만 바꿨다. `npm.cmd run test:harness`(배포 문서·저장소 일치 포함) **14:36:09~14:36:13 KST 종료 코드 0, 29/29**. 앱 코드가 그대로라 전체 `check`는 S18-G 최종 실행(11:21:32~11:28:22 KST, 종료 코드 0)을 쓴다.
 - **이전 작업(2026-12-15): S18-H 이용약관 초안**(커밋 `a2fc4ae`, PR #20). S18-G를 커밋(`33dae33`)·푸시하고 `main` 대상 PR #19를 연 뒤 이어서 했다. 브랜치는 `feat/s18-terms-draft`(S18-G 브랜치에서 분기)이고, PR은 `main` 대상이다(#19 위에 쌓임). 문서만 바꿨다.
@@ -136,7 +142,7 @@ Git 반영 요청(2026-12-04): 사용자가 기존 원격 `bomimee/zipmori`의 `
 1. 이 파일과 [AGENTS.md](AGENTS.md).
    - 재개할 때는 먼저 `gh pr list --state all`로 열린 PR의 병합 여부를 확인한다.
    - PR #1~#14는 2026-12-14 모두 병합됐고, 원격 `develop`은 삭제됐다. 새 브랜치는 `main`에서 따고 PR도 `main`을 대상으로 연다.
-   - PR #15(S18-C)는 2026-12-14 병합됐다. PR #16(S18-D)·#17(S18-E)·#18(S18-F)·#19(S18-G)·#20(S18-H)·서버 적용 기록 PR은 병합 대기다. 차례로 쌓여 있어 #16→#17→#18→#19→#20→기록 PR 순서로 병합한다.
+   - PR #15(S18-C)는 2026-12-14 병합됐다. PR #16(S18-D)·#17(S18-E)·#18(S18-F)·#19(S18-G)·#20(S18-H)·#21(서버 적용 기록)·Auth 설정 기록 PR은 병합 대기다. 차례로 쌓여 있어 #16→#17→#18→#19→#20→#21→Auth 기록 PR 순서로 병합한다.
    - 앞 계획의 PR이 아직 병합 전이면 그 브랜치에서 딴다.
 2. **S18-H까지 로컬 계획은 끝났고, 실제 서버에 마이그레이션 1~23을 적용했다(2026-12-15)**. 남은 일은 모두 사용자 결정·승인·외부 준비가 필요하다.
    - **탈퇴 서버 적용(승인 필요)**: [탈퇴 계약](docs/ACCOUNT_DELETION.md)의 배포·예약 절차. 22·23번 마이그레이션과 점검은 2026-12-15에 끝났다(`storage_owner_fk_present=false`). 남은 순서는 `ACCOUNT_PURGE_SECRET`·함수 배포 → Vault·Cron이다. 그 뒤 실제 계정으로 요청·복구·정리를 확인한다.
@@ -1008,9 +1014,26 @@ npm.cmd run export:all
 - 변경 파일: `docs/RELEASE.md`(서두·환경 표·2절 표 6~23 '적용(2026-12-15)'·적용 기록 절·알려진 한계), `docs/QA_REPORT.md`(TC 실제 환경 열, 미검증 절), `docs/QA_SEED.md`, 계약 문서 10개의 서버 상태 문장(`ITEM`·`TASK`·`CONSUMABLE`·`DEADLINE`·`HOME_CALENDAR`·`SEARCH_ACTIVITY`·`NOTIFICATION`·`PROFILE`·`HOUSEHOLD`·`ACCOUNT_DELETION`), `README.md`, 이 상태 파일. 앱 코드·마이그레이션·점검 SQL 변경은 없다.
 - 미검증·남은 일:
   - Edge Function(`photo-cleanup`·`notification-worker`·`naver-oauth`·`account-purge`) 배포, 비밀, Vault·Cron(건마다 승인). 그 전까지 이 서버에서는 알림함·푸시가 생기지 않고, 지운 사진 파일이 남을 수 있고, 30일 지난 탈퇴가 '삭제 중'으로 남는다.
-  - Auth 설정: 최소 비밀번호 길이 10(QA-03), 유출 비밀번호 보호(Advisor 경고). 사용자 결정·승인이 필요하다.
+  - Auth 설정: 같은 날 이어서 최소 길이 10을 적용했다. 유출 비밀번호 보호는 Free 플랜이라 거절됐다(하단 **Auth 비밀번호 설정**).
   - 실제 JWT 두 계정 격리, 앱 화면 확인, QA seed 넣기(별도 승인), 실기기.
   - 성능 후속(제안): 알림 두 정책의 `auth.uid()`를 `(select auth.uid())`로 바꾸는 새 마이그레이션, FK 인덱스 검토.
   - 브라우저: SQL Editor 탭 하나가 마지막 읽기 전용 요약 조회 때문에 '저장 안 됨' 확인 창이 떠 닫히지 않아 열어 두었다. 사용자의 비공개 SQL 목록에 'Untitled query' 하나가 생겼을 수 있다.
 - 검증: `npm.cmd run test:harness` **14:36:09~14:36:13 KST 종료 코드 0, 29/29**(RELEASE 표·점검 SQL 연결 포함). 앱 코드 변경이 없어 전체 `check`는 다시 돌리지 않았다.
 - 다음 읽을 파일: [배포 절차](docs/RELEASE.md) 2절 적용 기록과 3절(함수·비밀·예약), [탈퇴 계약](docs/ACCOUNT_DELETION.md)·[알림 계약](docs/NOTIFICATION_DB.md)·[물건 계약](docs/ITEM_DB.md)의 배포 절.
+
+## Auth 비밀번호 설정 (2026-12-15)
+
+- 진행 판단: 마이그레이션 적용 뒤 다음 후보로 Auth 설정과 함수 배포를 물었다. 사용자가 "Auth 설정부터 진행해"라고 답했다. 범위는 질문에 적은 두 가지(최소 길이 10, 유출 비밀번호 보호 켜기)뿐이다. Redirect URL·메일 발송·소셜 제공자·manual linking은 바꾸지 않았다.
+- 작업(Claude in Chrome, 로그인된 대시보드):
+  - 경로: Authentication → Attack Protection('Configure in email provider') → Email 제공자 설정.
+  - `PASSWORD_MIN_LENGTH`를 6에서 10으로 바꿔 저장했다. 'Successfully updated settings'가 떴고, 다시 열어도 10이다.
+  - 'Prevent use of leaked passwords'를 켜고 저장했다. 'Failed to update auth configuration: Configuring leaked password protection via HaveIBeenPwned.org is available on Pro Plans and up.'로 거절됐다.
+  - 저장되지 않은 스위치는 Cancel로 버렸고, 새로고침 뒤 꺼짐을 확인했다. 비밀번호 문자 조건은 기본값(없음)으로 그대로 두었다.
+- 앱 영향:
+  - 앱은 이미 가입·복구에서 10~128자를 검사한다(`src/features/auth/auth.ts`). 그래서 서버 최소 길이가 앱보다 엄격해지는 경우는 없다. Auth가 길이를 바이트로 세더라도, 문자 10개 이상이면 10바이트 이상이다.
+  - 로그인은 길이를 묻지 않는다. 최소 길이는 가입과 비밀번호 변경에만 적용되므로, 이전 계정도 로그인할 수 있다(실제 확인은 안 함).
+  - 유출 비밀번호 보호를 켜는 날에는 가입 안내(`authErrorMessage`)와 복구 안내(`recoveryErrorMessage`)가 `weak_password`의 `pwned` 이유를 따로 보여 주게 고친다. 지금은 길이 규칙 문구가 나온다. 켤 수 없어 이번에는 코드를 바꾸지 않았다.
+- 변경 파일: `docs/RELEASE.md`(서두, 2절 Security Advisor 줄, 4절 표 두 줄과 메모), `docs/QA_REPORT.md`(QA-03 행, 미검증 절), `docs/DECISIONS.md`(QA-03 적용), `docs/QA_TRACE.md`(COM001_Password 메모), 이 상태 파일. 앱 코드 변경 없음.
+- 미검증·남은 일: 9자 비밀번호 가입 거절(테스트 메일 주소 필요), 기존 짧은 비밀번호 계정 로그인, 플랜 재검토 때 유출 비밀번호 보호와 앱 안내.
+- 검증: `npm.cmd run test:harness` **15:02:56~15:03:00 KST 종료 코드 0, 29/29**.
+- 다음 읽을 파일: [배포 절차](docs/RELEASE.md) 3·4절.
