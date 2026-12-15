@@ -6,7 +6,7 @@ Git 반영 요청(2026-12-04): 사용자가 기존 원격 `bomimee/zipmori`의 `
 
 ## 다음 작업
 
-- **최신 작업(2026-12-16): S17-D 알림 읽기 정책의 호출자 계산**. 사용자가 "다음작업진행"이라고 해서, 승인 없이 할 수 있는 일 가운데 서버 Performance Advisor 경고 2개('Auth RLS Initialization Plan')를 고쳤다. 브랜치는 `feat/s17d-notification-policy-initplan`(실행 기록 정리 브랜치에서 분기)이고, PR은 `main` 대상이다(#25 위에 쌓임).
+- **최신 작업(2026-12-16): S17-D 알림 읽기 정책의 호출자 계산**. 사용자가 "다음작업진행"이라고 해서, 승인 없이 할 수 있는 일 가운데 서버 Performance Advisor 경고 2개('Auth RLS Initialization Plan')를 고쳤다. 브랜치는 `feat/s17d-notification-policy-initplan`(실행 기록 정리 브랜치에서 분기)이고, PR #26으로 2026-12-16 `main`에 병합됐다.
   - **DB**: 새 마이그레이션 `20261216000100_notification_policy_initplan.sql`(**로컬 PGlite만, 실제 서버 미적용**). `read_own_notification_settings`·`read_own_notifications`를 `alter policy`로 `(select auth.uid())`로 감쌌다. 표·SELECT·`authenticated`·조건은 그대로다. 다른 정책은 처음부터 이 형식이었다.
   - **점검 SQL**: `s17d_notification_policy_check.sql`. 두 정책의 조건 전체·역할·명령을 비교하고, public·storage 모든 정책의 감싸지 않은 `auth.*()`·`current_setting()` 호출을 정책 이름과 함께 센다. LF 원문 MD5 `a509e01a0901b96fdf61c189d666c368`, 912바이트.
   - **검증**:
@@ -179,7 +179,7 @@ Git 반영 요청(2026-12-04): 사용자가 기존 원격 `bomimee/zipmori`의 `
 1. 이 파일과 [AGENTS.md](AGENTS.md).
    - 재개할 때는 먼저 `gh pr list --state all`로 열린 PR의 병합 여부를 확인한다.
    - PR #1~#14는 2026-12-14 모두 병합됐고, 원격 `develop`은 삭제됐다. 새 브랜치는 `main`에서 따고 PR도 `main`을 대상으로 연다.
-   - PR #15(S18-C)는 2026-12-14, #16~#24는 2026-12-15 병합됐다. #25(실행 기록 정리)와 S17-D PR은 병합 대기다. S17-D가 #25 위에 쌓여 있어 #25→S17-D 순서로 병합한다.
+   - PR #15(S18-C)는 2026-12-14, #16~#24는 2026-12-15, #25(실행 기록 정리)·#26(S17-D)은 2026-12-16 병합됐다. 첫 예약 실행 확인 기록은 `ops/cron-cleanup-first-run`(`main`에서 분기) PR로 병합 대기다. #26이 이 기록 커밋보다 먼저 병합돼 새 PR로 옮겼다.
    - 앞 계획의 PR이 아직 병합 전이면 그 브랜치에서 딴다.
 2. **S18-H까지 로컬 계획은 끝났고, 실제 서버에 마이그레이션 1~23 적용, Auth 최소 길이 10, Edge Function 네 개 배포, 세 함수의 비밀·예약 실행을 마쳤다(2026-12-15)**. 2026-12-16에 S17-D(24번 마이그레이션, Advisor 경고 수정)를 로컬에서 끝냈다. 남은 일은 모두 사용자 결정·승인·외부 준비가 필요하다.
    - **24번 서버 적용(승인 필요)**: [배포 절차](docs/RELEASE.md) 2절의 적용 스크립트 방식으로 `20261216000100_notification_policy_initplan.sql`을 적용하고 `s17d_catalog_ok=true`, 전체 점검 20개 true, Performance Advisor 경고 0을 확인한다.
