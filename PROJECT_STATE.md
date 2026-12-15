@@ -6,7 +6,15 @@ Git 반영 요청(2026-12-04): 사용자가 기존 원격 `bomimee/zipmori`의 `
 
 ## 다음 작업
 
-- **최신 작업(2026-12-15): Auth 비밀번호 설정**. 사용자가 "Auth 설정부터 진행해"로 승인했다. 대상은 최소 길이 10과 유출 비밀번호 보호, 두 가지다. 기록 브랜치는 `ops/auth-password-settings`(서버 적용 기록 브랜치에서 분기)이고, PR은 `main` 대상이다(#21 위에 쌓임).
+- **최신 작업(2026-12-15): Edge Function 네 개 배포**. 사용자가 "응 함수 배포 진행해"로 승인했다. 기록 브랜치는 `ops/deploy-edge-functions`(Auth 기록 브랜치에서 분기)이고, PR은 `main` 대상이다(#22 위에 쌓임). 앱 코드·함수 코드는 바꾸지 않았다.
+  - **배포**: `photo-cleanup`·`notification-worker`·`naver-oauth`·`account-purge`를 대시보드 Edge Functions 편집기로 배포했다(15:10~15:40 KST, 함수마다 1회).
+    - 저장소 LF 원문(`index.ts`와 `.mts` 모듈)을 SHA-256으로 대조한 뒤 편집기에 넣었다.
+    - 대시보드 배포는 `config.toml`을 읽지 않아, 배포마다 'Verify JWT'를 꺼서 `verify_jwt=false`와 맞췄다.
+  - **확인**: 비밀 없이 부르면 네 함수 모두 503과 함수 자신의 '설정 안 됨' 응답을 돌려준다(15:40 KST). 코드가 실행됐고 JWT 검증이 꺼졌다는 뜻이다.
+  - **비밀은 넣지 않았다**: 함수 비밀과 Vault에 같은 값이 필요한데, 대시보드는 저장한 비밀을 다시 보여 주지 않는다. 예약을 설정할 때 브라우저 안에서 만들어 두 곳에 함께 넣는다.
+  - **남은 일(건마다 승인)**: 예약 실행(`pg_cron`·`pg_net` 켜기, 비밀 세 개, Vault, Cron 세 개), 네이버 앱 등록과 `naver-oauth` 비밀, Expo 보안 푸시를 쓸 경우 `EXPO_ACCESS_TOKEN`.
+  - **검증**: 문서만 바꿨다. `npm.cmd run test:harness` **15:43:58~15:44:28 KST 종료 코드 0, 29/29**. 앱 코드 변경이 없어 전체 `check`는 다시 돌리지 않았다.
+- **이전 작업(2026-12-15): Auth 비밀번호 설정**(PR #22). 사용자가 "Auth 설정부터 진행해"로 승인했다. 대상은 최소 길이 10과 유출 비밀번호 보호, 두 가지다. 기록 브랜치는 `ops/auth-password-settings`(서버 적용 기록 브랜치에서 분기)이고, PR은 `main` 대상이다(#21 위에 쌓임).
   - **최소 비밀번호 길이**: 6에서 **10으로 저장**했다. 대시보드 Authentication → Sign In / Providers → Email에서 'Successfully updated settings'가 떴고, 새로고침 뒤에도 10이다. 문자 조건은 기본값(없음) 그대로다. 앱 규칙(가입·복구 10~128자)과 서버 규칙이 이제 같다.
   - **유출 비밀번호 보호**: 켜고 저장했으나 거절됐다("available on Pro Plans and up"). 저장되지 않은 변경은 취소했고, 새로고침 뒤 꺼짐이다. Pro 이상으로 올릴 때 다시 켠다.
     - 켜기 전에 앱 안내를 고쳐야 한다. 지금 가입 화면은 이 거절(`weak_password`, 이유 `pwned`)을 '10~128자로 입력해 주세요'로 보여 준다.
@@ -142,10 +150,10 @@ Git 반영 요청(2026-12-04): 사용자가 기존 원격 `bomimee/zipmori`의 `
 1. 이 파일과 [AGENTS.md](AGENTS.md).
    - 재개할 때는 먼저 `gh pr list --state all`로 열린 PR의 병합 여부를 확인한다.
    - PR #1~#14는 2026-12-14 모두 병합됐고, 원격 `develop`은 삭제됐다. 새 브랜치는 `main`에서 따고 PR도 `main`을 대상으로 연다.
-   - PR #15(S18-C)는 2026-12-14 병합됐다. PR #16(S18-D)·#17(S18-E)·#18(S18-F)·#19(S18-G)·#20(S18-H)·#21(서버 적용 기록)·Auth 설정 기록 PR은 병합 대기다. 차례로 쌓여 있어 #16→#17→#18→#19→#20→#21→Auth 기록 PR 순서로 병합한다.
+   - PR #15(S18-C)는 2026-12-14 병합됐다. PR #16(S18-D)·#17(S18-E)·#18(S18-F)·#19(S18-G)·#20(S18-H)·#21(서버 적용 기록)·#22(Auth 설정 기록)·함수 배포 기록 PR은 병합 대기다. 차례로 쌓여 있어 #16→#17→#18→#19→#20→#21→#22→함수 배포 기록 PR 순서로 병합한다.
    - 앞 계획의 PR이 아직 병합 전이면 그 브랜치에서 딴다.
-2. **S18-H까지 로컬 계획은 끝났고, 실제 서버에 마이그레이션 1~23을 적용했다(2026-12-15)**. 남은 일은 모두 사용자 결정·승인·외부 준비가 필요하다.
-   - **탈퇴 서버 적용(승인 필요)**: [탈퇴 계약](docs/ACCOUNT_DELETION.md)의 배포·예약 절차. 22·23번 마이그레이션과 점검은 2026-12-15에 끝났다(`storage_owner_fk_present=false`). 남은 순서는 `ACCOUNT_PURGE_SECRET`·함수 배포 → Vault·Cron이다. 그 뒤 실제 계정으로 요청·복구·정리를 확인한다.
+2. **S18-H까지 로컬 계획은 끝났고, 실제 서버에 마이그레이션 1~23 적용, Auth 최소 길이 10, Edge Function 네 개 배포를 마쳤다(2026-12-15)**. 남은 일은 모두 사용자 결정·승인·외부 준비가 필요하다.
+   - **탈퇴 서버 적용(승인 필요)**: [탈퇴 계약](docs/ACCOUNT_DELETION.md)의 배포·예약 절차. 22·23번 마이그레이션과 점검은 2026-12-15에 끝났다(`storage_owner_fk_present=false`). 함수도 같은 날 배포했다(비밀 없음). 남은 순서는 `ACCOUNT_PURGE_SECRET`(함수 비밀과 Vault에 같은 값) → `pg_cron`·`pg_net` → Cron이다. 그 뒤 실제 계정으로 요청·복구·정리를 확인한다.
    - **사용자 확인**: 출시 때의 운영 플랜(지금 Free·뭄바이, 백업 기간은 플랜 기본값으로 확정), [처리방침 초안](docs/PRIVACY_POLICY_DRAFT.md)·[약관 초안](docs/TERMS_DRAFT.md)의 빈칸(운영자·보호책임자·시행일·연락처·공지 방법 등)과 게시 주소, 앱에 없는 변경 공지·개별 통지 방법, 가입 동의 방식(지금처럼 동의 유지, 또는 계약 이행 근거로 동의 체크 제거: 법률 검토. 안내 문구는 S18-G에서 화면에 넣음). 출시 전 필요: 만 14세 미만 법정대리인 동의 절차(미구현, 확인 방법 선택). 백업 복원 시 그 사이 탈퇴한 사람은 S18-E로 확정·구현했다.
    - **소셜 로그인 외부 설정**: [소셜 로그인 계약](docs/SOCIAL_AUTH.md)의 설정 순서(공급자 콘솔·Supabase·함수 배포·비밀). 서버 적용은 건마다 승인.
    - **약관·개인정보 주소**: 외부 문서 준비 뒤 `EXPO_PUBLIC_TERMS_URL`·`EXPO_PUBLIC_PRIVACY_URL`.
@@ -1037,3 +1045,26 @@ npm.cmd run export:all
 - 미검증·남은 일: 9자 비밀번호 가입 거절(테스트 메일 주소 필요), 기존 짧은 비밀번호 계정 로그인, 플랜 재검토 때 유출 비밀번호 보호와 앱 안내.
 - 검증: `npm.cmd run test:harness` **15:02:56~15:03:00 KST 종료 코드 0, 29/29**.
 - 다음 읽을 파일: [배포 절차](docs/RELEASE.md) 3·4절.
+
+## Edge Function 배포 (2026-12-15)
+
+- 진행 판단: Auth 설정 뒤 사용자가 "응 함수 배포 진행해"라고 답했다. 범위는 함수 네 개의 배포다.
+  - 비밀·Vault·Cron은 넣지 않았다. 함수 비밀과 Vault 값이 같아야 하는데, 대시보드는 저장한 함수 비밀을 다시 보여 주지 않는다. 그래서 예약 단계에서 함께 넣는다.
+  - 비밀이 없는 함수는 503을 돌려주고 아무것도 처리하지 않는다(`index.ts`).
+- 작업(Claude in Chrome, 대시보드 Edge Functions → Via Editor):
+  - 저장소 `HEAD`의 LF 원문 8개를 scratchpad `migapply/fn/`에 내보냈다(작업 트리의 일부 파일은 CRLF). 페이지의 파일 입력으로 올렸고, SHA-256 8개가 모두 로컬과 같았다.
+  - 함수마다 편집기의 `index.ts`를 원문으로 바꾸고, 'Add File'로 만든 두 번째 파일의 이름을 모듈 이름(`cleanup.mts`·`worker.mts`·`bridge.mts`·`purge.mts`)으로 바꿔 내용을 넣었다. 파일을 오가며 두 파일 내용이 원문과 같은지 확인했다.
+  - 함수 이름을 넣고 'Deploy function' → 설정 화면에서 'Verify JWT with legacy secret'을 끄고 저장했다.
+  - 처음에 홍보 팝업이 이름 칸을 가려 입력이 들어가지 않았다. 팝업 두 개(Explorer 미리보기, 약관 변경 안내)는 닫기만 했다. 약관에 동의한 것은 없다.
+  - 순서: `photo-cleanup`(15:10), `notification-worker`, `naver-oauth`, `account-purge`(15:39 KST).
+- 확인(15:40 KST, 이 PC에서 `curl`, 인증 헤더 없음):
+  - `POST` `photo-cleanup`·`notification-worker`·`account-purge`: 모두 503, 응답은 각 함수의 '… is not configured'.
+  - `GET` `naver-oauth/authorize`: 503 `naver login is not configured`.
+  - 함수 목록에는 네 함수가 배포 1회씩 있다.
+- 변경 파일: `docs/RELEASE.md`(서두, 2절 기록의 남은 것, 3절 메모와 배포 기록, 스토어·알려진 한계), `docs/QA_REPORT.md`, `docs/ITEM_DB.md`, `docs/NOTIFICATION_DB.md`, `docs/ACCOUNT_DELETION.md`, `docs/SOCIAL_AUTH.md`, `README.md`, 이 상태 파일. 앱·함수 코드 변경 없음.
+- 미검증·남은 일:
+  - 비밀을 넣은 뒤의 실제 처리(정리·알림·탈퇴 삭제)와 예약 실행.
+  - 네이버 실제 왕복과 Expo 실제 발송.
+  - 브라우저: 앞선 SQL Editor 탭 하나가 '저장 안 됨' 확인 창 때문에 여전히 열려 있다(지금은 조직 Projects 화면).
+- 검증: `npm.cmd run test:harness` **15:43:58~15:44:28 KST 종료 코드 0, 29/29**.
+- 다음 읽을 파일: [배포 절차](docs/RELEASE.md) 3절 배포 기록, [알림 계약](docs/NOTIFICATION_DB.md) 운영 명령, [탈퇴 계약](docs/ACCOUNT_DELETION.md) 정리 함수 배포·예약, [물건 계약](docs/ITEM_DB.md) 정리 작업.

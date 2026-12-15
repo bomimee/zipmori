@@ -1,6 +1,6 @@
 # 서버 알림 예약·발송 계약 (S16)
 
-기준: `supabase/migrations/20261211001300_notifications.sql`(S16-A)과 `supabase/functions/notification-worker/`(S16-B). 화면은 없다(알림함 COM-004·알림 설정 SET-002·기기 토큰 등록은 S17). 정책은 [DECISIONS.md](DECISIONS.md)의 T-04·P-04·D-06·D-07·D-08·D-12와 S16 개발 기준을 따른다. **2026-12-15 실제 Supabase 서버에 적용했고 카탈로그 점검을 통과했다. Edge Function 배포, 예약 실행(Cron), Expo 실제 발송은 하지 않았다.** S12 소모품·S13 만료일의 예약 아웃박스와 S09~S11 할 일을 읽으므로 S15 마이그레이션 뒤에 적용한다.
+기준: `supabase/migrations/20261211001300_notifications.sql`(S16-A)과 `supabase/functions/notification-worker/`(S16-B). 화면은 없다(알림함 COM-004·알림 설정 SET-002·기기 토큰 등록은 S17). 정책은 [DECISIONS.md](DECISIONS.md)의 T-04·P-04·D-06·D-07·D-08·D-12와 S16 개발 기준을 따른다. **2026-12-15 실제 Supabase 서버에 적용했고 카탈로그 점검을 통과했다. Edge Function도 배포했다(비밀 없음, 503 확인). 함수 비밀, 예약 실행(Cron), Expo 실제 발송은 하지 않았다.** S12 소모품·S13 만료일의 예약 아웃박스와 S09~S11 할 일을 읽으므로 S15 마이그레이션 뒤에 적용한다.
 
 ## 흐름
 
@@ -119,4 +119,4 @@ select started_at, finished_at, stats, error from zipmori_private.notification_r
 
 로컬: `scripts/notification-db.test.mjs`(PGlite, worker 모듈은 가짜 Expo·가짜 클라이언트로 실제 함수 호출)와 S12·S13 테스트(`claim_due_reminders` 새 동작). 결과는 [상태 파일](../PROJECT_STATE.md)을 따른다.
 
-서버 적용은 외부 반영이라 사용자 승인 후 진행한다. S15까지 적용·점검한 뒤 `20261211001300`을 적용하고 [S16 점검 SQL](../supabase/verification/s16_notification_check.sql)이 `s16_catalog_ok=true`를 반환해야 한다(S12·S13 점검 SQL도 계속 true). 함수 배포·비밀·Cron·Expo 실제 발송·기기 토큰(S17)·서버 시계 기준 날짜 경계·실제 동시 worker는 아직 확인하지 않았다.
+서버 적용은 외부 반영이라 사용자 승인 후 진행한다. S15까지 적용·점검한 뒤 `20261211001300`을 적용하고 [S16 점검 SQL](../supabase/verification/s16_notification_check.sql)이 `s16_catalog_ok=true`를 반환해야 한다(S12·S13 점검 SQL도 계속 true). 함수 비밀·Cron(함수는 2026-12-15 배포)·Expo 실제 발송·기기 토큰(S17)·서버 시계 기준 날짜 경계·실제 동시 worker는 아직 확인하지 않았다.
