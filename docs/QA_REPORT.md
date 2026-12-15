@@ -50,7 +50,7 @@ S19의 회귀·베타 준비 기록이다. **자동 검사 통과는 로컬 결�
 | TC-016 | EXP-003 | 기한 갱신 → 이력과 새 기한 | DB `deadline-db`, `scenario-db` 2 | 통과 | 서버 적용·점검 true(2026-12-15). 실제 JWT 미검증 |
 | TC-017 | FAM-002 | 일반 사용자 관리 접근 → 권한 차단 | DB `household-db`(이름·초대 취소·제거 `42501`), 앱 `FamilyScreen`(관리 버튼 없음·비활성) | 통과 | 서버에 적용됨. 실제 JWT 미검증 |
 | TC-018 | COM-003 | 타 그룹 물건 검색 → 결과에서 제외 | DB `search-db`, `scenario-db` 3 | 통과 | 서버 적용·점검 true(2026-12-15). 실제 JWT 미검증 |
-| TC-019 | COM-004 | 완료된 작업의 알림 열기 → 최신 상태 | DB `notification-inbox-db`, `scenario-db` 2, 앱 `notifications`·`NotificationInbox`·`notification-routes`·`devicePush` | 통과 | 서버 적용·점검 true(2026-12-15). worker 비밀·예약이 없어 알림함·실제 푸시 미검증 |
+| TC-019 | COM-004 | 완료된 작업의 알림 열기 → 최신 상태 | DB `notification-inbox-db`, `scenario-db` 2, 앱 `notifications`·`NotificationInbox`·`notification-routes`·`devicePush` | 통과 | 서버 적용·점검 true(2026-12-15). worker 1분 예약 실행 중(2026-12-15). 받는 사람이 있는 알림함·실제 푸시 미검증 |
 | TC-020 | SET-002 | OS 푸시 거부 → 기기 설정 안내 | 앱 `NotificationSettingsView`(거절 상태·설정 이동) | 통과(가짜 기기 모듈) | 실제 OS 권한 창·거절 미검증(development build 필요) |
 
 ## 연결 시나리오 (원본 6절)
@@ -104,11 +104,11 @@ S19의 회귀·베타 준비 기록이다. **자동 검사 통과는 로컬 결�
 ## 미검증 (통과로 표시하지 않음)
 
 - **Android·iOS 실기기**: 실행·키보드·자동 완성·접근성(TalkBack/VoiceOver)·딥링크·카메라/앨범·푸시 권한·푸시 수신과 열기·인앱 브라우저(S02-B, S07-C, S17-C, S18). 현재 확인 범위는 JS 번들 export뿐이다.
-- **실제 서버**: 마이그레이션 1~23은 2026-12-15에 적용했고 점검 SQL 19개가 모두 true다([배포 절차](RELEASE.md) 2절 적용 기록). Edge Function 네 개(`photo-cleanup`·`notification-worker`·`naver-oauth`·`account-purge`)는 2026-12-15에 배포했다. 비밀 없이 부르면 모두 503(설정 안 됨)이다. 함수 비밀·Cron·EAS projectId·FCM/APNs는 미설정이다. 이것들은 건마다 사용자 승인 후 한다.
+- **실제 서버**: 마이그레이션 1~23은 2026-12-15에 적용했고 점검 SQL 19개가 모두 true다([배포 절차](RELEASE.md) 2절 적용 기록). Edge Function 네 개(`photo-cleanup`·`notification-worker`·`naver-oauth`·`account-purge`)는 2026-12-15에 배포했다. 같은 날 `naver-oauth`를 뺀 세 함수에 비밀·Vault·Cron을 걸었다(알림 1분마다, 탈퇴 정리 매일 03:30, 사진 정리 매일 04:00 KST). 시험 호출은 모두 200이고, 첫 10분 예약 실행도 모두 성공했다. 처리할 대상이 없어 실제 발송·삭제는 확인하지 않았다. `naver-oauth` 비밀·EAS projectId·FCM/APNs는 미설정이다. 이것들은 건마다 사용자 승인 후 한다.
 - **실제 JWT·별도 세션 동시성**: PGlite는 단일 세션이라 진짜 동시 요청·worker 경쟁은 유일 제약·버전 검사로만 확인했다.
 - **외부 계정 흐름**: S04-B 새 비밀번호 재로그인, S05-G-C 두 계정 초대·참여.
 - **S18-C 소셜 로그인·연결**: Google·카카오·네이버 앱 흐름과 네이버 변환 함수(`naver-oauth`)는 로컬 테스트만 통과했다. 제공자 앱 등록·Supabase 제공자 설정·함수 비밀(함수는 2026-12-15 배포)·실제 로그인 왕복(취소·처음 가입·연결·해제)·Android 브라우저 복귀는 외부 설정 뒤라 미검증이다([소셜 로그인](SOCIAL_AUTH.md)).
-- **S18-D 탈퇴**: 탈퇴 요청·복구·30일 뒤 정리 명령(`20261214000200`)과 정리 함수(`account-purge`)는 로컬 PGlite·함수 하네스·앱 테스트만 통과했다. `ACCOUNT_PURGE_SECRET`·Cron(함수는 2026-12-15 배포), 실제 JWT의 최근 로그인 시각(`amr`)·Storage 파일 삭제·Auth 사용자 삭제, 실기기 소셜 재인증은 미검증이다([탈퇴](ACCOUNT_DELETION.md)).
+- **S18-D 탈퇴**: 탈퇴 요청·복구·30일 뒤 정리 명령(`20261214000200`)과 정리 함수(`account-purge`)는 로컬 PGlite·함수 하네스·앱 테스트만 통과했다. 실제 30일 정리(함수 배포·비밀·매일 예약은 2026-12-15, 대상 0), 실제 JWT의 최근 로그인 시각(`amr`)·Storage 파일 삭제·Auth 사용자 삭제, 실기기 소셜 재인증은 미검증이다([탈퇴](ACCOUNT_DELETION.md)).
 - **S18-E 백업 복원 뒤 탈퇴 재적용**: 탈퇴 처리 기록(`20261215000100`)과 재적용은 로컬 PGlite 스냅숏 복원과 함수 하네스만 통과했다. 실제 Supabase 백업 복원 뒤 재적용, 실제 `cron.job` 거절은 미검증이다.
 - **S18-G 가입 동의 안내**: 이메일 가입·소셜 '가입 마무리'의 개인정보 수집·이용 안내는 앱 테스트만 통과했다. 실기기·웹에서 줄바꿈·글자 크기·스크롤과 스크린 리더 읽기 순서는 미검증이다.
 - **가입 규칙의 서버 적용**: Supabase Auth 최소 길이를 2026-12-15에 10으로 바꿨다. 대시보드에 저장했고 새로고침 뒤에도 남아 있음을 확인했다. 9자 비밀번호 가입이 실제로 거절되는지는 확인하지 않았다(테스트 메일 주소 필요). 유출 비밀번호 보호는 Free 플랜이라 켤 수 없었다. 동의 기록(시각·문서 버전) 보관 방식은 약관·개인정보 문서와 함께 정한다(임시 가정).

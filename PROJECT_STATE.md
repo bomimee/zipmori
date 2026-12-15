@@ -6,7 +6,21 @@ Git 반영 요청(2026-12-04): 사용자가 기존 원격 `bomimee/zipmori`의 `
 
 ## 다음 작업
 
-- **최신 작업(2026-12-15): Edge Function 네 개 배포**. 사용자가 "응 함수 배포 진행해"로 승인했다. 기록 브랜치는 `ops/deploy-edge-functions`(Auth 기록 브랜치에서 분기)이고, PR은 `main` 대상이다(#22 위에 쌓임). 앱 코드·함수 코드는 바꾸지 않았다.
+- **최신 작업(2026-12-15): 세 함수의 비밀과 예약 실행**. 사용자가 "응 예약 실행 진행해"로 승인했다. 기록 브랜치는 `ops/schedule-functions`(함수 배포 기록 브랜치에서 분기)이고, PR은 `main` 대상이다(#23 위에 쌓임). 앱 코드·함수 코드·마이그레이션은 바꾸지 않았다.
+  - **확장**: `pg_cron` 1.6.4(`pg_catalog`)와 `pg_net` 0.20.4(`extensions`)를 SQL Editor에서 켰다.
+  - **비밀**: `PHOTO_CLEANUP_SECRET`·`NOTIFICATION_WORKER_SECRET`·`ACCOUNT_PURGE_SECRET`을 브라우저 안에서 만들었다(32바이트, base64url). 같은 값을 함수 비밀과 Vault(`photo_cleanup_secret`·`notification_worker_secret`·`account_purge_secret`)에 넣었다.
+    - 값은 대화·문서·로그·SQL에 없다. 함수 비밀 화면의 SHA-256과 Vault의 SHA-256이 브라우저 값과 같은지 비교만 했다(3개씩 모두 일치). 비교 뒤 브라우저 임시 저장도 지웠다.
+  - **예약**: `notification-worker` 1분마다, `account-purge` 매일 03:30 KST(`30 18 * * *`), `photo-cleanup` 매일 04:00 KST(`0 19 * * *`). 사진 정리 시각은 이번에 정했다. 명령은 계약 문서와 같고 `timeout_milliseconds := 30000`만 더했다.
+  - **확인**:
+    - 비밀 없이 부르면 세 함수 모두 403이다(전에는 503).
+    - Vault 비밀로 한 번씩 부른 시험 호출은 모두 200이었다(대상 0).
+    - 예약 실행은 16:39~16:48 KST에 10/10 성공했다. HTTP 13/13이 200이고, 알림 실행 기록 11/11이 오류 없이 끝났다.
+  - **남은 일**:
+    - `cron.job_run_details`가 하루 약 1,440행씩 쌓인다. 정리 예약을 더할지는 제안으로 두었다(승인 필요).
+    - 실제 발송·삭제는 대상이 생긴 뒤 확인한다.
+    - `naver-oauth` 비밀과 `EXPO_ACCESS_TOKEN`은 그대로 없다.
+  - **검증**: 문서만 바꿨다. `npm.cmd run test:harness` **16:51:45~16:51:50 KST 종료 코드 0, 29/29**. 앱 코드 변경이 없어 전체 `check`는 다시 돌리지 않았다.
+- **이전 작업(2026-12-15): Edge Function 네 개 배포**(PR #23). 사용자가 "응 함수 배포 진행해"로 승인했다. 기록 브랜치는 `ops/deploy-edge-functions`(Auth 기록 브랜치에서 분기)이고, PR은 `main` 대상이다(#22 위에 쌓임). 앱 코드·함수 코드는 바꾸지 않았다.
   - **배포**: `photo-cleanup`·`notification-worker`·`naver-oauth`·`account-purge`를 대시보드 Edge Functions 편집기로 배포했다(15:10~15:40 KST, 함수마다 1회).
     - 저장소 LF 원문(`index.ts`와 `.mts` 모듈)을 SHA-256으로 대조한 뒤 편집기에 넣었다.
     - 대시보드 배포는 `config.toml`을 읽지 않아, 배포마다 'Verify JWT'를 꺼서 `verify_jwt=false`와 맞췄다.
@@ -150,14 +164,15 @@ Git 반영 요청(2026-12-04): 사용자가 기존 원격 `bomimee/zipmori`의 `
 1. 이 파일과 [AGENTS.md](AGENTS.md).
    - 재개할 때는 먼저 `gh pr list --state all`로 열린 PR의 병합 여부를 확인한다.
    - PR #1~#14는 2026-12-14 모두 병합됐고, 원격 `develop`은 삭제됐다. 새 브랜치는 `main`에서 따고 PR도 `main`을 대상으로 연다.
-   - PR #15(S18-C)는 2026-12-14 병합됐다. PR #16(S18-D)·#17(S18-E)·#18(S18-F)·#19(S18-G)·#20(S18-H)·#21(서버 적용 기록)·#22(Auth 설정 기록)·함수 배포 기록 PR은 병합 대기다. 차례로 쌓여 있어 #16→#17→#18→#19→#20→#21→#22→함수 배포 기록 PR 순서로 병합한다.
+   - PR #15(S18-C)는 2026-12-14 병합됐다. PR #16(S18-D)·#17(S18-E)·#18(S18-F)·#19(S18-G)·#20(S18-H)·#21(서버 적용 기록)·#22(Auth 설정 기록)·#23(함수 배포 기록)·예약 실행 기록 PR은 병합 대기다. 차례로 쌓여 있어 #16→#17→#18→#19→#20→#21→#22→#23→예약 실행 기록 PR 순서로 병합한다.
    - 앞 계획의 PR이 아직 병합 전이면 그 브랜치에서 딴다.
-2. **S18-H까지 로컬 계획은 끝났고, 실제 서버에 마이그레이션 1~23 적용, Auth 최소 길이 10, Edge Function 네 개 배포를 마쳤다(2026-12-15)**. 남은 일은 모두 사용자 결정·승인·외부 준비가 필요하다.
-   - **탈퇴 서버 적용(승인 필요)**: [탈퇴 계약](docs/ACCOUNT_DELETION.md)의 배포·예약 절차. 22·23번 마이그레이션과 점검은 2026-12-15에 끝났다(`storage_owner_fk_present=false`). 함수도 같은 날 배포했다(비밀 없음). 남은 순서는 `ACCOUNT_PURGE_SECRET`(함수 비밀과 Vault에 같은 값) → `pg_cron`·`pg_net` → Cron이다. 그 뒤 실제 계정으로 요청·복구·정리를 확인한다.
+2. **S18-H까지 로컬 계획은 끝났고, 실제 서버에 마이그레이션 1~23 적용, Auth 최소 길이 10, Edge Function 네 개 배포, 세 함수의 비밀·예약 실행을 마쳤다(2026-12-15)**. 남은 일은 모두 사용자 결정·승인·외부 준비가 필요하다.
+   - **탈퇴 실제 확인**: [탈퇴 계약](docs/ACCOUNT_DELETION.md). 22·23번 마이그레이션과 점검(`storage_owner_fk_present=false`), 함수 배포, `ACCOUNT_PURGE_SECRET`·Vault·매일 03:30 KST 예약은 2026-12-15에 끝났다(시험 호출 200, 대상 0). 남은 것은 실제 계정으로 요청·복구·30일 정리를 확인하는 일이다.
+   - **예약 기록 정리(제안, 승인 필요)**: 1분 알림 예약 때문에 `cron.job_run_details`가 하루 약 1,440행씩 쌓인다. 오래된 행을 지우는 예약을 더할지 정한다([배포 절차](docs/RELEASE.md) 3절 예약 실행 기록).
    - **사용자 확인**: 출시 때의 운영 플랜(지금 Free·뭄바이, 백업 기간은 플랜 기본값으로 확정), [처리방침 초안](docs/PRIVACY_POLICY_DRAFT.md)·[약관 초안](docs/TERMS_DRAFT.md)의 빈칸(운영자·보호책임자·시행일·연락처·공지 방법 등)과 게시 주소, 앱에 없는 변경 공지·개별 통지 방법, 가입 동의 방식(지금처럼 동의 유지, 또는 계약 이행 근거로 동의 체크 제거: 법률 검토. 안내 문구는 S18-G에서 화면에 넣음). 출시 전 필요: 만 14세 미만 법정대리인 동의 절차(미구현, 확인 방법 선택). 백업 복원 시 그 사이 탈퇴한 사람은 S18-E로 확정·구현했다.
    - **소셜 로그인 외부 설정**: [소셜 로그인 계약](docs/SOCIAL_AUTH.md)의 설정 순서(공급자 콘솔·Supabase·함수 배포·비밀). 서버 적용은 건마다 승인.
    - **약관·개인정보 주소**: 외부 문서 준비 뒤 `EXPO_PUBLIC_TERMS_URL`·`EXPO_PUBLIC_PRIVACY_URL`.
-   - **S20-C 이후**: 식별자 값(`ZIPMORI_APP_ID`)·아이콘, EAS 프로젝트·자격 증명·`expo-dev-client` 여부, 함수 배포·비밀·예약, 빌드·설치 후보·실기기.
+   - **S20-C 이후**: 식별자 값(`ZIPMORI_APP_ID`)·아이콘, EAS 프로젝트·자격 증명·`expo-dev-client` 여부, `naver-oauth` 비밀, 빌드·설치 후보·실기기.
    - **S02-B·S04-B·S05-G-C**: 실기기, 메일, 서비스 확인.
    - **S20-B·S19-E·S18-C·S18-D는 로컬 완료**다. 부모 S18은 서버 적용·외부 설정·실기기 확인 전까지 미완료다. 남은 S20 작업(식별자 값, EAS 프로젝트, 빌드, 서버 적용)은 건마다 승인이 필요하다. 마이그레이션은 [배포 절차](docs/RELEASE.md) 2절대로 23번까지 적용했다. 새 마이그레이션도 같은 적용 스크립트와 점검 SQL로 하나씩 적용한다.
 3. S04/S05 외부 검증 재개 시: 하단 **2026-12-04 기존 비밀번호 재사용 안내 수정** 기록과 [복구 계약·외부 재개 조건](docs/AUTH_RECOVERY.md), [서비스 검증 기록](docs/S05_SERVICE_VERIFICATION.md), [개발 하네스](docs/DEVELOPMENT_HARNESS.md). 네트워크 오류가 재발하면 같은 날 **복구 메일 요청의 DNS 오류 진단** 기록을 읽는다.
@@ -1068,3 +1083,39 @@ npm.cmd run export:all
   - 브라우저: 앞선 SQL Editor 탭 하나가 '저장 안 됨' 확인 창 때문에 여전히 열려 있다(지금은 조직 Projects 화면).
 - 검증: `npm.cmd run test:harness` **15:43:58~15:44:28 KST 종료 코드 0, 29/29**.
 - 다음 읽을 파일: [배포 절차](docs/RELEASE.md) 3절 배포 기록, [알림 계약](docs/NOTIFICATION_DB.md) 운영 명령, [탈퇴 계약](docs/ACCOUNT_DELETION.md) 정리 함수 배포·예약, [물건 계약](docs/ITEM_DB.md) 정리 작업.
+
+## 예약 실행 설정 (2026-12-15)
+
+- 진행 판단: 함수 배포 뒤 사용자가 "응 예약 실행 진행해"라고 답했다.
+  - 범위는 확장 두 개, 비밀 세 개(함수 비밀과 Vault), Cron 세 개다.
+  - `naver-oauth`는 네이버 앱 등록이 먼저라 뺐다.
+  - 확장 켜기와 Cron은 운영 명령이라 마이그레이션으로 남기지 않았다. 로컬 PGlite에는 두 확장이 없다. 명령은 [배포 절차](docs/RELEASE.md) 3절과 계약 문서에 있다.
+- 사전 점검(16:30 KST, 읽기만):
+  - 두 확장은 설치할 수 있지만 꺼져 있었다. Vault는 비어 있었다.
+  - 탈퇴 대기 계정 0, Storage 파일 0, 푸시 토큰 0, 알림함 0, 처리 안 된 가족 활동 3건. DB 시간대는 UTC다.
+- 작업(Claude in Chrome, 대시보드):
+  - SQL Editor에서 확장을 켰다: `pg_cron`은 `pg_catalog`에 두고 `cron` 스키마·표 권한을 postgres에 줬다. `pg_net`은 `extensions`에 뒀다.
+  - Edge Functions → Secrets: 브라우저 JS가 값마다 임의 32바이트를 만들어 탭의 sessionStorage에 두고 입력란에 채웠다. 값은 도구 결과로 돌려받지 않았다.
+    - 저장 뒤 화면의 SHA-256 64자리가 브라우저 계산값과 같았다(3개).
+  - Integrations → Vault: 같은 값을 소문자 이름으로 넣었다. 설명에는 어느 함수 비밀과 같은 값인지만 적었다.
+    - SQL로 `vault.decrypted_secrets`의 SHA-256을 구해 브라우저 안에서 비교했다(3개 일치). 그 뒤 sessionStorage를 지웠다.
+  - 시험 호출(16:37:51 KST): SQL에서 Vault 비밀로 `net.http_post`를 함수마다 한 번 불렀다. 모두 200이었다.
+    - 사진 정리: 지운 파일 0. 탈퇴 정리: 대상 0, 실패 없음.
+    - 알림: 가족 활동 3건이 알림 대상 종류가 아니라 `ignored`로 표시만 됐다. 푸시 0.
+  - Cron 등록(16:38 KST): `cron.job` 1 `notification-worker` `* * * * *`, 2 `account-purge` `30 18 * * *`, 3 `photo-cleanup` `0 19 * * *`. 모두 active이고 postgres로 돈다.
+- 확인:
+  - 16:37 KST 이 PC에서 `curl`(비밀 없음): 세 함수 403 `forbidden`, `naver-oauth/authorize` 503.
+  - 16:48:59 KST: `cron.job_run_details` 10/10 `succeeded`(16:39:00부터 1분 간격), `net._http_response` 13/13 200(시간 초과 없음), `notification_runs` 11/11 정상 종료, 알림함·푸시 작업·남은 가족 활동 0.
+- 변경 파일:
+  - `docs/RELEASE.md`: 서두, 2절 기록의 하지 않은 것, 3절 표·메모, 배포 기록의 남은 것, 새 예약 실행 기록, 체크리스트 서버·스토어, 알려진 한계.
+  - `docs/NOTIFICATION_DB.md`·`docs/ACCOUNT_DELETION.md`: 상태 줄, 예약 명령(`timeout_milliseconds`), 미검증.
+  - `docs/ITEM_DB.md`: 상태 줄, 사진 정리 예약 명령(처음 문서화)과 Vault 이름.
+  - `docs/QA_REPORT.md`, `README.md`, 이 상태 파일.
+  - 앱·함수 코드와 마이그레이션은 바꾸지 않았다.
+- 미검증·남은 일:
+  - 실제 처리: 푸시 발송(기기 토큰·EAS projectId·FCM/APNs), 30일이 지난 탈퇴 정리와 Storage·Auth 삭제, 지운 사진 파일 정리. 모두 대상이 생긴 뒤 확인한다.
+  - `cron.job_run_details` 정리 예약(제안, 승인 필요). 예: 매일 7일 지난 행 지우기.
+  - 대시보드에 Supabase 정기 점검 예고가 있다(12월 15일 23:15~16일 00:15, 대시보드 표시 시각).
+  - Security·Performance Advisor는 확장을 켠 뒤 다시 돌리지 않았다.
+- 검증: `npm.cmd run test:harness` **16:51:45~16:51:50 KST 종료 코드 0, 29/29**.
+- 다음 읽을 파일: [배포 절차](docs/RELEASE.md) 3절 예약 실행 기록, [알림 계약](docs/NOTIFICATION_DB.md) 운영 명령, [탈퇴 계약](docs/ACCOUNT_DELETION.md) 정리 함수 배포·예약.

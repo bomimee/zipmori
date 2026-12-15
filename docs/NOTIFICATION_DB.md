@@ -1,6 +1,6 @@
 # 서버 알림 예약·발송 계약 (S16)
 
-기준: `supabase/migrations/20261211001300_notifications.sql`(S16-A)과 `supabase/functions/notification-worker/`(S16-B). 화면은 없다(알림함 COM-004·알림 설정 SET-002·기기 토큰 등록은 S17). 정책은 [DECISIONS.md](DECISIONS.md)의 T-04·P-04·D-06·D-07·D-08·D-12와 S16 개발 기준을 따른다. **2026-12-15 실제 Supabase 서버에 적용했고 카탈로그 점검을 통과했다. Edge Function도 배포했다(비밀 없음, 503 확인). 함수 비밀, 예약 실행(Cron), Expo 실제 발송은 하지 않았다.** S12 소모품·S13 만료일의 예약 아웃박스와 S09~S11 할 일을 읽으므로 S15 마이그레이션 뒤에 적용한다.
+기준: `supabase/migrations/20261211001300_notifications.sql`(S16-A)과 `supabase/functions/notification-worker/`(S16-B). 화면은 없다(알림함 COM-004·알림 설정 SET-002·기기 토큰 등록은 S17). 정책은 [DECISIONS.md](DECISIONS.md)의 T-04·P-04·D-06·D-07·D-08·D-12와 S16 개발 기준을 따른다. **2026-12-15 실제 Supabase 서버에 적용했고 카탈로그 점검을 통과했다. Edge Function도 배포했고, 같은 날 함수 비밀·Vault·1분 예약을 걸었다(예약 실행 성공, [배포 절차](RELEASE.md) 3절). Expo 실제 발송은 확인하지 않았다(기기 토큰 0).** S12 소모품·S13 만료일의 예약 아웃박스와 S09~S11 할 일을 읽으므로 S15 마이그레이션 뒤에 적용한다.
 
 ## 흐름
 
@@ -75,13 +75,15 @@ supabase functions deploy notification-worker --project-ref <project-ref>
 
 ```sql
 -- 4) 1분마다 실행(pg_cron + pg_net). 비밀은 Vault에 두고 SQL에 쓰지 않는다.
+--    확장을 켜는 명령은 RELEASE.md 3절 예약 실행 기록에 있다. 운영 프로젝트는 2026-12-15에 이 명령으로 걸었다.
 --    select vault.create_secret('<NOTIFICATION_WORKER_SECRET과 같은 값>', 'notification_worker_secret');
 select cron.schedule('notification-worker', '* * * * *', $$
   select net.http_post(
     url := 'https://<project-ref>.supabase.co/functions/v1/notification-worker',
     headers := jsonb_build_object('content-type', 'application/json',
       'x-worker-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'notification_worker_secret')),
-    body := '{}'::jsonb);
+    body := '{}'::jsonb,
+    timeout_milliseconds := 30000);
 $$);
 -- 5) 관측
 select public.notification_queue_status();          -- service_role 또는 SQL Editor
@@ -119,4 +121,4 @@ select started_at, finished_at, stats, error from zipmori_private.notification_r
 
 로컬: `scripts/notification-db.test.mjs`(PGlite, worker 모듈은 가짜 Expo·가짜 클라이언트로 실제 함수 호출)와 S12·S13 테스트(`claim_due_reminders` 새 동작). 결과는 [상태 파일](../PROJECT_STATE.md)을 따른다.
 
-서버 적용은 외부 반영이라 사용자 승인 후 진행한다. S15까지 적용·점검한 뒤 `20261211001300`을 적용하고 [S16 점검 SQL](../supabase/verification/s16_notification_check.sql)이 `s16_catalog_ok=true`를 반환해야 한다(S12·S13 점검 SQL도 계속 true). 함수 비밀·Cron(함수는 2026-12-15 배포)·Expo 실제 발송·기기 토큰(S17)·서버 시계 기준 날짜 경계·실제 동시 worker는 아직 확인하지 않았다.
+서버 적용은 외부 반영이라 사용자 승인 후 진행한다. S15까지 적용·점검한 뒤 `20261211001300`을 적용하고 [S16 점검 SQL](../supabase/verification/s16_notification_check.sql)이 `s16_catalog_ok=true`를 반환해야 한다(S12·S13 점검 SQL도 계속 true). 함수 배포·비밀·Cron은 2026-12-15에 했다. Expo 실제 발송·기기 토큰(S17)·서버 시계 기준 날짜 경계·실제 동시 worker는 아직 확인하지 않았다.
