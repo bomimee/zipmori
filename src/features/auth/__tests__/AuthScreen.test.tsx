@@ -72,6 +72,18 @@ test('signup success announces confirmation without an invalid Android accessibi
   await waitFor(() => expect(supabase!.auth.signInWithPassword).toHaveBeenCalledWith({ email: 'member@example.com', password: 'example-password' }));
 });
 
+test('S18-G: only the sign-up form explains the privacy agreement, with the email items', async () => {
+  await open();
+  expect(screen.queryByText('개인정보 수집·이용 안내')).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: '처음 오셨나요? 가입하기' }));
+  expect(screen.getByRole('header', { name: '개인정보 수집·이용 안내' })).toBeTruthy();
+  expect(screen.getByText('항목  이메일 주소, 비밀번호, 닉네임')).toBeTruthy();
+  expect(screen.getByText(/^보유 기간\s+회원 탈퇴 때까지/)).toBeTruthy();
+  expect(screen.getByText(/^동의하지 않을 수 있어요/)).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: '비밀번호를 잊으셨나요?' }));
+  expect(screen.queryByText('개인정보 수집·이용 안내')).toBeNull();
+});
+
 test('reset email success uses the same native-safe status announcement', async () => {
   await open();
   await fireEvent.press(screen.getByRole('button', { name: '비밀번호를 잊으셨나요?' }));

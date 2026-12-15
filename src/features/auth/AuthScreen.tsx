@@ -5,7 +5,7 @@ import { PasswordField } from '@/shared/ui/PasswordField';
 import { validateNickname } from '@/features/profile/profile';
 import { authErrorMessage, emailMaxLength, passwordRule, sendPasswordReset, signIn, signUp, validateEmail, validateNewPassword } from './auth';
 import { useAuth } from './AuthProvider';
-import { Agreement, privacyLabel, termsLabel } from './Agreement';
+import { Agreement, PrivacyNotice, privacyLabel, termsLabel } from './Agreement';
 import { enabledSocialProviders, signInWithSocial, socialErrorMessage, socialProviders, type SocialDeps, type SocialProvider } from './socialAuth';
 
 type Mode = 'login' | 'signup' | 'reset';
@@ -85,6 +85,7 @@ export function AuthScreen({ notice, onCancel, onAuthenticated, initialMode = 'l
       <Body>{passwordRule}</Body>
       <PasswordField label="비밀번호 확인" value={confirmation} onChangeText={setConfirmation} autoComplete="new-password" error={errorAt('confirmation')} />
       <Agreement checked={terms} label={termsLabel} onToggle={() => setTerms(!terms)} />
+      <PrivacyNotice method="email" />
       <Agreement checked={privacy} label={privacyLabel} onToggle={() => setPrivacy(!privacy)} />
     </>}
     {!!error && !error.field && <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{error.text}</Text>}
