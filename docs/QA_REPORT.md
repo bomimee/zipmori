@@ -34,23 +34,23 @@ S19의 회귀·베타 준비 기록이다. **자동 검사 통과는 로컬 결�
 | --- | --- | --- | --- | --- | --- |
 | TC-001 | COM-001 | 정상 로그인 → 홈 진입 | 앱 경로 `household-entry`(로그인→가구 확인→홈), `AuthScreen` | 통과 | 2026-11-23 실제 Auth 로그인 HTTP 200(API). 실기기 앱 로그인 미검증 |
 | TC-002 | COM-002 | 유효 초대 코드 참여 → 멤버십 생성 | DB `household-db`(코드 참여·활성 멤버십 1개·재시도 영수증), 앱 `FamilyScreen`(코드 참여·제한 후 재시도), `invite-route`, `household-entry` | 통과 | 서버에 적용됨(S05-G). 실제 두 계정 참여(S05-G-C) 미검증 |
-| TC-003 | ITM-002 | 이름·장소만 물건 등록 → 저장 | DB `item-db`, 앱 `ItemScreens` | 통과 | 서버 미적용 |
-| TC-004 | ITM-002 | 장소 없이 저장 → 필수값 오류 | DB `item-db`, 앱 `items`·`ItemScreens` | 통과 | 서버 미적용 |
+| TC-003 | ITM-002 | 이름·장소만 물건 등록 → 저장 | DB `item-db`, 앱 `ItemScreens` | 통과 | 서버 적용·점검 true(2026-12-15). 실제 JWT 미검증 |
+| TC-004 | ITM-002 | 장소 없이 저장 → 필수값 오류 | DB `item-db`, 앱 `items`·`ItemScreens` | 통과 | 서버 적용·점검 true(2026-12-15). 실제 JWT 미검증 |
 | TC-005 | LOC-002 | 자손을 상위 장소로 → 순환 차단 | DB `location-db` | 통과 | 서버 적용·점검 SQL true(S06). 실제 JWT 미검증 |
-| TC-006 | ITM-004 | 10개 일괄 저장 → 같은 상자에 10건 | DB `batch-db`, `scenario-db` 3, 앱 `BoxBatch` | 통과 | 서버 미적용 |
-| TC-007 | LOC-003 | 상자 이동 → 물건 경로 자동 변경 | DB `item-db`, `batch-db`, `scenario-db` 3 | 통과 | 서버 미적용 |
-| TC-008 | CNS-002 | 3개월 주기 → 다음 날짜 계산 | DB `consumable-db`, `scenario-db` 1, 앱 `consumables`·`ConsumableScreens` | 통과 | 서버 미적용 |
-| TC-009 | CNS-003 | 교체 완료 → 이력+다음 예정일 | DB `consumable-db`, `scenario-db` 1 | 통과 | 서버 미적용 |
+| TC-006 | ITM-004 | 10개 일괄 저장 → 같은 상자에 10건 | DB `batch-db`, `scenario-db` 3, 앱 `BoxBatch` | 통과 | 서버 적용·점검 true(2026-12-15). 실제 JWT 미검증 |
+| TC-007 | LOC-003 | 상자 이동 → 물건 경로 자동 변경 | DB `item-db`, `batch-db`, `scenario-db` 3 | 통과 | 서버 적용·점검 true(2026-12-15). 실제 JWT 미검증 |
+| TC-008 | CNS-002 | 3개월 주기 → 다음 날짜 계산 | DB `consumable-db`, `scenario-db` 1, 앱 `consumables`·`ConsumableScreens` | 통과 | 서버 적용·점검 true(2026-12-15). 실제 JWT 미검증 |
+| TC-009 | CNS-003 | 교체 완료 → 이력+다음 예정일 | DB `consumable-db`, `scenario-db` 1 | 통과 | 서버 적용·점검 true(2026-12-15). 실제 JWT 미검증 |
 | TC-010 | CNS-003 | 동시 완료 요청 → 이력 중복 방지 | DB `consumable-db`(같은 회차 두 번째 거절, 유일 제약) | 통과(단일 세션) | 별도 세션 동시 요청 미검증 |
-| TC-011 | TSK-002 | 담당자 2명 → 두 구성원 연결 | DB `task-db` | 통과 | 서버 미적용 |
-| TC-012 | TSK-004 | 세부 단계 완료 → 진행률 갱신 | DB `step-db`, 앱 `tasks`·`TaskScreens`·`TaskSteps` | 통과 | 서버 미적용 |
-| TC-013 | TSK-005 | 월요일 매주 반복 → 예정 회차 | DB `repeat-db` | 통과 | 서버 미적용·서버 시계 미검증 |
-| TC-014 | CAL-001 | 같은 날 다중 유형 → 각 이벤트 표시 | DB `home-calendar-db`, 앱 `CalendarView` | 통과 | 서버 미적용 |
-| TC-015 | EXP-002 | 과거 만료일 → 만료됨으로 저장 | DB `deadline-db` | 통과 | 서버 미적용 |
-| TC-016 | EXP-003 | 기한 갱신 → 이력과 새 기한 | DB `deadline-db`, `scenario-db` 2 | 통과 | 서버 미적용 |
+| TC-011 | TSK-002 | 담당자 2명 → 두 구성원 연결 | DB `task-db` | 통과 | 서버 적용·점검 true(2026-12-15). 실제 JWT 미검증 |
+| TC-012 | TSK-004 | 세부 단계 완료 → 진행률 갱신 | DB `step-db`, 앱 `tasks`·`TaskScreens`·`TaskSteps` | 통과 | 서버 적용·점검 true(2026-12-15). 실제 JWT 미검증 |
+| TC-013 | TSK-005 | 월요일 매주 반복 → 예정 회차 | DB `repeat-db` | 통과 | 서버 적용·점검 true(2026-12-15). 서버 시계·실제 JWT 미검증 |
+| TC-014 | CAL-001 | 같은 날 다중 유형 → 각 이벤트 표시 | DB `home-calendar-db`, 앱 `CalendarView` | 통과 | 서버 적용·점검 true(2026-12-15). 실제 JWT 미검증 |
+| TC-015 | EXP-002 | 과거 만료일 → 만료됨으로 저장 | DB `deadline-db` | 통과 | 서버 적용·점검 true(2026-12-15). 실제 JWT 미검증 |
+| TC-016 | EXP-003 | 기한 갱신 → 이력과 새 기한 | DB `deadline-db`, `scenario-db` 2 | 통과 | 서버 적용·점검 true(2026-12-15). 실제 JWT 미검증 |
 | TC-017 | FAM-002 | 일반 사용자 관리 접근 → 권한 차단 | DB `household-db`(이름·초대 취소·제거 `42501`), 앱 `FamilyScreen`(관리 버튼 없음·비활성) | 통과 | 서버에 적용됨. 실제 JWT 미검증 |
-| TC-018 | COM-003 | 타 그룹 물건 검색 → 결과에서 제외 | DB `search-db`, `scenario-db` 3 | 통과 | 서버 미적용 |
-| TC-019 | COM-004 | 완료된 작업의 알림 열기 → 최신 상태 | DB `notification-inbox-db`, `scenario-db` 2, 앱 `notifications`·`NotificationInbox`·`notification-routes`·`devicePush` | 통과 | 서버 미적용, 실제 푸시 미검증 |
+| TC-018 | COM-003 | 타 그룹 물건 검색 → 결과에서 제외 | DB `search-db`, `scenario-db` 3 | 통과 | 서버 적용·점검 true(2026-12-15). 실제 JWT 미검증 |
+| TC-019 | COM-004 | 완료된 작업의 알림 열기 → 최신 상태 | DB `notification-inbox-db`, `scenario-db` 2, 앱 `notifications`·`NotificationInbox`·`notification-routes`·`devicePush` | 통과 | 서버 적용·점검 true(2026-12-15). worker 미배포라 알림함·실제 푸시 미검증 |
 | TC-020 | SET-002 | OS 푸시 거부 → 기기 설정 안내 | 앱 `NotificationSettingsView`(거절 상태·설정 이동) | 통과(가짜 기기 모듈) | 실제 OS 권한 창·거절 미검증(development build 필요) |
 
 ## 연결 시나리오 (원본 6절)
@@ -104,13 +104,13 @@ S19의 회귀·베타 준비 기록이다. **자동 검사 통과는 로컬 결�
 ## 미검증 (통과로 표시하지 않음)
 
 - **Android·iOS 실기기**: 실행·키보드·자동 완성·접근성(TalkBack/VoiceOver)·딥링크·카메라/앨범·푸시 권한·푸시 수신과 열기·인앱 브라우저(S02-B, S07-C, S17-C, S18). 현재 확인 범위는 JS 번들 export뿐이다.
-- **실제 서버**: S07~S19 마이그레이션(`20261211000200`~`20261211001600`) 미적용, Edge Function(`photo-cleanup`·`notification-worker`) 미배포, 비밀·Cron·EAS projectId·FCM/APNs 미설정. 적용은 건마다 사용자 승인 후 각 `supabase/verification/sNN_*_check.sql`로 확인한다.
+- **실제 서버**: 마이그레이션 1~23은 2026-12-15에 적용했고 점검 SQL 19개가 모두 true다([배포 절차](RELEASE.md) 2절 적용 기록). Edge Function(`photo-cleanup`·`notification-worker`·`naver-oauth`·`account-purge`) 미배포, 비밀·Cron·EAS projectId·FCM/APNs 미설정. 이것들은 건마다 사용자 승인 후 한다.
 - **실제 JWT·별도 세션 동시성**: PGlite는 단일 세션이라 진짜 동시 요청·worker 경쟁은 유일 제약·버전 검사로만 확인했다.
 - **외부 계정 흐름**: S04-B 새 비밀번호 재로그인, S05-G-C 두 계정 초대·참여.
 - **S18-C 소셜 로그인·연결**: Google·카카오·네이버 앱 흐름과 네이버 변환 함수(`naver-oauth`)는 로컬 테스트만 통과했다. 제공자 앱 등록·Supabase 제공자 설정·함수 배포·실제 로그인 왕복(취소·처음 가입·연결·해제)·Android 브라우저 복귀는 외부 설정 뒤라 미검증이다([소셜 로그인](SOCIAL_AUTH.md)).
-- **S18-D 탈퇴**: 탈퇴 요청·복구·30일 뒤 정리 명령(`20261214000200`)과 정리 함수(`account-purge`)는 로컬 PGlite·함수 하네스·앱 테스트만 통과했다. 서버 적용·`s18d_account_deletion_check.sql` 확인, 함수 배포·`ACCOUNT_PURGE_SECRET`·Cron, 실제 JWT의 최근 로그인 시각(`amr`)·Storage 파일 삭제·Auth 사용자 삭제, 실기기 소셜 재인증은 미검증이다([탈퇴](ACCOUNT_DELETION.md)).
-- **S18-E 백업 복원 뒤 탈퇴 재적용**: 탈퇴 처리 기록(`20261215000100`)과 재적용은 로컬 PGlite 스냅숏 복원과 함수 하네스만 통과했다. 서버 적용·`s18e_account_deletion_log_check.sql` 확인, 실제 Supabase 백업 복원 뒤 재적용, 실제 `cron.job` 거절은 미검증이다.
+- **S18-D 탈퇴**: 탈퇴 요청·복구·30일 뒤 정리 명령(`20261214000200`)과 정리 함수(`account-purge`)는 로컬 PGlite·함수 하네스·앱 테스트만 통과했다. 함수 배포·`ACCOUNT_PURGE_SECRET`·Cron, 실제 JWT의 최근 로그인 시각(`amr`)·Storage 파일 삭제·Auth 사용자 삭제, 실기기 소셜 재인증은 미검증이다([탈퇴](ACCOUNT_DELETION.md)).
+- **S18-E 백업 복원 뒤 탈퇴 재적용**: 탈퇴 처리 기록(`20261215000100`)과 재적용은 로컬 PGlite 스냅숏 복원과 함수 하네스만 통과했다. 실제 Supabase 백업 복원 뒤 재적용, 실제 `cron.job` 거절은 미검증이다.
 - **S18-G 가입 동의 안내**: 이메일 가입·소셜 '가입 마무리'의 개인정보 수집·이용 안내는 앱 테스트만 통과했다. 실기기·웹에서 줄바꿈·글자 크기·스크롤과 스크린 리더 읽기 순서는 미검증이다.
 - **가입 규칙의 서버 적용**: 앱은 가입·복구 새 비밀번호를 10~128자로 검사하지만 Supabase Auth의 최소 길이 설정(기본 6)은 바꾸지 않았다(운영 설정, 건별 승인 후 S20). 동의 기록(시각·문서 버전) 보관 방식은 약관·개인정보 문서와 함께 정한다(임시 가정).
-- **S19-D 연관 할 일(QA-02)**: 로컬 PGlite·앱 테스트만 통과했다. 서버 적용(`20261211001600`, 승인 필요)·`s19_item_task_check.sql` 확인, 실기기에서 카드 표시·TSK-003 이동은 하지 않았다.
-- **QA seed의 개발 서버 적용·실기기 확인 표**: 서버에 S07~S19 마이그레이션이 없어 넣을 수 없고, 적용은 건마다 승인이 필요하다([QA seed](QA_SEED.md)).
+- **S19-D 연관 할 일(QA-02)**: 로컬 PGlite·앱 테스트만 통과했다. 실기기에서 카드 표시·TSK-003 이동은 하지 않았다.
+- **QA seed의 개발 서버 적용·실기기 확인 표**: 서버 마이그레이션은 2026-12-15에 모두 적용했지만 seed는 넣지 않았다. seed는 서버에 테스트 데이터를 만드는 작업이라 따로 승인이 필요하다([QA seed](QA_SEED.md)).

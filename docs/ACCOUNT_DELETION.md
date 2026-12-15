@@ -1,6 +1,6 @@
 # 탈퇴 계약 (S18-D·S18-E)
 
-기준: `supabase/migrations/20261214000200_account_deletion.sql`, `20261215000100_account_deletion_log.sql`(S18-E 탈퇴 처리 기록), Edge Function `account-purge`, 화면 SET003_BTN_Withdraw. 정책은 [DECISIONS.md](DECISIONS.md)의 D-08(2026-12-14 사용자 확정, 백업은 2026-12-15)을 따른다. **로컬 구현·검증 기준이며 실제 Supabase 서버에는 아직 적용하지 않았다.**
+기준: `supabase/migrations/20261214000200_account_deletion.sql`, `20261215000100_account_deletion_log.sql`(S18-E 탈퇴 처리 기록), Edge Function `account-purge`, 화면 SET003_BTN_Withdraw. 정책은 [DECISIONS.md](DECISIONS.md)의 D-08(2026-12-14 사용자 확정, 백업은 2026-12-15)을 따른다. **2026-12-15 실제 Supabase 서버에 적용했고 카탈로그 점검을 통과했다. `account-purge` 배포·예약과 실제 탈퇴 흐름 검증은 남아 있다.**
 
 ## 정책 (D-08)
 
@@ -150,6 +150,6 @@ $$);
 - `scripts/account-deletion-log-db.test.mjs`(PGlite, test:db 2, S18-E): 요청·복구·정리 기록과 열(ID·단계·시각·예정일만), 35일 정리, 권한. 실제 PGlite 스냅숏으로 백업을 만들고 다시 열어, 예약이 켜져 있으면 거절하는지와 다섯 경우(백업 뒤 복구·요청·복구 후 재요청·삭제·변화 없음)의 재적용, 두 번째 실행, 다시 정리를 확인한다.
 - `scripts/account-purge.test.mjs`(하네스 6): 가짜 클라이언트로 단계 순서, 재시도, 실패 격리, 파일 목록 검사, 실행마다 기록 정리와 그 실패 보고.
 - 앱 테스트: `accountDeletion`·`DeleteAccountView`·`AccountRestoreGate`, `socialAuth`의 재로그인.
-- **미검증**: 실제 서버 적용, 실제 JWT의 `amr`, 함수 배포·예약, Storage 삭제, `auth.admin.deleteUser`, 실기기 공급자 재로그인, 실제 Supabase 백업 복원 뒤 재적용과 `cron.job` 확인.
+- **미검증**(서버 적용·점검은 2026-12-15 통과): 실제 JWT의 `amr`, 함수 배포·예약, Storage 삭제, `auth.admin.deleteUser`, 실기기 공급자 재로그인, 실제 Supabase 백업 복원 뒤 재적용과 `cron.job` 확인.
   - 서버에 예전 Storage 외래 키가 있으면, 함수 소유자(`postgres`)가 `storage.objects`를 갱신할 수 있는지 점검 SQL의 `storage_owner_ok`로 먼저 확인한다.
   - 전역 로그아웃은 갱신 토큰만 끊는다. 다른 기기에서 열려 있던 앱은 접근 토큰이 끝날 때까지(Supabase 기본 1시간) 가족이 없는 화면을 본다. 멤버십은 요청 때 이미 끝났다.

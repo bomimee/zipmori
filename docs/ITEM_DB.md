@@ -1,6 +1,6 @@
 # 물건 데이터 계약 (S07)
 
-기준: `supabase/migrations/20261211000200_items.sql`. 화면 ITM-001~003과 LOC-003 물건 목록, 테스트 TC-003·004·007이 대상이다. 정책은 [DECISIONS.md](DECISIONS.md)의 P-01·P-06(임시 가정)과 S07 개발 기준을 따른다. **로컬 구현·검증 기준이며 실제 Supabase 서버에는 아직 적용하지 않았다.** 사진(S07-C)은 `20261211000300_photos.sql`로 추가했고 아래 사진 절을 따른다(서버 미적용).
+기준: `supabase/migrations/20261211000200_items.sql`. 화면 ITM-001~003과 LOC-003 물건 목록, 테스트 TC-003·004·007이 대상이다. 정책은 [DECISIONS.md](DECISIONS.md)의 P-01·P-06(임시 가정)과 S07 개발 기준을 따른다. **2026-12-15 실제 Supabase 서버에 적용했고 카탈로그 점검을 통과했다. 실제 JWT·Storage API 서비스 검증과 `photo-cleanup` 배포는 남아 있다.** 사진(S07-C)은 `20261211000300_photos.sql`로 추가했고 아래 사진 절을 따른다.
 
 ## 테이블
 

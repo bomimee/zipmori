@@ -1,6 +1,6 @@
 # 만료일 데이터 계약 (S13)
 
-기준: `supabase/migrations/20261211000900_deadlines.sql`. 화면 EXP-001~003과 TC-015·TC-016이 대상이다. 정책은 [DECISIONS.md](DECISIONS.md)의 P-02·P-05·D-04·D-07·D-08·D-09·D-10·D-11·D-12와 S13 개발 기준을 따른다. **로컬 구현·검증 기준이며 실제 Supabase 서버에는 아직 적용하지 않았다.** 할 일(S09~S11)과 S12 알림 예약(`zipmori_private.reminders`)을 쓰므로 S12 마이그레이션 뒤에 적용한다.
+기준: `supabase/migrations/20261211000900_deadlines.sql`. 화면 EXP-001~003과 TC-015·TC-016이 대상이다. 정책은 [DECISIONS.md](DECISIONS.md)의 P-02·P-05·D-04·D-07·D-08·D-09·D-10·D-11·D-12와 S13 개발 기준을 따른다. **2026-12-15 실제 Supabase 서버에 적용했고 카탈로그 점검을 통과했다. 실제 JWT·별도 세션 서비스 검증은 남아 있다.** 할 일(S09~S11)과 S12 알림 예약(`zipmori_private.reminders`)을 쓰므로 S12 마이그레이션 뒤에 적용한다.
 
 ## 데이터
 

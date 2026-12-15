@@ -6,7 +6,20 @@ Git 반영 요청(2026-12-04): 사용자가 기존 원격 `bomimee/zipmori`의 `
 
 ## 다음 작업
 
-- **최신 작업(2026-12-15): S18-H 이용약관 초안**. S18-G를 커밋(`33dae33`)·푸시하고 `main` 대상 PR #19를 연 뒤 이어서 했다. 브랜치는 `feat/s18-terms-draft`(S18-G 브랜치에서 분기)이고, PR은 `main` 대상이다(#19 위에 쌓임). 문서만 바꿨다.
+- **최신 작업(2026-12-15): 실제 서버에 마이그레이션 6~23 적용**. S18-H를 커밋(`a2fc4ae`)·푸시하고 PR #20을 연 뒤, 사용자가 "응 마이그레이션 적용 진행해"로 승인했다. 기록 브랜치는 `ops/apply-migrations-6-23`(S18-H 브랜치에서 분기)이고, PR은 `main` 대상이다(#20 위에 쌓임). 앱 코드·마이그레이션은 바꾸지 않았고 결과만 문서에 남겼다.
+  - **적용**: 로그인된 Dashboard SQL Editor에서 Claude in Chrome으로 18개를 하나씩 적용했다(14:20~14:24 KST, 프로젝트 zipmori main/Production).
+    - 스크립트마다 한 `DO` 문이다. 원문 MD5·바이트, 같은 버전 이력, 앞 버전 이력을 확인한 뒤 마이그레이션과 이력 1건을 한 트랜잭션으로 남긴다.
+    - 스크립트·점검 SQL 37개는 파일로 페이지에 올렸고, SHA-256이 로컬과 같을 때만 편집기에 넣었다.
+    - 단계마다 점검 SQL이 true였다. 전체 19개 재점검도 모두 true였다(14:24~14:26 KST). 이력은 22건이다.
+  - **리허설**: 서버와 같은 상태의 PGlite에서 18개 적용·점검 true를 확인했다. 순서 어긋남·원문 변조·재적용은 거절됐다.
+  - **덤프 생략**: 데이터가 테스트 계정 2개, 가족 공간 3개, 구성원 3명뿐이고 적용이 원자적이라 받지 않았다. 실제 데이터가 생기면 덤프 뒤 적용한다([배포 절차](docs/RELEASE.md) 2절 적용 기록).
+  - **Advisor**:
+    - Security: 오류 0, 경고 63(DEFINER RPC 62, 유출 비밀번호 보호 꺼짐 1), Info 13(의도된 '정책 없는 RLS' 표).
+    - Performance: 오류 0, 경고 2, Info 77. 경고는 `notifications`·`notification_settings` 정책이 `auth.uid()`를 행마다 계산하는 것으로, 후속 마이그레이션 후보다.
+  - **남은 일(건마다 승인)**: Edge Function 네 개와 비밀·Vault·Cron, Auth 설정(최소 길이 10, 유출 비밀번호 보호), QA seed, 실제 JWT·두 계정 확인, 실기기.
+    - 22·23번은 PR #16·#17 병합 전이지만 서버에 적용됐으므로 바꾸지 않는다.
+  - **검증**: 문서만 바꿨다. `npm.cmd run test:harness`(배포 문서·저장소 일치 포함) **14:36:09~14:36:13 KST 종료 코드 0, 29/29**. 앱 코드가 그대로라 전체 `check`는 S18-G 최종 실행(11:21:32~11:28:22 KST, 종료 코드 0)을 쓴다.
+- **이전 작업(2026-12-15): S18-H 이용약관 초안**(커밋 `a2fc4ae`, PR #20). S18-G를 커밋(`33dae33`)·푸시하고 `main` 대상 PR #19를 연 뒤 이어서 했다. 브랜치는 `feat/s18-terms-draft`(S18-G 브랜치에서 분기)이고, PR은 `main` 대상이다(#19 위에 쌓임). 문서만 바꿨다.
   - [이용약관 초안](docs/TERMS_DRAFT.md): 서비스가 실제로 하는 일만 담은 15조와 부칙(가입·계정·가족 공간·콘텐츠와 공개 범위·서비스 제공·의무·이용 제한·탈퇴·책임 제한·준거법·문의). 결제·광고 조항 없음. 빈칸은 운영자·연락처·시행일·공지 기간과 알리는 곳. 법률 검토 전이다.
   - **찾은 차이(사용자 확인)**: 앱에 공지 기능이 없어 '앱에서 알린다'고 약속할 수 없다(약관 3조·처리방침 13절은 알리는 곳을 빈칸으로). 네이버 계정은 이메일이 없어 불리한 변경의 개별 통지 방법을 정해야 한다. 운영자용 계정 정지 기능 없음.
   - **검증**: 문서만 바꿨다. `npm.cmd run test:harness` **11:33:32~11:33:36 KST 종료 코드 0, 29/29**. 전체 `check`는 S18-G 최종 실행(11:21:32~11:28:22 KST, 종료 코드 0)을 그대로 쓴다.
@@ -123,16 +136,16 @@ Git 반영 요청(2026-12-04): 사용자가 기존 원격 `bomimee/zipmori`의 `
 1. 이 파일과 [AGENTS.md](AGENTS.md).
    - 재개할 때는 먼저 `gh pr list --state all`로 열린 PR의 병합 여부를 확인한다.
    - PR #1~#14는 2026-12-14 모두 병합됐고, 원격 `develop`은 삭제됐다. 새 브랜치는 `main`에서 따고 PR도 `main`을 대상으로 연다.
-   - PR #15(S18-C)는 2026-12-14 병합됐다. PR #16(S18-D)·#17(S18-E)·#18(S18-F)·#19(S18-G)·S18-H PR은 병합 대기다. 차례로 쌓여 있어 #16→#17→#18→#19→S18-H 순서로 병합한다.
+   - PR #15(S18-C)는 2026-12-14 병합됐다. PR #16(S18-D)·#17(S18-E)·#18(S18-F)·#19(S18-G)·#20(S18-H)·서버 적용 기록 PR은 병합 대기다. 차례로 쌓여 있어 #16→#17→#18→#19→#20→기록 PR 순서로 병합한다.
    - 앞 계획의 PR이 아직 병합 전이면 그 브랜치에서 딴다.
-2. **S18-H까지 로컬 계획은 끝났다**. 남은 일은 모두 사용자 결정·승인·외부 준비가 필요하다.
-   - **탈퇴 서버 적용(승인 필요)**: [탈퇴 계약](docs/ACCOUNT_DELETION.md)의 배포·예약 절차. 22·23번 마이그레이션 → `s18d_account_deletion_check.sql`(`storage_owner_fk_present`가 true면 `storage_owner_ok`도 true인지) → `ACCOUNT_PURGE_SECRET`·함수 배포 → Vault·Cron. 그 뒤 실제 계정으로 요청·복구·정리를 확인한다.
+2. **S18-H까지 로컬 계획은 끝났고, 실제 서버에 마이그레이션 1~23을 적용했다(2026-12-15)**. 남은 일은 모두 사용자 결정·승인·외부 준비가 필요하다.
+   - **탈퇴 서버 적용(승인 필요)**: [탈퇴 계약](docs/ACCOUNT_DELETION.md)의 배포·예약 절차. 22·23번 마이그레이션과 점검은 2026-12-15에 끝났다(`storage_owner_fk_present=false`). 남은 순서는 `ACCOUNT_PURGE_SECRET`·함수 배포 → Vault·Cron이다. 그 뒤 실제 계정으로 요청·복구·정리를 확인한다.
    - **사용자 확인**: 출시 때의 운영 플랜(지금 Free·뭄바이, 백업 기간은 플랜 기본값으로 확정), [처리방침 초안](docs/PRIVACY_POLICY_DRAFT.md)·[약관 초안](docs/TERMS_DRAFT.md)의 빈칸(운영자·보호책임자·시행일·연락처·공지 방법 등)과 게시 주소, 앱에 없는 변경 공지·개별 통지 방법, 가입 동의 방식(지금처럼 동의 유지, 또는 계약 이행 근거로 동의 체크 제거: 법률 검토. 안내 문구는 S18-G에서 화면에 넣음). 출시 전 필요: 만 14세 미만 법정대리인 동의 절차(미구현, 확인 방법 선택). 백업 복원 시 그 사이 탈퇴한 사람은 S18-E로 확정·구현했다.
    - **소셜 로그인 외부 설정**: [소셜 로그인 계약](docs/SOCIAL_AUTH.md)의 설정 순서(공급자 콘솔·Supabase·함수 배포·비밀). 서버 적용은 건마다 승인.
    - **약관·개인정보 주소**: 외부 문서 준비 뒤 `EXPO_PUBLIC_TERMS_URL`·`EXPO_PUBLIC_PRIVACY_URL`.
-   - **S20-C 이후**: 식별자 값(`ZIPMORI_APP_ID`)·아이콘, EAS 프로젝트·자격 증명·`expo-dev-client` 여부, 서버 적용 6~22(건마다 승인), 함수 배포·비밀·예약, 빌드·설치 후보·실기기.
+   - **S20-C 이후**: 식별자 값(`ZIPMORI_APP_ID`)·아이콘, EAS 프로젝트·자격 증명·`expo-dev-client` 여부, 함수 배포·비밀·예약, 빌드·설치 후보·실기기.
    - **S02-B·S04-B·S05-G-C**: 실기기, 메일, 서비스 확인.
-   - **S20-B·S19-E·S18-C·S18-D는 로컬 완료**다. 부모 S18은 서버 적용·외부 설정·실기기 확인 전까지 미완료다. 남은 S20 작업(식별자 값, EAS 프로젝트, 빌드, 서버 적용)은 건마다 승인이 필요하다. 서버 적용을 승인받으면 [배포 절차](docs/RELEASE.md) 2절의 순서와 점검 SQL을 따른다(지금 개발 서버는 6번 `20261211000200`부터).
+   - **S20-B·S19-E·S18-C·S18-D는 로컬 완료**다. 부모 S18은 서버 적용·외부 설정·실기기 확인 전까지 미완료다. 남은 S20 작업(식별자 값, EAS 프로젝트, 빌드, 서버 적용)은 건마다 승인이 필요하다. 마이그레이션은 [배포 절차](docs/RELEASE.md) 2절대로 23번까지 적용했다. 새 마이그레이션도 같은 적용 스크립트와 점검 SQL로 하나씩 적용한다.
 3. S04/S05 외부 검증 재개 시: 하단 **2026-12-04 기존 비밀번호 재사용 안내 수정** 기록과 [복구 계약·외부 재개 조건](docs/AUTH_RECOVERY.md), [서비스 검증 기록](docs/S05_SERVICE_VERIFICATION.md), [개발 하네스](docs/DEVELOPMENT_HARNESS.md). 네트워크 오류가 재발하면 같은 날 **복구 메일 요청의 DNS 오류 진단** 기록을 읽는다.
 4. S04 복구 검증에는 `app/reset-password.tsx`, `src/features/auth/{auth,AuthProvider,AuthScreen,ResetPasswordScreen,recoveryLinks,passwordApi}`와 인접 테스트, `src/lib/supabase.ts`를 필요한 범위만 읽는다. DEVELOPMENT_PLAN.md는 S04~S05 절, DECISIONS.md는 D-03과 S04-B 구현 기록만 읽는다.
 5. S05-G-C 재개 때만 읽기 전용 사전 점검 SQL·HOUSEHOLD_DB.md의 관련 절·가구 기능/테스트를 읽는다. 이미 적용한 SQL을 다시 실행하지 않는다. 환경 변수는 이름만 확인하고 비밀값을 출력하지 않는다.
@@ -972,3 +985,32 @@ npm.cmd run export:all
 - **검증**: 문서만 바꿨다. `npm.cmd run test:harness`(추적표·배포 문서 일치 포함) **11:33:32~11:33:36 KST 종료 코드 0, 29/29**. 앱 코드 변경이 없어 전체 `check`는 S18-G 최종 실행을 그대로 쓴다.
 - **미검증·남은 일**: 빈칸(사용자), 법률 검토, 게시 주소와 `EXPO_PUBLIC_TERMS_URL`, 변경 공지·개별 통지 방법, 만 14세 미만 법정대리인 동의 절차(출시 전 필요).
 - **다음 읽을 파일**: 이 문서 상단의 다음 읽을 파일 2번.
+
+## 서버 마이그레이션 6~23 적용 (2026-12-15)
+
+- 진행 판단: 사용자가 "응 마이그레이션 적용 진행해"라고 승인했다. 범위는 지금 Supabase 프로젝트(zipmori, main/Production, Free·뭄바이)에 남은 마이그레이션 6~23을 적용하는 것이다. 함수·비밀·예약·Auth 설정은 범위 밖이라 하지 않았다.
+- 도구: Supabase CLI·MCP·접근 토큰이 없어 S06처럼 Claude in Chrome으로 로그인된 SQL Editor를 썼다. DB 비밀번호는 쓰지 않았다.
+- 적용 스크립트: scratchpad의 `migapply/build.mjs`(임시 위치, 저장소 파일에서 다시 만들 수 있음)가 저장소의 LF 원문으로 18개를 만든다.
+  - 각 스크립트는 `DO $apply$` 한 문이고, 원문은 `$migration$` 문자열이다.
+  - MD5·바이트, 같은 버전 이력, 바로 앞 버전 이력을 확인한 뒤 `execute`하고 이력 1건(`version`·`name`·`statements`)을 남긴다.
+  - 같은 스크립트가 PGlite 리허설도 한다: 서버와 같은 상태(1~5, 이력 4건, 가족 2·구성원·장소 데이터)에서 18개를 적용하고 단계마다 점검 SQL true, 마지막 19개 true를 확인한다. 순서 어긋남·변조·재적용은 거절된다(13:40:52~13:40:57 KST, 종료 코드 0).
+- 서버 작업(KST):
+  - 13:45~13:47 사전 점검(읽기 전용): PG 17.12, `postgres`, 이력 4건, `public.items` 없음, 버킷 `household-photos`, 데이터는 계정 2·가족 공간 3·구성원 3·장소 0·파일 0. 기준선 `catalog_prerequisites_met=true`·`s06_catalog_ok=true`(이력 일치).
+  - 파일 37개(스크립트 18, 점검 19)를 페이지의 파일 입력으로 올렸고 SHA-256이 모두 로컬과 같았다.
+  - 14:20~14:24 적용: 18개 모두 `Success. No rows returned`. 단계마다 점검 SQL true(15번은 16번 뒤 `s15`, 이력 2건).
+    - 편집기가 '파괴적 작업' 확인 창을 띄운 경우(마이그레이션 안의 `drop`·`delete` 등) 해시를 확인한 스크립트에서만 확인했다.
+  - 14:24~14:26 전체 재점검: 점검 SQL 19개 모두 true, 이력 MD5·길이 모두 일치. `s18d`의 `auth_jwt_ok` 값은 브라우저 확장이 이름 때문에 가렸지만 `s18d_catalog_ok` 조건에 들어 있다. `storage_owner_fk_present=false`.
+  - 사후 요약: 이력 22건, 비공개 버킷 3개(10MB), 데이터 수 그대로, 확장 그대로(`pg_cron`·`pg_net` 없음).
+  - Advisor 다시 실행:
+    - Security: 오류 0, 경고 63, Info 13. 경고는 DEFINER RPC 62개와 유출 비밀번호 보호 꺼짐 1개다. Info는 `zipmori_private` 12개·`public.item_events`의 정책 없는 RLS(의도)다.
+    - Performance: 오류 0, 경고 2, Info 77. 경고 2개는 `notifications`·`notification_settings`의 Auth RLS Initialization Plan이다. Info는 FK 인덱스 없음 44, 미사용 인덱스 32, `search_history` 기본 키 없음 1이다.
+- 덤프: 받지 않았다. 이유는 [배포 절차](docs/RELEASE.md) 2절 적용 기록에 적었다(테스트 데이터뿐, 원자적 적용, CLI·비밀번호 없음).
+- 변경 파일: `docs/RELEASE.md`(서두·환경 표·2절 표 6~23 '적용(2026-12-15)'·적용 기록 절·알려진 한계), `docs/QA_REPORT.md`(TC 실제 환경 열, 미검증 절), `docs/QA_SEED.md`, 계약 문서 10개의 서버 상태 문장(`ITEM`·`TASK`·`CONSUMABLE`·`DEADLINE`·`HOME_CALENDAR`·`SEARCH_ACTIVITY`·`NOTIFICATION`·`PROFILE`·`HOUSEHOLD`·`ACCOUNT_DELETION`), `README.md`, 이 상태 파일. 앱 코드·마이그레이션·점검 SQL 변경은 없다.
+- 미검증·남은 일:
+  - Edge Function(`photo-cleanup`·`notification-worker`·`naver-oauth`·`account-purge`) 배포, 비밀, Vault·Cron(건마다 승인). 그 전까지 이 서버에서는 알림함·푸시가 생기지 않고, 지운 사진 파일이 남을 수 있고, 30일 지난 탈퇴가 '삭제 중'으로 남는다.
+  - Auth 설정: 최소 비밀번호 길이 10(QA-03), 유출 비밀번호 보호(Advisor 경고). 사용자 결정·승인이 필요하다.
+  - 실제 JWT 두 계정 격리, 앱 화면 확인, QA seed 넣기(별도 승인), 실기기.
+  - 성능 후속(제안): 알림 두 정책의 `auth.uid()`를 `(select auth.uid())`로 바꾸는 새 마이그레이션, FK 인덱스 검토.
+  - 브라우저: SQL Editor 탭 하나가 마지막 읽기 전용 요약 조회 때문에 '저장 안 됨' 확인 창이 떠 닫히지 않아 열어 두었다. 사용자의 비공개 SQL 목록에 'Untitled query' 하나가 생겼을 수 있다.
+- 검증: `npm.cmd run test:harness` **14:36:09~14:36:13 KST 종료 코드 0, 29/29**(RELEASE 표·점검 SQL 연결 포함). 앱 코드 변경이 없어 전체 `check`는 다시 돌리지 않았다.
+- 다음 읽을 파일: [배포 절차](docs/RELEASE.md) 2절 적용 기록과 3절(함수·비밀·예약), [탈퇴 계약](docs/ACCOUNT_DELETION.md)·[알림 계약](docs/NOTIFICATION_DB.md)·[물건 계약](docs/ITEM_DB.md)의 배포 절.
