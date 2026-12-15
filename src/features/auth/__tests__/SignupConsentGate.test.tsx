@@ -49,6 +49,10 @@ test('a new social account starts from the provider name and must agree to both 
   await show(account('custom:naver', { name: '네이버 모리' }));
   expect(screen.getByText('가입 마무리')).toBeTruthy();
   expect(screen.getByLabelText('닉네임')).toHaveProp('value', '네이버 모리');
+  // S18-G: what the agreement covers, for an account the provider made (no password).
+  expect(screen.getByRole('header', { name: '개인정보 수집·이용 안내' })).toBeTruthy();
+  expect(screen.getByText(/^항목\s+로그인 제공자의 회원 식별자/)).toBeTruthy();
+  expect(screen.queryByText(/비밀번호/)).toBeNull();
 
   await fireEvent.changeText(screen.getByLabelText('닉네임'), '   ');
   await press('시작하기');
