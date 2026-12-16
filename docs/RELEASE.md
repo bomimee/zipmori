@@ -1,6 +1,6 @@
 # 집모리 배포·운영 인수인계 (S20-A 초안, S20-B 앱 설정)
 
-베타·운영에 올릴 때 무엇을 어떤 순서로 하고 무엇으로 확인하는지 정리한 절차다. 실제 서버에는 2026-12-15에 마이그레이션 1~23(`20261119000100`~`20261215000100`)을, 2026-12-16에 24(`20261216000100`)를 적용했다(2절 적용 기록). Auth는 비밀번호 최소 길이만 10으로 바꿨다(2026-12-15, 4절). Edge Function 네 개도 배포했다(같은 날, 3절 배포 기록). 그중 `naver-oauth`를 뺀 세 함수는 비밀을 넣고 예약 실행을 걸었다(같은 날, 3절 예약 실행 기록). **`naver-oauth` 비밀, 그 밖의 Auth 설정, 앱 빌드는 아직 하지 않았다.** 아래의 서버 적용, 함수 배포, 비밀, 예약 실행, Auth 설정, 빌드, 스토어 제출은 모두 외부 반영이라 **건마다 사용자 승인 뒤에** 한다. 비밀값은 이 문서, 대화, 로그, 저장소에 남기지 않는다.
+베타·운영에 올릴 때 무엇을 어떤 순서로 하고 무엇으로 확인하는지 정리한 절차다. 실제 서버에는 2026-12-15에 마이그레이션 1~23(`20261119000100`~`20261215000100`)을, 2026-12-16에 24(`20261216000100`)와 25~27(`20261216000200`~`20261216000400`)을 적용했다(2절 적용 기록). Auth는 비밀번호 최소 길이만 10으로 바꿨다(2026-12-15, 4절). Edge Function 네 개도 배포했다(같은 날, 3절 배포 기록). 그중 `naver-oauth`를 뺀 세 함수는 비밀을 넣고 예약 실행을 걸었다(같은 날, 3절 예약 실행 기록). **`naver-oauth` 비밀, 그 밖의 Auth 설정, 앱 빌드는 아직 하지 않았다.** 아래의 서버 적용, 함수 배포, 비밀, 예약 실행, Auth 설정, 빌드, 스토어 제출은 모두 외부 반영이라 **건마다 사용자 승인 뒤에** 한다. 비밀값은 이 문서, 대화, 로그, 저장소에 남기지 않는다.
 
 S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 확인이 남아 있고([QA 보고서](QA_REPORT.md) 미검증), 외부 계정·자격 증명과 사용자 배포 지시도 없다. 그래서 이 문서는 로컬에서 준비할 수 있는 부분만 담는다. 빌드 후보 검증과 실제 배포 기록은 S20의 다음 단계에서 이 문서에 더한다.
 
@@ -8,7 +8,7 @@ S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 
 
 | 환경 | Supabase | 앱 | 데이터 |
 | --- | --- | --- | --- |
-| 개발 | 지금 쓰는 프로젝트 하나(마이그레이션 1~24 적용, Free·뭄바이) | `npm.cmd start`, Expo Go·웹 | 테스트 계정만 |
+| 개발 | 지금 쓰는 프로젝트 하나(마이그레이션 1~27 적용, Free·뭄바이) | `npm.cmd start`, Expo Go·웹 | 테스트 계정만 |
 | 베타 | 개발과 분리된 새 프로젝트(권장, **사용자 확인 필요**) | 내부 배포 빌드(EAS 등) | [QA seed](QA_SEED.md)와 베타 참여자 데이터 |
 | 운영 | 베타와 분리된 새 프로젝트(**사용자 확인 필요**) | 스토어 빌드 | 실제 가족 데이터. seed 금지 |
 
@@ -71,11 +71,11 @@ S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 
 | 22 | `20261214000200_account_deletion.sql` | [탈퇴](ACCOUNT_DELETION.md) | [`s18d_account_deletion_check.sql`](../supabase/verification/s18d_account_deletion_check.sql) | `s18d_catalog_ok=true`(`storage_owner_fk_present`는 참고 값) | 적용(2026-12-15) |
 | 23 | `20261215000100_account_deletion_log.sql` | [탈퇴](ACCOUNT_DELETION.md) | [`s18e_account_deletion_log_check.sql`](../supabase/verification/s18e_account_deletion_log_check.sql) | `s18e_catalog_ok=true` | 적용(2026-12-15) |
 | 24 | `20261216000100_notification_policy_initplan.sql` | [알림](NOTIFICATION_DB.md) | [`s17d_notification_policy_check.sql`](../supabase/verification/s17d_notification_policy_check.sql) | `s17d_catalog_ok=true` | 적용(2026-12-16) |
-| 25 | `20261216000200_member_avatars.sql` | [프로필](PROFILE_DB.md) | [`s21b_member_avatar_check.sql`](../supabase/verification/s21b_member_avatar_check.sql) | `s21b_catalog_ok=true` | 미적용(승인 필요) |
-| 26 | `20261216000300_hearts_stickers.sql` | [하트·스티커](HEARTS_DB.md) | [`s21c_hearts_stickers_check.sql`](../supabase/verification/s21c_hearts_stickers_check.sql) | `s21c_catalog_ok=true` | 미적용(승인 필요) |
-| 27 | `20261216000400_room_stickers.sql` | [하트·스티커](HEARTS_DB.md#방-꾸미기-s21-d) | [`s21d_room_sticker_check.sql`](../supabase/verification/s21d_room_sticker_check.sql) | `s21d_catalog_ok=true` | 미적용(승인 필요) |
+| 25 | `20261216000200_member_avatars.sql` | [프로필](PROFILE_DB.md) | [`s21b_member_avatar_check.sql`](../supabase/verification/s21b_member_avatar_check.sql) | `s21b_catalog_ok=true` | 적용(2026-12-16) |
+| 26 | `20261216000300_hearts_stickers.sql` | [하트·스티커](HEARTS_DB.md) | [`s21c_hearts_stickers_check.sql`](../supabase/verification/s21c_hearts_stickers_check.sql) | `s21c_catalog_ok=true` | 적용(2026-12-16) |
+| 27 | `20261216000400_room_stickers.sql` | [하트·스티커](HEARTS_DB.md#방-꾸미기-s21-d) | [`s21d_room_sticker_check.sql`](../supabase/verification/s21d_room_sticker_check.sql) | `s21d_catalog_ok=true` | 적용(2026-12-16) |
 
-- 새 베타·운영 프로젝트는 1부터 차례로 적용한다. 지금 프로젝트는 24까지 적용했다(아래 적용 기록). 25(S21-B 아바타)·26(S21-C 하트·스티커)·27(S21-D 방 꾸미기)은 아직 적용하지 않았다. 25 → 26 → 27 순서로 적용한다. 새 마이그레이션은 다음 번호(25)부터 같은 방식으로 적용한다.
+- 새 베타·운영 프로젝트는 1부터 차례로 적용한다. 지금 프로젝트는 27까지 적용했다(아래 적용 기록). 새 마이그레이션은 다음 번호(28)부터 같은 방식으로 적용한다.
 - 앞 단계의 점검 SQL은 뒤 단계를 적용한 뒤에도 true여야 한다. 로컬에서는 `scripts/release-db.test.mjs`가 마이그레이션 27개를 모두 적용한 PGlite에서 점검 SQL 23개 전부가 true인지 확인한다(이력은 LF 원문). 서버에서도 전부 적용한 뒤 모든 점검을 한 번 더 실행한다.
 - 점검 SQL은 객체·권한·이력만 본다. 실제 JWT·PostgREST 경로, 두 계정 격리, 별도 세션 경쟁은 앱과 [QA seed](QA_SEED.md)의 확인 SQL·실기기 표로 확인한다.
 - 이 표가 저장소와 어긋나지 않게 `scripts/release-doc.test.mjs`(하네스)가 마이그레이션 순서·점검 SQL 연결·함수·비밀·환경 변수가 모두 이 문서에 있는지 검사한다.
@@ -141,6 +141,64 @@ S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 
   - Info는 FK 인덱스 없음, 미사용 인덱스, 기본 키 없음 1(`search_history`)이다.
   - 2026-12-15의 77에서 줄었는데, 표가 쓰이면서 미사용 인덱스가 줄어든 것으로 보인다. 목록이 가상 스크롤이라 종류별 개수는 세지 않았다. 실제 데이터가 쌓인 뒤 따로 검토한다.
 - **미검증**: 실제 JWT로 두 계정이 읽는 알림·설정 행. 서버에 알림이 아직 0건이라, 로컬 테스트의 적용 전후 비교만 있다.
+
+### 적용 기록 (2026-12-16, 25~27번)
+
+- **승인**: 사용자 "응 병합했어, 25~27번 마이그레이션 적용 진행해"(2026-12-16). 대상은 같은 프로젝트(Free, 뭄바이)의 main/Production DB다.
+- **방식**: 24번과 같다. 로그인된 Dashboard SQL Editor에서 Claude in Chrome으로 했다.
+  - 적용 스크립트는 번호마다 한 `DO` 문이다. 다음 세 가지를 확인한 뒤 마이그레이션과 이력 1건을 남긴다.
+    - LF 원문의 MD5·바이트 수: 25 `70129f9924dd97e52e553658d64faa6c`·3,344, 26 `2d85b3bb6997f54a83c02bd02bdab054`·7,458, 27 `89aacd39dc43e09087c95dc52bdd4f6b`·9,210.
+    - 그 버전의 이력이 없다.
+    - 바로 앞 버전의 이력이 있다.
+  - 페이지에는 아홉 파일을 올렸다. 사전 조회, 점검 묶음 두 개(1~24용 20개, 전체 23개), 적용 스크립트 세 개, 새 점검 SQL 세 개(LF 원문)다.
+  - 아홉 개 모두 SHA-256이 로컬과 같았다. 편집기에 넣은 뒤에도 다시 대조했다.
+- **리허설**: 서버와 같은 상태의 PGlite(1~24 적용, 이력 23건, 가족·구성원·완료한 할 일 1건)에서 했다.
+  - 적용 전 점검 20개는 모두 true였다.
+  - 순서가 어긋난 26·27번과 원문을 바꾼 25번은 거절되고 아무것도 남기지 않았다.
+  - 단계마다 그 점검 SQL이 true였고 재적용은 거절됐다. 마지막에 23개 모두 true, 이력 26건이었다.
+  - 구성원 계정으로 다음을 확인했다.
+    - 스티커북 하트는 0이었다(소급 없음).
+    - 아바타 저장과 목록, 화분 놓기가 됐다.
+    - 26번 뒤에 완료한 할 일은 하트 1을 받았다.
+- **사전 점검**(읽기 전용, 13:16 KST):
+  - PostgreSQL 17.12, 실행 역할 `postgres`. 이력 23건(마지막 `20261216000100`), 25~27번 이력은 없었다.
+  - `profiles.avatar_style`, 새 표, 새 함수 모두 없었다. 대상 표의 트리거는 `reschedule_task_reminder` 하나였다.
+  - 데이터: 가족 공간 3, 구성원 3, 프로필 2. 할 일 회차·교체·갱신은 0이다.
+  - 기준선(13:17:10 KST): 점검 20개 모두 true, 이력 대조 모두 일치.
+- **덤프**: 받지 않았다. 이유는 셋이다.
+  - 각 적용은 한 트랜잭션이다.
+  - 새 열·표·함수·트리거만 더하고 기존 행은 바꾸지 않는다.
+  - 데이터가 여전히 테스트 계정뿐이다.
+- **적용과 점검**(13:17~13:19 KST): 세 번 모두 `Success. No rows returned`였다.
+  - 25번: `s21b_catalog_ok=true`(함수 3/3, 아바타 열, 검사 함수, 명령, 이력 1건 일치). 13:17:45.
+  - 26번: `s21c_catalog_ok=true`(함수 6/6, 표·트리거·장부, 이력 일치). 13:18:12.
+  - 27번: `s21d_catalog_ok=true`(함수 6/6, 표·읽기·명령, 이력 일치). 13:19:08.
+- **편집기 확인 창**:
+  - 27번 적용 스크립트는 `remove_sticker`의 `delete` 때문에 '파괴적 작업' 창이 떴다. 해시를 확인한 스크립트라 실행했다. 25·26번에서는 창이 뜨지 않았다.
+  - s21d 점검과 전체 점검 묶음에서는 'RLS 없이 표를 만든다'는 창이 떴다. 문자열 `'%insert into zipmori_private.commands%'`를 표 생성으로 오인한 것이다.
+    - 읽기 전용 조회라 **Run without RLS**(원문 그대로 실행)를 골랐다.
+    - **Run and enable RLS**는 `alter table` 문을 덧붙이므로 고르지 않는다.
+    - 실행 뒤에도 편집기 내용의 SHA-256은 그대로였다.
+- **전체 재점검**(13:19:28 KST): 점검 SQL 23개 모두 true다. 이력을 대조하는 점검은 모두 MD5·길이가 로컬과 같다.
+- **사후 요약**:
+  - 이력 26건(마지막 `20261216000400`).
+  - `profiles.avatar_style`이 생겼다. `zipmori_private`에 새 표 4개, 공개 함수 7개가 늘었다.
+  - 새 트리거는 `task_hearts`(할 일 회차), `replacement_hearts`(소모품 교체), `renewal_hearts`(만료일 갱신)다.
+  - 데이터 수는 그대로다. 적용 전에 끝낸 일에는 하트를 소급하지 않는다. 지금은 완료가 0건이다.
+- **Security Advisor**(재실행): 오류 0, 경고 70(전에는 63), Info 13.
+  - 늘어난 경고 7개는 새 RPC 7개의 'Signed-In Users Can Execute SECURITY DEFINER Function'이다. 함수는 `set_my_avatar`·`list_member_avatars`·`get_sticker_book`·`place_sticker`·`move_sticker`·`remove_sticker`·`list_room_stickers`다.
+  - 기존 62개와 같은 유형이다. 함수 안에서 로그인과 가족 권한을 검사한다.
+  - 나머지 1개는 그대로 'Leaked Password Protection Disabled'(Free 플랜)다.
+- **Performance Advisor**(재실행): 오류 0, 경고 0, Info 68(전에는 63).
+  - 새 Info는 `household_stickers`·`room_stickers`의 FK 인덱스 없음과 `heart_awards`의 미사용 인덱스다. 모두 빈 새 표다.
+  - 실제 데이터가 쌓인 뒤 다른 Info와 함께 검토한다.
+- **발견: 새 비공개 표 4개는 RLS가 꺼져 있다**(읽기 전용 조회, 13:24 KST).
+  - 대상은 25~27번이 만든 `stickers`·`heart_awards`·`household_stickers`·`room_stickers`다.
+  - `zipmori_private`의 기존 표 12개는 RLS를 켜고 정책 없이 둔다. 새 표 4개는 이 규칙을 따르지 않았다.
+  - 지금 직접 접근 경로는 없다. 네 표 모두 `anon`·`authenticated`·`service_role` 권한을 회수했고(s21c·s21d 점검이 확인), DEFINER 함수로만 읽는다.
+  - 방어선을 기존 표와 맞추려면 새 마이그레이션(28번)으로 RLS를 켠다. 적용된 25~27번 파일은 고치지 않는다.
+- **주의**: 적용 시점에 GitHub의 PR #29~#33은 아직 열려 있었다(병합 전). 서버에 적용된 파일이므로 병합 전에도 바꾸지 않는다. 고칠 일이 생기면 새 마이그레이션을 더한다.
+- **미검증**: 실제 JWT로 두 계정이 읽는 아바타·스티커북·방, 실제 할 일 완료로 쌓이는 하트, 실기기 화면.
 
 ## 3. Edge Function·비밀·예약 실행
 
