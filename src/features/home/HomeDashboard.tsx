@@ -30,6 +30,8 @@ type Props = {
   onNotifications: () => void;
   /** S21-C: the household's sticker book. */
   onOpenStickers: () => void;
+  /** S21-D: the household's room to decorate. */
+  onOpenRoom: () => void;
 };
 
 const taskCards: Record<HomeTaskView, { title: string; empty: string }> = {
@@ -52,7 +54,7 @@ function Failure({ error, retry, label }: { error: string; retry: () => void; la
 /** HOM-001: today's work and what comes next for the selected household. Each card loads and fails on its own. */
 export function HomeDashboard({
   householdId, householdName, refreshSignal = 0, onOpenTask, onOpenUpcoming, onAddTask, onAddItem, onAddDeadline, onViewTasks, onViewCalendar,
-  onSearch, onNotifications, onOpenStickers,
+  onSearch, onNotifications, onOpenStickers, onOpenRoom,
 }: Props) {
   const { session } = useAuth();
   const me = session?.user.id;
@@ -112,6 +114,6 @@ export function HomeDashboard({
       {upcoming.failed.map((kind) => <Failure key={kind} error={failedTexts[kind]} retry={upcoming.retry} label="다시 불러오기" />)}
       <Button variant="outline" label="일정 보기" onPress={onViewCalendar} />
     </Card>
-    <HeartsCard householdId={householdId} refreshSignal={refreshSignal} onOpen={onOpenStickers} />
+    <HeartsCard householdId={householdId} refreshSignal={refreshSignal} onOpen={onOpenStickers} onDecorate={onOpenRoom} />
   </>;
 }
