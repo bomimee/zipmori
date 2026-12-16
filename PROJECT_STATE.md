@@ -6,7 +6,17 @@ Git 반영 요청(2026-12-04): 사용자가 기존 원격 `bomimee/zipmori`의 `
 
 ## 다음 작업
 
-- **최신 작업(2026-12-16): 실제 서버에 마이그레이션 25~27 적용**. 사용자가 "응 병합했어, 25~27번 마이그레이션 적용 진행해"로 승인했다. 기록 브랜치는 `ops/apply-migrations-25-27`(S21-D 브랜치에서 분기)이고, PR은 `main` 대상이다(S21-D PR #33 위에 쌓임). 앱 코드·마이그레이션·점검 SQL은 바꾸지 않았다.
+- **최신 작업(2026-12-16): S21-E 스티커 표 RLS(28번, 로컬)**. 25~27번 적용 뒤 발견한 누락을 이어서 고쳤다. 브랜치는 `fix/sticker-tables-rls`(적용 기록 브랜치에서 분기)이고, PR은 `main` 대상이다(적용 기록 PR #34 위에 쌓임).
+  - **DB**: 새 마이그레이션 `20261216000500_sticker_tables_rls.sql`(**로컬 PGlite만, 실제 서버 미적용**). `stickers`·`heart_awards`·`household_stickers`·`room_stickers`에 `enable row level security`만 한다. 정책은 없고 FORCE도 없다(다른 비공개 표와 같음). LF 원문 MD5 `7b30f25d12f9a04837c6de1a50f94ed3`, 679바이트.
+  - **점검 SQL**: `s21e_sticker_rls_check.sql`. 네 표의 RLS가 켜져 있고 정책이 없는지, `zipmori_private`의 모든 표가 RLS를 켰는지, 이력을 본다.
+  - **검증**:
+    - 새 DB 테스트 `scripts/sticker-rls-db.test.mjs` 2개. 28번 전에는 실수로 준 SELECT 권한만으로 다른 가족의 하트·방이 보인다. 28번 뒤에는 0행이다. 같은 가족의 스티커북·방·옮기기·하트 적립은 그대로다.
+    - 변이: 마이그레이션에서 한 줄(`room_stickers`)을 빼면 두 테스트 모두 실패했다.
+    - 점검 탐침: 한 표의 RLS 끄기, 정책 추가, RLS 없는 새 비공개 표, 이력 변경에서 모두 false였다(탐침 파일은 지움).
+    - 최종 `check` **13:31:44~13:37:05 KST 종료 코드 0**(타입·린트, 앱 **79 suites/426 tests**, 하네스 **29**, DB **134**). 앱 코드 변경이 없어 `export:all`은 다시 돌리지 않았다.
+  - **문서**: [배포 절차](docs/RELEASE.md) 28번 행(미적용)·개수(마이그레이션 28, 점검 24)·적용 기록의 '발견', [하트·스티커 계약](docs/HEARTS_DB.md) '표의 RLS' 절, DECISIONS S21-E 절, DEVELOPMENT_PLAN S21-E 줄.
+  - **남은 일**: 서버에 28번 적용(승인 필요).
+- **이전 작업(2026-12-16): 실제 서버에 마이그레이션 25~27 적용**. 사용자가 "응 병합했어, 25~27번 마이그레이션 적용 진행해"로 승인했다. 기록 브랜치는 `ops/apply-migrations-25-27`(S21-D 브랜치에서 분기)이고, PR은 `main` 대상이다(S21-D PR #33 위에 쌓임). 앱 코드·마이그레이션·점검 SQL은 바꾸지 않았다.
   - **PR 상태**: 사용자는 병합했다고 했지만, 적용 전(13:1x KST)과 기록 시점 모두 `gh pr view`에서 #29~#33이 **OPEN**이었다. 22·23번 때처럼 적용된 파일은 병합 전에도 바꾸지 않는다.
   - **방식**: 24번과 같다. 로그인된 Dashboard SQL Editor에서 Claude in Chrome으로 했다.
     - 적용 스크립트는 번호마다 한 `DO` 문이다. MD5·바이트, 그 번호의 이력 없음, 앞 번호의 이력 있음을 확인한다.
@@ -1331,3 +1341,15 @@ npm.cmd run export:all
 - 변경 파일: `docs/RELEASE.md`(서두·환경 표·25~27번 행·적용 기록), `docs/HEARTS_DB.md`, `docs/PROFILE_DB.md`, `docs/DECISIONS.md`, `docs/QA_REPORT.md`, 이 파일.
 - 검증: `npm.cmd run test:harness` 13:25:10~13:25:16 KST 종료 코드 0, 29/29.
 - 다음 읽을 파일: [배포 절차](docs/RELEASE.md) 2절 25~27번 적용 기록의 '발견'. 새 비공개 표 4개의 RLS를 켜는 28번 마이그레이션을 같은 형식(마이그레이션·점검 SQL·PGlite 테스트·RELEASE 행)으로 만들고, 서버 적용은 따로 승인받는다.
+
+## S21-E 스티커 표 RLS (2026-12-16)
+
+- 진행 판단: 25~27번 서버 적용 뒤의 읽기 전용 조회에서 발견한 누락이다. `zipmori_private` 표 16개 가운데 26·27번이 만든 4개만 RLS가 꺼져 있었다. 승인 없이 할 수 있는 로컬 작업이라 이어서 고쳤다. 적용된 26·27번 파일은 바꾸지 않고 새 마이그레이션을 더했다.
+- 변경 파일:
+  - `supabase/migrations/20261216000500_sticker_tables_rls.sql`
+  - `supabase/verification/s21e_sticker_rls_check.sql`
+  - `scripts/sticker-rls-db.test.mjs`
+  - `package.json`(`test:db`에 추가)
+  - `docs/RELEASE.md`, `docs/HEARTS_DB.md`, `docs/DECISIONS.md`, `DEVELOPMENT_PLAN.md`, 이 파일
+- 검증: 최종 `check` 13:31:44~13:37:05 KST 종료 코드 0(앱 79 suites/426 tests, 하네스 29, DB 134). 변이 1가지와 점검 탐침 4가지는 모두 실패·false였다.
+- 다음 읽을 파일: [배포 절차](docs/RELEASE.md) 2절 표 28번 행. 서버 적용은 사용자 승인 뒤 25~27번과 같은 형식으로 한다(한 `DO` 문, MD5 `7b30f25d12f9a04837c6de1a50f94ed3`·679바이트, 27번 이력 확인, 직후 `s21e` 점검, 전체 24개 재점검).
