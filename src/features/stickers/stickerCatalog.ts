@@ -21,7 +21,7 @@ export const stickerCatalog = [
 
 export type StickerId = (typeof stickerCatalog)[number]['id'];
 
-/** How the household earns hearts (temporary assumption until the user confirms the rules). */
+/** How the household earns hearts, as the user confirmed on 2026-12-16; the server holds the same values. */
 export const heartRules = [
   { source: 'TASK', label: '할 일 완료', hearts: 1 },
   { source: 'CONSUMABLE', label: '소모품 교체', hearts: 2 },
