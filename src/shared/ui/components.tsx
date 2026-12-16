@@ -6,7 +6,7 @@ import { Text as ReusableText } from '@/components/ui/text';
 import type { ComponentProps, ReactNode } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors, spacing } from './theme';
+import { colors, fonts, spacing } from './theme';
 
 // `belowHeader`: a native stack header already covers the top inset.
 export function Screen({ title, children, belowHeader = false }: { title: string; children: ReactNode; belowHeader?: boolean }) {
@@ -97,8 +97,9 @@ export function Feedback({ state, onRetry }: { state: 'loading' | 'empty' | 'err
 }
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background }, content: { padding: spacing.large, gap: spacing.medium, maxWidth: 640, width: '100%', alignSelf: 'center' },
-  title: { fontSize: 28, fontWeight: '700', color: colors.text, marginVertical: spacing.medium },
-  heading: { fontSize: 18, fontWeight: '600', color: colors.text },
+  // The heading font is bold itself; a fontWeight on a custom family can make Android fall back to the system font.
+  title: { fontSize: 28, fontFamily: fonts.heading, color: colors.text, marginVertical: spacing.medium },
+  heading: { fontSize: 18, fontFamily: fonts.heading, color: colors.text },
   card: { padding: spacing.medium, gap: spacing.medium, backgroundColor: colors.surface, borderRadius: 16, borderWidth: 1, borderColor: colors.border },
   body: { fontSize: 16, lineHeight: 25, color: colors.muted }, label: { fontSize: 15, fontWeight: '600', color: colors.text },
   field: { gap: spacing.small }, input: { minHeight: 48, padding: 12, borderWidth: 1, borderColor: colors.border, borderRadius: 10, color: colors.text, backgroundColor: colors.surface },
