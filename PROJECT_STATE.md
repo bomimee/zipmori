@@ -6,7 +6,7 @@ Git 반영 요청(2026-12-04): 사용자가 기존 원격 `bomimee/zipmori`의 `
 
 ## 다음 작업
 
-- **최신 작업(2026-12-16): S17-D 알림 읽기 정책의 호출자 계산**. 사용자가 "다음작업진행"이라고 해서, 승인 없이 할 수 있는 일 가운데 서버 Performance Advisor 경고 2개('Auth RLS Initialization Plan')를 고쳤다. 브랜치는 `feat/s17d-notification-policy-initplan`(실행 기록 정리 브랜치에서 분기)이고, PR은 `main` 대상이다(#25 위에 쌓임).
+- **최신 작업(2026-12-16): S17-D 알림 읽기 정책의 호출자 계산**. 사용자가 "다음작업진행"이라고 해서, 승인 없이 할 수 있는 일 가운데 서버 Performance Advisor 경고 2개('Auth RLS Initialization Plan')를 고쳤다. 브랜치는 `feat/s17d-notification-policy-initplan`(실행 기록 정리 브랜치에서 분기)이고, PR #26으로 2026-12-16 `main`에 병합됐다.
   - **DB**: 새 마이그레이션 `20261216000100_notification_policy_initplan.sql`(**로컬 PGlite만, 실제 서버 미적용**). `read_own_notification_settings`·`read_own_notifications`를 `alter policy`로 `(select auth.uid())`로 감쌌다. 표·SELECT·`authenticated`·조건은 그대로다. 다른 정책은 처음부터 이 형식이었다.
   - **점검 SQL**: `s17d_notification_policy_check.sql`. 두 정책의 조건 전체·역할·명령을 비교하고, public·storage 모든 정책의 감싸지 않은 `auth.*()`·`current_setting()` 호출을 정책 이름과 함께 센다. LF 원문 MD5 `a509e01a0901b96fdf61c189d666c368`, 912바이트.
   - **검증**:
@@ -16,6 +16,7 @@ Git 반영 요청(2026-12-04): 사용자가 기존 원격 `bomimee/zipmori`의 `
     - 최종 `check` **08:24:23~08:28:56 KST 종료 코드 0**(앱 **71 suites/385 tests**, 하네스 **29**, DB **125**). 앱 코드 변경이 없어 `export:all`은 다시 돌리지 않았다. 문서를 고친 뒤 `test:harness` **08:29:33~08:29:39 KST 종료 코드 0, 29/29**.
   - **문서**: [배포 절차](docs/RELEASE.md) 24번 행(미적용)·개수(마이그레이션 24, 점검 20)·Advisor 메모, [알림 계약](docs/NOTIFICATION_DB.md) S17-D 단락, DECISIONS S17-D 절, QA_REPORT 서버 줄.
   - **남은 일(승인 필요)**: 서버에 24번 적용(2절 적용 스크립트·점검 SQL), 적용 뒤 Performance Advisor 경고 0 확인.
+  - **함께 기록(읽기 전용 관측)**: 첫 예약 실행 기록 정리를 08:32 KST에 Dashboard SQL Editor로 조회했다(Claude in Chrome, `cron`·`net` 표만 읽음). 05:00 실행은 `succeeded`·`DELETE 0`이었다. worker 954회, 탈퇴 정리 1회, 사진 정리 1회 모두 성공했다. 실패·미종료 0, 기록 957행(552 kB), HTTP 362건 모두 200이었다. 대시보드가 이 조회를 이름 없는 쿼리 탭으로 저장했다. 기록 뒤 `test:harness` **08:33:21~08:33:27 KST 종료 코드 0, 29/29**.
 - **이전 작업(2026-12-15): 예약 실행 기록 정리**(PR #25). 사용자가 "7일 지난 기록 자동 삭제 추가해줘"로 승인했다. 기록 브랜치는 `ops/cron-history-cleanup`(예약 실행 기록 브랜치에서 분기)이고, PR은 `main` 대상이다(#24 위에 쌓임). 앱 코드·함수 코드·마이그레이션은 바꾸지 않았다.
   - **예약**: `cron.job` 4 `cron-history-cleanup`, 매일 05:00 KST(`0 20 * * *`). `cron.job_run_details`에서 끝난 지 7일이 지난 행을 지운다. 명령은 [배포 절차](docs/RELEASE.md) 3절 예약 실행 기록에 있다.
   - **확인**: 등록 전 기록 21행(64 kB), 7일 지난 행 0. 같은 삭제를 한 번 직접 돌려 오류 없이 0행 삭제를 확인했다. 첫 예약 실행(2026-12-16 05:00 KST)은 아직 확인하지 않았다.
@@ -178,12 +179,12 @@ Git 반영 요청(2026-12-04): 사용자가 기존 원격 `bomimee/zipmori`의 `
 1. 이 파일과 [AGENTS.md](AGENTS.md).
    - 재개할 때는 먼저 `gh pr list --state all`로 열린 PR의 병합 여부를 확인한다.
    - PR #1~#14는 2026-12-14 모두 병합됐고, 원격 `develop`은 삭제됐다. 새 브랜치는 `main`에서 따고 PR도 `main`을 대상으로 연다.
-   - PR #15(S18-C)는 2026-12-14, #16~#24는 2026-12-15 병합됐다. #25(실행 기록 정리)와 S17-D PR은 병합 대기다. S17-D가 #25 위에 쌓여 있어 #25→S17-D 순서로 병합한다.
+   - PR #15(S18-C)는 2026-12-14, #16~#24는 2026-12-15, #25(실행 기록 정리)·#26(S17-D)은 2026-12-16 병합됐다. 첫 예약 실행 확인 기록은 `ops/cron-cleanup-first-run`(`main`에서 분기) PR로 병합 대기다. #26이 이 기록 커밋보다 먼저 병합돼 새 PR로 옮겼다.
    - 앞 계획의 PR이 아직 병합 전이면 그 브랜치에서 딴다.
 2. **S18-H까지 로컬 계획은 끝났고, 실제 서버에 마이그레이션 1~23 적용, Auth 최소 길이 10, Edge Function 네 개 배포, 세 함수의 비밀·예약 실행을 마쳤다(2026-12-15)**. 2026-12-16에 S17-D(24번 마이그레이션, Advisor 경고 수정)를 로컬에서 끝냈다. 남은 일은 모두 사용자 결정·승인·외부 준비가 필요하다.
    - **24번 서버 적용(승인 필요)**: [배포 절차](docs/RELEASE.md) 2절의 적용 스크립트 방식으로 `20261216000100_notification_policy_initplan.sql`을 적용하고 `s17d_catalog_ok=true`, 전체 점검 20개 true, Performance Advisor 경고 0을 확인한다.
    - **탈퇴 실제 확인**: [탈퇴 계약](docs/ACCOUNT_DELETION.md). 22·23번 마이그레이션과 점검(`storage_owner_fk_present=false`), 함수 배포, `ACCOUNT_PURGE_SECRET`·Vault·매일 03:30 KST 예약은 2026-12-15에 끝났다(시험 호출 200, 대상 0). 남은 것은 실제 계정으로 요청·복구·30일 정리를 확인하는 일이다.
-   - **예약 확인**: 2026-12-15에 7일 지난 `cron.job_run_details`를 매일 05:00 KST에 지우는 예약(4번)을 더했다. 첫 실행(2026-12-16 05:00 KST)이 성공했는지, 다른 예약도 계속 성공하는지 읽기 전용으로 본다([배포 절차](docs/RELEASE.md) 3절 예약 실행 기록의 관측 SQL).
+   - **예약 확인**: 2026-12-15에 7일 지난 `cron.job_run_details`를 매일 05:00 KST에 지우는 예약(4번)을 더했다. 첫 실행(2026-12-16 05:00 KST)은 08:32 KST 읽기 전용 조회로 성공(`DELETE 0`)을 확인했다. 다른 예약 세 개도 모두 성공이었다. 실제로 행이 지워지는지는 2026-12-23 05:00 KST 실행 뒤 같은 관측 SQL로 본다([배포 절차](docs/RELEASE.md) 3절 예약 실행 기록).
    - **사용자 확인**: 출시 때의 운영 플랜(지금 Free·뭄바이, 백업 기간은 플랜 기본값으로 확정), [처리방침 초안](docs/PRIVACY_POLICY_DRAFT.md)·[약관 초안](docs/TERMS_DRAFT.md)의 빈칸(운영자·보호책임자·시행일·연락처·공지 방법 등)과 게시 주소, 앱에 없는 변경 공지·개별 통지 방법, 가입 동의 방식(지금처럼 동의 유지, 또는 계약 이행 근거로 동의 체크 제거: 법률 검토. 안내 문구는 S18-G에서 화면에 넣음). 출시 전 필요: 만 14세 미만 법정대리인 동의 절차(미구현, 확인 방법 선택). 백업 복원 시 그 사이 탈퇴한 사람은 S18-E로 확정·구현했다.
    - **소셜 로그인 외부 설정**: [소셜 로그인 계약](docs/SOCIAL_AUTH.md)의 설정 순서(공급자 콘솔·Supabase·함수 배포·비밀). 서버 적용은 건마다 승인.
    - **약관·개인정보 주소**: 외부 문서 준비 뒤 `EXPO_PUBLIC_TERMS_URL`·`EXPO_PUBLIC_PRIVACY_URL`.
