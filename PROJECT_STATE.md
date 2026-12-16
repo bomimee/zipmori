@@ -6,7 +6,23 @@ Git 반영 요청(2026-12-04): 사용자가 기존 원격 `bomimee/zipmori`의 `
 
 ## 다음 작업
 
-- **최신 작업(2026-12-16): S21-B 가족별 아바타**. S21-A에 이어 자동 진행했다. 브랜치는 `feat/s21b-member-avatars`(S21-A 브랜치에서 분기)이고, PR은 `main` 대상이다(S21-A PR #30 위에 쌓임).
+- **최신 작업(2026-12-16): S21-C 하트와 스티커**. S21-B에 이어 자동 진행했다. 브랜치는 `feat/s21c-hearts-stickers`(S21-B 브랜치에서 분기)이고, PR은 `main` 대상이다(S21-B PR #31 위에 쌓임). 하트 규칙은 사용자 확인 전 임시 가정이다.
+  - **DB**: 새 마이그레이션 `20261216000300_hearts_stickers.sql`(**로컬 PGlite만, 실제 서버 미적용**). `zipmori_private`의 `stickers`(12개)·`heart_awards`(사람 열 없음)·`household_stickers`, 트리거 세 개(할 일 완료·완료 취소, 소모품 교체, 만료일 갱신), `award_hearts`, 읽기 명령 `get_sticker_book`. 기존 명령은 바꾸지 않았다.
+  - **규칙(임시 가정)**: 할 일 1, 교체·갱신 2, 가족의 하루 최대 10, 완료 취소 때 회수, 스티커는 누적 0·5·10·20·30·40·50·60·80·100·120·150에 열리고 닫히지 않는다. 계약은 [하트·스티커 계약](docs/HEARTS_DB.md).
+  - **점검 SQL**: `s21c_hearts_stickers_check.sql`. 함수 권한·결과 형식, 명령·트리거 본문의 핵심 조건, 트리거 세 개, 표 세 개의 앱 권한 없음, 기록 표 기본키·열·하트 범위, 스티커 목록, 이력. LF 원문 MD5 `2d85b3bb6997f54a83c02bd02bdab054`, 7,458바이트. 트리거 삭제·권한 부여·목록 변경·익명 실행 허용을 넣어 보면 false가 되는 것을 임시 시험으로 확인했다(시험 파일은 지웠다).
+  - **앱**: `src/features/stickers/`.
+    - `stickerCatalog.ts`: 스티커 이름·분류와 하트 규칙 문구. DB 테스트가 이 파일을 읽어 서버 목록과 비교한다.
+    - `stickers.ts`: 읽기·다음 스티커·막대 비율·'새로 열림'(7일)·오류 문구.
+    - `StickerArt.tsx`: 스티커 그림 12개(`react-native-svg`). 잠긴 것은 모래색 실루엣.
+    - `StickerBook.tsx`: `/stickers` '우리집 스티커북'(`app/stickers.tsx`). `HeartsCard.tsx`: 홈 맨 끝 '함께 모은 하트' 카드. 못 읽으면 설명 문장으로 대신한다.
+    - 진행 막대는 Reusables 공식 CLI로 Progress를 추가했다(`@rn-primitives/progress`). Jest는 Reanimated 4 공식 리졸버를 쓰도록 `jest.config.js`에 `resolver`를 더했다.
+  - **테스트**:
+    - DB `sticker-db` 3개: 앱·서버 목록, 할 일·반복 회차·교체·갱신의 1회 적립(재생·중복 거절), 완료 취소 회수, 하루 최대·날짜 경계, 스티커 기록과 유지, 나만 보기 만료일이 새지 않음, 가구 밖·익명·나간 사람·닫힌 가족 공간·직접 접근 차단. 하루 최대·회수·스티커 유지를 일부러 망가뜨리면 실패하는 것을 확인했다.
+    - 앱: `stickers.test.ts`(4), `StickerBook.test.tsx`(2), 홈 대시보드(하트 카드·실패 시 설명)와 홈→스티커북 경로.
+  - **검증**: 최종 `check` **11:16:34~11:24:09 KST 종료 코드 0**(타입·린트, 앱 **77 suites/418 tests**, 하네스 **29**, DB **130**). `export:all` **11:25:12~11:26:49 KST 종료 코드 0**(웹 47·iOS 1·Android 1 번들). 실기기·실제 화면 확인은 하지 않았다.
+  - **문서**: [배포 절차](docs/RELEASE.md) 26번 행(미적용)·개수(마이그레이션 26, 점검 22), [하트·스티커 계약](docs/HEARTS_DB.md)(새 문서), DECISIONS S21-C 절, [UI 컴포넌트](docs/UI_COMPONENTS.md)(Progress, Jest 리졸버, 지난 '코드는 보라색' 문장 고침).
+  - **남은 일**: 하트 규칙·스티커 기준·알림 여부 사용자 확인. 서버에 25·26번 적용(승인 필요). 할 일 완료 직후 하트 안내. 실기기 확인.
+- **이전 작업(2026-12-16): S21-B 가족별 아바타**. S21-A에 이어 자동 진행했다. 브랜치는 `feat/s21b-member-avatars`(S21-A 브랜치에서 분기)이고, PR #31(`main` 대상, S21-A PR #30 위에 쌓임)이다.
   - **DB**: 새 마이그레이션 `20261216000200_member_avatars.sql`(**로컬 PGlite만, 실제 서버 미적용**). `profiles.avatar_style`(jsonb)과 열 제약, `zipmori_private.valid_avatar_style`, 명령 `set_my_avatar`·`list_member_avatars`. 기존 함수·정책은 건드리지 않았다.
   - **점검 SQL**: `s21b_member_avatar_check.sql`. 함수 권한·결과 형식, 명령 본문의 본인·구성원 조건, 열·제약, 고정 예시로 검사기 동작, 이력. LF 원문 MD5 `70129f9924dd97e52e553658d64faa6c`, 3,344바이트.
   - **앱**: `src/features/avatar/`.
@@ -230,13 +246,13 @@ Git 반영 요청(2026-12-04): 사용자가 기존 원격 `bomimee/zipmori`의 `
 1. 이 파일과 [AGENTS.md](AGENTS.md).
    - 재개할 때는 먼저 `gh pr list --state all`로 열린 PR의 병합 여부를 확인한다.
    - PR #1~#14는 2026-12-14 모두 병합됐고, 원격 `develop`은 삭제됐다. 새 브랜치는 `main`에서 따고 PR도 `main`을 대상으로 연다.
-   - PR #15(S18-C)는 2026-12-14, #16~#24는 2026-12-15, #25(실행 기록 정리)·#26(S17-D)·#27(첫 예약 실행 확인)·#28(24번 적용 기록)은 2026-12-16 병합됐다. 디자인 방향 기록 PR(`docs/cozy-theme-direction`)은 병합 대기다.
+   - PR #15(S18-C)는 2026-12-14, #16~#24는 2026-12-15, #25(실행 기록 정리)·#26(S17-D)·#27(첫 예약 실행 확인)·#28(24번 적용 기록)은 2026-12-16 병합됐다. 디자인 방향 기록 PR #29, S21-A #30, S21-B #31, S21-C PR은 병합 대기다(#29 → #30 → #31 → S21-C 순서로 쌓임).
    - 앞 계획의 PR이 아직 병합 전이면 그 브랜치에서 딴다.
 2. **S18-H까지 로컬 계획은 끝났고, 실제 서버에 마이그레이션 1~23 적용, Auth 최소 길이 10, Edge Function 네 개 배포, 세 함수의 비밀·예약 실행을 마쳤다(2026-12-15)**. 2026-12-16에 S17-D(24번 마이그레이션, Advisor 경고 수정)를 끝내고 서버에 적용했다(점검 20/20, Performance 경고 0). 남은 일은 모두 사용자 결정·승인·외부 준비가 필요하다.
    - **탈퇴 실제 확인**: [탈퇴 계약](docs/ACCOUNT_DELETION.md). 22·23번 마이그레이션과 점검(`storage_owner_fk_present=false`), 함수 배포, `ACCOUNT_PURGE_SECRET`·Vault·매일 03:30 KST 예약은 2026-12-15에 끝났다(시험 호출 200, 대상 0). 남은 것은 실제 계정으로 요청·복구·30일 정리를 확인하는 일이다.
    - **예약 확인**: 2026-12-15에 7일 지난 `cron.job_run_details`를 매일 05:00 KST에 지우는 예약(4번)을 더했다. 첫 실행(2026-12-16 05:00 KST)은 08:32 KST 읽기 전용 조회로 성공(`DELETE 0`)을 확인했다. 다른 예약 세 개도 모두 성공이었다. 실제로 행이 지워지는지는 2026-12-23 05:00 KST 실행 뒤 같은 관측 SQL로 본다([배포 절차](docs/RELEASE.md) 3절 예약 실행 기록).
    - **사용자 확인**: 출시 때의 운영 플랜(지금 Free·뭄바이, 백업 기간은 플랜 기본값으로 확정), [처리방침 초안](docs/PRIVACY_POLICY_DRAFT.md)·[약관 초안](docs/TERMS_DRAFT.md)의 빈칸(운영자·보호책임자·시행일·연락처·공지 방법 등)과 게시 주소, 앱에 없는 변경 공지·개별 통지 방법, 가입 동의 방식(지금처럼 동의 유지, 또는 계약 이행 근거로 동의 체크 제거: 법률 검토. 안내 문구는 S18-G에서 화면에 넣음). 출시 전 필요: 만 14세 미만 법정대리인 동의 절차(미구현, 확인 방법 선택). 백업 복원 시 그 사이 탈퇴한 사람은 S18-E로 확정·구현했다.
-   - **디자인 전환(S21)**: [개발 계획](DEVELOPMENT_PLAN.md) S21 절과 [결정 기록](docs/DECISIONS.md) '디자인 방향'·S21-A 절. S21-A(테마·제목 글꼴)·S21-B(가족별 아바타, 25번 마이그레이션 서버 미적용)는 로컬 완료, 다음은 S21-C(하트와 스티커). 하트 규칙 등 제안 항목은 사용자 확인 전까지 임시 가정. 새 테이블의 서버 적용은 건마다 승인.
+   - **디자인 전환(S21)**: [개발 계획](DEVELOPMENT_PLAN.md) S21 절과 [결정 기록](docs/DECISIONS.md) '디자인 방향'·S21-A 절. S21-A(테마·제목 글꼴)·S21-B(가족별 아바타, 25번 서버 미적용)·S21-C(하트와 스티커, 26번 서버 미적용, [계약](docs/HEARTS_DB.md))는 로컬 완료, 다음은 S21-D(방 꾸미기). 하트 규칙 등 제안 항목은 사용자 확인 전까지 임시 가정. 새 테이블의 서버 적용은 건마다 승인.
    - **소셜 로그인 외부 설정**: [소셜 로그인 계약](docs/SOCIAL_AUTH.md)의 설정 순서(공급자 콘솔·Supabase·함수 배포·비밀). 서버 적용은 건마다 승인.
    - **약관·개인정보 주소**: 외부 문서 준비 뒤 `EXPO_PUBLIC_TERMS_URL`·`EXPO_PUBLIC_PRIVACY_URL`.
    - **S20-C 이후**: 식별자 값(`ZIPMORI_APP_ID`)·아이콘, EAS 프로젝트·자격 증명·`expo-dev-client` 여부, `naver-oauth` 비밀, 빌드·설치 후보·실기기.
@@ -1244,3 +1260,14 @@ npm.cmd run export:all
   - `docs/RELEASE.md`, `docs/PROFILE_DB.md`, `docs/DECISIONS.md`, 이 파일
 - 검증: 최종 `check` **10:40:21~10:44:29 KST 종료 코드 0**(타입·린트, 앱 **75 suites/412 tests**, 하네스 **29**, DB **127**). `export:all` **10:44:38~10:50:15 KST 종료 코드 0**(웹 46·iOS 1·Android 1 번들).
 - 다음 읽을 파일: 개발 계획 S21 절, [결정 기록](docs/DECISIONS.md) '디자인 방향' 절의 하트 제안, `supabase/migrations/20261211000500_tasks.sql`(완료 이벤트)·`20261211000800_consumables.sql`·`20261211000900_deadlines.sql`(S21-C 하트 적립).
+
+## S21-C 하트와 스티커 (2026-12-16)
+
+- 진행 판단: S21 지시("응 다 시작해")에 따라 S21-B 다음으로 이어 했다. 하트 규칙은 결정 기록의 제안을 임시 가정으로 썼다. 26번 마이그레이션의 서버 적용은 하지 않았다(건마다 승인).
+- 변경 파일:
+  - `supabase/migrations/20261216000300_hearts_stickers.sql`, `supabase/verification/s21c_hearts_stickers_check.sql`, `scripts/sticker-db.test.mjs`, `package.json`(test:db, `@rn-primitives/progress`), `package-lock.json`
+  - `src/features/stickers/{stickerCatalog,stickers}.ts`, `src/features/stickers/{StickerArt,StickerBook,HeartsCard}.tsx`와 테스트 2개, `src/components/ui/progress.tsx`(공식 CLI 생성), `jest.config.js`(Reanimated 리졸버)
+  - `app/stickers.tsx`, `src/features/home/{HomeDashboard,HomeScreen}.tsx`, `src/features/home/__tests__/{HomeDashboard,home-calendar-routes}.test.tsx`
+  - `docs/HEARTS_DB.md`(새 문서), `docs/RELEASE.md`, `docs/DECISIONS.md`, `docs/UI_COMPONENTS.md`, 이 파일
+- 검증: 최종 `check` **11:16:34~11:24:09 KST 종료 코드 0**(타입·린트, 앱 **77 suites/418 tests**, 하네스 **29**, DB **130**). `export:all` **11:25:12~11:26:49 KST 종료 코드 0**(웹 47·iOS 1·Android 1 번들).
+- 다음 읽을 파일: 개발 계획 S21 절, [하트·스티커 계약](docs/HEARTS_DB.md), DECISIONS '디자인 방향'의 꾸미기 제안(다른 가족이 놓은 스티커 다루기, 보관 스티커와 S06 장소 잇기), [장소 계약](docs/LOCATION_DB.md)(S21-D 방 꾸미기).

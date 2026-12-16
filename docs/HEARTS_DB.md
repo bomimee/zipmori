@@ -1,0 +1,72 @@
+# 가족 하트·스티커 계약 (S21-C)
+
+기준: `supabase/migrations/20261216000300_hearts_stickers.sql`. 정책은 [DECISIONS.md](DECISIONS.md)의 '디자인 방향' 절과 'S21-C 하트와 스티커' 절을 따른다. 하트 규칙(개수·하루 최대·스티커 기준)은 **사용자 확인 전 임시 가정**이다. **실제 서버에는 아직 적용하지 않았다(승인 필요).** 할 일(S09~S11)·소모품(S12)·만료일(S13) 테이블에 트리거를 걸므로 그 뒤, 25번(S21-B) 다음에 적용한다.
+
+## 원칙
+
+- 하트는 가족 공간의 것이다. 누가 모았는지는 저장하지 않고, 사람별 개수나 순위도 없다.
+- 하트는 이미 있는 명령이 일을 마칠 때 쌓인다. 명령은 그대로 두고, 그 명령이 쓰는 행에 트리거를 건다. 그래서 다시 보낸 요청(같은 요청 ID의 영수증 재생)은 하트를 다시 주지 않는다.
+- 앱은 합계만 읽는다. 어떤 일에서 하트가 왔는지는 내보내지 않아서, 나만 보기 만료일을 갱신해도 다른 가족은 합계가 늘어난 것만 본다.
+
+## 하트가 쌓이는 때 (임시 가정)
+
+| 일 | 하트 | 한 번만 쌓이는 단위 | 되돌림 |
+| --- | --- | --- | --- |
+| 할 일 완료 (`change_task_status` COMPLETE) | 1 | 할 일 회차(occurrence). 반복 할 일은 회차마다 따로 | 완료 취소(REOPEN)하면 그 하트를 지운다. 다시 완료하면 그날 기준으로 다시 쌓인다 |
+| 소모품 교체 (`replace_consumable`) | 2 | 교체 기록 1건(회차마다 하나) | 교체는 취소가 없다 |
+| 만료일 갱신 (`renew_deadline`) | 2 | 갱신 기록 1건(회차마다 하나) | 갱신은 취소가 없다 |
+
+- **하루 최대**: 가족 공간의 하루(가족 시간대, `household_today`)에 10개. 넘치는 일은 0개로 기록된다. 오늘 쌓인 하트를 완료 취소로 돌려놓으면 그만큼 다시 쌓을 수 있다. 다른 날 쌓인 하트를 돌려놓아도 오늘 개수는 그대로다.
+- **동시 완료**: 명령이 가족 공간 행과 대상 행을 잠그므로 두 번째 완료는 `ALREADY_DONE`·`ALREADY_REPLACED`·`ALREADY_RENEWED`로 거절되고 하트도 없다. 기록 표의 기본키(가족, 종류, 대상)가 한 번 더 막는다. `award_hearts`도 가족 공간 행을 잠가 하루 최대를 정확히 센다.
+- 마친 할 일을 나중에 지워도 하트는 그대로다.
+- 이 마이그레이션 전에 마친 일은 하트가 없다. 적용한 날부터 0개에서 쌓인다.
+
+## 스티커
+
+| id | 이름(앱) | 분류(앱) | 필요한 누적 하트 |
+| --- | --- | --- | --- |
+| `plant` | 화분 | 소품 | 0 (처음부터) |
+| `frame` | 액자 | 소품 | 5 |
+| `lamp` | 스탠드 | 가구 | 10 |
+| `sofa` | 소파 | 가구 | 20 |
+| `bookshelf` | 책장 | 보관 | 30 |
+| `cat` | 고양이 | 소품 | 40 |
+| `drawer` | 서랍장 | 보관 | 50 |
+| `rug` | 러그 | 소품 | 60 |
+| `clock` | 벽시계 | 소품 | 80 |
+| `table` | 식탁 | 가구 | 100 |
+| `fireplace` | 벽난로 | 가구 | 120 |
+| `tree` | 트리 | 소품 | 150 |
+
+- 서버는 id와 필요한 하트만 안다. 이름·분류·그림은 앱(`src/features/stickers/stickerCatalog.ts`, `StickerArt.tsx`)에 있다. 두 목록이 같은지는 DB 테스트와 점검 SQL이 본다.
+- 하트가 기준에 처음 닿으면 그때를 `household_stickers`에 남긴다. 한 번 열린 스티커는 하트가 줄어도 닫히지 않는다.
+- 기준에 닿았지만 아직 기록이 없는 스티커(나중 마이그레이션이 더한 스티커 등)도 열린 것으로 보이고, 다음 하트 때 시각이 기록된다.
+
+## 테이블 (모두 `zipmori_private`, 앱 권한 없음)
+
+| 테이블 | 내용 |
+| --- | --- |
+| `stickers` | id, hearts_needed |
+| `heart_awards` | household_id, source_type(`TASK`·`CONSUMABLE`·`DEADLINE`), source_id, hearts(0~2), earned_on(가족의 날짜), created_at. 기본키 (household_id, source_type, source_id). 사람 열이 없다 |
+| `household_stickers` | household_id, sticker_id, unlocked_at. 기본키 (household_id, sticker_id) |
+
+- 가족 공간은 지우지 않고 닫기만 해서(`deleted_at`) 기록은 남지만, 닫힌 가족 공간은 아무도 읽지 못한다. 계정 탈퇴는 이 표에 지울 개인 데이터가 없다.
+
+## 함수
+
+| 함수 | 내용 |
+| --- | --- |
+| `get_sticker_book(household)` | `{hearts, today, daily_limit, stickers: [{id, hearts_needed, unlocked, unlocked_at}]}`. 스티커는 필요한 하트 순. 가구 없음 `22023 VALIDATION_ERROR`, 활성 구성원이 아니면 `42501 NOT_MEMBER`(나간 사람·닫힌 가족 공간 포함). 로그인한 사용자만 실행 |
+| `zipmori_private.award_hearts(household, type, source, base)` | 트리거만 쓴다. 하루 최대 안에서 하트를 주고 새로 닿은 스티커를 기록한다 |
+| 트리거 `task_hearts`(`task_occurrences`의 status가 DONE으로 들어가거나 나올 때), `replacement_hearts`(`consumable_replacements` INSERT), `renewal_hearts`(`deadline_renewals` INSERT) | 위 표대로 쌓고 되돌린다 |
+
+## 앱
+
+- 홈 마지막 카드 '함께 모은 하트': 합계·오늘 개수·다음 스티커까지 남은 하트와 막대, '스티커북 보기'. 알림 배지처럼 힌트라서 못 읽으면(서버에 26번이 없을 때 등) 설명 문장으로 대신하고, 스티커북에서 오류를 보여 준다.
+- `/stickers` '우리집 스티커북': 합계, 하트 모으는 법, 스티커 칸(이름·분류·상태). 잠긴 스티커는 모래색 실루엣으로 그린다. 열린 지 7일이 안 된 스티커는 '새로 열림'으로 표시한다.
+- 새 스티커가 열려도 알림은 보내지 않는다(임시 가정).
+
+## 검증
+
+- `scripts/sticker-db.test.mjs`(PGlite, 3개): 앱 목록과 서버 목록, 할 일·반복 회차·교체·갱신의 1회 적립과 재생·중복 거절, 완료 취소 회수, 하루 최대와 날짜 경계, 스티커 기록과 유지, 나만 보기 만료일이 합계 밖으로 새지 않음, 가구 밖·익명·나간 사람·닫힌 가족 공간 차단, 앱 역할의 직접 접근 차단.
+- 점검 SQL [S21-C 점검](../supabase/verification/s21c_hearts_stickers_check.sql). 실제 서버 적용·실제 JWT·실기기 화면은 아직 확인하지 않았다.

@@ -5,17 +5,18 @@
 ## 현재 설정
 
 - NativeWind 4.2.7 + Tailwind CSS 3.4.17, Expo 호환 Reanimated 4.7.1·Worklets 0.13.0
-- 공식 생성 요소: Button·Text·Input·Card·Icon·Switch(S17, `@rn-primitives/switch`), `src/components/ui/`
+- 공식 생성 요소: Button·Text·Input·Card·Icon·Switch(S17, `@rn-primitives/switch`)·Progress(S21-C, `@rn-primitives/progress`), `src/components/ui/`
 - import: `@/components/ui/button` 등. `@/*`는 `src/*`
 - `src/shared/ui/components.tsx`는 생성 요소를 조합하는 앱 공통 레이아웃·한국어 폼/상태 어댑터
 - NativeWind: babel.config.js·metro.config.js·tailwind.config.js·global.css·nativewind-env.d.ts
 - components.json의 aliases와 global.css 경로를 실제 구조와 일치시킨다
 - `src/lib/utils.ts`의 cn이 조건부 클래스와 충돌 병합을 담당한다
 - 루트 app/_layout.tsx가 CSS를 import하고 마지막에 PortalHost를 렌더한다
-- 현재 밝은 테마만 제공한다. 2026-12-16 테마를 '포근한 오두막'으로 바꾸기로 확정했다([결정 기록](DECISIONS.md) '디자인 방향' 절). 전환 작업 전까지 코드의 색은 보라색이다. 48px 입력/버튼·오류 안내는 유지한다
+- 현재 밝은 테마만 제공한다. 2026-12-16 테마를 '포근한 오두막'으로 바꾸기로 확정했다([결정 기록](DECISIONS.md) '디자인 방향' 절). S21-A에서 코드의 색과 제목 글꼴을 바꿨다. 48px 입력/버튼·오류 안내는 유지한다
 - 비밀번호 입력은 `src/shared/ui/PasswordField.tsx`에서 기존 Input·Button과 공식 Icon의 Lucide Eye/EyeOff를 조합한다. 기본 마스킹·48px 전환 버튼·한국어 접근성 이름을 제공하며 인증 모드를 바꾸면 다시 가린다. SVG는 Expo SDK 호환 `react-native-svg 15.16.0`, 아이콘은 `lucide-react-native ^1.77.0`을 사용한다.
 - 런타임 아이콘은 `lucide-react-native/icons/eye`·`eye-off`의 공식 개별 export를 사용한다. Metro가 전체 아이콘 카탈로그를 포함하지 않도록 패키지 루트의 런타임 import는 피한다. 공식 Icon의 루트 type import는 유지한다.
 - 성공 안내는 공통 `StatusMessage`의 `role="status"`·`accessibilityLiveRegion="polite"`를 사용한다. `accessibilityRole="status"`는 TypeScript에서 허용돼도 Android 네이티브 enum이 거절해 화면이 중단된다.
+- 진행 막대는 공식 Progress를 쓴다(2026-12-16 `add progress --styling-library nativewind`, 기존 파일 덮어쓰기 없음). 네이티브 막대가 Reanimated로 움직여서 Jest는 Reanimated 4의 공식 리졸버(`jest.config.js`의 `resolver: 'react-native-reanimated/jest/resolver'`)로 웹 빌드를 쓴다. 스티커북의 막대는 옆 문장과 같은 내용이라 화면 읽기에서 숨긴다.
 - 켜고 끄는 설정은 공통 `ToggleRow`를 쓴다. 공식 Switch에 라벨·설명 문구, 48px 행, `hitSlop`, "라벨, 설명" 접근성 이름과 `checked`·`disabled` 상태를 붙인다(SET-002). Switch는 2026-12-11 공식 CLI(`add switch --styling-library nativewind`)로 추가했다. 같은 CLI의 `doctor`가 알리는 `Missing Files: Theme`는 Reusables 예제의 React Navigation 테마 파일(`lib/theme.ts`)이 없다는 뜻이다. 이 앱의 테마는 global.css·tailwind.config.js·`src/shared/ui/theme.ts`에 있어 Switch 동작과 무관하다.
 
 ## 새 요소를 추가하는 방법
