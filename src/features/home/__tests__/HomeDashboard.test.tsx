@@ -5,6 +5,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { listConsumables, type ConsumableSummary } from '@/features/consumables/consumables';
 import { listDeadlines, type DeadlineSummary } from '@/features/deadlines/deadlines';
 import { countUnreadNotifications } from '@/features/notifications/notifications';
+import { getStickerBook, parseStickerBook } from '@/features/stickers/stickers';
 import { addDays, formatDay, householdToday } from '@/shared/dates';
 import { HomeDashboard } from '../HomeDashboard';
 import { getHomeSummary, listHomeTasks, mergeUpcoming, type HomeTask } from '../home';
@@ -18,6 +19,7 @@ jest.mock('@/features/deadlines/deadlines', () => ({ ...jest.requireActual('@/fe
 jest.mock('@/features/notifications/notifications', () => ({
   ...jest.requireActual('@/features/notifications/notifications'), countUnreadNotifications: jest.fn(),
 }));
+jest.mock('@/features/stickers/stickers', () => ({ ...jest.requireActual('@/features/stickers/stickers'), getStickerBook: jest.fn() }));
 
 const today = householdToday();
 const other = 'other-account-id';
@@ -40,8 +42,14 @@ const show = (element: ReactElement) => render(<SafeAreaProvider initialMetrics=
 }}>{element}</SafeAreaProvider>);
 const callbacks = () => ({
   onOpenTask: jest.fn(), onOpenUpcoming: jest.fn(), onAddTask: jest.fn(), onAddItem: jest.fn(), onAddDeadline: jest.fn(),
-  onViewTasks: jest.fn(), onViewCalendar: jest.fn(), onSearch: jest.fn(), onNotifications: jest.fn(),
+  onViewTasks: jest.fn(), onViewCalendar: jest.fn(), onSearch: jest.fn(), onNotifications: jest.fn(), onOpenStickers: jest.fn(),
 });
+// Synthetic hearts: 7 in all, the third sticker (10 hearts) next.
+const book = parseStickerBook({ hearts: 7, today: 3, daily_limit: 10, stickers: [
+  { id: 'plant', hearts_needed: 0, unlocked: true, unlocked_at: null },
+  { id: 'frame', hearts_needed: 5, unlocked: true, unlocked_at: '2026-12-15T00:00:00Z' },
+  { id: 'lamp', hearts_needed: 10, unlocked: false, unlocked_at: null },
+] });
 
 const filter = consumable('c1', '공기청정기 필터', addDays(today, 2));
 const passport = deadline('d1', '여권', addDays(today, -3), { category: 'DOCUMENT', status: 'EXPIRED', days_left: -3, visibility: 'PRIVATE' });
@@ -58,6 +66,7 @@ beforeEach(() => {
   jest.mocked(listConsumables).mockResolvedValue({ rows: [filter], next: null });
   jest.mocked(listDeadlines).mockResolvedValue({ rows: [passport, car], next: null });
   jest.mocked(countUnreadNotifications).mockResolvedValue(3);
+  jest.mocked(getStickerBook).mockResolvedValue(book);
 });
 afterEach(() => { jest.restoreAllMocks(); });
 
@@ -91,9 +100,13 @@ test('HOM-001 shows the counts, my and shared open work, and what comes next; ev
   expect(on.onOpenUpcoming).toHaveBeenLastCalledWith({ kind: 'DEADLINE', date: passport.expires_on, deadline: passport });
 
   expect(await screen.findByText('알림 3')).toBeTruthy();
+  // S21-C: the household's hearts and the next sticker, after the day's work.
+  expect(await screen.findByText('하트 7개 · 오늘 3개')).toBeTruthy();
+  expect(screen.getByText('스탠드까지 하트 3개 남았어요.')).toBeTruthy();
+  expect(getStickerBook).toHaveBeenCalledWith('home');
   for (const [name, handler] of [['할 일 추가', on.onAddTask], ['물건 추가', on.onAddItem], ['만료 추가', on.onAddDeadline],
     ['전체 할 일', on.onViewTasks], ['일정 보기', on.onViewCalendar],
-    ['물건·장소·할 일·만료일 검색', on.onSearch], ['알림함, 안 읽은 알림 3개', on.onNotifications]] as const) {
+    ['물건·장소·할 일·만료일 검색', on.onSearch], ['알림함, 안 읽은 알림 3개', on.onNotifications], ['스티커북 보기', on.onOpenStickers]] as const) {
     await fireEvent.press(screen.getByRole('button', { name }));
     expect(handler).toHaveBeenCalledTimes(1);
   }
@@ -108,7 +121,9 @@ test('HOM-001 cards fail on their own: a failed count, a failed list and a half-
   });
   jest.mocked(listConsumables).mockRejectedValue(new Error('offline'));
   jest.mocked(countUnreadNotifications).mockRejectedValue(new Error('offline'));
-  await show(<HomeDashboard householdId="home" householdName="우리 가족" {...callbacks()} />);
+  jest.mocked(getStickerBook).mockRejectedValue({ code: 'PGRST202', message: 'Could not find the function' });
+  const on = callbacks();
+  await show(<HomeDashboard householdId="home" householdName="우리 가족" {...on} />);
 
   expect(await screen.findByRole('button', { name: '오늘 현황 다시 불러오기' })).toBeTruthy();
   expect(await screen.findByText('나에게 맡겨진 남은 할 일이 없어요.')).toBeTruthy();
@@ -117,6 +132,10 @@ test('HOM-001 cards fail on their own: a failed count, a failed list and a half-
   expect(screen.getByRole('button', { name: /^여권, / })).toBeTruthy();
   expect(screen.getByRole('button', { name: '알림함' })).toBeTruthy();
   expect(screen.getByText('알림')).toBeTruthy();
+  // Hearts are a hint like the badge: before the server has them, the card explains them and the book still opens.
+  expect(await screen.findByText('할 일을 마치면 가족 하트가 쌓이고, 하트가 모이면 스티커가 열려요.')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: '스티커북 보기' }));
+  expect(on.onOpenStickers).toHaveBeenCalledTimes(1);
 
   await fireEvent.press(screen.getByRole('button', { name: '오늘 현황 다시 불러오기' }));
   expect(await screen.findByText('오늘 할 일 0개')).toBeTruthy();
