@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react';
 import { AppState } from 'react-native';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { listConsumables, type ConsumableSummary } from '@/features/consumables/consumables';
 import { listDeadlines, type DeadlineSummary } from '@/features/deadlines/deadlines';
@@ -103,6 +103,11 @@ test('HOM-001 shows the counts, my and shared open work, and what comes next; ev
   expect(on.onOpenUpcoming).toHaveBeenCalledWith({ kind: 'CONSUMABLE', date: filter.next_replace_on, consumable: filter });
   await fireEvent.press(screen.getByRole('button', { name: /^여권, / }));
   expect(on.onOpenUpcoming).toHaveBeenLastCalledWith({ kind: 'DEADLINE', date: passport.expires_on, deadline: passport });
+  // S21-F: faces beside the rows that name an assignee (tasks, replacements); none beside deadlines.
+  const hidden = { includeHiddenElements: true };
+  expect(within(laundry).getByTestId('assignee-faces', hidden)).toBeTruthy();
+  expect(within(screen.getByRole('button', { name: /^공기청정기 필터, / })).getByTestId('assignee-faces', hidden)).toBeTruthy();
+  expect(within(screen.getByRole('button', { name: /^여권, / })).queryByTestId('assignee-faces', hidden)).toBeNull();
 
   expect(await screen.findByText('알림 3')).toBeTruthy();
   // S21-C/D: the decorated room, the household's hearts and the next sticker, after the day's work.

@@ -1,5 +1,6 @@
 import { Text, View } from 'react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { AssigneeFaces } from '@/features/avatar/AssigneeFaces';
 import { FamilyFaces } from '@/features/avatar/FamilyFaces';
 import { useMemberNames } from '@/features/household/MemberNames';
 import { countUnreadNotifications, notificationErrorMessage } from '@/features/notifications/notifications';
@@ -75,7 +76,7 @@ export function HomeDashboard({
     {state.status === 'error' && <Failure error={state.error} retry={state.retry} label={`${taskCards[view].title} 다시 불러오기`} />}
     {state.status === 'ready' && !state.tasks.length && <Body>{taskCards[view].empty}</Body>}
     {state.tasks.map((task) => <ListRow key={task.occurrence_id} title={task.title} detail={homeTaskRowDetail(task, me, today, names)}
-      onPress={() => onOpenTask(task)} />)}
+      leading={<AssigneeFaces ids={task.assignees} me={me} />} onPress={() => onOpenTask(task)} />)}
     {state.tasks.length > 0 && state.tasks[0].total_count > state.tasks.length
       && <Body>{`그 밖에 ${state.tasks[0].total_count - state.tasks.length}개가 더 있어요.`}</Body>}
   </Card>;
@@ -110,7 +111,8 @@ export function HomeDashboard({
       {upcoming.status === 'ready' && !upcoming.entries.length && !upcoming.failed.length
         && <Body>다가오는 교체·만료 일정이 없어요. 소모품이나 만료일을 등록하면 여기에 모여요.</Body>}
       {upcoming.entries.map((entry) => <ListRow key={`${entry.kind}:${entry.kind === 'CONSUMABLE' ? entry.consumable.consumable_id : entry.deadline.deadline_id}`}
-        title={upcomingTitle(entry)} detail={upcomingDetail(entry, me, today, names)} onPress={() => onOpenUpcoming(entry)} />)}
+        title={upcomingTitle(entry)} detail={upcomingDetail(entry, me, today, names)} onPress={() => onOpenUpcoming(entry)}
+        leading={entry.kind === 'CONSUMABLE' ? <AssigneeFaces ids={[entry.consumable.assignee_id]} me={me} /> : undefined} />)}
       {upcoming.failed.map((kind) => <Failure key={kind} error={failedTexts[kind]} retry={upcoming.retry} label="다시 불러오기" />)}
       <Button variant="outline" label="일정 보기" onPress={onViewCalendar} />
     </Card>

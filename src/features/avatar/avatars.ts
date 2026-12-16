@@ -86,3 +86,14 @@ export async function setMyAvatar(style: AvatarStyle | null): Promise<AvatarStyl
   if (error) throw error;
   return parseAvatarStyle(data);
 }
+
+/**
+ * S21-F: the faces shown next to a task's or schedule's assignees, me first as in the names beside them, without
+ * repeats and at most `max`; `extra` is how many more there are.
+ */
+export function facesFor(ids: readonly (string | null)[], me: string | undefined, max = 3) {
+  const unique = [...new Set(ids.filter((id): id is string => !!id))];
+  const ordered = me && unique.includes(me) ? [me, ...unique.filter((id) => id !== me)] : unique;
+  const limit = Math.max(1, max);
+  return { shown: ordered.slice(0, limit), extra: Math.max(0, ordered.length - limit) };
+}

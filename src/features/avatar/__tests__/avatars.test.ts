@@ -1,4 +1,4 @@
-import { avatarErrorMessage, defaultAvatarStyle, describeAvatar, parseAvatarStyle } from '../avatars';
+import { avatarErrorMessage, defaultAvatarStyle, describeAvatar, facesFor, parseAvatarStyle } from '../avatars';
 import { avatarPartNames, avatarParts } from '../avatarOptions';
 
 const chosen = { hair: 'bun', hair_color: 'chestnut', skin: 'fair', outfit: 'sage', accessory: 'ribbon' } as const;
@@ -41,4 +41,15 @@ test('errors say what to do, including a server without the avatar commands yet'
   expect(avatarErrorMessage({ code: '42501', message: 'NOT_SIGNED_IN' })).toBe('로그인이 필요해요. 다시 로그인해 주세요.');
   expect(avatarErrorMessage({ code: 'PGRST202', message: 'Could not find the function' })).toBe('서버에 이 기능이 아직 준비되지 않았어요. 서버 업데이트 후 다시 시도해 주세요.');
   expect(avatarErrorMessage({ code: '42703', message: 'column profiles.avatar_style does not exist' })).toBe('서버에 이 기능이 아직 준비되지 않았어요. 서버 업데이트 후 다시 시도해 주세요.');
+});
+
+test('S21-F: assignee faces put me first, skip repeats and nobody, and count the rest', () => {
+  const [me, a, b, c] = ['me', 'a', 'b', 'c'];
+  expect(facesFor([], me)).toEqual({ shown: [], extra: 0 });
+  expect(facesFor([null], me)).toEqual({ shown: [], extra: 0 });
+  expect(facesFor([a, me], me)).toEqual({ shown: [me, a], extra: 0 });
+  expect(facesFor([a, b, a], undefined)).toEqual({ shown: [a, b], extra: 0 });
+  expect(facesFor([a, b, c, me], me)).toEqual({ shown: [me, a, b], extra: 1 });
+  expect(facesFor([a, b, c, me], me, 5)).toEqual({ shown: [me, a, b, c], extra: 0 });
+  expect(facesFor([a, b], me, 0)).toEqual({ shown: [a], extra: 1 });
 });

@@ -64,5 +64,5 @@
 | `list_member_avatars(household)` | 그 가구 활성 구성원의 사용자 ID·아바타(없으면 null), 참여 순서. 가구 없음 `22023`, 구성원이 아니면 `42501 NOT_MEMBER`. 나간 사람은 목록에서 빠지고 더는 읽지 못한다 |
 
 - 내 아바타는 내 프로필 행(`read_own_profile` 정책)에서 바로 읽는다. 가구가 없어도 된다. 열에 직접 쓰는 권한은 없다.
-- **앱**: `MemberNamesProvider`가 닉네임과 함께 아바타를 읽는다(`useAvatarOf`). 아바타를 못 읽어도(서버에 25번이 없을 때 등) 이름은 그대로 보이고, 얼굴은 기본 모습이 된다. 가족 탭 구성원 목록은 프로필 사진이 없으면 아바타를 보인다. 고르기 화면은 `/settings/avatar`(내 프로필 → 아바타 꾸미기)다.
+- **앱**: `MemberNamesProvider`가 닉네임과 함께 아바타를 읽는다(`useAvatarOf`). 아바타를 못 읽어도(서버에 25번이 없을 때 등) 이름은 그대로 보이고, 얼굴은 기본 모습이 된다. 가족 탭 구성원 목록은 프로필 사진이 없으면 아바타를 보인다. 고르기 화면은 `/settings/avatar`(내 프로필 → 아바타 꾸미기)다. S21-F부터 할 일 목록·상세, 일정, 홈의 할 일·교체 줄도 담당자 옆에 아바타를 겹쳐 보인다(`AssigneeFaces`, 화면 읽기는 건너뜀). 새 조회는 없고 같은 `useAvatarOf`를 쓴다.
 - **검증**: `scripts/member-avatar-db.test.mjs`(PGlite), 점검 SQL [S21-B 점검](../supabase/verification/s21b_member_avatar_check.sql). 2026-12-16 실제 서버에 25번을 적용했고 `s21b_catalog_ok=true`였다([배포 절차](RELEASE.md) 2절 적용 기록). 실제 JWT는 아직 확인하지 않았다.
