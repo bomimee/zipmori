@@ -1,7 +1,11 @@
 import '../global.css';
+// The weight's own entry point: the package root would bundle the unused regular weight (8.4MB) too.
+import { GowunBatang_700Bold } from '@expo-google-fonts/gowun-batang/700Bold';
+import { useFonts } from 'expo-font';
 import { PortalHost } from '@rn-primitives/portal';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider } from '@/features/auth/AuthProvider';
 import { SignupConsentGate } from '@/features/auth/SignupConsentGate';
@@ -11,5 +15,9 @@ import { PushNotificationBridge } from '@/features/notifications/PushNotificatio
 import { AccountRestoreGate } from '@/features/profile/AccountRestoreGate';
 
 export default function RootLayout() {
+  // The heading font ships in the app, so native waits the moment it takes to load. The web fetches the file and
+  // shows the fallback font meanwhile rather than a blank page. If it fails, headings keep the system font.
+  const [fontsLoaded, fontError] = useFonts({ GowunBatang_700Bold });
+  if (!fontsLoaded && !fontError && Platform.OS !== 'web') return null;
   return <SafeAreaProvider><AuthProvider><HouseholdProvider><MemberNamesProvider><StatusBar style="dark" /><Stack screenOptions={{ headerShown: false }} /><SignupConsentGate /><AccountRestoreGate /><PushNotificationBridge /><PortalHost /></MemberNamesProvider></HouseholdProvider></AuthProvider></SafeAreaProvider>;
 }

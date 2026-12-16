@@ -1,6 +1,6 @@
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { useSignedPhoto } from '@/features/photos/singlePhoto';
-import { colors } from '@/shared/ui/theme';
+import { colors, fonts } from '@/shared/ui/theme';
 import { householdPhotoUrl } from './householdPhoto';
 
 /**
@@ -16,7 +16,7 @@ export function HouseholdCover({ path, name }: { path: string | null; name: stri
 }
 
 const styles = StyleSheet.create({
-  photo: { width: 96, height: 96, borderRadius: 16, backgroundColor: colors.border },
+  photo: { width: 96, height: 96, borderRadius: 16, backgroundColor: colors.soft },
   empty: { alignItems: 'center', justifyContent: 'center' },
-  initial: { color: colors.primary, fontSize: 36, fontWeight: '700' },
+  initial: { color: colors.primary, fontSize: 36, fontFamily: fonts.heading },
 });
