@@ -6,8 +6,24 @@ Git 반영 요청(2026-12-04): 사용자가 기존 원격 `bomimee/zipmori`의 `
 
 ## 다음 작업
 
-- **최신 작업(2026-12-16): S17-D 알림 읽기 정책의 호출자 계산**. 사용자가 "다음작업진행"이라고 해서, 승인 없이 할 수 있는 일 가운데 서버 Performance Advisor 경고 2개('Auth RLS Initialization Plan')를 고쳤다. 브랜치는 `feat/s17d-notification-policy-initplan`(실행 기록 정리 브랜치에서 분기)이고, PR #26으로 2026-12-16 `main`에 병합됐다.
-  - **DB**: 새 마이그레이션 `20261216000100_notification_policy_initplan.sql`(**로컬 PGlite만, 실제 서버 미적용**). `read_own_notification_settings`·`read_own_notifications`를 `alter policy`로 `(select auth.uid())`로 감쌌다. 표·SELECT·`authenticated`·조건은 그대로다. 다른 정책은 처음부터 이 형식이었다.
+- **최신 작업(2026-12-16): 실제 서버에 마이그레이션 24 적용**. 사용자가 "응 24번 마이그레이션 적용 진행해"로 승인했다. 기록 브랜치는 `ops/apply-migration-24`(첫 예약 실행 확인 브랜치에서 분기)이고, PR은 `main` 대상이다(#27 위에 쌓임). 앱 코드·마이그레이션·점검 SQL은 바꾸지 않았다.
+  - **방식**: 6~23번과 같다. 로그인된 Dashboard SQL Editor에서 Claude in Chrome으로 했다.
+    - 적용 스크립트는 한 `DO` 문이다. MD5·바이트, 24번 이력 없음, 23번 이력 있음을 확인한다.
+    - 점검 20개는 하위 조회로 묶은 한 문장으로 실행했다.
+    - 세 파일의 SHA-256이 로컬과 같을 때만 편집기에 넣었다.
+    - 생성기는 scratchpad의 `mig24/build.mjs`다(임시 위치, 저장소에서 다시 만들 수 있음).
+  - **리허설**: 서버와 같은 상태의 PGlite에서 했다. 적용 전 19/20, 변조·순서 어긋남은 거절, 적용 뒤 20/20, 재적용 거절.
+  - **서버**(KST):
+    - 08:41 사전 점검: PG 17.12, `postgres`, 이력 22건, 두 정책은 감싸지 않은 상태, 알림·설정 0, 가족 공간 3·구성원 3. 기준선 19/20(s17d만 false).
+    - 08:42 적용: `Success. No rows returned`.
+    - 08:43:04 재점검: 20/20 true, 이력 MD5·길이 19개 일치. s17d 정책 2/2, 감싸지 않은 호출 0. 이력은 23건이다.
+  - **Performance Advisor**(08:45 재실행): 오류 0, **경고 0**(전에는 2), Info 63(FK 인덱스 없음·미사용 인덱스·기본 키 없음 1).
+  - **덤프**: 받지 않았다. 정책 두 개만 바꾸는 원자적 적용이고, 데이터가 테스트 계정뿐이다.
+  - **미검증**: 실제 JWT로 두 계정이 읽는 알림 행(서버 알림 0건).
+  - **브라우저**: SQL Editor 탭 두 개가 '저장 안 됨' 확인 창 때문에 닫히지 않아 열어 두었다. 올린 파일 내용과 임시 입력란은 페이지에서 지웠다. 비공개 SQL 목록에 'Untitled query'가 생겼을 수 있다.
+  - **검증**: 문서만 바꿨다. `npm.cmd run test:harness` **08:48:24~08:48:35 KST 종료 코드 0, 29/29**(배포 문서·저장소 일치 포함). 앱 코드 변경이 없어 전체 `check`는 S17-D 실행(08:24:23~08:28:56 KST, 종료 코드 0)을 쓴다.
+- **이전 작업(2026-12-16): S17-D 알림 읽기 정책의 호출자 계산**. 사용자가 "다음작업진행"이라고 해서, 승인 없이 할 수 있는 일 가운데 서버 Performance Advisor 경고 2개('Auth RLS Initialization Plan')를 고쳤다. 브랜치는 `feat/s17d-notification-policy-initplan`(실행 기록 정리 브랜치에서 분기)이고, PR #26으로 2026-12-16 `main`에 병합됐다.
+  - **DB**: 새 마이그레이션 `20261216000100_notification_policy_initplan.sql`(같은 날 사용자 승인 뒤 **실제 서버에 적용**, 위 최신 작업). `read_own_notification_settings`·`read_own_notifications`를 `alter policy`로 `(select auth.uid())`로 감쌌다. 표·SELECT·`authenticated`·조건은 그대로다. 다른 정책은 처음부터 이 형식이었다.
   - **점검 SQL**: `s17d_notification_policy_check.sql`. 두 정책의 조건 전체·역할·명령을 비교하고, public·storage 모든 정책의 감싸지 않은 `auth.*()`·`current_setting()` 호출을 정책 이름과 함께 센다. LF 원문 MD5 `a509e01a0901b96fdf61c189d666c368`, 912바이트.
   - **검증**:
     - 새 DB 테스트 `scripts/notification-policy-db.test.mjs` 2개. 적용 전후로 네 사람(관리자·구성원·초대 구성원·다른 가족)이 읽는 알림·설정 행이 같다(미룬 행·공개 범위를 좁힌 만료일 포함). 적용 뒤 실행 계획에 `InitPlan`이 생기고 조건 줄에 `current_setting`이 없다.
@@ -15,7 +31,7 @@ Git 반영 요청(2026-12-04): 사용자가 기존 원격 `bomimee/zipmori`의 `
     - 다른 정책(Storage 프로필 사진 업로드)에 감싸지 않은 호출을 넣으면 점검이 false이고 그 정책 이름을 보여 준다.
     - 최종 `check` **08:24:23~08:28:56 KST 종료 코드 0**(앱 **71 suites/385 tests**, 하네스 **29**, DB **125**). 앱 코드 변경이 없어 `export:all`은 다시 돌리지 않았다. 문서를 고친 뒤 `test:harness` **08:29:33~08:29:39 KST 종료 코드 0, 29/29**.
   - **문서**: [배포 절차](docs/RELEASE.md) 24번 행(미적용)·개수(마이그레이션 24, 점검 20)·Advisor 메모, [알림 계약](docs/NOTIFICATION_DB.md) S17-D 단락, DECISIONS S17-D 절, QA_REPORT 서버 줄.
-  - **남은 일(승인 필요)**: 서버에 24번 적용(2절 적용 스크립트·점검 SQL), 적용 뒤 Performance Advisor 경고 0 확인.
+  - **남은 일**: 서버 적용과 Advisor 경고 0 확인은 같은 날 했다(위 최신 작업).
   - **함께 기록(읽기 전용 관측)**: 첫 예약 실행 기록 정리를 08:32 KST에 Dashboard SQL Editor로 조회했다(Claude in Chrome, `cron`·`net` 표만 읽음). 05:00 실행은 `succeeded`·`DELETE 0`이었다. worker 954회, 탈퇴 정리 1회, 사진 정리 1회 모두 성공했다. 실패·미종료 0, 기록 957행(552 kB), HTTP 362건 모두 200이었다. 대시보드가 이 조회를 이름 없는 쿼리 탭으로 저장했다. 기록 뒤 `test:harness` **08:33:21~08:33:27 KST 종료 코드 0, 29/29**.
 - **이전 작업(2026-12-15): 예약 실행 기록 정리**(PR #25). 사용자가 "7일 지난 기록 자동 삭제 추가해줘"로 승인했다. 기록 브랜치는 `ops/cron-history-cleanup`(예약 실행 기록 브랜치에서 분기)이고, PR은 `main` 대상이다(#24 위에 쌓임). 앱 코드·함수 코드·마이그레이션은 바꾸지 않았다.
   - **예약**: `cron.job` 4 `cron-history-cleanup`, 매일 05:00 KST(`0 20 * * *`). `cron.job_run_details`에서 끝난 지 7일이 지난 행을 지운다. 명령은 [배포 절차](docs/RELEASE.md) 3절 예약 실행 기록에 있다.
@@ -179,10 +195,9 @@ Git 반영 요청(2026-12-04): 사용자가 기존 원격 `bomimee/zipmori`의 `
 1. 이 파일과 [AGENTS.md](AGENTS.md).
    - 재개할 때는 먼저 `gh pr list --state all`로 열린 PR의 병합 여부를 확인한다.
    - PR #1~#14는 2026-12-14 모두 병합됐고, 원격 `develop`은 삭제됐다. 새 브랜치는 `main`에서 따고 PR도 `main`을 대상으로 연다.
-   - PR #15(S18-C)는 2026-12-14, #16~#24는 2026-12-15, #25(실행 기록 정리)·#26(S17-D)은 2026-12-16 병합됐다. 첫 예약 실행 확인 기록은 `ops/cron-cleanup-first-run`(`main`에서 분기) PR로 병합 대기다. #26이 이 기록 커밋보다 먼저 병합돼 새 PR로 옮겼다.
+   - PR #15(S18-C)는 2026-12-14, #16~#24는 2026-12-15, #25(실행 기록 정리)·#26(S17-D)은 2026-12-16 병합됐다. #27(첫 예약 실행 확인, `ops/cron-cleanup-first-run`)과 24번 적용 기록 PR(`ops/apply-migration-24`, #27 위에 쌓임)은 병합 대기다. #27→24번 적용 기록 순서로 병합한다.
    - 앞 계획의 PR이 아직 병합 전이면 그 브랜치에서 딴다.
-2. **S18-H까지 로컬 계획은 끝났고, 실제 서버에 마이그레이션 1~23 적용, Auth 최소 길이 10, Edge Function 네 개 배포, 세 함수의 비밀·예약 실행을 마쳤다(2026-12-15)**. 2026-12-16에 S17-D(24번 마이그레이션, Advisor 경고 수정)를 로컬에서 끝냈다. 남은 일은 모두 사용자 결정·승인·외부 준비가 필요하다.
-   - **24번 서버 적용(승인 필요)**: [배포 절차](docs/RELEASE.md) 2절의 적용 스크립트 방식으로 `20261216000100_notification_policy_initplan.sql`을 적용하고 `s17d_catalog_ok=true`, 전체 점검 20개 true, Performance Advisor 경고 0을 확인한다.
+2. **S18-H까지 로컬 계획은 끝났고, 실제 서버에 마이그레이션 1~23 적용, Auth 최소 길이 10, Edge Function 네 개 배포, 세 함수의 비밀·예약 실행을 마쳤다(2026-12-15)**. 2026-12-16에 S17-D(24번 마이그레이션, Advisor 경고 수정)를 끝내고 서버에 적용했다(점검 20/20, Performance 경고 0). 남은 일은 모두 사용자 결정·승인·외부 준비가 필요하다.
    - **탈퇴 실제 확인**: [탈퇴 계약](docs/ACCOUNT_DELETION.md). 22·23번 마이그레이션과 점검(`storage_owner_fk_present=false`), 함수 배포, `ACCOUNT_PURGE_SECRET`·Vault·매일 03:30 KST 예약은 2026-12-15에 끝났다(시험 호출 200, 대상 0). 남은 것은 실제 계정으로 요청·복구·30일 정리를 확인하는 일이다.
    - **예약 확인**: 2026-12-15에 7일 지난 `cron.job_run_details`를 매일 05:00 KST에 지우는 예약(4번)을 더했다. 첫 실행(2026-12-16 05:00 KST)은 08:32 KST 읽기 전용 조회로 성공(`DELETE 0`)을 확인했다. 다른 예약 세 개도 모두 성공이었다. 실제로 행이 지워지는지는 2026-12-23 05:00 KST 실행 뒤 같은 관측 SQL로 본다([배포 절차](docs/RELEASE.md) 3절 예약 실행 기록).
    - **사용자 확인**: 출시 때의 운영 플랜(지금 Free·뭄바이, 백업 기간은 플랜 기본값으로 확정), [처리방침 초안](docs/PRIVACY_POLICY_DRAFT.md)·[약관 초안](docs/TERMS_DRAFT.md)의 빈칸(운영자·보호책임자·시행일·연락처·공지 방법 등)과 게시 주소, 앱에 없는 변경 공지·개별 통지 방법, 가입 동의 방식(지금처럼 동의 유지, 또는 계약 이행 근거로 동의 체크 제거: 법률 검토. 안내 문구는 S18-G에서 화면에 넣음). 출시 전 필요: 만 14세 미만 법정대리인 동의 절차(미구현, 확인 방법 선택). 백업 복원 시 그 사이 탈퇴한 사람은 S18-E로 확정·구현했다.
@@ -190,7 +205,7 @@ Git 반영 요청(2026-12-04): 사용자가 기존 원격 `bomimee/zipmori`의 `
    - **약관·개인정보 주소**: 외부 문서 준비 뒤 `EXPO_PUBLIC_TERMS_URL`·`EXPO_PUBLIC_PRIVACY_URL`.
    - **S20-C 이후**: 식별자 값(`ZIPMORI_APP_ID`)·아이콘, EAS 프로젝트·자격 증명·`expo-dev-client` 여부, `naver-oauth` 비밀, 빌드·설치 후보·실기기.
    - **S02-B·S04-B·S05-G-C**: 실기기, 메일, 서비스 확인.
-   - **S20-B·S19-E·S18-C·S18-D는 로컬 완료**다. 부모 S18은 서버 적용·외부 설정·실기기 확인 전까지 미완료다. 남은 S20 작업(식별자 값, EAS 프로젝트, 빌드, 서버 적용)은 건마다 승인이 필요하다. 마이그레이션은 [배포 절차](docs/RELEASE.md) 2절대로 23번까지 적용했다. 새 마이그레이션도 같은 적용 스크립트와 점검 SQL로 하나씩 적용한다.
+   - **S20-B·S19-E·S18-C·S18-D는 로컬 완료**다. 부모 S18은 서버 적용·외부 설정·실기기 확인 전까지 미완료다. 남은 S20 작업(식별자 값, EAS 프로젝트, 빌드, 서버 적용)은 건마다 승인이 필요하다. 마이그레이션은 [배포 절차](docs/RELEASE.md) 2절대로 24번까지 적용했다. 새 마이그레이션도 같은 적용 스크립트와 점검 SQL로 하나씩 적용한다.
 3. S04/S05 외부 검증 재개 시: 하단 **2026-12-04 기존 비밀번호 재사용 안내 수정** 기록과 [복구 계약·외부 재개 조건](docs/AUTH_RECOVERY.md), [서비스 검증 기록](docs/S05_SERVICE_VERIFICATION.md), [개발 하네스](docs/DEVELOPMENT_HARNESS.md). 네트워크 오류가 재발하면 같은 날 **복구 메일 요청의 DNS 오류 진단** 기록을 읽는다.
 4. S04 복구 검증에는 `app/reset-password.tsx`, `src/features/auth/{auth,AuthProvider,AuthScreen,ResetPasswordScreen,recoveryLinks,passwordApi}`와 인접 테스트, `src/lib/supabase.ts`를 필요한 범위만 읽는다. DEVELOPMENT_PLAN.md는 S04~S05 절, DECISIONS.md는 D-03과 S04-B 구현 기록만 읽는다.
 5. S05-G-C 재개 때만 읽기 전용 사전 점검 SQL·HOUSEHOLD_DB.md의 관련 절·가구 기능/테스트를 읽는다. 이미 적용한 SQL을 다시 실행하지 않는다. 환경 변수는 이름만 확인하고 비밀값을 출력하지 않는다.
@@ -1155,3 +1170,15 @@ npm.cmd run export:all
 - 변경 파일: 위 마이그레이션, `supabase/verification/s17d_notification_policy_check.sql`, `scripts/notification-policy-db.test.mjs`, `package.json`(test:db), `docs/RELEASE.md`, `docs/NOTIFICATION_DB.md`, `docs/DECISIONS.md`, `docs/QA_REPORT.md`, 이 파일.
 - 검증: `node --test scripts/notification-policy-db.test.mjs scripts/release-db.test.mjs` 5/5. 변이 7가지 모두 실패, 다른 정책 손상도 점검 false. 최종 `check` 08:24:23~08:28:56 KST 종료 코드 0(앱 71 suites/385 tests, 하네스 29, DB 125). 문서 수정 뒤 `test:harness` 08:29:33~08:29:39 KST 29/29.
 - 미검증: 서버 적용·점검·Advisor 재실행(승인 필요), 실제 JWT로 두 계정이 읽는 행.
+
+## 서버 마이그레이션 24 적용 (2026-12-16)
+
+- 진행 판단: 사용자가 "응 24번 마이그레이션 적용 진행해"라고 승인했다. 범위는 같은 프로젝트(zipmori, main/Production)에 `20261216000100_notification_policy_initplan.sql` 하나를 적용하는 것이다.
+- 도구: Dashboard SQL Editor와 Claude in Chrome을 썼다. DB 비밀번호·접근 토큰은 쓰지 않았다.
+  - scratchpad `mig24/build.mjs`가 세 파일을 만들고 리허설한다: 적용 스크립트(1,910B), 사전 조회(1,048B), 점검 20개 묶음(95,165B).
+  - 페이지에 임시 파일 입력을 붙여 올렸다. SHA-256은 확장이 해시 문자열을 가려서, 기대 값을 넘겨 브라우저 안에서 비교했다(3개 모두 일치).
+  - 편집기 내용이 파일과 같은지도 실행 전마다 확인했다.
+- 서버 결과는 위 최신 작업과 [배포 절차](docs/RELEASE.md) 2절 '적용 기록 (2026-12-16, 24번)'에 있다.
+- 변경 파일: `docs/RELEASE.md`(서두·환경 표·24번 행·적용 기록·Advisor 메모), `docs/NOTIFICATION_DB.md`, `docs/DECISIONS.md`, `docs/QA_REPORT.md`, 이 파일.
+- 검증: `npm.cmd run test:harness` 08:48:24~08:48:35 KST 종료 코드 0, 29/29.
+- 다음 읽을 파일: [배포 절차](docs/RELEASE.md) 2절 적용 기록. 새 마이그레이션도 같은 생성기 형식(한 `DO` 문, 이력 대조)과 점검 묶음으로 적용한다.
