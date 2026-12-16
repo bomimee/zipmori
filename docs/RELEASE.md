@@ -74,9 +74,10 @@ S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 
 | 25 | `20261216000200_member_avatars.sql` | [프로필](PROFILE_DB.md) | [`s21b_member_avatar_check.sql`](../supabase/verification/s21b_member_avatar_check.sql) | `s21b_catalog_ok=true` | 적용(2026-12-16) |
 | 26 | `20261216000300_hearts_stickers.sql` | [하트·스티커](HEARTS_DB.md) | [`s21c_hearts_stickers_check.sql`](../supabase/verification/s21c_hearts_stickers_check.sql) | `s21c_catalog_ok=true` | 적용(2026-12-16) |
 | 27 | `20261216000400_room_stickers.sql` | [하트·스티커](HEARTS_DB.md#방-꾸미기-s21-d) | [`s21d_room_sticker_check.sql`](../supabase/verification/s21d_room_sticker_check.sql) | `s21d_catalog_ok=true` | 적용(2026-12-16) |
+| 28 | `20261216000500_sticker_tables_rls.sql` | [하트·스티커](HEARTS_DB.md) | [`s21e_sticker_rls_check.sql`](../supabase/verification/s21e_sticker_rls_check.sql) | `s21e_catalog_ok=true` | 미적용(승인 필요) |
 
-- 새 베타·운영 프로젝트는 1부터 차례로 적용한다. 지금 프로젝트는 27까지 적용했다(아래 적용 기록). 새 마이그레이션은 다음 번호(28)부터 같은 방식으로 적용한다.
-- 앞 단계의 점검 SQL은 뒤 단계를 적용한 뒤에도 true여야 한다. 로컬에서는 `scripts/release-db.test.mjs`가 마이그레이션 27개를 모두 적용한 PGlite에서 점검 SQL 23개 전부가 true인지 확인한다(이력은 LF 원문). 서버에서도 전부 적용한 뒤 모든 점검을 한 번 더 실행한다.
+- 새 베타·운영 프로젝트는 1부터 차례로 적용한다. 지금 프로젝트는 27까지 적용했다(아래 적용 기록). 28(S21-E 스티커 표 RLS)은 아직 적용하지 않았다. 새 마이그레이션은 다음 번호(28)부터 같은 방식으로 적용한다.
+- 앞 단계의 점검 SQL은 뒤 단계를 적용한 뒤에도 true여야 한다. 로컬에서는 `scripts/release-db.test.mjs`가 마이그레이션 28개를 모두 적용한 PGlite에서 점검 SQL 24개 전부가 true인지 확인한다(이력은 LF 원문). 서버에서도 전부 적용한 뒤 모든 점검을 한 번 더 실행한다.
 - 점검 SQL은 객체·권한·이력만 본다. 실제 JWT·PostgREST 경로, 두 계정 격리, 별도 세션 경쟁은 앱과 [QA seed](QA_SEED.md)의 확인 SQL·실기기 표로 확인한다.
 - 이 표가 저장소와 어긋나지 않게 `scripts/release-doc.test.mjs`(하네스)가 마이그레이션 순서·점검 SQL 연결·함수·비밀·환경 변수가 모두 이 문서에 있는지 검사한다.
 
@@ -197,6 +198,7 @@ S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 
   - `zipmori_private`의 기존 표 12개는 RLS를 켜고 정책 없이 둔다. 새 표 4개는 이 규칙을 따르지 않았다.
   - 지금 직접 접근 경로는 없다. 네 표 모두 `anon`·`authenticated`·`service_role` 권한을 회수했고(s21c·s21d 점검이 확인), DEFINER 함수로만 읽는다.
   - 방어선을 기존 표와 맞추려면 새 마이그레이션(28번)으로 RLS를 켠다. 적용된 25~27번 파일은 고치지 않는다.
+  - 28번은 `20261216000500_sticker_tables_rls.sql`(S21-E)이다. 점검은 `s21e_sticker_rls_check.sql`이다. 아직 서버에 적용하지 않았다(승인 필요).
 - **주의**: 적용 시점에 GitHub의 PR #29~#33은 아직 열려 있었다(병합 전). 서버에 적용된 파일이므로 병합 전에도 바꾸지 않는다. 고칠 일이 생기면 새 마이그레이션을 더한다.
 - **미검증**: 실제 JWT로 두 계정이 읽는 아바타·스티커북·방, 실제 할 일 완료로 쌓이는 하트, 실기기 화면.
 
