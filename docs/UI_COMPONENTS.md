@@ -12,7 +12,7 @@
 - components.json의 aliases와 global.css 경로를 실제 구조와 일치시킨다
 - `src/lib/utils.ts`의 cn이 조건부 클래스와 충돌 병합을 담당한다
 - 루트 app/_layout.tsx가 CSS를 import하고 마지막에 PortalHost를 렌더한다
-- 현재 밝은 테마만 제공하며 기존 보라색·48px 입력/버튼·오류 안내를 유지한다
+- 현재 밝은 테마만 제공한다. 2026-12-16 테마를 '포근한 오두막'으로 바꾸기로 확정했다([결정 기록](DECISIONS.md) '디자인 방향' 절). 전환 작업 전까지 코드의 색은 보라색이다. 48px 입력/버튼·오류 안내는 유지한다
 - 비밀번호 입력은 `src/shared/ui/PasswordField.tsx`에서 기존 Input·Button과 공식 Icon의 Lucide Eye/EyeOff를 조합한다. 기본 마스킹·48px 전환 버튼·한국어 접근성 이름을 제공하며 인증 모드를 바꾸면 다시 가린다. SVG는 Expo SDK 호환 `react-native-svg 15.16.0`, 아이콘은 `lucide-react-native ^1.77.0`을 사용한다.
 - 런타임 아이콘은 `lucide-react-native/icons/eye`·`eye-off`의 공식 개별 export를 사용한다. Metro가 전체 아이콘 카탈로그를 포함하지 않도록 패키지 루트의 런타임 import는 피한다. 공식 Icon의 루트 type import는 유지한다.
 - 성공 안내는 공통 `StatusMessage`의 `role="status"`·`accessibilityLiveRegion="polite"`를 사용한다. `accessibilityRole="status"`는 TypeScript에서 허용돼도 Android 네이티브 enum이 거절해 화면이 중단된다.

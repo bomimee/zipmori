@@ -24,5 +24,6 @@
 - UI 컴포넌트는 **React Native Reusables**를 최우선으로 사용한다. 기존 설치 요소를 재사용하고 없으면 공식 CLI로 필요한 요소만 추가한다.
 - 기본 명령은 `npx @react-native-reusables/cli@latest add [컴포넌트명] --styling-library nativewind`다. PowerShell은 npx.cmd. Windows 호출 문제의 대체 명령은 docs/UI_COMPONENTS.md를 따른다.
 - import는 `@/components/ui/`, 실제 저장 위치는 `src/components/ui/`다. `src/shared/ui/`는 이 기본 요소를 조합하는 앱 공통 레이아웃·폼·상태 영역이다.
-- NativeWind 4·Tailwind CSS 3 기반과 보라색 테마·접근성을 유지한다. 웹용 shadcn 요소를 대신 설치하거나 NativeWind 5/Uniwind로 임의 전환하지 않는다.
+- NativeWind 4·Tailwind CSS 3 기반과 접근성을 유지한다. 웹용 shadcn 요소를 대신 설치하거나 NativeWind 5/Uniwind로 임의 전환하지 않는다.
+- 테마는 '포근한 오두막'(크림·테라코타·세이지, 2026-12-16 사용자 확정)이다. 색·글꼴·대비 기준은 docs/DECISIONS.md의 '디자인 방향' 절을 따른다. 아직 보라색인 화면은 디자인 전환 작업에서 바꾸고, 새 화면에 보라색을 더하지 않는다.
 - 생성 파일을 무조건 덮어쓰지 않는다. UI 변경 후 check와 필요한 플랫폼 번들을 확인하고 실기기 미검증은 구분한다. 상세 설정은 docs/UI_COMPONENTS.md를 참조한다.
