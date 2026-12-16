@@ -3,6 +3,7 @@ import { Text } from 'react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { useMemberNames } from '@/features/household/MemberNames';
 import { memberLabel } from '@/features/household/members';
+import { addHeartNotice } from '@/features/stickers/heartNotice';
 import { assigneeSummary, formatDue, taskStatusLabels } from '@/features/tasks/tasks';
 import { useCommand, type PendingRequest } from '@/shared/commands';
 import { dDay, formatDay, householdMoment, householdToday } from '@/shared/dates';
@@ -78,7 +79,8 @@ export function DeadlineDetail({ householdId, deadlineId, refreshSignal = 0, onE
     </Card>
     {deadline.can_edit
       ? <Renew householdId={householdId} deadline={deadline} today={today}
-        onDone={(text) => { setError(''); setMessage(text); refresh(); }} onStale={stale} />
+        onDone={(text) => { setError(''); setMessage(text); addHeartNotice(householdId, text, 'DEADLINE', setMessage); refresh(); }}
+        onStale={stale} />
       : <Card><Body>이 만료일은 등록한 사람만 갱신하고 수정할 수 있어요. 준비 할 일은 함께 만들고 진행할 수 있어요.</Body></Card>}
     <Card>
       <Heading>준비할 일</Heading>

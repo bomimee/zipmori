@@ -4,6 +4,7 @@ import { useAuth } from '@/features/auth/AuthProvider';
 import { useMemberNames } from '@/features/household/MemberNames';
 import { memberLabel, orderMembers } from '@/features/household/members';
 import { useHouseholdMembers } from '@/features/household/useMembers';
+import { addHeartNotice } from '@/features/stickers/heartNotice';
 import { useCommand, type PendingRequest } from '@/shared/commands';
 import { householdMoment } from '@/shared/dates';
 import { errorText } from '@/shared/errors';
@@ -77,12 +78,13 @@ export function TaskSteps({ householdId, occurrenceId, refreshSignal = 0, onBack
     setError(taskErrorMessage(nextError));
     if (isStaleTaskError(nextError)) { setEditing(null); setDeleting(null); refresh(); }
   };
-  const command = (work: () => Promise<unknown>, success: string) => run(async () => {
+  const command = (work: () => Promise<unknown>, success: string, after?: () => void) => run(async () => {
     start();
     try {
       await work();
       pending.current = null;
       finish(success);
+      after?.();
     } catch (nextError) {
       fail(nextError);
     }
@@ -102,7 +104,9 @@ export function TaskSteps({ householdId, occurrenceId, refreshSignal = 0, onBack
   };
   const completeParent = () => {
     const input = { householdId, occurrenceId, action: 'COMPLETE' as const };
-    return command(() => changeTaskStatus(input, requestFor(pending, input)), `'${task.title}'을(를) 완료했어요.`);
+    const done = `'${task.title}'을(를) 완료했어요.`;
+    return command(() => changeTaskStatus(input, requestFor(pending, input)), done,
+      () => addHeartNotice(householdId, done, 'TASK', setMessage));
   };
   const stepAssignee = (step: TaskStep) => (step.assignee_id ? memberLabel(step.assignee_id, me, names) :`상위 담당 (${parentAssignees})`);
 
