@@ -54,4 +54,13 @@ Jest는 Expo preset의 변환 설정을 유지하며 @rn-primitives·NativeWind�
 
 Lucide 1.77.0의 React Native export는 `.mjs`이므로 Jest의 `moduleNameMapper`에서 패키지의 실제 CommonJS 빌드를 사용한다. 아이콘을 mock으로 교체하지 않으며 앱/Metro의 네이티브 import는 유지한다. 인증 화면 테스트도 Windows 첫 렌더링을 고려해 기존 화면 통합 모음과 같은 30초 제한을 사용한다.
 
+### 웹에서 Reusables 버튼 안의 요소 (S21-H, 2026-12-16 확인)
+
+웹에서는 Reusables 버튼의 Tailwind 클래스가 같은 속성의 StyleSheet 스타일보다 이긴다. 네이티브에서는 `style`이 이긴다. 그래서 버튼 안에 그림·여러 줄 글을 넣을 때 아래 두 가지를 지킨다.
+
+- **SVG 크기**: 버튼의 `[&_svg:not([class*='size-'])]:size-4` 클래스가 안의 SVG를 16px로 줄인다. SVG에 `style={{ width, height }}`를 인라인으로 준다(`Avatar`). 개발 서버에서 이 스타일을 빼면 버튼 안 얼굴이 28px에서 16px로 줄었다.
+- **정렬**: 버튼의 `justify-center` 클래스가 `justifyContent: 'flex-start'`를 이긴다. 안의 내용이 버튼 너비를 채우게 한다(`ListRow`의 `flexGrow: 1`). 그래야 글이 가운데로 몰리지 않는다.
+- **꾸밈 숨기기**: `accessibilityElementsHidden`(iOS)과 `importantForAccessibility`(Android)는 웹에서 아무 일도 하지 않는다. 꾸밈 그림에는 `aria-hidden`도 준다(`AssigneeFaces`, 이름 없는 `Avatar`, `StickerArt`).
+- 확인은 개발용 `/ui-preview`의 '디자인 요소' 카드에서 한다. 예시 사람과 하트만 쓰고 로그인이 필요 없다.
+
 공식 참고: [Reusables 설치](https://reactnativereusables.com/docs/installation/manual), [공식 레지스트리](https://reactnativereusables.com/docs/create-your-own-registry), [NativeWind 설치](https://www.nativewind.dev/docs/getting-started/installation).

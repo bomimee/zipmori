@@ -6,7 +6,23 @@ Git 반영 요청(2026-12-04): 사용자가 기존 원격 `bomimee/zipmori`의 `
 
 ## 다음 작업
 
-- **최신 작업(2026-12-16): S21 나머지 임시 가정 사용자 확정**. 사용자가 "병합했어, 나머지 임시 가정도 그대로 확정할게"라고 했다. `gh pr view`로 #39 병합(07:06 UTC)을 확인했다. 기록 브랜치는 `docs/confirm-sticker-assumptions`이고 최신 `main`에서 땄다. PR은 `main` 대상이다.
+- **최신 작업(2026-12-16): S21-H 웹에서 본 디자인 요소**. 사용자가 #40 병합 뒤 "다음작업진행"이라고 했고, 진행 중에 "마무리되면 pr하고 그다음 계속 계획 진행하고 pr반복"이라고 했다. S21-F에서 남은 '웹 화면 미검증'을 로그인 없이 확인할 수 있는 범위에서 했다. 브랜치는 `feat/s21h-preview-web-check`이고 최신 `main`에서 땄다. PR은 `main` 대상이다. 데이터 변경은 없다.
+  - **미리보기**: 개발용 `/ui-preview`에 '디자인 요소' 카드를 더했다. 예시 아바타 4개, 담당자 얼굴 줄(3명 +1), 하트 문장, 스티커 3개다. 화면에 '예시이며 실제 가족 데이터가 아님'이라고 적었다.
+  - **웹 확인**: 로컬 개발 서버(8091)를 Chrome으로 열어 쟀다.
+    - 얼굴 28px, 아바타 40px, 스티커 56px였다.
+    - `Avatar` SVG의 인라인 크기를 잠시 빼면 버튼 안 얼굴이 16px로 줄었다. S21-F의 대비가 필요했다는 뜻이다. 코드는 되돌렸다.
+    - 콘솔 오류는 없었다. 확인 뒤 서버(직접 띄운 것)와 탭을 닫았다.
+  - **고친 것**(웹에서 발견):
+    - `ListRow`: Reusables 버튼의 `justify-center` 클래스가 이겨 웹에서 글이 가운데로 몰렸다. S21 전부터 있던 일이다. 줄 내용에 `flexGrow: 1`을 줬다. 고친 뒤 내용이 왼쪽 안쪽 여백에서 시작했다.
+    - 꾸밈 숨기기: `accessibilityElementsHidden`·`importantForAccessibility`는 웹에서 효과가 없다. 얼굴 묶음·이름 없는 아바타·스티커 그림에 `aria-hidden`을 더했다(웹 DOM에서 `aria-hidden="true"` 확인).
+  - **테스트**: 미리보기 1개, `AssigneeFaces.test.tsx`에 `aria-hidden`·줄 내용 `flexGrow`·웹 숨김 1개. 변이 2가지(스티커 `aria-hidden` 빼기, `flexGrow` 빼기)에서 테스트 2개가 실패했고, 코드는 되돌렸다.
+  - **검증**:
+    - 최종 `check` **16:50:33~16:54:10 KST 종료 코드 0**: 타입·린트, 앱 **81 suites/435 tests**, 하네스 **29**, DB **134**.
+    - `export:all` **16:54:10~16:54:54 KST 종료 코드 0**(web·Android·iOS).
+  - **미검증**: 로그인한 실제 화면의 웹 모습, 실기기.
+  - **다음 후보(S21-I)**: 같은 클래스 우선 문제로 웹에서 달력 칸(`flexDirection: 'column'`·`paddingHorizontal: 0`·`height: 'auto'`과 `flex-row`·`px-4`·`h-10`)과 비밀번호 눈 아이콘(22px와 `size-4`)이 어긋날 수 있다.
+  - **문서**: DECISIONS S21-H 절(S21-F 웹 크기·남은 일 갱신), [UI 컴포넌트](docs/UI_COMPONENTS.md) '웹에서 Reusables 버튼 안의 요소', DEVELOPMENT_PLAN S21-H 줄.
+- **이전 작업(2026-12-16): S21 나머지 임시 가정 사용자 확정**. 사용자가 "병합했어, 나머지 임시 가정도 그대로 확정할게"라고 했다. `gh pr view`로 #39 병합(07:06 UTC)을 확인했다. 기록 브랜치는 `docs/confirm-sticker-assumptions`이고 최신 `main`에서 땄다. PR은 `main` 대상이다.
   - **범위**: 직전 답변에서 '아직 임시 가정'으로 든 네 가지다. 프로젝트 전체의 P·D 임시 가정(P-01~D-12 등)은 넣지 않았다.
     1. 새 스티커가 열려도 푸시 알림을 보내지 않는다.
     2. 가족 공간마다 방은 '우리집' 하나다. 방별 장면은 없다.
@@ -371,7 +387,7 @@ Git 반영 요청(2026-12-04): 사용자가 기존 원격 `bomimee/zipmori`의 `
 1. 이 파일과 [AGENTS.md](AGENTS.md).
    - 재개할 때는 먼저 `gh pr list --state all`로 열린 PR의 병합 여부를 확인한다.
    - PR #1~#14는 2026-12-14 모두 병합됐고, 원격 `develop`은 삭제됐다. 새 브랜치는 `main`에서 따고 PR도 `main`을 대상으로 연다.
-   - PR #15(S18-C)는 2026-12-14, #16~#24는 2026-12-15, #25(실행 기록 정리)·#26(S17-D)·#27(첫 예약 실행 확인)·#28(24번 적용 기록)은 2026-12-16 병합됐다. 디자인 방향 기록 #29, S21-A~D #30~#33, 25~27번 적용 기록 #34, S21-E #35도 2026-12-16 병합됐다(14시대 확인). 28번 적용 기록 #36, S21-F #37, S21-G #38, 하트 규칙 확정 기록 #39도 2026-12-16 병합됐다. 나머지 임시 가정 확정 기록 PR은 병합 대기다.
+   - PR #15(S18-C)는 2026-12-14, #16~#24는 2026-12-15, #25(실행 기록 정리)·#26(S17-D)·#27(첫 예약 실행 확인)·#28(24번 적용 기록)은 2026-12-16 병합됐다. 디자인 방향 기록 #29, S21-A~D #30~#33, 25~27번 적용 기록 #34, S21-E #35도 2026-12-16 병합됐다(14시대 확인). 28번 적용 기록 #36, S21-F #37, S21-G #38, 하트 규칙 확정 기록 #39, 나머지 임시 가정 확정 기록 #40도 2026-12-16 병합됐다. S21-H PR은 병합 대기다.
    - 앞 계획의 PR이 아직 병합 전이면 그 브랜치에서 딴다.
 2. **S18-H까지 로컬 계획은 끝났고, 실제 서버에 마이그레이션 1~23 적용, Auth 최소 길이 10, Edge Function 네 개 배포, 세 함수의 비밀·예약 실행을 마쳤다(2026-12-15)**. 2026-12-16에 S17-D(24번 마이그레이션, Advisor 경고 수정)를 끝내고 서버에 적용했다(점검 20/20, Performance 경고 0). 같은 날 S21의 25~27번과 28번(S21-E 스티커 표 RLS)도 적용했다(점검 24/24, Performance 경고 0). 남은 일은 모두 사용자 결정·승인·외부 준비가 필요하다.
    - **탈퇴 실제 확인**: [탈퇴 계약](docs/ACCOUNT_DELETION.md). 22·23번 마이그레이션과 점검(`storage_owner_fk_present=false`), 함수 배포, `ACCOUNT_PURGE_SECRET`·Vault·매일 03:30 KST 예약은 2026-12-15에 끝났다(시험 호출 200, 대상 0). 남은 것은 실제 계정으로 요청·복구·30일 정리를 확인하는 일이다.
@@ -1479,3 +1495,15 @@ npm.cmd run export:all
 - 변경 파일: `docs/DECISIONS.md`, `docs/HEARTS_DB.md`, `DEVELOPMENT_PLAN.md`, 이 파일.
 - 검증: 문서만 바꿨다. `npm.cmd run test:harness` 16:07:45~16:07:55 KST, 29/29 통과(fail 0). 앱 코드 변경이 없어 전체 `check`는 직전 실행(15:23:28~15:29:09 KST, 종료 코드 0)을 쓴다.
 - 다음 읽을 파일: 이 문서 상단 다음 읽을 파일 2번. S21의 사용자 결정은 마스코트 말고 모두 끝났다. 남은 것은 외부 작업이다: 실기기, `naver-oauth` 비밀, EAS, 약관 빈칸, 2026-12-23 05:00 KST 이후 예약 삭제 확인.
+
+## S21-H 웹에서 본 디자인 요소 (2026-12-16)
+
+- 진행 판단: 사용자가 "병합했어, 다음작업진행"이라고 했다. 진행 중에 "지금 하는거 마무리되면 pr하고 그다음 계속 계획 진행하고 pr반복하면되"라고 했다. 남은 S21 일 가운데 로그인 없이 할 수 있는 웹 확인을 골랐다.
+- 변경 파일:
+  - `src/features/development/UIPreviewScreen.tsx`, `src/features/development/__tests__/UIPreviewScreen.test.tsx`
+  - `src/shared/ui/components.tsx`(`ListRow` 줄 내용 `flexGrow`)
+  - `src/features/avatar/AssigneeFaces.tsx`, `src/features/avatar/Avatar.tsx`, `src/features/stickers/StickerArt.tsx`(`aria-hidden`)
+  - `src/features/avatar/__tests__/AssigneeFaces.test.tsx`
+  - `docs/DECISIONS.md`, `docs/UI_COMPONENTS.md`, `DEVELOPMENT_PLAN.md`, 이 파일
+- 검증: 최종 `check` 16:50:33~16:54:10 KST 종료 코드 0(앱 81 suites/435 tests, 하네스 29, DB 134). `export:all` 16:54:10~16:54:54 KST 종료 코드 0. 웹 개발 서버에서 크기·숨김·정렬을 쟀다. 로그인한 실제 화면과 실기기는 확인하지 않았다.
+- 다음 읽을 파일: [UI 컴포넌트](docs/UI_COMPONENTS.md) '웹에서 Reusables 버튼 안의 요소'. 다음은 S21-I(달력 칸·비밀번호 아이콘·선택 칩의 웹 배치)다.

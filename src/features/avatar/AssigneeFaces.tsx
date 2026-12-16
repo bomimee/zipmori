@@ -6,7 +6,8 @@ import { facesFor } from './avatars';
 
 /**
  * S21-F: small overlapping faces of the people a task or schedule is assigned to, me first. Decoration only: the names
- * are in the text next to them, so screen readers skip the faces. Nothing when nobody is assigned.
+ * are in the text next to them, so screen readers skip the faces (`aria-hidden` for the web, where the iOS and Android
+ * props do nothing). Nothing when nobody is assigned.
  */
 export function AssigneeFaces({ ids, me, max = 3, size = 28 }: {
   ids: readonly (string | null)[]; me: string | undefined; max?: number; size?: number;
@@ -15,7 +16,8 @@ export function AssigneeFaces({ ids, me, max = 3, size = 28 }: {
   const { shown, extra } = facesFor(ids, me, max);
   if (!shown.length) return null;
   const ring = { width: size + 4, height: size + 4, borderRadius: (size + 4) / 2 };
-  return <View testID="assignee-faces" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.row}>
+  return <View testID="assignee-faces" aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+    style={styles.row}>
     {shown.map((id, index) => <View key={id} style={[styles.ring, ring, index > 0 && { marginLeft: -size / 3 }]}>
       <Avatar style={avatarOf(id)} size={size} />
     </View>)}
