@@ -258,7 +258,7 @@ function FamilyContent({
       {members.length === 0 && <Body>구성원과 권한을 확인하고 있어요.</Body>}
       {members.map((member) => <View key={member.user_id} className="gap-3">
         <View className="flex-row items-center gap-3">
-          <MemberPhoto path={photos.get(member.user_id) ?? null} name={who(member.user_id)} />
+          <MemberPhoto path={photos.get(member.user_id) ?? null} name={who(member.user_id)} userId={member.user_id} />
           <View className="flex-1">
             <Body>{who(member.user_id)} · {member.role === 'ADMIN' ? '관리자' : '구성원'}{member.user_id === actorId ? ' · 나' : ''}</Body>
             <Body>{`${householdToday(new Date(member.joined_at))} 가입`}</Body>

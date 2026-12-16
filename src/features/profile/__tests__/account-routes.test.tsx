@@ -6,9 +6,11 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import TabLayout from '../../../../app/(tabs)/_layout';
 import Family from '../../../../app/(tabs)/family';
 import AccountSettingsRoute from '../../../../app/settings';
+import AvatarRoute from '../../../../app/settings/avatar';
 import ProfileRoute from '../../../../app/settings/profile';
 import NotificationSettingsRoute from '../../../../app/notifications/settings';
 import { getInitialSession } from '@/features/auth/auth';
+import { getMyAvatar, listMemberAvatars, setMyAvatar } from '@/features/avatar/avatars';
 import { AuthProvider } from '@/features/auth/AuthProvider';
 import { listHouseholdMembers } from '@/features/household/household';
 import { HouseholdProvider } from '@/features/household/HouseholdProvider';
@@ -18,6 +20,7 @@ import { getMyProfile, listMemberProfiles, profilePhotoUrl } from '../profile';
 
 jest.setTimeout(30_000);
 jest.mock('@/features/auth/auth', () => ({ ...jest.requireActual('@/features/auth/auth'), getInitialSession: jest.fn() }));
+jest.mock('@/features/avatar/avatars', () => ({ ...jest.requireActual('@/features/avatar/avatars'), getMyAvatar: jest.fn(), listMemberAvatars: jest.fn(), setMyAvatar: jest.fn() }));
 jest.mock('@/features/notifications/devicePush', () => ({
   ...jest.requireActual('@/features/notifications/devicePush'), getDevicePushState: jest.fn().mockResolvedValue('UNSUPPORTED'),
 }));
@@ -39,6 +42,9 @@ beforeEach(() => {
   jest.mocked(getMyProfile).mockResolvedValue({ display_name: '엄마', avatar_path: null, created_at: 'c', updated_at: 'u' });
   jest.mocked(profilePhotoUrl).mockResolvedValue(null);
   jest.mocked(getNotificationSettings).mockResolvedValue({ ...defaultNotificationSettings, version: 0 });
+  jest.mocked(getMyAvatar).mockResolvedValue(null);
+  jest.mocked(listMemberAvatars).mockResolvedValue([{ user_id: me, avatar_style: null }]);
+  jest.mocked(setMyAvatar).mockImplementation(async (style) => style);
 });
 
 function Providers({ children }: PropsWithChildren) {
@@ -50,7 +56,7 @@ const stub = (text: string) => function Stub() { return <Text>{text}</Text>; };
 const routes = {
   _layout: () => <Stack screenOptions={{ headerShown: false }} />,
   '(tabs)/_layout': TabLayout, '(tabs)/index': stub('홈'), '(tabs)/family': Family,
-  'settings/index': AccountSettingsRoute, 'settings/profile': ProfileRoute, 'notifications/settings': NotificationSettingsRoute,
+  'settings/index': AccountSettingsRoute, 'settings/profile': ProfileRoute, 'settings/avatar': AvatarRoute, 'notifications/settings': NotificationSettingsRoute,
   start: stub('시작 화면'), households: stub('가족 공간 선택'),
 };
 
@@ -91,4 +97,16 @@ test('without a session the account routes redirect to the start', async () => {
   await renderRouter(routes, { initialUrl: '/settings/profile', wrapper: Providers });
   expect(await screen.findByText('시작 화면')).toBeTruthy();
   expect(getMyProfile).not.toHaveBeenCalled();
+});
+
+test('S21-B: the profile opens the avatar editor, and saving reads the household faces again', async () => {
+  await renderRouter(routes, { initialUrl: '/settings/profile', wrapper: Providers });
+  await fireEvent.press(await screen.findByRole('button', { name: '아바타 꾸미기' }));
+  await waitFor(() => expect(screen).toHavePathname('/settings/avatar'));
+  await fireEvent.press(await screen.findByRole('radio', { name: '꽃' }));
+  const reads = jest.mocked(listMemberAvatars).mock.calls.length;
+  await fireEvent.press(screen.getByRole('button', { name: '저장' }));
+  expect(await screen.findByText('아바타를 저장했어요. 모든 가족 공간에서 이 모습으로 보여요.')).toBeTruthy();
+  expect(jest.mocked(setMyAvatar).mock.calls[0][0]).toMatchObject({ accessory: 'flower' });
+  await waitFor(() => expect(jest.mocked(listMemberAvatars).mock.calls.length).toBeGreaterThan(reads));
 });

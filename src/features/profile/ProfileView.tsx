@@ -19,6 +19,8 @@ type Props = {
   refreshSignal?: number;
   /** SET001_BTN_AccountSettings → SET-003 */
   onAccountSettings?: () => void;
+  /** S21-B: the character editor. */
+  onEditAvatar?: () => void;
   choosePhoto?: (source: PhotoSource) => Promise<PickResult>;
 };
 const fetchProfile = () => getMyProfile();
@@ -33,7 +35,7 @@ function RoleLine({ householdId, householdName, userId, signal }: { householdId:
 }
 
 /** SET-001: nickname and photo, the same in every household (MVP policy); email, sign-up date and role read-only. */
-export function ProfileView({ session, refreshSignal = 0, onAccountSettings, choosePhoto = pickPhoto }: Props) {
+export function ProfileView({ session, refreshSignal = 0, onAccountSettings, onEditAvatar, choosePhoto = pickPhoto }: Props) {
   const userId = session.user.id;
   const { selected } = useHousehold();
   const reloadNames = useReloadMemberNames();
@@ -97,6 +99,11 @@ export function ProfileView({ session, refreshSignal = 0, onAccountSettings, cho
   return <>
     {!!notice && <StatusMessage>{notice}</StatusMessage>}
     {!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{error}</Text>}
+    {onEditAvatar && <Card>
+      <Heading>내 아바타</Heading>
+      <Body>사진이 없을 때 가족 화면에서 내 이름 옆에 보이는 캐릭터예요.</Body>
+      <Button variant="outline" label="아바타 꾸미기" onPress={onEditAvatar} />
+    </Card>}
     <Card>
       <Heading>프로필 사진</Heading>
       {photo.value ? <Image source={{ uri: photo.value }} style={styles.photo} accessibilityLabel="내 프로필 사진" />
