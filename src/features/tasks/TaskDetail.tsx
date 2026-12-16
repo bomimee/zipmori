@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
-import { Text } from 'react-native';
+import { Text, View } from 'react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { AssigneeFaces } from '@/features/avatar/AssigneeFaces';
 import { useMemberNames } from '@/features/household/MemberNames';
 import { memberLabel, orderMembers } from '@/features/household/members';
 import { useHouseholdMembers } from '@/features/household/useMembers';
@@ -88,12 +89,13 @@ export function TaskDetail({ householdId, occurrenceId, refreshSignal = 0, onEdi
   const assignees = task.assignees.length
     ? [...task.assignees].sort((a, b) => Number(b === me) - Number(a === me)).map((id) => memberLabel(id, me, names)).join(', ')
     : '담당자 없음';
+  const assigneeFact = `담당: ${assignees}`;
   const facts = [
     `상태: ${statusText(task)}`,
     `기한: ${formatDue(task.due_date, task.due_time, householdToday())}`,
     `우선순위: ${taskPriorityLabels[task.priority]}`,
     task.step_count ? `진행률: ${task.done_step_count}/${task.step_count} 단계 완료` : '진행률: 단계 없음',
-    `담당: ${assignees}`,
+    assigneeFact,
     task.repeat ? (task.repeat.active ? `반복: ${describeRepeat(task.repeat)}` : '반복: 중지됨') : '반복: 안 함',
     task.started_at && `시작: ${householdMoment(task.started_at)} · ${memberLabel(task.started_by, me, names)}`,
     task.completed_at && `완료: ${householdMoment(task.completed_at)} · ${memberLabel(task.completed_by, me, names)}`,
@@ -102,7 +104,12 @@ export function TaskDetail({ householdId, occurrenceId, refreshSignal = 0, onEdi
   return <>
     <Card>
       <Heading>{task.title}</Heading>
-      {facts.map((fact) => <Body key={fact}>{fact}</Body>)}
+      {facts.map((fact) => fact === assigneeFact && task.assignees.length
+        ? <View key={fact} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <AssigneeFaces ids={task.assignees} me={me} max={5} />
+          <View style={{ flexShrink: 1 }}><Body>{fact}</Body></View>
+        </View>
+        : <Body key={fact}>{fact}</Body>)}
       {actionsFor(task).map((action) => <Button key={action} variant={action === 'START' ? 'outline' : 'primary'}
         label={running === action ? actionLabels[action].busy : actionLabels[action].button}
         disabled={busy || (action === 'COMPLETE' && remaining > 0)} onPress={() => void change(action)} />)}

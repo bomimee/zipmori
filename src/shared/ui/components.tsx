@@ -30,9 +30,15 @@ export function Button({ label, onPress, disabled = false, variant = 'primary', 
   </ReusableButton>;
 }
 // A tappable list entry: a title with an optional secondary line, read as one label.
-export function ListRow({ title, detail, onPress, disabled = false }: { title: string; detail?: string; onPress: () => void; disabled?: boolean }) {
+/** `leading` sits before the text, as decoration: the row is still read as its title and detail. */
+export function ListRow({ title, detail, onPress, disabled = false, leading }: {
+  title: string; detail?: string; onPress: () => void; disabled?: boolean; leading?: ReactNode;
+}) {
   return <ReusableButton variant="outline" accessibilityRole="button" accessibilityLabel={detail ? `${title}, ${detail}` : title} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={[styles.row, disabled && { opacity: 0.45 }]}>
-    <View style={styles.rowText}><ReusableText style={styles.rowTitle}>{title}</ReusableText>{!!detail && <ReusableText style={styles.rowDetail}>{detail}</ReusableText>}</View>
+    <View style={styles.rowContent}>
+      {leading}
+      <View style={styles.rowText}><ReusableText style={styles.rowTitle}>{title}</ReusableText>{!!detail && <ReusableText style={styles.rowDetail}>{detail}</ReusableText>}</View>
+    </View>
   </ReusableButton>;
 }
 export type Choice<T extends string> = { value: T; label: string };
@@ -109,6 +115,7 @@ const styles = StyleSheet.create({
   outlineButton: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
   dangerButton: { backgroundColor: colors.danger },
   row: { height: 'auto', minHeight: 56, justifyContent: 'flex-start', paddingVertical: 12, paddingHorizontal: 16, borderRadius: 12, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
+  rowContent: { flexDirection: 'row', alignItems: 'center', gap: 12, flexShrink: 1 },
   rowText: { flexShrink: 1, gap: 2 }, rowTitle: { fontSize: 16, fontWeight: '600', color: colors.text }, rowDetail: { fontSize: 14, color: colors.muted },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.small },
   toggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.medium, minHeight: 48 },

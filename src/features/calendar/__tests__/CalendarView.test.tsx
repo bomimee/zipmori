@@ -63,6 +63,10 @@ test('TC-014: the month shows each kind on a day, the chosen day lists every eve
   expect(rows[0]).toBe('세탁소, 할 일 · 08:30 · 예정 · 나');
   await fireEvent.press(screen.getByRole('button', { name: rowLabel(sameDay[2]) }));
   expect(on.onOpenEvent).toHaveBeenCalledWith(sameDay[2]);
+  // S21-F: faces beside the events that have an assignee; none beside the unassigned deadline.
+  const faces = sameDay.map((row) => within(screen.getByRole('button', { name: rowLabel(row) }))
+    .queryByTestId('assignee-faces', { includeHiddenElements: true }) !== null);
+  expect(faces).toEqual([true, false, true]);
 
   await fireEvent.press(screen.getByRole('button', { name: dayCellLabel(otherDay, today, { TASK: 1, CONSUMABLE: 0, DEADLINE: 0 }) }));
   expect(screen.getByRole('header', { name: `${formatDay(otherDay, today)} 일정` })).toBeTruthy();

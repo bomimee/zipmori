@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Button as ReusableButton } from '@/components/ui/button';
 import { Text as ReusableText } from '@/components/ui/text';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { AssigneeFaces } from '@/features/avatar/AssigneeFaces';
 import { useMemberNames } from '@/features/household/MemberNames';
 import { memberLabel, orderMembers } from '@/features/household/members';
 import { useHouseholdMembers } from '@/features/household/useMembers';
@@ -109,7 +110,8 @@ export function CalendarView({ householdId, refreshSignal = 0, onOpenEvent, onAd
     <Card>
       <Heading>{`${formatDay(selected, today)} 일정`}</Heading>
       {events.status === 'ready' && !dayEvents.length && <Body>이 날은 일정이 없어요.</Body>}
-      {dayEvents.map((event) => <ListRow key={`${event.kind}:${event.id}`} title={event.title} detail={eventDetail(event, me, names)} onPress={() => onOpenEvent(event)} />)}
+      {dayEvents.map((event) => <ListRow key={`${event.kind}:${event.id}`} title={event.title} detail={eventDetail(event, me, names)}
+        leading={<AssigneeFaces ids={event.assignees} me={me} />} onPress={() => onOpenEvent(event)} />)}
       <View style={styles.row}>
         <View style={styles.grow}><Button label="이 날 할 일 등록" onPress={() => onAddTask(selected)} /></View>
         <View style={styles.grow}><Button variant="outline" label="이 날 만료 등록" onPress={() => onAddDeadline(selected)} /></View>

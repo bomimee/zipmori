@@ -31,7 +31,8 @@ export function Avatar({ style, size = 40, label }: { style: AvatarStyle; size?:
   const color = avatarColors(style);
   return <View accessible={!!label} accessibilityRole={label ? 'image' : undefined} accessibilityLabel={label}
     importantForAccessibility={label ? 'yes' : 'no-hide-descendants'} accessibilityElementsHidden={!label} style={{ width: size, height: size }}>
-    <Svg width={size} height={size} viewBox="0 0 40 40">
+    {/* The size as a style too: on the web a Reusables button shrinks the SVGs inside it to 16px unless an inline size wins. */}
+    <Svg width={size} height={size} style={{ width: size, height: size }} viewBox="0 0 40 40">
       <Defs><ClipPath id="zipmori-avatar-circle"><Circle cx={20} cy={20} r={20} /></ClipPath></Defs>
       <Circle cx={20} cy={20} r={20} fill={color.tint} />
       <G clipPath="url(#zipmori-avatar-circle)">

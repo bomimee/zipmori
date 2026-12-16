@@ -69,6 +69,8 @@ test('TSK-001 lists in due order with status and assignees, and filters by view,
   expect(await screen.findByRole('button', { name: '분리수거, 오늘 09:30 · 예정 · 담당 나 외 1명' })).toBeTruthy();
   expect(screen.getByRole('button', { name: '화분 물 주기, 기한 없음 · 완료 · 담당 구성원 other-ac' })).toBeTruthy();
   expect(screen.getByText('전체 · 할 일 2개')).toBeTruthy();
+  // S21-F: each row shows its assignees' faces, as decoration beside the names.
+  expect(screen.getAllByTestId('assignee-faces', { includeHiddenElements: true })).toHaveLength(2);
   expect(screen.getByRole('button', { name: '분리수거 바로 완료' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: '화분 물 주기 바로 완료' })).toBeNull();
   expect(listTasks).toHaveBeenCalledWith({ householdId: 'home', filters: defaultTaskFilters, after: null });
@@ -248,6 +250,9 @@ test('TSK-003 shows status, due date, assignees and history, then starts, comple
   await show(<TaskDetail householdId="home" occurrenceId="occ" onEdit={jest.fn()} onSteps={jest.fn()} onOpenItem={onOpenItem} onRepeat={jest.fn()} onClose={jest.fn()} />);
   expect(await screen.findByRole('header', { name: '분리수거' })).toBeTruthy();
   for (const text of ['상태: 예정', '기한: 오늘 09:30', '우선순위: 보통', '진행률: 단계 없음', '담당: 나, 구성원 other-ac', '화요일 밤']) expect(screen.getByText(text)).toBeTruthy();
+  // S21-F: the assignee line has their faces beside it, hidden from screen readers.
+  expect(screen.getByTestId('assignee-faces', { includeHiddenElements: true })).toBeTruthy();
+  expect(screen.queryByTestId('assignee-faces')).toBeNull();
   expect(await screen.findByText('수정 (기한) · 구성원 other-ac · 12월 11일 09:30')).toBeTruthy();
   expect(screen.getByText('등록 · 나 · 12월 11일 09:00')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: '관련 물건: 공기청정기' }));
