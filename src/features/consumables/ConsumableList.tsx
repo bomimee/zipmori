@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { useMemberNames } from '@/features/household/MemberNames';
+import { addHeartNotice } from '@/features/stickers/heartNotice';
 import { useCommand, type PendingRequest } from '@/shared/commands';
 import { formatDay, householdToday } from '@/shared/dates';
 import { Body, Button, Card, ChoiceGroup, Feedback, Field, ListRow, StatusMessage } from '@/shared/ui/components';
@@ -57,7 +58,9 @@ export function ConsumableList({ householdId, refreshSignal = 0, onOpen, onAdd }
     try {
       const receipt = await replaceConsumable(input, requestFor(pending, input));
       pending.current = null;
-      setMessage(`'${row.name}'을(를) 오늘 교체했어요. 다음 교체일은 ${formatDay(receipt.next_replace_on, today)}이에요.`);
+      const done = `'${row.name}'을(를) 오늘 교체했어요. 다음 교체일은 ${formatDay(receipt.next_replace_on, today)}이에요.`;
+      setMessage(done);
+      addHeartNotice(householdId, done, 'CONSUMABLE', setMessage);
       setReload((value) => value + 1);
     } catch (nextError) {
       setError(consumableErrorMessage(nextError));

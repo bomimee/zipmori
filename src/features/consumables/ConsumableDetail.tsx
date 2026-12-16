@@ -4,6 +4,7 @@ import { useAuth } from '@/features/auth/AuthProvider';
 import { useMemberNames } from '@/features/household/MemberNames';
 import { memberLabel } from '@/features/household/members';
 import { formatItemPlace } from '@/features/items/items';
+import { addHeartNotice } from '@/features/stickers/heartNotice';
 import { useCommand, type PendingRequest } from '@/shared/commands';
 import { formatDay, householdMoment, householdToday, isCalendarDate } from '@/shared/dates';
 import { Body, Button, Card, Feedback, Field, Heading, StatusMessage } from '@/shared/ui/components';
@@ -87,7 +88,8 @@ export function ConsumableDetail({ householdId, consumableId, refreshSignal = 0,
       {!!message && <StatusMessage>{message}</StatusMessage>}
     </Card>
     <Replace householdId={householdId} consumable={consumable} today={today}
-      onDone={(text) => { setError(''); setMessage(text); refresh(); }} onStale={(text) => { setMessage(''); setError(text); refresh(); }} />
+      onDone={(text) => { setError(''); setMessage(text); addHeartNotice(householdId, text, 'CONSUMABLE', setMessage); refresh(); }}
+      onStale={(text) => { setMessage(''); setError(text); refresh(); }} />
     <Card>
       <Heading>교체 이력</Heading>
       {history.status === 'loading' && <Body>이력을 불러오고 있어요.</Body>}

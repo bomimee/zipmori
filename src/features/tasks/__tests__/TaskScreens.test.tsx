@@ -5,6 +5,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { listHouseholdMembers, type HouseholdMember } from '@/features/household/household';
 import { useMemberNames } from '@/features/household/MemberNames';
 import { listItems, type ItemSummary } from '@/features/items/items';
+import { getStickerBook, parseStickerBook } from '@/features/stickers/stickers';
 import { householdToday } from '@/shared/dates';
 import { TaskDetail } from '../TaskDetail';
 import { TaskForm } from '../TaskForm';
@@ -27,6 +28,7 @@ jest.mock('../repeat', () => ({ ...jest.requireActual('../repeat'), fillTaskOccu
 jest.mock('@/features/household/household', () => ({ ...jest.requireActual('@/features/household/household'), listHouseholdMembers: jest.fn() }));
 jest.mock('@/features/household/MemberNames', () => ({ ...jest.requireActual('@/features/household/MemberNames'), useMemberNames: jest.fn() }));
 jest.mock('@/features/items/items', () => ({ ...jest.requireActual('@/features/items/items'), listItems: jest.fn() }));
+jest.mock('@/features/stickers/stickers', () => ({ ...jest.requireActual('@/features/stickers/stickers'), getStickerBook: jest.fn() }));
 
 const today = householdToday();
 const member = (user_id: string, role: HouseholdMember['role'], joined_at: string): HouseholdMember => ({ household_id: 'home', user_id, role, joined_at });
@@ -55,7 +57,11 @@ beforeEach(() => {
   jest.mocked(useMemberNames).mockReturnValue(new Map());
   jest.mocked(listTaskEvents).mockResolvedValue([]);
   jest.mocked(fillTaskOccurrences).mockResolvedValue({ household_id: 'home', through: '2027-03-11', generated: 0 });
+  // No hearts to read unless a test sets them: completion messages stay as they were before S21-C.
+  jest.mocked(getStickerBook).mockRejectedValue(new Error('offline'));
 });
+// Synthetic hearts after one completion: 3 of today's 10.
+const hearts = parseStickerBook({ hearts: 7, today: 3, daily_limit: 10, stickers: [] });
 afterEach(() => { jest.restoreAllMocks(); });
 
 test('TSK-001 lists in due order with status and assignees, and filters by view, period, status, assignee and keyword', async () => {
@@ -115,6 +121,7 @@ test('TSK-001 explains empty views and pages on', async () => {
 
 test('TSK001_BTN_Complete completes from the list once, and a task completed elsewhere is reported and re-read', async () => {
   jest.mocked(listTasks).mockResolvedValue({ rows: [summary('a', '분리수거')], next: null });
+  jest.mocked(getStickerBook).mockResolvedValue(hearts);
   let finish: (value: never) => void = () => undefined;
   jest.mocked(changeTaskStatus)
     .mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }))
@@ -127,7 +134,9 @@ test('TSK001_BTN_Complete completes from the list once, and a task completed els
   expect(changeTaskStatus).toHaveBeenCalledWith({ householdId: 'home', occurrenceId: 'a', action: 'COMPLETE' }, 'request-1');
   const reads = jest.mocked(listTasks).mock.calls.length;
   finish({ status: 'DONE' } as never);
-  expect(await screen.findByText("'분리수거'을(를) 완료했어요.")).toBeTruthy();
+  // S21-C: the family hearts are added once the book is read after the completion.
+  expect(await screen.findByText("'분리수거'을(를) 완료했어요. 가족 하트 +1 (오늘 3/10).")).toBeTruthy();
+  expect(getStickerBook).toHaveBeenCalledWith('home');
   await waitFor(() => expect(jest.mocked(listTasks).mock.calls.length).toBeGreaterThan(reads));
 
   await fireEvent.press(await screen.findByRole('button', { name: '분리수거 바로 완료' }));
@@ -272,11 +281,16 @@ test('TSK-003 shows status, due date, assignees and history, then starts, comple
   expect(screen.getByText("'분리수거'을(를) 시작했어요.")).toBeTruthy();
   expect(screen.getByText('시작: 12월 11일 09:40 · 나')).toBeTruthy();
   expect(screen.queryByRole('button', { name: '시작' })).toBeNull();
+  jest.mocked(getStickerBook).mockResolvedValue(hearts);
   await fireEvent.press(screen.getByRole('button', { name: '완료' }));
   expect(await screen.findByText('상태: 완료')).toBeTruthy();
   expect(screen.getByText('완료: 12월 11일 10:00 · 나')).toBeTruthy();
+  expect(await screen.findByText("'분리수거'을(를) 완료했어요. 가족 하트 +1 (오늘 3/10).")).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: '완료 취소' }));
   expect(await screen.findByText('상태: 진행 중')).toBeTruthy();
+  // Only completing reads the hearts; starting and reopening do not.
+  expect(screen.getByText("'분리수거'을(를) 완료를 취소했어요.")).toBeTruthy();
+  expect(getStickerBook).toHaveBeenCalledTimes(1);
   expect(jest.mocked(changeTaskStatus).mock.calls.map(([input, request]) => [input.action, request]))
     .toEqual([['START', 'request-1'], ['COMPLETE', 'request-2'], ['REOPEN', 'request-3']]);
   expect(jest.mocked(listTaskEvents).mock.calls.length).toBeGreaterThanOrEqual(4);

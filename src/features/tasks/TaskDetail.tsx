@@ -5,6 +5,7 @@ import { AssigneeFaces } from '@/features/avatar/AssigneeFaces';
 import { useMemberNames } from '@/features/household/MemberNames';
 import { memberLabel, orderMembers } from '@/features/household/members';
 import { useHouseholdMembers } from '@/features/household/useMembers';
+import { addHeartNotice } from '@/features/stickers/heartNotice';
 import { useCommand, type PendingRequest } from '@/shared/commands';
 import { householdMoment, householdToday } from '@/shared/dates';
 import { Body, Button, Card, Feedback, Heading, MultiChoiceGroup, StatusMessage } from '@/shared/ui/components';
@@ -75,7 +76,9 @@ export function TaskDetail({ householdId, occurrenceId, refreshSignal = 0, onEdi
     try {
       await changeTaskStatus(input, requestFor(pending, input));
       pending.current = null;
-      setMessage(`'${task.title}'을(를) ${actionLabels[action].done}`);
+      const done = `'${task.title}'을(를) ${actionLabels[action].done}`;
+      setMessage(done);
+      if (action === 'COMPLETE') addHeartNotice(householdId, done, 'TASK', setMessage);
       refresh();
     } catch (nextError) {
       report(nextError);

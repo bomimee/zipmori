@@ -3,6 +3,7 @@ import { AppState } from 'react-native';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { listHouseholdMembers, type HouseholdMember } from '@/features/household/household';
+import { getStickerBook, parseStickerBook } from '@/features/stickers/stickers';
 import { TaskForm } from '@/features/tasks/TaskForm';
 import { NewTask } from '@/features/tasks/TaskFormScreens';
 import { createDeadlineTask, createTaskRequestId } from '@/features/tasks/tasks';
@@ -28,6 +29,7 @@ jest.mock('@/features/tasks/tasks', () => ({
   ...jest.requireActual('@/features/tasks/tasks'), createDeadlineTask: jest.fn(), createTask: jest.fn(), createTaskRequestId: jest.fn(),
 }));
 jest.mock('@/features/household/household', () => ({ ...jest.requireActual('@/features/household/household'), listHouseholdMembers: jest.fn() }));
+jest.mock('@/features/stickers/stickers', () => ({ ...jest.requireActual('@/features/stickers/stickers'), getStickerBook: jest.fn() }));
 
 const today = householdToday();
 const other = 'other-account-id';
@@ -299,8 +301,11 @@ test('EXP-003 shows the deadline, renews with an offered date only when applied,
   expect(await screen.findByText('다른 가족이 이미 이번 갱신을 완료했어요. 최신 만료일을 확인해 주세요.')).toBeTruthy();
   await waitFor(() => expect(getDeadline).toHaveBeenCalledTimes(2));
   await fireEvent.changeText(await screen.findByLabelText('새 만료일 (예: 2028-03-01)'), suggestion);
+  // S21-C: the family hearts follow once the book is read (synthetic values).
+  jest.mocked(getStickerBook).mockResolvedValue(parseStickerBook({ hearts: 14, today: 8, daily_limit: 10, stickers: [] }));
   await fireEvent.press(screen.getByRole('button', { name: '갱신 완료' }));
-  expect(await screen.findByText(`갱신했어요. 새 만료일은 ${formatDay(suggestion, today)}이고, 알림도 새 날짜로 다시 잡았어요.`)).toBeTruthy();
+  expect(await screen.findByText(`갱신했어요. 새 만료일은 ${formatDay(suggestion, today)}이고, 알림도 새 날짜로 다시 잡았어요. 가족 하트 +2 (오늘 8/10).`)).toBeTruthy();
+  expect(getStickerBook).toHaveBeenCalledTimes(1);
   await waitFor(() => expect(getDeadline).toHaveBeenCalledTimes(3));
 
   await fireEvent.press(await screen.findByRole('button', { name: '수정' }));

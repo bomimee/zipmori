@@ -3,6 +3,7 @@ import { AppState, Linking } from 'react-native';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { listHouseholdMembers, type HouseholdMember } from '@/features/household/household';
+import { getStickerBook, parseStickerBook } from '@/features/stickers/stickers';
 import { listItems, type ItemSummary } from '@/features/items/items';
 import { addDays, addMonths, formatDay, householdToday } from '@/shared/dates';
 import { ConsumableDetail } from '../ConsumableDetail';
@@ -22,6 +23,7 @@ jest.mock('../consumables', () => ({
   updateConsumable: jest.fn(), replaceConsumable: jest.fn(), deleteConsumable: jest.fn(), createConsumableRequestId: jest.fn(),
 }));
 jest.mock('@/features/household/household', () => ({ ...jest.requireActual('@/features/household/household'), listHouseholdMembers: jest.fn() }));
+jest.mock('@/features/stickers/stickers', () => ({ ...jest.requireActual('@/features/stickers/stickers'), getStickerBook: jest.fn() }));
 jest.mock('@/features/items/items', () => ({ ...jest.requireActual('@/features/items/items'), listItems: jest.fn() }));
 
 const today = householdToday();
@@ -92,8 +94,10 @@ test('CNS-001 shows the due count and rows by next date, filters by status, sear
   expect(onAdd).toHaveBeenCalledTimes(1);
 
   // CNS001_BTN_Complete: today, for the round this row shows.
+  // S21-C: the family hearts follow once the book is read (synthetic values).
+  jest.mocked(getStickerBook).mockResolvedValue(parseStickerBook({ hearts: 9, today: 5, daily_limit: 10, stickers: [] }));
   await fireEvent.press(screen.getByRole('button', { name: '정수 필터 오늘 교체 완료' }));
-  expect(await screen.findByText(`'정수 필터'을(를) 오늘 교체했어요. 다음 교체일은 ${formatDay(addMonths(today, 3), today)}이에요.`)).toBeTruthy();
+  expect(await screen.findByText(`'정수 필터'을(를) 오늘 교체했어요. 다음 교체일은 ${formatDay(addMonths(today, 3), today)}이에요. 가족 하트 +2 (오늘 5/10).`)).toBeTruthy();
   expect(replaceConsumable).toHaveBeenCalledWith({ householdId: 'home', consumableId: 'late', expectedRound: 2, replacedOn: today }, 'request-1');
   await waitFor(() => expect(listConsumables).toHaveBeenCalledTimes(2));
 
@@ -183,8 +187,13 @@ test('CNS-003 shows the schedule, place, product details and history, opens the 
 
   await fireEvent.changeText(screen.getByLabelText('실제 교체일 (예: 2026-12-01)'), yesterday);
   expect(screen.getByText(`기록하면 다음 교체일은 ${formatDay(addMonths(yesterday, 1), today)}이 돼요.`)).toBeTruthy();
+  // S21-C: these two hearts crossed the sofa's mark a moment ago (synthetic values).
+  jest.mocked(getStickerBook).mockResolvedValue(parseStickerBook({ hearts: 21, today: 6, daily_limit: 10, stickers: [
+    { id: 'lamp', hearts_needed: 10, unlocked: true, unlocked_at: '2026-12-01T00:00:00Z' },
+    { id: 'sofa', hearts_needed: 20, unlocked: true, unlocked_at: new Date().toISOString() },
+  ] }));
   await fireEvent.press(screen.getByRole('button', { name: '교체 완료' }));
-  expect(await screen.findByText(`교체를 기록했어요. 다음 교체일은 ${formatDay(addMonths(yesterday, 1), today)}이에요.`)).toBeTruthy();
+  expect(await screen.findByText(`교체를 기록했어요. 다음 교체일은 ${formatDay(addMonths(yesterday, 1), today)}이에요. 가족 하트 +2 (오늘 6/10). 새 스티커 '소파'가 열렸어요!`)).toBeTruthy();
   expect(replaceConsumable).toHaveBeenCalledWith({ householdId: 'home', consumableId: 'filter', expectedRound: 2, replacedOn: yesterday }, 'request-1');
   expect(await screen.findByText(`최근 교체: ${formatDay(yesterday, today)}`)).toBeTruthy();
   expect(screen.getByLabelText('실제 교체일 (예: 2026-12-01)').props.value).toBe(today);

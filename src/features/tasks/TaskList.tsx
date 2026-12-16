@@ -5,6 +5,7 @@ import { AssigneeFaces } from '@/features/avatar/AssigneeFaces';
 import { useMemberNames } from '@/features/household/MemberNames';
 import { memberLabel, orderMembers } from '@/features/household/members';
 import { useHouseholdMembers } from '@/features/household/useMembers';
+import { addHeartNotice } from '@/features/stickers/heartNotice';
 import { useCommand, type PendingRequest } from '@/shared/commands';
 import { householdToday } from '@/shared/dates';
 import { Body, Button, Card, ChoiceGroup, Feedback, Field, ListRow, StatusMessage } from '@/shared/ui/components';
@@ -65,7 +66,9 @@ export function TaskList({ householdId, refreshSignal = 0, onOpen, onAdd, onAddR
     try {
       await changeTaskStatus(input, requestFor(pending, input));
       pending.current = null;
-      setMessage(`'${task.title}'을(를) 완료했어요.`);
+      const done = `'${task.title}'을(를) 완료했어요.`;
+      setMessage(done);
+      addHeartNotice(householdId, done, 'TASK', setMessage);
       setReload((value) => value + 1);
     } catch (nextError) {
       setError(taskErrorMessage(nextError));

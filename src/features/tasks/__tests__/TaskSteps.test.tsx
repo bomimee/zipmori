@@ -3,6 +3,7 @@ import { AppState } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { listHouseholdMembers, type HouseholdMember } from '@/features/household/household';
+import { getStickerBook, parseStickerBook } from '@/features/stickers/stickers';
 import { TaskSteps } from '../TaskSteps';
 import {
   addTaskStep, changeTaskStatus, changeTaskStep, createTaskRequestId, deleteTaskStep, getTask, listTaskSteps, reorderTaskSteps, updateTaskStep,
@@ -18,6 +19,7 @@ jest.mock('../tasks', () => ({
   updateTaskStep: jest.fn(), changeTaskStep: jest.fn(), deleteTaskStep: jest.fn(), reorderTaskSteps: jest.fn(),
 }));
 jest.mock('@/features/household/household', () => ({ ...jest.requireActual('@/features/household/household'), listHouseholdMembers: jest.fn() }));
+jest.mock('@/features/stickers/stickers', () => ({ ...jest.requireActual('@/features/stickers/stickers'), getStickerBook: jest.fn() }));
 
 const member = (user_id: string, role: HouseholdMember['role'], joined_at: string): HouseholdMember => ({ household_id: 'home', user_id, role, joined_at });
 const task = (extra: Partial<Task> = {}): Task => ({
@@ -143,8 +145,10 @@ test('TC-012 finishing every step only offers to complete the task, and a comple
   expect(screen.getByText('할 일 상태: 진행 중')).toBeTruthy();
   expect(changeTaskStatus).not.toHaveBeenCalled();
 
+  // S21-C: finishing the task from its steps adds the family hearts too (synthetic: today's tenth, so today is full).
+  jest.mocked(getStickerBook).mockResolvedValue(parseStickerBook({ hearts: 12, today: 10, daily_limit: 10, stickers: [] }));
   await fireEvent.press(screen.getByRole('button', { name: '할 일 완료' }));
-  expect(await screen.findByText("'분리수거'을(를) 완료했어요.")).toBeTruthy();
+  expect(await screen.findByText("'분리수거'을(를) 완료했어요. 오늘 모을 수 있는 하트 10개를 다 모았어요.")).toBeTruthy();
   expect(changeTaskStatus).toHaveBeenCalledWith({ householdId: 'home', occurrenceId: 'occ', action: 'COMPLETE' }, 'request-5');
   expect(screen.getByText('완료된 할 일이에요. 단계를 바꾸려면 할 일 상세에서 완료를 취소해 주세요.')).toBeTruthy();
   expect(screen.queryByRole('header', { name: '모든 단계를 마쳤어요' })).toBeNull();
