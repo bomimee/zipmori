@@ -71,9 +71,10 @@ S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 
 | 22 | `20261214000200_account_deletion.sql` | [탈퇴](ACCOUNT_DELETION.md) | [`s18d_account_deletion_check.sql`](../supabase/verification/s18d_account_deletion_check.sql) | `s18d_catalog_ok=true`(`storage_owner_fk_present`는 참고 값) | 적용(2026-12-15) |
 | 23 | `20261215000100_account_deletion_log.sql` | [탈퇴](ACCOUNT_DELETION.md) | [`s18e_account_deletion_log_check.sql`](../supabase/verification/s18e_account_deletion_log_check.sql) | `s18e_catalog_ok=true` | 적용(2026-12-15) |
 | 24 | `20261216000100_notification_policy_initplan.sql` | [알림](NOTIFICATION_DB.md) | [`s17d_notification_policy_check.sql`](../supabase/verification/s17d_notification_policy_check.sql) | `s17d_catalog_ok=true` | 적용(2026-12-16) |
+| 25 | `20261216000200_member_avatars.sql` | [프로필](PROFILE_DB.md) | [`s21b_member_avatar_check.sql`](../supabase/verification/s21b_member_avatar_check.sql) | `s21b_catalog_ok=true` | 미적용(승인 필요) |
 
-- 새 베타·운영 프로젝트는 1부터 차례로 적용한다. 지금 프로젝트는 24까지 적용했다(아래 적용 기록). 새 마이그레이션은 다음 번호(25)부터 같은 방식으로 적용한다.
-- 앞 단계의 점검 SQL은 뒤 단계를 적용한 뒤에도 true여야 한다. 로컬에서는 `scripts/release-db.test.mjs`가 마이그레이션 24개를 모두 적용한 PGlite에서 점검 SQL 20개 전부가 true인지 확인한다(이력은 LF 원문). 서버에서도 전부 적용한 뒤 모든 점검을 한 번 더 실행한다.
+- 새 베타·운영 프로젝트는 1부터 차례로 적용한다. 지금 프로젝트는 24까지 적용했다(아래 적용 기록). 25(S21-B 아바타)는 아직 적용하지 않았다. 새 마이그레이션은 다음 번호(25)부터 같은 방식으로 적용한다.
+- 앞 단계의 점검 SQL은 뒤 단계를 적용한 뒤에도 true여야 한다. 로컬에서는 `scripts/release-db.test.mjs`가 마이그레이션 25개를 모두 적용한 PGlite에서 점검 SQL 21개 전부가 true인지 확인한다(이력은 LF 원문). 서버에서도 전부 적용한 뒤 모든 점검을 한 번 더 실행한다.
 - 점검 SQL은 객체·권한·이력만 본다. 실제 JWT·PostgREST 경로, 두 계정 격리, 별도 세션 경쟁은 앱과 [QA seed](QA_SEED.md)의 확인 SQL·실기기 표로 확인한다.
 - 이 표가 저장소와 어긋나지 않게 `scripts/release-doc.test.mjs`(하네스)가 마이그레이션 순서·점검 SQL 연결·함수·비밀·환경 변수가 모두 이 문서에 있는지 검사한다.
 

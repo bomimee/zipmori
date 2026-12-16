@@ -6,7 +6,24 @@ Git 반영 요청(2026-12-04): 사용자가 기존 원격 `bomimee/zipmori`의 `
 
 ## 다음 작업
 
-- **최신 작업(2026-12-16): S21-A 테마와 제목 글꼴**. 사용자가 디자인 전환 A~D를 "응 다 시작해"로 지시했다. 새 계획 S21([개발 계획](DEVELOPMENT_PLAN.md) S21 절)을 만들고 A부터 한다. 브랜치는 `feat/s21a-cozy-theme`(디자인 방향 기록 브랜치에서 분기)이고, PR은 `main` 대상이다(디자인 방향 PR #29 위에 쌓임).
+- **최신 작업(2026-12-16): S21-B 가족별 아바타**. S21-A에 이어 자동 진행했다. 브랜치는 `feat/s21b-member-avatars`(S21-A 브랜치에서 분기)이고, PR은 `main` 대상이다(S21-A PR #30 위에 쌓임).
+  - **DB**: 새 마이그레이션 `20261216000200_member_avatars.sql`(**로컬 PGlite만, 실제 서버 미적용**). `profiles.avatar_style`(jsonb)과 열 제약, `zipmori_private.valid_avatar_style`, 명령 `set_my_avatar`·`list_member_avatars`. 기존 함수·정책은 건드리지 않았다.
+  - **점검 SQL**: `s21b_member_avatar_check.sql`. 함수 권한·결과 형식, 명령 본문의 본인·구성원 조건, 열·제약, 고정 예시로 검사기 동작, 이력. LF 원문 MD5 `70129f9924dd97e52e553658d64faa6c`, 3,344바이트.
+  - **앱**: `src/features/avatar/`.
+    - `avatarOptions.ts`: 다섯 부분과 선택지. DB 테스트가 이 파일을 직접 읽어 서버 목록과 비교한다.
+    - `avatars.ts`: 읽기·검사·기본 모습·API.
+    - `Avatar.tsx`: `react-native-svg` 그림.
+    - `AvatarEditor.tsx`: 고르기 화면. 경로는 `/settings/avatar`이고, 내 프로필의 '아바타 꾸미기'에서 연다.
+    - `FamilyFaces.tsx`: 홈 첫 카드의 가족 얼굴 줄.
+    - `MemberNamesProvider`가 아바타와 구성원 순서를 함께 읽는다(`useAvatarOf`·`useMemberIds`). 가족 탭은 사진이 없으면 아바타를 보인다.
+  - **테스트**:
+    - DB `member-avatar-db` 2개: 앱 선택지와 서버 목록 일치, 틀린 모양 9가지 거절, null 되돌리기, 본인만 쓰기, 직접 쓰기·익명 거절, 같은 가족만 읽기, 나간 사람·닫힌 가족.
+    - 앱 4개 파일: 검사·기본 모습·설명·오류, 고르기 화면 저장·되돌리기·실패·다시 시도, 가족 얼굴 줄과 아바타를 못 읽을 때, 프로필→아바타 경로와 저장 뒤 다시 읽기.
+    - `test:db`에 `--disable-warning=MODULE_TYPELESS_PACKAGE_JSON`을 더했다. Node가 TS 선택지 파일을 읽을 때 나는 경고만 끈다.
+  - **검증**: 최종 `check` **10:40:21~10:44:29 KST 종료 코드 0**(타입·린트, 앱 **75 suites/412 tests**, 하네스 **29**, DB **127**). `export:all` **10:44:38~10:50:15 KST 종료 코드 0**(웹 46·iOS 1·Android 1 번들). 실기기·실제 화면 확인은 하지 않았다.
+  - **문서**: [배포 절차](docs/RELEASE.md) 25번 행(미적용)·개수(마이그레이션 25, 점검 21), [프로필 계약](docs/PROFILE_DB.md) 아바타 절, DECISIONS S21-B 절.
+  - **남은 일**: 서버에 25번 적용(승인 필요). 할 일·일정의 담당자 옆 아바타. 실기기에서 그림 확인.
+- **이전 작업(2026-12-16): S21-A 테마와 제목 글꼴**. 사용자가 디자인 전환 A~D를 "응 다 시작해"로 지시했다. 새 계획 S21([개발 계획](DEVELOPMENT_PLAN.md) S21 절)을 만들고 A부터 한다. 브랜치는 `feat/s21a-cozy-theme`(디자인 방향 기록 브랜치에서 분기)이고, PR은 `main` 대상이다(디자인 방향 PR #29 위에 쌓임).
   - **색**: `src/shared/ui/theme.ts`와 `global.css`의 보라색을 오두막 색으로 바꿨다(주 색상 `#A84B28`, 배경 `#FBF4E9`, 카드 `#FFFDF8`, 글자 `#3B2A20`·`#7A6557`). 장식 테라코타·연한 모래색·세이지를 더했다. 탭 바 바탕·테두리도 테마 색을 쓴다. 화면 코드의 색은 모두 테마에서 와서, 화면별 수정은 없었다.
   - **글꼴**: 제목(화면 제목·`Heading`·가족 대표 글자)만 고운바탕 굵게. `npx expo install @expo-google-fonts/gowun-batang`(0.4.1)로 받았고, 굵게 한 벌만 싣도록 `/700Bold` 경로에서 읽는다. 본문은 시스템 글꼴 그대로다(이유는 DECISIONS S21-A 절).
     - 네이티브는 글꼴을 읽을 때까지 첫 화면을 그리지 않고, 웹은 대체 글꼴로 먼저 그린다.
@@ -219,7 +236,7 @@ Git 반영 요청(2026-12-04): 사용자가 기존 원격 `bomimee/zipmori`의 `
    - **탈퇴 실제 확인**: [탈퇴 계약](docs/ACCOUNT_DELETION.md). 22·23번 마이그레이션과 점검(`storage_owner_fk_present=false`), 함수 배포, `ACCOUNT_PURGE_SECRET`·Vault·매일 03:30 KST 예약은 2026-12-15에 끝났다(시험 호출 200, 대상 0). 남은 것은 실제 계정으로 요청·복구·30일 정리를 확인하는 일이다.
    - **예약 확인**: 2026-12-15에 7일 지난 `cron.job_run_details`를 매일 05:00 KST에 지우는 예약(4번)을 더했다. 첫 실행(2026-12-16 05:00 KST)은 08:32 KST 읽기 전용 조회로 성공(`DELETE 0`)을 확인했다. 다른 예약 세 개도 모두 성공이었다. 실제로 행이 지워지는지는 2026-12-23 05:00 KST 실행 뒤 같은 관측 SQL로 본다([배포 절차](docs/RELEASE.md) 3절 예약 실행 기록).
    - **사용자 확인**: 출시 때의 운영 플랜(지금 Free·뭄바이, 백업 기간은 플랜 기본값으로 확정), [처리방침 초안](docs/PRIVACY_POLICY_DRAFT.md)·[약관 초안](docs/TERMS_DRAFT.md)의 빈칸(운영자·보호책임자·시행일·연락처·공지 방법 등)과 게시 주소, 앱에 없는 변경 공지·개별 통지 방법, 가입 동의 방식(지금처럼 동의 유지, 또는 계약 이행 근거로 동의 체크 제거: 법률 검토. 안내 문구는 S18-G에서 화면에 넣음). 출시 전 필요: 만 14세 미만 법정대리인 동의 절차(미구현, 확인 방법 선택). 백업 복원 시 그 사이 탈퇴한 사람은 S18-E로 확정·구현했다.
-   - **디자인 전환(S21)**: [개발 계획](DEVELOPMENT_PLAN.md) S21 절과 [결정 기록](docs/DECISIONS.md) '디자인 방향'·S21-A 절. S21-A(테마·제목 글꼴)는 로컬 완료, 다음은 S21-B(가족별 아바타). 하트 규칙 등 제안 항목은 사용자 확인 전까지 임시 가정. 새 테이블의 서버 적용은 건마다 승인.
+   - **디자인 전환(S21)**: [개발 계획](DEVELOPMENT_PLAN.md) S21 절과 [결정 기록](docs/DECISIONS.md) '디자인 방향'·S21-A 절. S21-A(테마·제목 글꼴)·S21-B(가족별 아바타, 25번 마이그레이션 서버 미적용)는 로컬 완료, 다음은 S21-C(하트와 스티커). 하트 규칙 등 제안 항목은 사용자 확인 전까지 임시 가정. 새 테이블의 서버 적용은 건마다 승인.
    - **소셜 로그인 외부 설정**: [소셜 로그인 계약](docs/SOCIAL_AUTH.md)의 설정 순서(공급자 콘솔·Supabase·함수 배포·비밀). 서버 적용은 건마다 승인.
    - **약관·개인정보 주소**: 외부 문서 준비 뒤 `EXPO_PUBLIC_TERMS_URL`·`EXPO_PUBLIC_PRIVACY_URL`.
    - **S20-C 이후**: 식별자 값(`ZIPMORI_APP_ID`)·아이콘, EAS 프로젝트·자격 증명·`expo-dev-client` 여부, `naver-oauth` 비밀, 빌드·설치 후보·실기기.
@@ -1216,3 +1233,14 @@ npm.cmd run export:all
 - 변경 파일: `src/shared/ui/theme.ts`, `global.css`, `src/shared/ui/components.tsx`(제목 글꼴), `src/features/household/HouseholdCover.tsx`, `app/_layout.tsx`(글꼴 읽기), `app/(tabs)/_layout.tsx`(탭 바 색), `src/shared/ui/__tests__/theme.test.ts`(새 파일), `package.json`·`package-lock.json`(글꼴 패키지), `DEVELOPMENT_PLAN.md`(S21 절), `docs/DECISIONS.md`(S21-A 절), 이 파일.
 - 검증: 최종 `check` **10:20:26~10:23:52 KST 종료 코드 0**(타입·린트, 앱 **72 suites/402 tests**, 하네스 **29**, DB **125**). `export:all` 10:18:52~10:19:27 KST 종료 코드 0(굵게 한 벌만 묶임).
 - 다음 읽을 파일: 개발 계획 S21 절, `supabase/migrations/20261211001500_profiles.sql`(프로필·`list_member_profiles`), `src/features/household/MemberNames.tsx`, `src/features/profile/{MemberPhoto,ProfileView}.tsx`(S21-B 아바타).
+
+## S21-B 가족별 아바타 (2026-12-16)
+
+- 진행 판단: S21 지시("응 다 시작해")에 따라 S21-A 다음으로 이어 했다. 25번 마이그레이션의 서버 적용은 하지 않았다(건마다 승인).
+- 변경 파일:
+  - `supabase/migrations/20261216000200_member_avatars.sql`, `supabase/verification/s21b_member_avatar_check.sql`, `scripts/member-avatar-db.test.mjs`, `package.json`(test:db)
+  - `src/features/avatar/{avatarOptions,avatars}.ts`, `src/features/avatar/{Avatar,AvatarEditor,FamilyFaces}.tsx`와 테스트 3개
+  - `app/settings/avatar.tsx`, `app/settings/profile.tsx`, `src/features/profile/{ProfileView,MemberPhoto}.tsx`, `src/features/household/{MemberNames,FamilyScreen}.tsx`, `src/features/home/HomeDashboard.tsx`, `src/features/profile/__tests__/account-routes.test.tsx`
+  - `docs/RELEASE.md`, `docs/PROFILE_DB.md`, `docs/DECISIONS.md`, 이 파일
+- 검증: 최종 `check` **10:40:21~10:44:29 KST 종료 코드 0**(타입·린트, 앱 **75 suites/412 tests**, 하네스 **29**, DB **127**). `export:all` **10:44:38~10:50:15 KST 종료 코드 0**(웹 46·iOS 1·Android 1 번들).
+- 다음 읽을 파일: 개발 계획 S21 절, [결정 기록](docs/DECISIONS.md) '디자인 방향' 절의 하트 제안, `supabase/migrations/20261211000500_tasks.sql`(완료 이벤트)·`20261211000800_consumables.sql`·`20261211000900_deadlines.sql`(S21-C 하트 적립).

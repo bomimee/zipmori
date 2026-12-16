@@ -8,5 +8,5 @@ export default function ProfileRoute() {
   const router = useRouter();
   const signal = useFocusSignal();
   return <AccountStackRoute title="내 프로필">{(session) => <ProfileView key={session.user.id} session={session} refreshSignal={signal}
-    onAccountSettings={() => router.push('/settings')} />}</AccountStackRoute>;
+    onAccountSettings={() => router.push('/settings')} onEditAvatar={() => router.push('/settings/avatar')} />}</AccountStackRoute>;
 }

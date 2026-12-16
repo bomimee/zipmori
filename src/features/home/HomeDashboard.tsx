@@ -1,5 +1,6 @@
 import { Text, View } from 'react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { FamilyFaces } from '@/features/avatar/FamilyFaces';
 import { useMemberNames } from '@/features/household/MemberNames';
 import { countUnreadNotifications, notificationErrorMessage } from '@/features/notifications/notifications';
 import { useLoaded } from '@/shared/data';
@@ -80,6 +81,7 @@ export function HomeDashboard({
       accessibilityLabel={unreadCount === null ? '알림함' : `알림함, 안 읽은 알림 ${unreadCount}개`} onPress={onNotifications} />
     <Card>
       <Heading>{householdName}</Heading>
+      <FamilyFaces me={me} />
       {summary.status === 'loading' && <Body>오늘 현황을 불러오고 있어요.</Body>}
       {summary.status === 'error' && <Failure error={summary.error} retry={summary.retry} label="오늘 현황 다시 불러오기" />}
       {counts && <>

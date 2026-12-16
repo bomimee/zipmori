@@ -1,22 +1,21 @@
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet } from 'react-native';
+import { Avatar } from '@/features/avatar/Avatar';
+import { useAvatarOf } from '@/features/household/MemberNames';
 import { useSignedPhoto } from '@/features/photos/singlePhoto';
 import { colors } from '@/shared/ui/theme';
 import { profilePhotoUrl } from './profile';
 
 /**
  * FAM001_ProfileImage: a member's current profile photo. Storage signs it only while you share a household (S18);
- * without a photo, or if it cannot be read, the first letter of the name stands in (the name is read next to it).
+ * without a photo, or if it cannot be read, their avatar (S21-B) stands in, as decoration: the name is read next to it.
  */
-export function MemberPhoto({ path, name }: { path: string | null; name: string }) {
+export function MemberPhoto({ path, name, userId }: { path: string | null; name: string; userId: string }) {
   const url = useSignedPhoto(path, profilePhotoUrl);
+  const avatarOf = useAvatarOf();
   if (url) return <Image source={{ uri: url }} style={styles.photo} accessibilityLabel={`${name} 프로필 사진`} />;
-  return <View style={[styles.photo, styles.empty]} accessible={false} importantForAccessibility="no-hide-descendants">
-    <Text style={styles.initial}>{[...name.trim()][0] ?? '?'}</Text>
-  </View>;
+  return <Avatar style={avatarOf(userId)} size={44} />;
 }
 
 const styles = StyleSheet.create({
-  photo: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.border },
-  empty: { alignItems: 'center', justifyContent: 'center' },
-  initial: { color: colors.primary, fontSize: 18, fontWeight: '700' },
+  photo: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.soft },
 });

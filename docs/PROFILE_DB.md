@@ -52,3 +52,17 @@
 ## 검증 범위
 
 `scripts/profile-db.test.mjs`(PGlite)와 점검 SQL [S18 점검](../supabase/verification/s18_profile_check.sql). 실제 Storage 업로드·서명 링크·실제 JWT·다른 세션의 동시 나가기는 미검증이다.
+
+## 아바타 (S21-B)
+
+- **저장**: `profiles.avatar_style`(jsonb, 비어 있으면 아직 안 고름). 닉네임처럼 한 사람에 하나이고 모든 가족 공간에 같게 보인다. 고르지 않은 사람은 앱이 사용자 ID로 정한 기본 모습을 그린다.
+- **모양**: 정확히 다섯 부분이다. 머리 모양(`short`·`long`·`bun`·`spiky`·`bob`), 머리색(`black`·`brown`·`chestnut`·`ash`·`ginger`), 피부색(`fair`·`light`·`warm`·`tan`·`deep`), 옷 색(`terracotta`·`sage`·`mustard`·`sky`·`plum`), 소품(`none`·`ribbon`·`glasses`·`cap`·`flower`). 부분이 빠지거나 더 있거나, 목록에 없는 값이거나, 문자열이 아니면 받지 않는다. 열 제약(`profiles_avatar_style_check`)과 `zipmori_private.valid_avatar_style`이 지키고, 앱 목록은 `src/features/avatar/avatarOptions.ts`다. 두 목록이 같은지는 DB 테스트가 본다.
+
+| 명령 | 내용 |
+| --- | --- |
+| `set_my_avatar(style 또는 null)` | 내 아바타를 저장한다. null(SQL·JSON 모두)은 기본 모습으로 되돌린다. 틀린 모양은 `22023 VALIDATION_ERROR`, 로그인 없으면 `42501`. `updated_at`을 바꾼다 |
+| `list_member_avatars(household)` | 그 가구 활성 구성원의 사용자 ID·아바타(없으면 null), 참여 순서. 가구 없음 `22023`, 구성원이 아니면 `42501 NOT_MEMBER`. 나간 사람은 목록에서 빠지고 더는 읽지 못한다 |
+
+- 내 아바타는 내 프로필 행(`read_own_profile` 정책)에서 바로 읽는다. 가구가 없어도 된다. 열에 직접 쓰는 권한은 없다.
+- **앱**: `MemberNamesProvider`가 닉네임과 함께 아바타를 읽는다(`useAvatarOf`). 아바타를 못 읽어도(서버에 25번이 없을 때 등) 이름은 그대로 보이고, 얼굴은 기본 모습이 된다. 가족 탭 구성원 목록은 프로필 사진이 없으면 아바타를 보인다. 고르기 화면은 `/settings/avatar`(내 프로필 → 아바타 꾸미기)다.
+- **검증**: `scripts/member-avatar-db.test.mjs`(PGlite), 점검 SQL [S21-B 점검](../supabase/verification/s21b_member_avatar_check.sql). 실제 서버 적용·실제 JWT는 아직 확인하지 않았다.
