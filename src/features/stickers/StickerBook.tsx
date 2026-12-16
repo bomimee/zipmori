@@ -24,7 +24,9 @@ export function HeartProgress({ book }: { book: StickerBook }) {
 }
 
 /** S21-C: the household's hearts, how they are earned, and every sticker with whether it is unlocked. */
-export function StickerBookView({ householdId, refreshSignal = 0 }: { householdId: string; refreshSignal?: number }) {
+export function StickerBookView({ householdId, refreshSignal = 0, onDecorate }: {
+  householdId: string; refreshSignal?: number; /** S21-D: the room to place the unlocked stickers in. */ onDecorate?: () => void;
+}) {
   const state = useLoaded(fetchStickerBook, { householdId }, stickerErrorMessage, refreshSignal);
   if (state.status === 'loading') return <Body>스티커북을 불러오고 있어요.</Body>;
   if (state.status === 'error' || !state.value) return <>
@@ -48,6 +50,7 @@ export function StickerBookView({ householdId, refreshSignal = 0 }: { householdI
     </Card>
     <Card>
       <Heading>{`모은 스티커 ${open} / ${book.stickers.length}`}</Heading>
+      {onDecorate && <Button label="우리집 꾸미기" onPress={onDecorate} />}
       <View accessibilityRole="list" accessibilityLabel="스티커" style={styles.grid}>
         {book.stickers.map((sticker) => {
           const fresh = isNewSticker(sticker);

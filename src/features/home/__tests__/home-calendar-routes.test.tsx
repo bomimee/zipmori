@@ -10,11 +10,13 @@ import DeadlinesRoute from '../../../../app/deadlines';
 import NewDeadlineRoute from '../../../../app/deadlines/new';
 import NewTaskRoute from '../../../../app/tasks/new';
 import StickersRoute from '../../../../app/stickers';
+import RoomRoute from '../../../../app/room';
 import { getInitialSession } from '@/features/auth/auth';
 import { AuthProvider } from '@/features/auth/AuthProvider';
 import { dayCellLabel, listCalendarEvents, monthStart, type CalendarEvent } from '@/features/calendar/calendar';
 import { listDeadlines } from '@/features/deadlines/deadlines';
 import { HouseholdProvider } from '@/features/household/HouseholdProvider';
+import { listRoomStickers } from '@/features/stickers/room';
 import { getStickerBook, parseStickerBook } from '@/features/stickers/stickers';
 import { addDays, householdToday } from '@/shared/dates';
 import { getHomeSummary, listHomeTasks, listUpcoming, type HomeTask } from '../home';
@@ -32,6 +34,7 @@ jest.mock('../home', () => ({ ...jest.requireActual('../home'), getHomeSummary: 
 jest.mock('@/features/calendar/calendar', () => ({ ...jest.requireActual('@/features/calendar/calendar'), listCalendarEvents: jest.fn() }));
 jest.mock('@/features/deadlines/deadlines', () => ({ ...jest.requireActual('@/features/deadlines/deadlines'), listDeadlines: jest.fn() }));
 jest.mock('@/features/stickers/stickers', () => ({ ...jest.requireActual('@/features/stickers/stickers'), getStickerBook: jest.fn() }));
+jest.mock('@/features/stickers/room', () => ({ ...jest.requireActual('@/features/stickers/room'), listRoomStickers: jest.fn() }));
 
 const today = householdToday();
 // A day of this month other than today, so a prefilled date cannot be mistaken for the form's default.
@@ -68,6 +71,7 @@ beforeEach(() => {
   jest.mocked(getStickerBook).mockResolvedValue(parseStickerBook({ hearts: 2, today: 2, daily_limit: 10, stickers: [
     { id: 'plant', hearts_needed: 0, unlocked: true, unlocked_at: null }, { id: 'frame', hearts_needed: 5, unlocked: false, unlocked_at: null },
   ] }));
+  jest.mocked(listRoomStickers).mockResolvedValue([]);
 });
 
 function Providers({ children }: PropsWithChildren) {
@@ -81,7 +85,7 @@ const routes = {
   '(tabs)/_layout': TabLayout, '(tabs)/index': Home, '(tabs)/calendar': Calendar, '(tabs)/tasks': stub('할 일 목록'),
   'deadlines/index': DeadlinesRoute, 'deadlines/new': NewDeadlineRoute, 'deadlines/[id]': stub('만료일 상세'),
   'tasks/new': NewTaskRoute, 'tasks/[id]': stub('할 일 상세'), 'consumables/[id]': stub('소모품 상세'), 'items/new': stub('물건 등록'),
-  start: stub('시작 화면'), households: stub('가족 공간 선택'), stickers: StickersRoute,
+  start: stub('시작 화면'), households: stub('가족 공간 선택'), stickers: StickersRoute, room: RoomRoute,
 };
 async function backTo(pathname: string) {
   await act(async () => { router.back(); });
@@ -94,11 +98,13 @@ test('HOM-001 leads to each next step: a task, an upcoming date, the calendar an
   const steps: [RegExp | string, string][] = [
     [/^분리수거, /, '/tasks/o1'], [/^자동차 보험, /, '/deadlines/d1'], [/^공기청정기 필터, /, '/consumables/c1'], ['일정 보기', '/calendar'], ['전체 할 일', '/tasks'],
     ['할 일 추가', '/tasks/new'], ['물건 추가', '/items/new'], ['만료 추가', '/deadlines/new'], ['스티커북 보기', '/stickers'],
+    ['우리집 꾸미기', '/room'],
   ];
   for (const [name, pathname] of steps) {
     await fireEvent.press(await screen.findByRole('button', { name }));
     await waitFor(() => expect(screen).toHavePathname(pathname));
     if (pathname === '/stickers') expect(await screen.findByRole('header', { name: '모은 스티커 1 / 2' })).toBeTruthy();
+    if (pathname === '/room') expect(await screen.findByRole('button', { name: '화분 놓기' })).toBeTruthy();
     await backTo('/');
   }
   expect(getStickerBook).toHaveBeenCalledWith('synthetic-home');

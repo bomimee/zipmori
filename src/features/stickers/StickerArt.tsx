@@ -116,11 +116,15 @@ const lockedInk = '#D4BFA6';
 // Dark parts (ink, wood) keep a slightly darker sand so the shape stays readable.
 const darkColors = new Set([ink, wood, '#5C3A26']);
 
-/** One sticker's picture. Decoration only: the name and status next to it are what is read. */
-export function StickerArt({ id, size = 56, locked = false }: { id: StickerId; size?: number; locked?: boolean }) {
+/**
+ * One sticker's picture. Decoration only: the name and status next to it are what is read. `fill` draws it at the size
+ * of its parent (a sticker in the room) instead of `size`.
+ */
+export function StickerArt({ id, size = 56, locked = false, fill = false }: { id: StickerId; size?: number; locked?: boolean; fill?: boolean }) {
   const paint: Paint = (color) => (locked ? (darkColors.has(color) ? lockedInk : lockedFill) : color);
+  const extent = fill ? '100%' : size;
   return <View accessible={false} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden
-    style={{ width: size, height: size }}>
-    <Svg width={size} height={size} viewBox="0 0 48 48">{drawings[id](paint)}</Svg>
+    style={{ width: extent, height: extent }}>
+    <Svg width={extent} height={extent} viewBox="0 0 48 48">{drawings[id](paint)}</Svg>
   </View>;
 }
