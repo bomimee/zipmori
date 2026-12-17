@@ -63,7 +63,7 @@ Lucide 1.77.0의 React Native export는 `.mjs`이므로 Jest의 `moduleNameMappe
 - **꾸밈 숨기기**: `accessibilityElementsHidden`(iOS)과 `importantForAccessibility`(Android)는 웹에서 아무 일도 하지 않는다. 꾸밈 그림에는 `aria-hidden`도 준다(`AssigneeFaces`, 이름 없는 `Avatar`, `StickerArt`).
 - **배치 클래스 덮어쓰기**(S21-I): 버튼 안 배치를 바꿔야 하면 `style`과 함께 같은 배치를 `className`으로도 준다. Reusables 버튼은 `cn`(tailwind-merge)으로 기본 클래스와 합치므로 뒤에 준 클래스가 이긴다. 달력 칸은 `h-auto sm:h-auto flex-col gap-0 px-0 py-1 whitespace-normal`이다. `sm:` 접두사가 붙은 기본 클래스(`sm:h-9`)도 따로 덮어야 한다.
 - **아이콘 크기**: lucide `Icon`을 버튼 안에 넣을 때는 `size` 값과 같은 `size-[Npx]` 클래스를 준다(`PasswordField`). 클래스 이름에 `size-`가 있으면 16px 규칙이 빠진다.
-- **터치 높이**: 버튼·칩·글 링크(`Pressable`)는 모두 최소 48px이다. 글만 있는 `Pressable`은 글자 높이만큼만 눌리므로 `minHeight: 48`을 준다.
+- **터치 높이**: 버튼·칩·글 링크(`Pressable`)는 모두 최소 48px이다. 글만 있는 `Pressable`은 글자 높이만큼만 눌리므로 `minHeight: 48`을 준다(글 링크, 동의 체크 `Agreement`).
 - **작은 컨트롤**(S21-J): 웹은 `hitSlop`을 무시한다. 스위치처럼 48px보다 작은 컨트롤은 감싼 줄을 누르는 영역으로 만든다(`ToggleRow`). 그 줄에는 `accessible={false}`와 `tabIndex={-1}`을 줘 역할 없는 두 번째 탭 정지가 생기지 않게 한다.
 - 확인은 개발용 `/ui-preview`의 '디자인 요소'·'버튼 안 배치' 카드에서 한다(예시 스위치 포함). 예시 사람·하트·날짜만 쓰고 로그인이 필요 없다. Claude in Chrome이 없으면 설치된 Chrome을 빈 임시 프로필의 headless로 띄워 DevTools 프로토콜로 잴 수 있다(로컬 주소만).
 

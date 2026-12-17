@@ -1,5 +1,6 @@
-import { render, screen } from '@testing-library/react-native';
-import { PrivacyNotice, privacyLabel, privacyNotice } from '../Agreement';
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
+import { Agreement, PrivacyNotice, privacyLabel, privacyNotice, termsLabel } from '../Agreement';
 
 // The app's tsconfig leaves Node's types out (types: react, react-native, jest); Jest still runs in Node.
 declare const __dirname: string;
@@ -41,4 +42,15 @@ test('the privacy policy draft quotes the same notice the screens show', () => {
     `\n${privacyNotice.refusal}\n`,
     privacyLabel,
   ]) expect(section).toContain(row);
+});
+
+// S21-K: on the web the agreement was 20px tall, only its line of text.
+test('an agreement is a 48px checkbox that toggles', async () => {
+  const onToggle = jest.fn();
+  await render(<Agreement checked={false} label={termsLabel} onToggle={onToggle} />);
+  const box = screen.getByRole('checkbox', { name: termsLabel });
+  expect(box.props.accessibilityState).toMatchObject({ checked: false });
+  expect(StyleSheet.flatten(box.props.style)).toEqual(expect.objectContaining({ minHeight: 48 }));
+  await fireEvent.press(box);
+  expect(onToggle).toHaveBeenCalledTimes(1);
 });

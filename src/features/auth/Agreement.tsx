@@ -6,7 +6,8 @@ export const privacyLabel = '개인정보 수집·이용에 동의해요. (필�
 
 /** COM001_TermsAgree·PrivacyAgree: one required agreement, as a checkbox. */
 export function Agreement({ checked, label, onToggle }: { checked: boolean; label: string; onToggle: () => void }) {
-  return <Pressable accessibilityRole="checkbox" accessibilityLabel={label} accessibilityState={{ checked }} onPress={onToggle}>
+  // minHeight: a text-only Pressable is only as tall as its line (20px); every touch target is at least 48 (S21-K).
+  return <Pressable accessibilityRole="checkbox" accessibilityLabel={label} accessibilityState={{ checked }} onPress={onToggle} style={styles.agreement}>
     <Text>{checked ? '✓ ' : '○ '}{label}</Text>
   </Pressable>;
 }
@@ -42,6 +43,7 @@ export function PrivacyNotice({ method }: { method: SignupMethod }) {
 }
 
 const styles = StyleSheet.create({
+  agreement: { minHeight: 48, justifyContent: 'center' },
   notice: { borderWidth: 1, borderColor: colors.border, borderRadius: 8, padding: spacing.small, gap: 4, backgroundColor: colors.background },
   title: { color: colors.text, fontWeight: '600' },
   line: { color: colors.text, lineHeight: 20 },
