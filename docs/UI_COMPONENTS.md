@@ -60,6 +60,7 @@ Lucide 1.77.0의 React Native export는 `.mjs`이므로 Jest의 `moduleNameMappe
 
 - **SVG 크기**: 버튼의 `[&_svg:not([class*='size-'])]:size-4` 클래스가 안의 SVG를 16px로 줄인다. SVG에 `style={{ width, height }}`를 인라인으로 준다(`Avatar`). 개발 서버에서 이 스타일을 빼면 버튼 안 얼굴이 28px에서 16px로 줄었다.
 - **정렬**: 버튼의 `justify-center` 클래스가 `justifyContent: 'flex-start'`를 이긴다. 안의 내용이 버튼 너비를 채우게 한다(`ListRow`의 `flexGrow: 1`). 그래야 글이 가운데로 몰리지 않는다.
+- **상태 전하기**(S21-L): react-native-web은 `accessibilityState`를 읽지 않는다. 체크·선택·불러오는 중 상태는 `accessibilityState` 대신 `{...a11yState({ checked })}`(`@/shared/ui/a11y`)로 준다. 웹에는 `aria-checked`·`aria-pressed`(선택)·`aria-busy`가 더해진다. 끈 상태는 `disabled` 속성만 주면 웹에서도 전해진다.
 - **꾸밈 숨기기**: `accessibilityElementsHidden`(iOS)과 `importantForAccessibility`(Android)는 웹에서 아무 일도 하지 않는다. 꾸밈 그림에는 `aria-hidden`도 준다(`AssigneeFaces`, 이름 없는 `Avatar`, `StickerArt`).
 - **배치 클래스 덮어쓰기**(S21-I): 버튼 안 배치를 바꿔야 하면 `style`과 함께 같은 배치를 `className`으로도 준다. Reusables 버튼은 `cn`(tailwind-merge)으로 기본 클래스와 합치므로 뒤에 준 클래스가 이긴다. 달력 칸은 `h-auto sm:h-auto flex-col gap-0 px-0 py-1 whitespace-normal`이다. `sm:` 접두사가 붙은 기본 클래스(`sm:h-9`)도 따로 덮어야 한다.
 - **아이콘 크기**: lucide `Icon`을 버튼 안에 넣을 때는 `size` 값과 같은 `size-[Npx]` 클래스를 준다(`PasswordField`). 클래스 이름에 `size-`가 있으면 16px 규칙이 빠진다.

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Body, Button, Card, Feedback, Heading, StatusMessage } from '@/shared/ui/components';
+import { a11yState } from '@/shared/ui/a11y';
 import { colors, spacing } from '@/shared/ui/theme';
 import { requestFor as requestWith, useCommand, type PendingRequest } from '@/shared/commands';
 import { useLoaded } from '@/shared/data';
@@ -94,7 +95,7 @@ export function PhotoSection({ householdId, target, signal }: Props) {
       <Body>{list.length ? `${list.length}/${maxPhotos}장 · 같은 가족 구성원만 볼 수 있어요.` : '아직 사진이 없어요. 사진은 꼭 넣지 않아도 돼요.'}</Body>
       {list.length > 0 && <View style={styles.grid}>
         {list.map((photo) => <Pressable key={photo.id} accessibilityRole="button" accessibilityLabel={`사진 ${index(photo)} 크게 보기`}
-          accessibilityState={{ selected: viewing === photo.id }} onPress={() => setViewing(viewing === photo.id ? null : photo.id)}
+          {...a11yState({ selected: viewing === photo.id })} onPress={() => setViewing(viewing === photo.id ? null : photo.id)}
           style={[styles.tile, viewing === photo.id && styles.selected]}>
           {usable(photo)
             ? <Image source={{ uri: photo.url! }} style={styles.fill} accessible={false} onError={() => markBroken(photo)} />

@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, View } from 'react-native';
+import { a11yState } from '@/shared/ui/a11y';
 import { colors } from '@/shared/ui/theme';
 import { StickerArt } from './StickerArt';
 import { stickerName, type RoomSticker } from './room';
@@ -29,7 +30,7 @@ export function RoomScene({ stickers, selected = null, onSelect, describe, label
       if (!onSelect) return <View key={sticker.sticker_id} style={[styles.sticker, place]}>{art}</View>;
       const isSelected = selected === sticker.sticker_id;
       return <Pressable key={sticker.sticker_id} accessibilityRole="button"
-        accessibilityLabel={describe ? describe(sticker) : stickerName(sticker.sticker_id)} accessibilityState={{ selected: isSelected }}
+        accessibilityLabel={describe ? describe(sticker) : stickerName(sticker.sticker_id)} {...a11yState({ selected: isSelected })}
         onPress={() => onSelect(sticker)} style={[styles.sticker, place, isSelected && styles.selected]}>{art}</Pressable>;
     })}
   </View>;
