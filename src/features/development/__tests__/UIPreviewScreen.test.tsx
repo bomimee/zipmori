@@ -53,4 +53,9 @@ test('S21-I: the example week, choices and password field; a day cell selects, a
     expect(StyleSheet.flatten(chip.props.style)).toEqual(expect.objectContaining({ minHeight: 48 }));
   }
   expect(screen.getByRole('button', { name: '비밀번호 표시' })).toBeTruthy();
+  const example = () => screen.getByRole('switch', { name: '예시 스위치, 줄 어디를 눌러도 바뀌어요' });
+  await fireEvent.press(screen.getByText('예시 스위치'));
+  expect(example().props.accessibilityState).toMatchObject({ checked: true });
+  await fireEvent.press(example());
+  expect(example().props.accessibilityState).toMatchObject({ checked: false });
 });
