@@ -121,5 +121,6 @@ const styles = StyleSheet.create({
   rowText: { flexShrink: 1, gap: 2 }, rowTitle: { fontSize: 16, fontWeight: '600', color: colors.text }, rowDetail: { fontSize: 14, color: colors.muted },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.small },
   toggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.medium, minHeight: 48 },
-  choice: { minHeight: 44, paddingHorizontal: 16, borderRadius: 22 },
+  // 48: the touch size of every button (the design's 44px chips are drawn at 48, DECISIONS '디자인 방향').
+  choice: { minHeight: 48, paddingHorizontal: 16, borderRadius: 24 },
 });
