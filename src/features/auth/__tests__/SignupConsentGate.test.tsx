@@ -97,3 +97,28 @@ test('not agreeing signs this device out instead', async () => {
   await waitFor(() => expect(signOutOfDevice).toHaveBeenCalledTimes(1));
   expect(rpc).not.toHaveBeenCalled();
 });
+
+// S18-I: one check sets or clears both agreements, and follows them when they are changed one by one.
+test('agreeing to all checks both agreements, clears them together, and follows the separate checks', async () => {
+  await show(account('naver'));
+  const box = (name: string) => screen.getByRole('checkbox', { name });
+  const all = '이용약관과 개인정보 수집·이용에 모두 동의해요.';
+  const states = () => [all, '서비스 이용약관에 동의해요. (필수)', '개인정보 수집·이용에 동의해요. (필수)'].map((name) => box(name).props.accessibilityState.checked);
+  expect(states()).toEqual([false, false, false]);
+  await fireEvent.press(box(all));
+  expect(states()).toEqual([true, true, true]);
+  await fireEvent.press(box('개인정보 수집·이용에 동의해요. (필수)'));
+  expect(states()).toEqual([false, true, false]);
+  await fireEvent.press(box(all));
+  expect(states()).toEqual([true, true, true]);
+  await fireEvent.press(box(all));
+  expect(states()).toEqual([false, false, false]);
+  await fireEvent.press(box('서비스 이용약관에 동의해요. (필수)'));
+  await fireEvent.press(box('개인정보 수집·이용에 동의해요. (필수)'));
+  expect(states()).toEqual([true, true, true]);
+  await fireEvent.press(box(all));
+  await fireEvent.press(box(all));
+  await fireEvent.changeText(screen.getByLabelText('닉네임'), '네이버');
+  await press('시작하기');
+  await waitFor(() => expect(updateUser).toHaveBeenCalledWith({ data: { zipmori_terms_agreed_at: expect.any(String) } }));
+});

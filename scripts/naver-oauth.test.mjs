@@ -99,7 +99,8 @@ test('callback returns to Supabase only, with the Naver code sealed together wit
 
 test('token checks the client, exchanges the sealed code with its state, and hands back only a sealed token', async () => {
   const naver = fakeNaver();
-  const form = { grant_type: 'authorization_code', code: await sealedCode(), redirect_uri: authCallbackUrl };
+  // The dashboard has no PKCE switch for a custom provider, so Supabase sends a code_verifier; Naver never sees it.
+  const form = { grant_type: 'authorization_code', code: await sealedCode(), redirect_uri: authCallbackUrl, code_verifier: 'v' };
   const response = await run(post('/token', { ...form, client_id: 'naver-client', client_secret: 'naver-secret' }), naver);
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('cache-control'), 'no-store');

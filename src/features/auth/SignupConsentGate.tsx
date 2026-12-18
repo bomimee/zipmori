@@ -6,7 +6,7 @@ import { profileErrorMessage, updateMyProfile, validateNickname } from '@/featur
 import { useCommand } from '@/shared/commands';
 import { Body, Button, Card, Field, Screen } from '@/shared/ui/components';
 import { colors } from '@/shared/ui/theme';
-import { Agreement, PrivacyNotice, privacyLabel, termsLabel } from './Agreement';
+import { AgreeAll, Agreement, PrivacyNotice, privacyLabel, termsLabel } from './Agreement';
 import { authErrorMessage, signOutOfDevice } from './auth';
 import { useAuth } from './AuthProvider';
 import { consentKey, needsSignupConsent, providerNickname } from './socialAuth';
@@ -65,6 +65,7 @@ function SignupConsentScreen({ user }: { user: User }) {
   return <Screen title="가입 마무리"><Card>
     <Body>처음 로그인했어요. 가족에게 보일 닉네임을 정하고 약관에 동의하면 시작할 수 있어요.</Body>
     <Field label="닉네임" value={nickname} onChangeText={setNickname} maxLength={60} error={nicknameError} />
+    <AgreeAll checked={[terms, privacy]} onChange={(all) => { setTerms(all); setPrivacy(all); }} />
     <Agreement checked={terms} label={termsLabel} onToggle={() => setTerms(!terms)} />
     <PrivacyNotice method="social" />
     <Agreement checked={privacy} label={privacyLabel} onToggle={() => setPrivacy(!privacy)} />
