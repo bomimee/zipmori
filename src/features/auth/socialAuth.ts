@@ -209,6 +209,18 @@ export function socialPictures(identities: readonly UserIdentity[]): SocialPictu
   });
 }
 
+/**
+ * S18-K: where to read a social picture from, in order. Kakao's photo server (`k.kakaocdn.net`) sends no CORS header,
+ * so a browser cannot read it; Kakao's thumbnail server sends the same picture (at most 640px) with one. The web tries
+ * the thumbnail first, the app the original (the app has no CORS) and the thumbnail only if that fails.
+ */
+export function socialPictureSources(url: string): string[] {
+  const kakao = /^https?:\/\/k\.kakaocdn\.net(\/\S*)$/i.exec(url);
+  if (!kakao) return [url];
+  const thumbnail = `https://img1.kakaocdn.net/thumb/R640x640.q70/?fname=${encodeURIComponent(`http://k.kakaocdn.net${kakao[1]}`)}`;
+  return Platform.OS === 'web' ? [thumbnail, url] : [url, thumbnail];
+}
+
 /** The ways this account can sign in (email and social), from Auth itself. */
 export async function listIdentities(): Promise<UserIdentity[]> {
   const { data, error } = await requireSupabase().auth.getUserIdentities();

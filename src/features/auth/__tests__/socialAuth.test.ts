@@ -1,10 +1,11 @@
 import type { User, UserIdentity } from '@supabase/supabase-js';
 import { createURL } from 'expo-linking';
+import { Platform } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import {
   consentKey, enabledSocialProviders, linkedSocialProviders, linkSocial, needsSignupConsent, parseOAuthCallback, providerNickname,
   reauthenticateWithSocial, signInWithSocial,
-  SocialAuthError, socialErrorMessage, socialPictures, socialProviderOf, unlinkSocial, type SocialDeps,
+  SocialAuthError, socialErrorMessage, socialPictureSources, socialPictures, socialProviderOf, unlinkSocial, type SocialDeps,
 } from '../socialAuth';
 
 // S18-C (D-03): Google, Kakao and Naver (`custom:naver`). The app client and the one-off PKCE client are fakes.
@@ -222,6 +223,23 @@ test('the social logins an account has come from its app metadata, in the app\'s
   expect(linkedSocialProviders(user(['email']))).toEqual([]);
   expect(linkedSocialProviders(user('kakao'))).toEqual([]);
   expect(linkedSocialProviders(null)).toEqual([]);
+});
+
+test('S18-K Kakao\'s photo server has no CORS header: its thumbnail server is the other place, first on the web', () => {
+  const thumbnail = 'https://img1.kakaocdn.net/thumb/R640x640.q70/?fname=http%3A%2F%2Fk.kakaocdn.net%2Fdn%2Fa%2Fimg_640x640.jpg';
+  try {
+    for (const url of ['https://lh3.googleusercontent.com/a/x=s512-c', 'https://phinf.pstatic.net/me.jpg', 'https://img1.kakaocdn.net/x.jpg',
+      'https://k.kakaocdn.net.evil.test/dn/a.jpg', 'https://evil.test/k.kakaocdn.net/dn/a.jpg']) {
+      expect(socialPictureSources(url)).toEqual([url]);
+    }
+    const kakao = 'https://k.kakaocdn.net/dn/a/img_640x640.jpg';
+    expect(socialPictureSources(kakao)).toEqual([kakao, thumbnail]);
+    expect(socialPictureSources('http://k.kakaocdn.net/dn/a/img_640x640.jpg')).toEqual(['http://k.kakaocdn.net/dn/a/img_640x640.jpg', thumbnail]);
+    jest.replaceProperty(Platform, 'OS', 'web');
+    expect(socialPictureSources(kakao)).toEqual([thumbnail, kakao]);
+  } finally {
+    jest.restoreAllMocks();
+  }
 });
 
 test('S18-J the social logins\' profile pictures: one per provider, https only, Kakao http upgraded, Google asked larger', () => {

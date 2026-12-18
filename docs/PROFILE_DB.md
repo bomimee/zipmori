@@ -92,5 +92,5 @@
 | `set_social_profile_photo(object_name, provider)` | 앱이 소셜 사진을 내 폴더에 복사한 뒤 부른다. `provider`는 `google`·`kakao`·`naver`(아니면 `22023 VALIDATION_ERROR`). 사진 검사는 `set_profile_photo`와 같다: 내 폴더가 아니거나 null이면 `22023 VALIDATION_ERROR`, 올라가지 않았으면 `PT404 PHOTO_NOT_UPLOADED`, 로그인 없으면 `42501`. 사진·출처를 바꾸고 `face`를 `photo`로 하며, 지울 이전 사진 이름을 돌려준다 |
 
 - 내 출처는 내 프로필 행(`read_own_profile` 정책)에서 `face`와 함께 읽는다(`getMyLook`). 가족 목록(`list_member_profiles`)에는 출처가 없다.
-- **앱**: 내 프로필의 '가족에게 보일 모습'이 '집모리 아바타', 연결된 로그인마다 'OO 프로필 사진', 올린 사진('내가 올린 사진') 또는 출처를 모르는 사진('지금 프로필 사진')을 고르게 한다. 소셜 사진은 고를 때 복사하고, 이미 그 복사본이 있으면 `set_my_face('photo')`만 부른다. 30번이 없는 서버(`PGRST202`)에서는 `set_profile_photo`로 저장한다.
+- **앱**: 내 프로필의 '가족에게 보일 모습'이 '집모리 아바타', 연결된 로그인마다 'OO 프로필 사진', 올린 사진('내가 올린 사진') 또는 출처를 모르는 사진('지금 프로필 사진')을 고르게 한다. 소셜 사진은 고를 때 복사하고, 이미 그 복사본이 있으면 `set_my_face('photo')`만 부른다. 30번이 없는 서버(`PGRST202`)에서는 `set_profile_photo`로 저장한다. 카카오 사진 서버(`k.kakaocdn.net`)는 CORS 허용 헤더가 없어서, 웹은 카카오 썸네일 서버의 같은 사진(최대 640px)을 먼저 읽고 앱은 원본을 먼저 읽는다(`socialPictureSources`).
 - **검증**: `scripts/profile-source-db.test.mjs`(PGlite)와 점검 SQL [S18-K 점검](../supabase/verification/s18k_photo_source_check.sql). 2026-12-18 실제 서버에 적용했다(`s18k_catalog_ok=true`, [배포 절차](RELEASE.md) 2절 적용 기록).

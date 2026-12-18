@@ -1,4 +1,4 @@
-import type { SocialProvider } from '@/features/auth/socialAuth';
+import { socialPictureSources, type SocialProvider } from '@/features/auth/socialAuth';
 import { supabase } from '@/lib/supabase';
 import { photoErrorMessage, readRemotePhoto, type PickedPhoto } from '@/features/photos/photos';
 import { clearSinglePhoto, replaceSinglePhoto, signedPhotoUrl, storeSinglePhoto } from '@/features/photos/singlePhoto';
@@ -94,13 +94,7 @@ export function removeProfilePhoto() {
  * household only, gone with the account). Like any new photo, it becomes what your households see.
  */
 export async function importSocialPhoto(userId: string, picture: { provider: SocialProvider; url: string }) {
-  let read: Awaited<ReturnType<typeof readRemotePhoto>>;
-  try {
-    read = await readRemotePhoto(picture.url);
-  } catch (error) {
-    if (errorText(error) === 'PHOTO_UNREADABLE') throw { code: '22023', message: 'SOCIAL_PHOTO_UNREADABLE' };
-    throw error;
-  }
+  const read = await readSocialPicture(picture.url);
   return storeSinglePhoto(profilePhotoBucket, userId, read, async (path) => {
     const db = requireSupabase();
     const social = await db.rpc('set_social_profile_photo', { p_object_name: path, p_provider: picture.provider });
@@ -108,6 +102,18 @@ export async function importSocialPhoto(userId: string, picture: { provider: Soc
     if (errorCode(social.error) === 'PGRST202') return db.rpc('set_profile_photo', { p_object_name: path });
     return social;
   });
+}
+
+// S18-K: the picture from the first place that can be read; a picture that is read but refused (type, size) stops here.
+async function readSocialPicture(url: string) {
+  for (const source of socialPictureSources(url)) {
+    try {
+      return await readRemotePhoto(source);
+    } catch (error) {
+      if (errorText(error) !== 'PHOTO_UNREADABLE') throw error;
+    }
+  }
+  throw { code: '22023', message: 'SOCIAL_PHOTO_UNREADABLE' };
 }
 
 async function readOwnProfile(userId: string, columns: string) {
