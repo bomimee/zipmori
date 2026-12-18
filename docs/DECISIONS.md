@@ -584,3 +584,14 @@ T-06의 실제 도구는 TypeScript 6, ESLint 9 + eslint-config-expo 58, Jest 30
 - **발견**: 가입 모드의 동의 체크 두 개('서비스 이용약관에 동의해요.'·'개인정보 수집·이용에 동의해요.')가 글자 높이 20px만 눌렸다. S21-I의 글 링크와 같은 원인이다([QA 보고](QA_REPORT.md) QA-09). 다른 버튼·입력 칸은 모두 48px 이상이고 넘침·16px 그림이 없었다.
 - **개발 채택**: `Agreement`에 최소 48px을 줬다. 같은 요소를 쓰는 소셜 가입 동의 화면과 회원 탈퇴 확인 체크도 함께 커진다(그 둘은 로그인이 필요해 웹에서 재지 않았다).
 - **함께 찾은 것**: 웹에서 체크 상태가 화면 읽기에 전해지지 않는다. react-native-web 0.21은 `accessibilityState`를 읽지 않고 `aria-*` 속성만 DOM에 옮긴다. 체크를 눌러 ✓가 보여도 `aria-checked`가 없었다. 앱 전체의 선택·체크 상태에 걸친 일이라 S21-L로 따로 고친다.
+
+### S21-L 웹 화면 읽기의 체크·선택 상태 (2026-12-18)
+
+- **발견**: react-native-web 0.21은 `accessibilityState`를 DOM에 옮기지 않고 `aria-*` 속성만 옮긴다. 그래서 웹에서는 동의 체크·선택 칩의 체크, 달력 날짜·사진·스티커의 선택, 불러오는 중 상태가 화면 읽기에 전해지지 않았다([QA 보고](QA_REPORT.md) QA-10). 끈 상태는 웹 `Pressable`이 `disabled`로 `aria-disabled`를 직접 써서 이미 전해졌다. 설정 스위치는 Radix가 `aria-checked`를 써서 이미 전해졌다.
+- **개발 채택**: 공통 도우미 `a11yState`(`src/shared/ui/a11y.ts`)가 `accessibilityState`를 그대로 두고, 웹에서만 같은 뜻의 `aria-*`를 더한다.
+  - 체크 → `aria-checked`
+  - 불러오는 중 → `aria-busy`
+  - 선택 → `aria-pressed`: 선택하는 것들이 모두 버튼이고, 버튼의 `aria-selected`는 화면 읽기가 읽지 않는다.
+  - 네이티브는 바뀌지 않는다.
+- **확인**: 웹 미리보기에서 칩·체크·날짜·불러오는 중의 상태가 DOM에 있고, 누르면 바뀌었다. 가입 화면 동의 체크는 S21-K 측정에서 `aria-checked`가 없었고, 이제 false → true로 바뀐다. 사진·스티커 선택은 로그인이 필요해 웹에서 보지 않았고 같은 도우미를 쓴다.
+- **남은 일**: 실제 화면 읽기 프로그램(NVDA·VoiceOver 웹)으로 듣는 확인은 하지 않았다.

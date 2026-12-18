@@ -6,6 +6,7 @@ import { Text as ReusableText } from '@/components/ui/text';
 import type { ComponentProps, ReactNode } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { a11yState } from './a11y';
 import { colors, fonts, spacing } from './theme';
 
 // `belowHeader`: a native stack header already covers the top inset.
@@ -52,7 +53,7 @@ export function ChoiceGroup<T extends string>({ label, options, value, onChange,
       {options.map((option) => {
         const checked = option.value === value;
         // The Reusables Button defaults to role="button", which outranks accessibilityRole.
-        return <ReusableButton key={option.value} variant={checked ? 'default' : 'outline'} role="radio" accessibilityLabel={option.label} accessibilityState={{ checked, disabled }} disabled={disabled} onPress={() => onChange(option.value)}
+        return <ReusableButton key={option.value} variant={checked ? 'default' : 'outline'} role="radio" accessibilityLabel={option.label} {...a11yState({ checked, disabled })} disabled={disabled} onPress={() => onChange(option.value)}
           style={[styles.choice, checked ? undefined : styles.outlineButton, disabled && { opacity: 0.45 }]}>
           <ReusableText style={[styles.buttonText, !checked && { color: colors.primary }]}>{option.label}</ReusableText>
         </ReusableButton>;
@@ -71,7 +72,7 @@ export function MultiChoiceGroup<T extends string>({ label, options, values, onC
       {options.map((option) => {
         const checked = values.includes(option.value);
         const toggle = () => onChange(checked ? values.filter((value) => value !== option.value) : [...values, option.value]);
-        return <ReusableButton key={option.value} variant={checked ? 'default' : 'outline'} role="checkbox" accessibilityLabel={option.label} accessibilityState={{ checked, disabled }} disabled={disabled} onPress={toggle}
+        return <ReusableButton key={option.value} variant={checked ? 'default' : 'outline'} role="checkbox" accessibilityLabel={option.label} {...a11yState({ checked, disabled })} disabled={disabled} onPress={toggle}
           style={[styles.choice, checked ? undefined : styles.outlineButton, disabled && { opacity: 0.45 }]}>
           <ReusableText style={[styles.buttonText, !checked && { color: colors.primary }]}>{checked ? `✓ ${option.label}` : option.label}</ReusableText>
         </ReusableButton>;
@@ -101,7 +102,7 @@ export function Field({ label, error, endAdornment, style, ...inputProps }: Fiel
   </View>{!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>{error}</Text>}</View>;
 }
 export function Feedback({ state, onRetry }: { state: 'loading' | 'empty' | 'error'; onRetry?: () => void }) {
-  if (state === 'loading') return <View accessible accessibilityRole="progressbar" accessibilityState={{ busy: true }} accessibilityLabel="불러오는 중"><ActivityIndicator accessible={false} color={colors.primary} /><Body>불러오는 중이에요.</Body></View>;
+  if (state === 'loading') return <View accessible accessibilityRole="progressbar" {...a11yState({ busy: true })} accessibilityLabel="불러오는 중"><ActivityIndicator accessible={false} color={colors.primary} /><Body>불러오는 중이에요.</Body></View>;
   return <Card>{state === 'empty' ? <Body>아직 등록된 내용이 없어요.</Body> : <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>불러오지 못했어요. 다시 시도해 주세요.</Text>}{state === 'error' && onRetry && <Button label="다시 시도" onPress={onRetry} />}</Card>;
 }
 const styles = StyleSheet.create({

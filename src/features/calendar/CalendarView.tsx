@@ -9,6 +9,7 @@ import { memberLabel, orderMembers } from '@/features/household/members';
 import { useHouseholdMembers } from '@/features/household/useMembers';
 import { useLoaded } from '@/shared/data';
 import { addDays, formatDay, householdToday } from '@/shared/dates';
+import { a11yState } from '@/shared/ui/a11y';
 import { colors } from '@/shared/ui/theme';
 import { Body, Button, Card, ChoiceGroup, Heading, ListRow, MultiChoiceGroup } from '@/shared/ui/components';
 import {
@@ -45,7 +46,7 @@ export function DayCell({ day, today, count, selected, onSelect }: {
   day: string; today: string; count: Record<CalendarKind, number> | undefined; selected: boolean; onSelect: (day: string) => void;
 }) {
   return <ReusableButton variant={selected ? 'default' : 'ghost'} className={dayCellClass} role="button" accessibilityLabel={dayCellLabel(day, today, count)}
-    accessibilityState={{ selected }} onPress={() => onSelect(day)}
+    {...a11yState({ selected })} onPress={() => onSelect(day)}
     style={[styles.cell, styles.dayButton, day === today && !selected && styles.today]}>
     <ReusableText style={[styles.dayNumber, selected && styles.selectedText]}>{Number(day.slice(8, 10))}</ReusableText>
     {!!count && <ReusableText style={[styles.dayCount, selected && styles.selectedText]}>

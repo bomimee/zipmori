@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { a11yState } from '@/shared/ui/a11y';
 import { colors, spacing } from '@/shared/ui/theme';
 
 export const termsLabel = '서비스 이용약관에 동의해요. (필수)';
@@ -7,7 +8,7 @@ export const privacyLabel = '개인정보 수집·이용에 동의해요. (필�
 /** COM001_TermsAgree·PrivacyAgree: one required agreement, as a checkbox. */
 export function Agreement({ checked, label, onToggle }: { checked: boolean; label: string; onToggle: () => void }) {
   // minHeight: a text-only Pressable is only as tall as its line (20px); every touch target is at least 48 (S21-K).
-  return <Pressable accessibilityRole="checkbox" accessibilityLabel={label} accessibilityState={{ checked }} onPress={onToggle} style={styles.agreement}>
+  return <Pressable accessibilityRole="checkbox" accessibilityLabel={label} {...a11yState({ checked })} onPress={onToggle} style={styles.agreement}>
     <Text>{checked ? '✓ ' : '○ '}{label}</Text>
   </Pressable>;
 }
