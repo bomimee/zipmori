@@ -34,7 +34,7 @@ S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 
 - **`GOOGLE_SERVICES_JSON`**: Android FCM 설정 파일의 경로다(EAS 파일 변수). Android 푸시에 필요하다.
 - **앱 공개 값 다섯 개**(`EXPO_PUBLIC_*`): `eas.json`에 적지 않는다. EAS의 `preview`·`production` 환경 변수에 환경마다 넣고, 각 프로필의 `environment`가 그 값을 고른다.
 - **scheme**: 모든 환경에서 `zipmori`다. 초대 링크가 `zipmori:///invite`로 고정되어 있기 때문이다(10절 한계).
-- **아이콘·스플래시**: 아직 없다(**사용자 확인 필요**).
+- **아이콘·스플래시**: 아이콘은 제안안이 `assets/icon/`에 있고 `app.json`에 이어져 있다(S21-M, **사용자 확인 필요**). `npm.cmd run icons`로 다시 그린다. 스플래시는 아직 없다.
 - **검사**: `scripts/app-config.test.mjs`(하네스)가 다음을 확인한다.
   - 세 환경의 이름과 식별자, 식별자가 없거나 잘못됐을 때의 거절;
   - 프로젝트 ID 충돌 거절;
@@ -354,7 +354,7 @@ S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 
 | 유출 비밀번호 보호 | 꺼짐. 2026-12-15 켜려 했으나 'Pro 플랜 이상에서만' 저장된다는 오류로 거절됐다 | Pro 이상으로 올리면 켠다. 켜기 전에 앱 안내 문구를 고친다(아래) |
 | Redirect URL | 개발 프로젝트에 `http://localhost:8081/reset-password` 한 건. Site URL `http://localhost:3000` | 환경마다 앱 scheme의 `zipmori://reset-password`·`zipmori://auth-callback`과 웹 주소(`/reset-password`·`/auth-callback`)만 등록. 넓은 wildcard는 쓰지 않는다([복구 계약](AUTH_RECOVERY.md), [소셜 로그인](SOCIAL_AUTH.md)) |
 | 메일 발송 | 사용자 지정 SMTP 꺼짐(기본 발송) | 운영 메일 발송 방식과 발신 주소를 정하고 템플릿 확인(**사용자 확인 필요**) |
-| 소셜 로그인 | 2026-12-18 사용자가 대시보드에서 켬: Google·카카오 제공자, 네이버 사용자 지정 제공자(`custom:naver`, OAuth2), `naver-oauth` 함수 비밀 세 개. 읽기 전용 요청으로 세 제공자가 각 로그인 화면으로 보내는 것과 Client ID 일치를 확인했다. 웹 개발 서버에서 네이버 로그인 왕복은 사용자가 성공을 알렸다. Google·카카오 왕복과 앱(폰)은 미확인 | Google·카카오 제공자, 네이버 사용자 지정 제공자(`custom:naver`), 제공자 앱 등록, 앱 변수 `EXPO_PUBLIC_AUTH_PROVIDERS`([소셜 로그인](SOCIAL_AUTH.md) 외부 설정 순서, 승인 필요) |
+| 소셜 로그인 | 2026-12-18 사용자가 대시보드에서 켬: Google·카카오 제공자, 네이버 사용자 지정 제공자(`custom:naver`, OAuth2), `naver-oauth` 함수 비밀 세 개. 읽기 전용 요청으로 세 제공자가 각 로그인 화면으로 보내는 것과 Client ID 일치를 확인했다. 웹 개발 서버에서 네이버·Google·카카오 로그인 왕복은 사용자가 성공을 알렸다(카카오는 설정을 다시 한 뒤). 앱(폰)은 미확인이고 `zipmori://auth-callback` 등록이 먼저 필요하다 | Google·카카오 제공자, 네이버 사용자 지정 제공자(`custom:naver`), 제공자 앱 등록, 앱 변수 `EXPO_PUBLIC_AUTH_PROVIDERS`([소셜 로그인](SOCIAL_AUTH.md) 외부 설정 순서, 승인 필요) |
 | 로그인 연결 | manual linking 꺼짐(기본) | SET-003 '로그인 방법'의 연결하기를 쓰려면 켠다 |
 | 동의 기록 | 앱이 가입 때(소셜은 가입 마무리에서) 두 동의를 받고 시각만 계정 메타데이터 `zipmori_terms_agreed_at`에 남김. 문서 버전은 없음 | 약관·개인정보 문서와 함께 보관 방식 결정(임시 가정) |
 
