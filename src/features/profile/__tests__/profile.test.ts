@@ -1,7 +1,7 @@
 import { randomUUID } from 'expo-crypto';
 import { supabase } from '@/lib/supabase';
 import {
-  changeProfilePhoto, getMyFace, getMyProfile, importSocialPhoto, leaveHousehold, listMemberProfiles, maxNicknameLength, policyLinks,
+  changeProfilePhoto, getMyLook, getMyProfile, importSocialPhoto, leaveHousehold, listMemberProfiles, maxNicknameLength, policyLinks,
   profileErrorMessage, profilePhotoUrl, removeProfilePhoto, setMyFace, updateMyProfile, validateNickname,
 } from '../profile';
 
@@ -142,21 +142,39 @@ const picture = (type: string | null, bytes = 2048, extra: { ok?: boolean; lengt
   arrayBuffer: async () => new ArrayBuffer(bytes),
 });
 
-test('S18-J a social login\'s picture is copied into my photo folder and made current, like a picked photo', async () => {
+test('S18-J·K a social login\'s picture is copied into my photo folder and made current with its login, like a picked photo', async () => {
   const kakao = 'https://k.kakaocdn.net/dn/me.jpg';
   jest.mocked(globalThis.fetch).mockResolvedValueOnce(picture('image/jpeg; charset=binary') as never);
   rpc().mockResolvedValueOnce(answer(`${me}/old.png`));
   jest.mocked(randomUUID).mockReturnValue('kakao');
-  await expect(importSocialPhoto(me, kakao)).resolves.toBe(`${me}/kakao.jpg`);
+  await expect(importSocialPhoto(me, { provider: 'kakao', url: kakao })).resolves.toBe(`${me}/kakao.jpg`);
   expect(globalThis.fetch).toHaveBeenCalledWith(kakao);
   expect(bucket.upload).toHaveBeenCalledWith(`${me}/kakao.jpg`, expect.any(ArrayBuffer), { contentType: 'image/jpeg', upsert: false });
-  expect(rpc()).toHaveBeenCalledWith('set_profile_photo', { p_object_name: `${me}/kakao.jpg` });
+  expect(rpc()).toHaveBeenCalledWith('set_social_profile_photo', { p_object_name: `${me}/kakao.jpg`, p_provider: 'kakao' });
+  expect(rpc()).toHaveBeenCalledTimes(1);
   expect(bucket.remove).toHaveBeenCalledWith([`${me}/old.png`]);
 
   // Google's address has no extension: the answer's type decides.
   jest.mocked(globalThis.fetch).mockResolvedValueOnce(picture('image/webp') as never);
   rpc().mockResolvedValueOnce(answer(null));
-  await expect(importSocialPhoto(me, 'https://lh3.googleusercontent.com/a/x=s512-c')).resolves.toBe(`${me}/kakao.webp`);
+  await expect(importSocialPhoto(me, { provider: 'google', url: 'https://lh3.googleusercontent.com/a/x=s512-c' })).resolves.toBe(`${me}/kakao.webp`);
+  expect(rpc()).toHaveBeenLastCalledWith('set_social_profile_photo', { p_object_name: `${me}/kakao.webp`, p_provider: 'google' });
+});
+
+test('S18-K before migration 30 the picture is kept without its login; other refusals are not retried', async () => {
+  const url = 'https://k.kakaocdn.net/dn/me.jpg';
+  jest.mocked(globalThis.fetch).mockResolvedValue(picture('image/jpeg') as never);
+  rpc().mockResolvedValueOnce(refusal('PGRST202', 'Could not find the function public.set_social_profile_photo'))
+    .mockResolvedValueOnce(answer(null));
+  await expect(importSocialPhoto(me, { provider: 'kakao', url })).resolves.toBe(`${me}/new-photo.jpg`);
+  expect(rpc()).toHaveBeenLastCalledWith('set_profile_photo', { p_object_name: `${me}/new-photo.jpg` });
+  expect(bucket.remove).not.toHaveBeenCalledWith([`${me}/new-photo.jpg`]);
+
+  rpc().mockReset();
+  rpc().mockResolvedValueOnce(refusal('22023', 'VALIDATION_ERROR'));
+  await expect(importSocialPhoto(me, { provider: 'kakao', url })).rejects.toEqual({ code: '22023', message: 'VALIDATION_ERROR' });
+  expect(rpc()).toHaveBeenCalledTimes(1);
+  expect(bucket.remove).toHaveBeenCalledWith([`${me}/new-photo.jpg`]);
 });
 
 test('S18-J a picture that cannot be read, is not JPG·PNG·WEBP or is over 10MB is refused before any upload', async () => {
@@ -164,7 +182,7 @@ test('S18-J a picture that cannot be read, is not JPG·PNG·WEBP or is over 10MB
   const refused = async (answerOrError: unknown, expected: object) => {
     if (answerOrError instanceof Error) jest.mocked(globalThis.fetch).mockRejectedValueOnce(answerOrError);
     else jest.mocked(globalThis.fetch).mockResolvedValueOnce(answerOrError as never);
-    await expect(importSocialPhoto(me, url)).rejects.toEqual(expected);
+    await expect(importSocialPhoto(me, { provider: 'kakao', url })).rejects.toEqual(expected);
   };
   const unreadable = { code: '22023', message: 'SOCIAL_PHOTO_UNREADABLE' };
   await refused(new Error('Network request failed'), unreadable);
@@ -178,22 +196,32 @@ test('S18-J a picture that cannot be read, is not JPG·PNG·WEBP or is over 10MB
   expect(rpc()).not.toHaveBeenCalled();
 });
 
-test('S18-J my choice is read from my own row and saved through the command; an older server has none', async () => {
+test('S18-J·K my choice and photo source are read from my own row and saved through the command; older servers lack them', async () => {
   const query = { select: jest.fn(), eq: jest.fn(), maybeSingle: jest.fn() };
   query.select.mockReturnValue(query);
   query.eq.mockReturnValue(query);
   jest.mocked(supabase!.from).mockReturnValue(query as never);
-  query.maybeSingle.mockResolvedValueOnce({ data: { face: 'photo' }, error: null })
-    .mockResolvedValueOnce({ data: { face: 'sticker' }, error: null })
-    .mockResolvedValueOnce({ data: null, error: { code: '42703', message: 'column profiles.face does not exist' } })
+  const missing = (column: string) => ({ data: null, error: { code: '42703', message: `column profiles.${column} does not exist` } });
+  query.maybeSingle.mockResolvedValueOnce({ data: { face: 'photo', photo_source: 'kakao' }, error: null })
+    .mockResolvedValueOnce({ data: { face: 'avatar', photo_source: null }, error: null })
+    .mockResolvedValueOnce({ data: { face: 'photo', photo_source: 'apple' }, error: null })
+    .mockResolvedValueOnce({ data: { face: 'sticker', photo_source: 'upload' }, error: null })
+    // Migration 29 without 30: the source column is missing, the face is read alone.
+    .mockResolvedValueOnce(missing('photo_source')).mockResolvedValueOnce({ data: { face: 'photo' }, error: null })
+    // Before 29: neither column.
+    .mockResolvedValueOnce(missing('photo_source')).mockResolvedValueOnce(missing('face'))
     .mockResolvedValueOnce({ data: null, error: { code: '', message: 'Network request failed' } });
-  await expect(getMyFace(me)).resolves.toBe('photo');
+  await expect(getMyLook(me)).resolves.toEqual({ face: 'photo', origin: 'kakao' });
   expect(supabase!.from).toHaveBeenCalledWith('profiles');
-  expect(query.select).toHaveBeenCalledWith('face');
+  expect(query.select).toHaveBeenCalledWith('face, photo_source');
   expect(query.eq).toHaveBeenCalledWith('user_id', me);
-  await expect(getMyFace(me)).resolves.toBeNull();
-  await expect(getMyFace(me)).resolves.toBeNull();
-  await expect(getMyFace(me)).rejects.toMatchObject({ message: 'Network request failed' });
+  await expect(getMyLook(me)).resolves.toEqual({ face: 'avatar', origin: null });
+  await expect(getMyLook(me)).resolves.toEqual({ face: 'photo', origin: null });
+  await expect(getMyLook(me)).resolves.toBeNull();
+  await expect(getMyLook(me)).resolves.toEqual({ face: 'photo', origin: null });
+  expect(query.select).toHaveBeenLastCalledWith('face');
+  await expect(getMyLook(me)).resolves.toBeNull();
+  await expect(getMyLook(me)).rejects.toMatchObject({ message: 'Network request failed' });
 
   rpc().mockResolvedValueOnce(answer('avatar')).mockResolvedValueOnce(refusal('22023', 'PHOTO_REQUIRED'));
   await expect(setMyFace('avatar')).resolves.toBe('avatar');
