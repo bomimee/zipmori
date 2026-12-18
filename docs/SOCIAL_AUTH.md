@@ -54,7 +54,7 @@ Supabase의 일반 OAuth2 제공자는 계정 ID를 최상위 `sub`에서 읽는
 | `GET /authorize` | 브라우저(Supabase가 보냄) | client_id·`redirect_uri`(Supabase Auth 콜백과 정확히 같아야 함)·state를 확인한다. 그다음 네이버 인가 화면으로 보낸다. 네이버의 돌아올 주소는 이 함수의 `/callback`이다. `auth_type`은 `reauthenticate`·`reprompt`만 넘긴다. |
 | `GET /callback` | 브라우저(네이버가 보냄) | 네이버 코드를 state와 함께 봉인(AES-GCM, 5분)한다. 그 값을 `code`로 Supabase Auth 콜백에 넘긴다. 다른 곳으로는 보내지 않는다. 거부는 `access_denied`, 그 밖은 `server_error`로만 전한다. |
 | `POST /token` | Supabase Auth 서버 | 클라이언트 ID·비밀을 확인한다(Basic 헤더 또는 본문). 봉인한 코드를 열어 state와 함께 네이버 토큰을 받는다. 돌려주는 접근 토큰도 봉인 값(최대 10분)이다. 네이버 refresh token은 돌려주지 않는다. |
-| `GET /userinfo` | Supabase Auth 서버 | 봉인 토큰으로 네이버 프로필을 읽는다. `{ sub, name, nickname, picture(https만) }`로 바꿔 준다. 이메일은 넣지 않는다. |
+| `GET /userinfo` | Supabase Auth 서버 | 봉인 토큰으로 네이버 프로필을 읽는다. `{ sub, name, nickname, picture(https만) }`로 바꿔 준다. 이메일은 넣지 않는다. `picture`는 S18-J '프로필 사진 가져오기'에 쓰인다. |
 
 - **함수 비밀**:
   - `NAVER_CLIENT_ID`·`NAVER_CLIENT_SECRET`: 네이버 앱의 값.

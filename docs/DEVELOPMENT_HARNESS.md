@@ -112,6 +112,7 @@ React Native Reusables + NativeWind 4를 사용한다. 설치된 요소·경로�
   - 앱: `householdPhoto.test.ts` 5개, `FamilyPhoto.test.tsx` 5개. 생성 뒤 업로드 순서, 사진 실패에도 생성 유지, 형식·카메라·취소·빼기, 관리자 교체·삭제·다시 읽기, 구성원은 보기만 확인한다.
   - 변이: 마이그레이션 11가지, 화면·API·공통 함수 11가지가 모두 실패했다.
   - `profile.ts`·`MemberPhoto`도 같은 공통 함수(`singlePhoto.ts`)로 옮겼고, 기존 프로필·사진 테스트 39개가 그대로 통과했다.
+- S18-J: `scripts/profile-face-db.test.mjs`(test:db 3)는 29번 전 사진이 있던 사람의 시작 값, 표 제약, 명령만으로 바꾸기(`PHOTO_REQUIRED`·`VALIDATION_ERROR`), 새 사진·지우기의 자동 전환, 아바타일 때 가족 목록·Storage에서 사진이 숨는 것을 본다. 마이그레이션 변이 5가지가 모두 실패했다. 점검 SQL은 함수 바꾸기·anon 실행·NOT NULL·제약 제거에서 false다. 앱은 소셜 사진 찾기(https·http 올림·Google 512px), 가져오기(형식·크기·못 읽음), 내 선택 읽기·저장, 프로필 화면 선택·가져오기, 가족 얼굴의 사진·실패 때 아바타를 보고, 변이 5가지가 실패했다.
 - S20-A: `scripts/release-db.test.mjs`(test:db)는 마이그레이션을 모두 적용한 PGlite에 이력(LF 원문)을 넣고 `supabase/verification/`의 점검 SQL 15개가 모두 true인지 본다. 마이그레이션마다 그것을 덮는 점검이 정확히 하나인지, 이력 원문 하나를 바꾸면 그 점검만 false가 되는지도 본다. 그래서 적용·점검을 마친 마이그레이션 파일을 고치거나 뒤 마이그레이션이 앞 점검을 깨면 실패한다(마이그레이션은 새 파일로 고친다). `scripts/release-doc.test.mjs`(test:harness)는 [배포 절차](RELEASE.md)의 순서 표·점검 연결·함수·비밀·`.env.example` 변수를 저장소와 대조하고, 행 빠짐·순서 바뀜·틀린 점검·비밀 이름 빠짐·변수 빠짐·토큰 값 6가지 변형을 모두 잡는 것을 확인했다.
 - S20-B: `scripts/app-config.test.mjs`(하네스 6)는 `app.config.js`와 `eas.json`을 검사한다.
   - 세 환경의 이름과 식별자, 공통 scheme·플러그인, 개발 환경의 무설정 동작을 확인한다.

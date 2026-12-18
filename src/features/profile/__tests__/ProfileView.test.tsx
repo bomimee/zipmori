@@ -2,12 +2,15 @@ import type { Session } from '@supabase/supabase-js';
 import { AppState } from 'react-native';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { listIdentities } from '@/features/auth/socialAuth';
 import { useHousehold } from '@/features/household/HouseholdProvider';
 import { useReloadMemberNames } from '@/features/household/MemberNames';
 import { useHouseholdMembers } from '@/features/household/useMembers';
 import type { PickResult } from '@/features/photos/pickPhoto';
 import { ProfileView } from '../ProfileView';
-import { changeProfilePhoto, getMyProfile, profilePhotoUrl, removeProfilePhoto, updateMyProfile, type Profile } from '../profile';
+import {
+  changeProfilePhoto, getMyFace, getMyProfile, importSocialPhoto, profilePhotoUrl, removeProfilePhoto, setMyFace, updateMyProfile, type Profile,
+} from '../profile';
 
 // Real Reusables components; only the profile API, the household context and the photo picker are replaced.
 jest.setTimeout(30_000);
@@ -15,9 +18,11 @@ jest.mock('@/features/household/HouseholdProvider', () => ({ useHousehold: jest.
 jest.mock('@/features/household/MemberNames', () => ({ useReloadMemberNames: jest.fn() }));
 jest.mock('@/features/household/useMembers', () => ({ useHouseholdMembers: jest.fn() }));
 jest.mock('@/features/photos/pickPhoto', () => ({ pickPhoto: jest.fn() }));
+jest.mock('@/features/auth/socialAuth', () => ({ ...jest.requireActual('@/features/auth/socialAuth'), listIdentities: jest.fn() }));
 jest.mock('../profile', () => ({
   ...jest.requireActual('../profile'),
   getMyProfile: jest.fn(), updateMyProfile: jest.fn(), profilePhotoUrl: jest.fn(), changeProfilePhoto: jest.fn(), removeProfilePhoto: jest.fn(),
+  getMyFace: jest.fn(), setMyFace: jest.fn(), importSocialPhoto: jest.fn(),
 }));
 
 const me = '11111111-1111-4111-8111-111111111111';
@@ -48,6 +53,9 @@ beforeEach(() => {
   } as never);
   jest.mocked(getMyProfile).mockResolvedValue(stored());
   jest.mocked(profilePhotoUrl).mockResolvedValue(null);
+  // A server before migration 29 and no social login: the screen as it was before S18-J.
+  jest.mocked(getMyFace).mockResolvedValue(null);
+  jest.mocked(listIdentities).mockResolvedValue([]);
 });
 afterEach(() => { jest.restoreAllMocks(); });
 
@@ -108,16 +116,17 @@ test('SET001_BTN_EditPhoto changes the photo from the album without losing a nic
   await show(choosePhoto);
   await fireEvent.changeText(await screen.findByLabelText('닉네임 (1~30자)'), '아직 안 저장한 이름');
   await fireEvent.press(screen.getByRole('button', { name: '앨범에서 사진 고르기' }));
-  expect(await screen.findByText('프로필 사진을 바꿨어요.')).toBeTruthy();
+  expect(await screen.findByText('프로필 사진을 바꿨어요. 가족에게 이 사진으로 보여요.')).toBeTruthy();
   expect(choosePhoto).toHaveBeenCalledWith('library');
   expect(changeProfilePhoto).toHaveBeenCalledWith(me, picked.kind === 'picked' && picked.photo);
   expect((await screen.findByLabelText('내 프로필 사진')).props.source).toEqual({ uri: `https://signed/${me}/new.jpg` });
   expect(nicknameField().props.value).toBe('아직 안 저장한 이름');
-  expect(reloadNames).not.toHaveBeenCalled();
+  expect(reloadNames).toHaveBeenCalledTimes(1);
 
   jest.mocked(getMyProfile).mockResolvedValue(stored({ display_name: '엄마' }));
   await fireEvent.press(screen.getByRole('button', { name: '사진 지우기' }));
-  expect(await screen.findByText('프로필 사진을 지웠어요.')).toBeTruthy();
+  expect(await screen.findByText('프로필 사진을 지웠어요. 가족에게 집모리 아바타로 보여요.')).toBeTruthy();
+  expect(reloadNames).toHaveBeenCalledTimes(2);
   expect(removeProfilePhoto).toHaveBeenCalledTimes(1);
   expect(await screen.findByText('아직 프로필 사진이 없어요.')).toBeTruthy();
 });
@@ -131,7 +140,7 @@ test('a camera without permission explains how to allow it; a cancelled pick cha
   await fireEvent.press(screen.getByRole('button', { name: '앨범에서 사진 고르기' }));
   await waitFor(() => expect(choosePhoto).toHaveBeenCalledTimes(2));
   await waitFor(() => expect(screen.queryByText(/카메라 권한이 없어요/)).toBeNull());
-  expect(screen.queryByText('프로필 사진을 바꿨어요.')).toBeNull();
+  expect(screen.queryByText(/프로필 사진을 바꿨어요/)).toBeNull();
   expect(changeProfilePhoto).not.toHaveBeenCalled();
 });
 
@@ -149,4 +158,62 @@ test('without a household in use the role says so', async () => {
   await show();
   expect(await screen.findByText('역할: 사용 중인 가족 공간이 없어요.')).toBeTruthy();
   expect(useHouseholdMembers).not.toHaveBeenCalled();
+});
+
+test('S18-J chooses what the household sees: the photo only once there is one, the avatar any time', async () => {
+  jest.mocked(getMyFace).mockResolvedValue('avatar');
+  jest.mocked(setMyFace).mockImplementation(async (face) => face);
+  await show();
+  expect(await screen.findByRole('header', { name: '가족에게 보일 모습' })).toBeTruthy();
+  expect(screen.getByRole('radio', { name: '집모리 아바타' }).props.accessibilityState).toMatchObject({ checked: true });
+  await fireEvent.press(screen.getByRole('radio', { name: '프로필 사진' }));
+  expect(await screen.findByText('먼저 아래에서 프로필 사진을 정해 주세요.')).toBeTruthy();
+  expect(setMyFace).not.toHaveBeenCalled();
+  expect(screen.getByRole('radio', { name: '집모리 아바타' }).props.accessibilityState).toMatchObject({ checked: true });
+});
+
+test('S18-J switching between the avatar and the photo saves it and refreshes the faces the family sees', async () => {
+  jest.mocked(getMyProfile).mockResolvedValue(stored({ avatar_path: `${me}/a.jpg` }));
+  jest.mocked(getMyFace).mockResolvedValue('photo');
+  jest.mocked(setMyFace).mockImplementation(async (face) => face);
+  await show();
+  expect(await screen.findByRole('header', { name: '가족에게 보일 모습' })).toBeTruthy();
+  await waitFor(() => expect(screen.getByRole('radio', { name: '프로필 사진' }).props.accessibilityState).toMatchObject({ checked: true }));
+  jest.mocked(getMyFace).mockResolvedValue('avatar');
+  await fireEvent.press(screen.getByRole('radio', { name: '집모리 아바타' }));
+  expect(await screen.findByText('이제 가족에게 집모리 아바타로 보여요.')).toBeTruthy();
+  expect(setMyFace).toHaveBeenCalledWith('avatar');
+  expect(reloadNames).toHaveBeenCalledTimes(1);
+  await waitFor(() => expect(screen.getByRole('radio', { name: '집모리 아바타' }).props.accessibilityState).toMatchObject({ checked: true }));
+  await fireEvent.press(screen.getByRole('radio', { name: '집모리 아바타' }));
+  expect(setMyFace).toHaveBeenCalledTimes(1);
+
+  jest.mocked(setMyFace).mockRejectedValueOnce({ code: '22023', message: 'PHOTO_REQUIRED' });
+  await fireEvent.press(screen.getByRole('radio', { name: '프로필 사진' }));
+  expect(await screen.findByText('먼저 프로필 사진을 정해 주세요.')).toBeTruthy();
+});
+
+test('S18-J brings in a social login\'s profile picture as the profile photo', async () => {
+  jest.mocked(listIdentities).mockResolvedValue([
+    { provider: 'email', identity_data: {} }, { provider: 'kakao', identity_data: { avatar_url: 'http://k.kakaocdn.net/dn/me.jpg' } },
+  ] as never);
+  jest.mocked(importSocialPhoto).mockResolvedValueOnce(`${me}/kakao.jpg`)
+    .mockRejectedValueOnce({ code: '22023', message: 'SOCIAL_PHOTO_UNREADABLE' });
+  await show();
+  await fireEvent.press(await screen.findByRole('button', { name: '카카오 프로필 사진 가져오기' }));
+  expect(await screen.findByText('카카오 프로필 사진을 가져왔어요. 가족에게 이 사진으로 보여요.')).toBeTruthy();
+  expect(importSocialPhoto).toHaveBeenCalledWith(me, 'https://k.kakaocdn.net/dn/me.jpg');
+  expect(reloadNames).toHaveBeenCalledTimes(1);
+  await fireEvent.press(screen.getByRole('button', { name: '카카오 프로필 사진 가져오기' }));
+  expect(await screen.findByText('프로필 사진을 가져오지 못했어요. 잠시 후 다시 시도하거나 앨범에서 골라 주세요.')).toBeTruthy();
+  expect(reloadNames).toHaveBeenCalledTimes(1);
+});
+
+test('S18-J without the choice on the server, or without a social picture, the screen stays as before', async () => {
+  jest.mocked(listIdentities).mockRejectedValue(new Error('Network request failed'));
+  await show();
+  expect(await screen.findByText('아직 프로필 사진이 없어요.')).toBeTruthy();
+  await waitFor(() => expect(getMyFace).toHaveBeenCalledWith(me));
+  expect(screen.queryByRole('header', { name: '가족에게 보일 모습' })).toBeNull();
+  expect(screen.queryByRole('button', { name: /프로필 사진 가져오기/ })).toBeNull();
 });

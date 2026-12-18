@@ -4,7 +4,7 @@ import { Button, Body, Card, Field, Heading, Screen, StatusMessage } from '@/sha
 import { useAuth } from '@/features/auth/AuthProvider';
 import { checkPickedPhoto, type PickedPhoto } from '@/features/photos/photos';
 import { pickPhoto, type PhotoSource, type PickResult } from '@/features/photos/pickPhoto';
-import { MemberPhoto } from '@/features/profile/MemberPhoto';
+import { MemberFace } from '@/features/avatar/MemberFace';
 import { leaveHousehold, profileErrorMessage } from '@/features/profile/profile';
 import { householdToday } from '@/shared/dates';
 import {
@@ -19,7 +19,7 @@ import { InviteShareActions } from './InviteShareActions';
 import { inviteJoinErrorMessage, isFinalInviteError, parseInviteInput } from './inviteLinks';
 import { useHousehold } from './HouseholdProvider';
 import { HouseholdStatus } from './HouseholdStatus';
-import { useMemberNames, useMemberPhotos } from './MemberNames';
+import { useMemberNames } from './MemberNames';
 
 type MemberSnapshot = { householdId: string; actorId: string; revision: number; rows: HouseholdMember[] };
 type BusyAction = 'create' | 'join' | 'manage' | 'transfer' | 'photo';
@@ -72,7 +72,6 @@ function FamilyContent({
   // Removing a member is confirmed first (FAM002_BTN_RemoveMember '확인·권한 철회'), with one request ID per confirmation.
   const [removing, setRemoving] = useState<{ householdId: string; userId: string; requestId: string } | null>(null);
   const names = useMemberNames();
-  const photos = useMemberPhotos();
   const who = (userId: string) => names.get(userId) ?? userId.slice(0, 8);
 
   // Never carry role information from another household or signed-in account.
@@ -258,7 +257,7 @@ function FamilyContent({
       {members.length === 0 && <Body>구성원과 권한을 확인하고 있어요.</Body>}
       {members.map((member) => <View key={member.user_id} className="gap-3">
         <View className="flex-row items-center gap-3">
-          <MemberPhoto path={photos.get(member.user_id) ?? null} name={who(member.user_id)} userId={member.user_id} />
+          <MemberFace userId={member.user_id} size={44} label={`${who(member.user_id)} 프로필 사진`} />
           <View className="flex-1">
             <Body>{who(member.user_id)} · {member.role === 'ADMIN' ? '관리자' : '구성원'}{member.user_id === actorId ? ' · 나' : ''}</Body>
             <Body>{`${householdToday(new Date(member.joined_at))} 가입`}</Body>

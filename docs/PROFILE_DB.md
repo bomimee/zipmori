@@ -46,7 +46,7 @@
 
 - `src/features/profile/profile.ts`가 위 명령과 사진 올리기·서명 링크·이전 파일 정리를 감싼다. 사진은 S07-C와 같은 형식·크기 검사(`readCheckedPhoto`)를 먼저 한다. 서버가 거절한 사진은 올린 파일을 지우고, 응답을 받지 못한 경우는 이미 지금 사진일 수 있어 남긴다.
 - `MemberNamesProvider`가 고른 가구의 닉네임을 읽어 모든 화면의 구성원 표시(`memberLabel`)에 쓴다. 닉네임을 저장하면 다시 읽는다. 못 읽으면 이전처럼 `구성원 앞 8자리`로 보인다. 나는 늘 `나`다.
-- S19-B(QA-05): 같은 조회의 사진 이름(`useMemberPhotos`)으로 가족 탭 구성원 목록에 지금 프로필 사진을 보인다(`MemberPhoto`, 1시간 서명 링크, 없거나 못 읽으면 이름 첫 글자). 가구를 함께 쓰지 않게 되면 Storage 정책이 서명을 거절한다.
+- S19-B(QA-05): 같은 조회의 사진 이름으로 가족 탭 구성원 목록에 지금 프로필 사진을 보인다(1시간 서명 링크). 가구를 함께 쓰지 않게 되면 Storage 정책이 서명을 거절한다. S18-J부터는 아래 '가족에게 보일 모습'을 따른다(`MemberFace`, 사진이 없거나 못 읽으면 아바타).
 - 계정 화면(`/settings`, `/settings/profile`, `/notifications/settings`)은 로그인만 있으면 열린다(가구가 없어도 됨).
 
 ## 검증 범위
@@ -66,3 +66,18 @@
 - 내 아바타는 내 프로필 행(`read_own_profile` 정책)에서 바로 읽는다. 가구가 없어도 된다. 열에 직접 쓰는 권한은 없다.
 - **앱**: `MemberNamesProvider`가 닉네임과 함께 아바타를 읽는다(`useAvatarOf`). 아바타를 못 읽어도(서버에 25번이 없을 때 등) 이름은 그대로 보이고, 얼굴은 기본 모습이 된다. 가족 탭 구성원 목록은 프로필 사진이 없으면 아바타를 보인다. 고르기 화면은 `/settings/avatar`(내 프로필 → 아바타 꾸미기)다. S21-F부터 할 일 목록·상세, 일정, 홈의 할 일·교체 줄도 담당자 옆에 아바타를 겹쳐 보인다(`AssigneeFaces`, 화면 읽기는 건너뜀). 새 조회는 없고 같은 `useAvatarOf`를 쓴다.
 - **검증**: `scripts/member-avatar-db.test.mjs`(PGlite), 점검 SQL [S21-B 점검](../supabase/verification/s21b_member_avatar_check.sql). 2026-12-16 실제 서버에 25번을 적용했고 `s21b_catalog_ok=true`였다([배포 절차](RELEASE.md) 2절 적용 기록). 실제 JWT는 아직 확인하지 않았다.
+
+## 가족에게 보일 모습 (S18-J)
+
+- **저장**: `profiles.face`(`avatar`·`photo`, 처음 값 `avatar`, 비어 있을 수 없음). 표 제약(`profiles_face_check`)이 `photo`에는 사진(`avatar_path`)이 있어야 한다고 지킨다. 29번 전에 사진이 있던 사람은 `photo`로 시작한다.
+- **바뀌는 때**: `set_profile_photo`가 새 사진이면 `photo`, null(지우기)이면 `avatar`로 바꾼다. 그 밖에는 아래 명령으로만 바꾼다.
+
+| 명령 | 내용 |
+| --- | --- |
+| `set_my_face(face)` | `avatar` 또는 `photo`. 사진 없이 `photo`는 `22023 PHOTO_REQUIRED`, 다른 값·null은 `22023 VALIDATION_ERROR`, 로그인 없으면 `42501`. `updated_at`을 바꾸고 고른 값을 돌려준다 |
+
+- **공개**: `list_member_profiles`는 `face = 'photo'`인 사람의 사진 이름만 준다(본인 행도 같다). Storage 읽기(`profile_photo_readable`)도 다른 사람에게는 그때만 허락한다. 본인은 늘 자기 사진을 읽고 `get_my_profile`로 사진 이름을 받는다.
+- **내 선택 읽기**: 내 프로필 행(`read_own_profile` 정책)에서 `face`를 바로 읽는다(`getMyFace`). 29번이 없는 서버는 열이 없어(`42703`) 선택 카드를 숨긴다.
+- **소셜 사진 가져오기**: 앱이 연결된 로그인의 `identity_data`(`avatar_url`·`picture`)에서 https 주소를 찾아(`socialPictures`) 내려받고, JPG·PNG·WEBP 10MB 검사(`readRemotePhoto`) 뒤 내 폴더에 올려 `set_profile_photo`로 지정한다(`importSocialPhoto`). 서버는 외부 주소를 받지 않는다.
+- **앱**: `MemberNamesProvider`가 보이는 사진만 서명해(`usePhotoOf`) `MemberFace`가 사진 또는 아바타를 그린다. 가족 탭 목록(사진에 '이름 프로필 사진' 이름), 홈의 우리 가족, 담당자 얼굴(`AssigneeFaces`)이 같은 것을 쓴다. 사진을 못 불러오면 아바타로 바뀐다.
+- **검증**: `scripts/profile-face-db.test.mjs`(PGlite)와 점검 SQL [S18-J 점검](../supabase/verification/s18j_profile_face_check.sql). 2026-12-18 실제 서버에 29번을 적용했고 `s18j_catalog_ok=true`였다([배포 절차](RELEASE.md) 2절 적용 기록). 실제 JWT는 아직 확인하지 않았다.

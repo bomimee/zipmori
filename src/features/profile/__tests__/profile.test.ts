@@ -1,12 +1,12 @@
 import { randomUUID } from 'expo-crypto';
 import { supabase } from '@/lib/supabase';
 import {
-  changeProfilePhoto, getMyProfile, leaveHousehold, listMemberProfiles, maxNicknameLength, policyLinks, profileErrorMessage,
-  profilePhotoUrl, removeProfilePhoto, updateMyProfile, validateNickname,
+  changeProfilePhoto, getMyFace, getMyProfile, importSocialPhoto, leaveHousehold, listMemberProfiles, maxNicknameLength, policyLinks,
+  profileErrorMessage, profilePhotoUrl, removeProfilePhoto, setMyFace, updateMyProfile, validateNickname,
 } from '../profile';
 
 const bucket = { upload: jest.fn(), remove: jest.fn(), createSignedUrl: jest.fn() };
-jest.mock('@/lib/supabase', () => ({ supabase: { rpc: jest.fn(), storage: { from: jest.fn() } } }));
+jest.mock('@/lib/supabase', () => ({ supabase: { rpc: jest.fn(), from: jest.fn(), storage: { from: jest.fn() } } }));
 jest.mock('expo-crypto', () => ({ randomUUID: jest.fn() }));
 
 const me = '11111111-1111-4111-8111-111111111111';
@@ -125,10 +125,78 @@ test('profile errors explain what to do next', () => {
   expect(profileErrorMessage({ code: '42501', message: 'NOT_MEMBER' })).toBe('이미 이 가족 공간의 구성원이 아니에요. 가족 정보를 새로 확인해 주세요.');
   expect(profileErrorMessage({ code: '22023', message: 'CAMERA_DENIED' })).toMatch(/카메라 권한이 없어요/);
   expect(profileErrorMessage({ code: '22023', message: 'PHOTO_TOO_LARGE' })).toMatch(/10MB/);
+  expect(profileErrorMessage({ code: '22023', message: 'PHOTO_REQUIRED' })).toBe('먼저 프로필 사진을 정해 주세요.');
+  expect(profileErrorMessage({ code: '22023', message: 'SOCIAL_PHOTO_UNREADABLE' })).toMatch(/프로필 사진을 가져오지 못했어요/);
   expect(profileErrorMessage({ code: '42501', message: 'NOT_SIGNED_IN' })).toBe('로그인이 필요해요. 다시 로그인해 주세요.');
   expect(profileErrorMessage({ code: '22023', message: 'VALIDATION_ERROR' })).toBe('입력한 값을 다시 확인해 주세요.');
   expect(profileErrorMessage({ code: 'PT409', message: 'CONFLICT' })).toBe('다른 요청과 겹쳤어요. 화면을 새로 확인해 주세요.');
   expect(profileErrorMessage({ code: 'PGRST202', message: 'x' })).toMatch(/서버에 이 기능이 아직 준비되지 않았어요/);
   expect(profileErrorMessage(new Error('Network request failed'))).toBe('네트워크를 확인하고 다시 시도해 주세요.');
   expect(profileErrorMessage({ code: 'XX000', message: 'boom' })).toBe('요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.');
+});
+
+// A fetch answer for a picture on the web: its bytes and headers.
+const picture = (type: string | null, bytes = 2048, extra: { ok?: boolean; length?: number } = {}) => ({
+  ok: extra.ok ?? true,
+  headers: { get: (name: string) => (name === 'content-type' ? type : name === 'content-length' && extra.length ? String(extra.length) : null) },
+  arrayBuffer: async () => new ArrayBuffer(bytes),
+});
+
+test('S18-J a social login\'s picture is copied into my photo folder and made current, like a picked photo', async () => {
+  const kakao = 'https://k.kakaocdn.net/dn/me.jpg';
+  jest.mocked(globalThis.fetch).mockResolvedValueOnce(picture('image/jpeg; charset=binary') as never);
+  rpc().mockResolvedValueOnce(answer(`${me}/old.png`));
+  jest.mocked(randomUUID).mockReturnValue('kakao');
+  await expect(importSocialPhoto(me, kakao)).resolves.toBe(`${me}/kakao.jpg`);
+  expect(globalThis.fetch).toHaveBeenCalledWith(kakao);
+  expect(bucket.upload).toHaveBeenCalledWith(`${me}/kakao.jpg`, expect.any(ArrayBuffer), { contentType: 'image/jpeg', upsert: false });
+  expect(rpc()).toHaveBeenCalledWith('set_profile_photo', { p_object_name: `${me}/kakao.jpg` });
+  expect(bucket.remove).toHaveBeenCalledWith([`${me}/old.png`]);
+
+  // Google's address has no extension: the answer's type decides.
+  jest.mocked(globalThis.fetch).mockResolvedValueOnce(picture('image/webp') as never);
+  rpc().mockResolvedValueOnce(answer(null));
+  await expect(importSocialPhoto(me, 'https://lh3.googleusercontent.com/a/x=s512-c')).resolves.toBe(`${me}/kakao.webp`);
+});
+
+test('S18-J a picture that cannot be read, is not JPG·PNG·WEBP or is over 10MB is refused before any upload', async () => {
+  const url = 'https://k.kakaocdn.net/dn/me.jpg';
+  const refused = async (answerOrError: unknown, expected: object) => {
+    if (answerOrError instanceof Error) jest.mocked(globalThis.fetch).mockRejectedValueOnce(answerOrError);
+    else jest.mocked(globalThis.fetch).mockResolvedValueOnce(answerOrError as never);
+    await expect(importSocialPhoto(me, url)).rejects.toEqual(expected);
+  };
+  const unreadable = { code: '22023', message: 'SOCIAL_PHOTO_UNREADABLE' };
+  await refused(new Error('Network request failed'), unreadable);
+  await refused(picture('image/jpeg', 2048, { ok: false }), unreadable);
+  await refused(picture('image/jpeg', 0), unreadable);
+  await refused(picture('image/gif'), { code: '22023', message: 'PHOTO_TYPE' });
+  await refused(picture('text/html'), { code: '22023', message: 'PHOTO_TYPE' });
+  await refused(picture('image/png', 2048, { length: 11 * 1024 * 1024 }), { code: '22023', message: 'PHOTO_TOO_LARGE' });
+  await refused(picture('image/png', 10 * 1024 * 1024 + 1), { code: '22023', message: 'PHOTO_TOO_LARGE' });
+  expect(bucket.upload).not.toHaveBeenCalled();
+  expect(rpc()).not.toHaveBeenCalled();
+});
+
+test('S18-J my choice is read from my own row and saved through the command; an older server has none', async () => {
+  const query = { select: jest.fn(), eq: jest.fn(), maybeSingle: jest.fn() };
+  query.select.mockReturnValue(query);
+  query.eq.mockReturnValue(query);
+  jest.mocked(supabase!.from).mockReturnValue(query as never);
+  query.maybeSingle.mockResolvedValueOnce({ data: { face: 'photo' }, error: null })
+    .mockResolvedValueOnce({ data: { face: 'sticker' }, error: null })
+    .mockResolvedValueOnce({ data: null, error: { code: '42703', message: 'column profiles.face does not exist' } })
+    .mockResolvedValueOnce({ data: null, error: { code: '', message: 'Network request failed' } });
+  await expect(getMyFace(me)).resolves.toBe('photo');
+  expect(supabase!.from).toHaveBeenCalledWith('profiles');
+  expect(query.select).toHaveBeenCalledWith('face');
+  expect(query.eq).toHaveBeenCalledWith('user_id', me);
+  await expect(getMyFace(me)).resolves.toBeNull();
+  await expect(getMyFace(me)).resolves.toBeNull();
+  await expect(getMyFace(me)).rejects.toMatchObject({ message: 'Network request failed' });
+
+  rpc().mockResolvedValueOnce(answer('avatar')).mockResolvedValueOnce(refusal('22023', 'PHOTO_REQUIRED'));
+  await expect(setMyFace('avatar')).resolves.toBe('avatar');
+  expect(rpc()).toHaveBeenCalledWith('set_my_face', { p_face: 'avatar' });
+  await expect(setMyFace('photo')).rejects.toEqual({ code: '22023', message: 'PHOTO_REQUIRED' });
 });
