@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Image, StyleSheet, Text } from 'react-native';
 import type { Session } from '@supabase/supabase-js';
-import { listIdentities, socialPictures, type SocialPicture } from '@/features/auth/socialAuth';
+import { listIdentities, socialPictures, socialProviders, type SocialPicture } from '@/features/auth/socialAuth';
 import { useHousehold } from '@/features/household/HouseholdProvider';
 import { useReloadMemberNames } from '@/features/household/MemberNames';
 import { useHouseholdMembers } from '@/features/household/useMembers';
@@ -11,8 +11,8 @@ import { useLoaded } from '@/shared/data';
 import { Body, Button, Card, ChoiceGroup, Field, Heading, StatusMessage } from '@/shared/ui/components';
 import { colors } from '@/shared/ui/theme';
 import {
-  changeProfilePhoto, getMyFace, getMyProfile, importSocialPhoto, profileErrorMessage, profilePhotoUrl, removeProfilePhoto, setMyFace,
-  updateMyProfile, validateNickname, type Face, type Profile,
+  changeProfilePhoto, getMyLook, getMyProfile, importSocialPhoto, profileErrorMessage, profilePhotoUrl, removeProfilePhoto, setMyFace,
+  updateMyProfile, validateNickname, type Look, type PhotoOrigin, type Profile,
 } from './profile';
 
 type Props = {
@@ -26,11 +26,14 @@ type Props = {
 };
 const fetchProfile = () => getMyProfile();
 const fetchPhoto = ({ path }: { path: string | null }) => profilePhotoUrl(path);
-const fetchFace = ({ userId }: { userId: string }) => getMyFace(userId);
+const fetchLook = ({ userId }: { userId: string }) => getMyLook(userId);
 // S18-J: the pictures the linked social logins gave; none when they cannot be read.
 const fetchPictures = () => listIdentities().then(socialPictures, () => [] as SocialPicture[]);
 const noMessage = () => '';
-const faceChoices: readonly { value: Face; label: string }[] = [{ value: 'avatar', label: '집모리 아바타' }, { value: 'photo', label: '프로필 사진' }];
+/** S18-K: what the household sees: the avatar, a photo by where it came from, or a photo of unknown source. */
+type Shown = 'avatar' | PhotoOrigin | 'photo';
+const photoName = (origin: PhotoOrigin | null) =>
+  origin === null ? '프로필 사진' : origin === 'upload' ? '내가 올린 사진' : `${socialProviders[origin].name} 프로필 사진`;
 
 /** SET001_Role: my role in the household in use. */
 function RoleLine({ householdId, householdName, userId, signal }: { householdId: string; householdName: string; userId: string; signal: number }) {
@@ -41,7 +44,8 @@ function RoleLine({ householdId, householdName, userId, signal }: { householdId:
 
 /**
  * SET-001: nickname and photo, the same in every household (MVP policy); email, sign-up date and role read-only.
- * S18-J: whether the households see the avatar or the photo, and a social login's picture as the photo.
+ * S18-J·K: whether the households see the avatar or a photo, chosen by where the photo comes from: a social login's
+ * picture, copied when chosen, or the photo uploaded from the album or camera. It can be changed back and forth.
  */
 export function ProfileView({ session, refreshSignal = 0, onAccountSettings, onEditAvatar, choosePhoto = pickPhoto }: Props) {
   const userId = session.user.id;
@@ -55,12 +59,21 @@ export function ProfileView({ session, refreshSignal = 0, onAccountSettings, onE
   const profile = loaded.value ?? kept;
   const photo = useLoaded(fetchPhoto, { path: profile?.avatar_path ?? null }, noMessage, refreshSignal);
   // Null before migration 29 reaches the server: the choice stays hidden and the photo shows as before.
-  const loadedFace = useLoaded(fetchFace, { userId }, noMessage, refreshSignal + reload);
-  const [keptFace, setKeptFace] = useState<Face | null>(null);
-  if (loadedFace.value && loadedFace.value !== keptFace) setKeptFace(loadedFace.value);
-  const face = loadedFace.status === 'loading' ? keptFace : loadedFace.value;
+  const loadedLook = useLoaded(fetchLook, { userId }, noMessage, refreshSignal + reload);
+  const [keptLook, setKeptLook] = useState<Look | null>(null);
+  if (loadedLook.value && loadedLook.value !== keptLook) setKeptLook(loadedLook.value);
+  const look = loadedLook.status === 'loading' ? keptLook : loadedLook.value;
   const pictures = useLoaded(fetchPictures, {}, noMessage, refreshSignal).value ?? [];
-  const [faceError, setFaceError] = useState<string>();
+  const shown: Shown | '' = !look ? '' : look.face === 'avatar' ? 'avatar' : look.origin ?? 'photo';
+  // The kept photo is a choice of its own, unless it is the copy of a social picture that is offered anyway.
+  const keptOrigin = look && profile?.avatar_path && !pictures.some((picture) => picture.provider === look.origin) ? look.origin : undefined;
+  const lookChoices: { value: Shown; label: string }[] = [
+    { value: 'avatar', label: '집모리 아바타' },
+    ...pictures.map((picture) => ({ value: picture.provider, label: `${picture.name} 프로필 사진` })),
+    ...(keptOrigin !== undefined ? [{ value: keptOrigin ?? 'photo' as Shown, label: keptOrigin === null ? '지금 프로필 사진' : photoName(keptOrigin) }] : []),
+  ];
+  // The social picture shown now can be copied again, after it changed at Kakao, Google or Naver.
+  const refreshable = pictures.find((picture) => picture.provider === shown);
   // The nickname being typed, against the saved name it started from (a photo change keeps it); the sign-up name until one is saved.
   const [draft, setDraft] = useState<{ base: string | null; name: string } | null>(null);
   const signUpName = typeof session.user.user_metadata?.display_name === 'string' ? session.user.user_metadata.display_name.trim() : '';
@@ -102,22 +115,28 @@ export function ProfileView({ session, refreshSignal = 0, onAccountSettings, onE
     reloadNames();
     return '프로필 사진을 바꿨어요. 가족에게 이 사진으로 보여요.';
   });
-  const importPhoto = (picture: SocialPicture) => act(async () => {
-    await importSocialPhoto(userId, picture.url);
+  const importPicture = (picture: SocialPicture, again = false) => act(async () => {
+    await importSocialPhoto(userId, picture);
     reloadNames();
-    return `${picture.name} 프로필 사진을 가져왔어요. 가족에게 이 사진으로 보여요.`;
+    return again ? `${picture.name} 프로필 사진을 다시 가져왔어요.` : `이제 가족에게 ${picture.name} 프로필 사진으로 보여요.`;
   });
-  const chooseFace = (next: Face) => {
-    setFaceError(undefined);
-    if (next === face) return;
-    if (next === 'photo' && !profile?.avatar_path) {
-      setFaceError('먼저 아래에서 프로필 사진을 정해 주세요.');
+  const chooseLook = (next: Shown) => {
+    if (next === shown || !look) return;
+    const picture = pictures.find((item) => item.provider === next);
+    // A social picture is copied when chosen, unless the photo kept now is already its copy.
+    if (picture && !(profile?.avatar_path && look.origin === next)) {
+      importPicture(picture);
       return;
     }
     act(async () => {
-      await setMyFace(next);
+      if (next === 'avatar') {
+        await setMyFace('avatar');
+        reloadNames();
+        return '이제 가족에게 집모리 아바타로 보여요.';
+      }
+      await setMyFace('photo');
       reloadNames();
-      return next === 'photo' ? '이제 가족에게 프로필 사진으로 보여요.' : '이제 가족에게 집모리 아바타로 보여요.';
+      return `이제 가족에게 ${photoName(look.origin)}으로 보여요.`;
     });
   };
 
@@ -133,10 +152,14 @@ export function ProfileView({ session, refreshSignal = 0, onAccountSettings, onE
   return <>
     {!!notice && <StatusMessage>{notice}</StatusMessage>}
     {!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{error}</Text>}
-    {!!face && <Card>
+    {!!look && <Card>
       <Heading>가족에게 보일 모습</Heading>
-      <Body>가족 화면과 홈, 할 일 담당자 옆에 이 모습으로 보여요. 아바타를 고르면 프로필 사진은 나만 봐요.</Body>
-      <ChoiceGroup label="보일 모습" options={faceChoices} value={face} error={faceError} disabled={busy} onChange={chooseFace} />
+      <Body>가족 화면과 홈, 할 일 담당자 옆에 이 모습으로 보여요. 아바타를 고르면 프로필 사진은 나만 봐요. 언제든 다시 바꿀 수 있어요.</Body>
+      <ChoiceGroup label="보일 모습" options={lookChoices} value={shown} disabled={busy} onChange={chooseLook} />
+      {pictures.length > 0 && <Body>{`${pictures.map((picture) => picture.name).join('·')} 프로필 사진은 고를 때 집모리로 복사해 와요. `
+        + '사진은 한 장만 둘 수 있어서, 앨범이나 카메라로 올린 사진이 있으면 바뀌어요.'}</Body>}
+      {refreshable && <Button variant="outline" label={`${refreshable.name} 프로필 사진 다시 가져오기`} disabled={busy}
+        onPress={() => importPicture(refreshable, true)} />}
     </Card>}
     {onEditAvatar && <Card>
       <Heading>내 아바타</Heading>
@@ -147,11 +170,10 @@ export function ProfileView({ session, refreshSignal = 0, onAccountSettings, onE
       <Heading>프로필 사진</Heading>
       {photo.value ? <Image source={{ uri: photo.value }} style={styles.photo} accessibilityLabel="내 프로필 사진" />
         : <Body>{!profile.avatar_path ? '아직 프로필 사진이 없어요.' : photo.status === 'loading' ? '사진을 불러오고 있어요.' : '사진을 불러오지 못했어요.'}</Body>}
-      <Body>JPG·PNG·WEBP, 10MB까지예요. 새 사진을 정하면 내가 속한 모든 가족 공간에 이 사진으로 보여요.</Body>
+      {!!look && !!profile.avatar_path && <Body>{`지금 사진: ${photoName(look.origin)}`}</Body>}
+      <Body>{'JPG·PNG·WEBP, 10MB까지예요. 앨범이나 카메라로 정한 사진은 \'내가 올린 사진\'이 되고, 내가 속한 모든 가족 공간에 보여요.'}</Body>
       <Button variant="outline" label="앨범에서 사진 고르기" disabled={busy} onPress={() => changePhoto('library')} />
       <Button variant="outline" label="사진 찍기" disabled={busy} onPress={() => changePhoto('camera')} />
-      {pictures.map((picture) => <Button key={picture.provider} variant="outline" label={`${picture.name} 프로필 사진 가져오기`}
-        disabled={busy} onPress={() => importPhoto(picture)} />)}
       {!!profile.avatar_path && <Button variant="outline" label="사진 지우기" disabled={busy}
         onPress={() => act(async () => { await removeProfilePhoto(); reloadNames(); return '프로필 사진을 지웠어요. 가족에게 집모리 아바타로 보여요.'; })} />}
     </Card>

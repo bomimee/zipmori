@@ -1,3 +1,4 @@
+import type { SocialProvider } from '@/features/auth/socialAuth';
 import { supabase } from '@/lib/supabase';
 import { photoErrorMessage, readRemotePhoto, type PickedPhoto } from '@/features/photos/photos';
 import { clearSinglePhoto, replaceSinglePhoto, signedPhotoUrl, storeSinglePhoto } from '@/features/photos/singlePhoto';
@@ -11,6 +12,11 @@ export type Profile = { display_name: string | null; avatar_path: string | null;
 export type MemberProfile = { user_id: string; display_name: string | null; avatar_path: string | null };
 /** S18-J: what the people in your households see next to your name. */
 export type Face = 'avatar' | 'photo';
+/** S18-K: where your photo came from: the album or camera, or a social login's picture copied into the app. */
+export type PhotoOrigin = 'upload' | SocialProvider;
+/** S18-K: your choice and where your photo came from (`photo_source`); null without a photo or when not known. */
+export type Look = { face: Face; origin: PhotoOrigin | null };
+const photoOrigins: readonly PhotoOrigin[] = ['upload', 'google', 'kakao', 'naver'];
 
 function requireSupabase() {
   if (!supabase) throw new Error('Supabase is not configured');
@@ -87,26 +93,43 @@ export function removeProfilePhoto() {
  * S18-J: copies a social login's profile picture into your profile photo, where the household rules apply (private,
  * household only, gone with the account). Like any new photo, it becomes what your households see.
  */
-export async function importSocialPhoto(userId: string, url: string) {
+export async function importSocialPhoto(userId: string, picture: { provider: SocialProvider; url: string }) {
   let read: Awaited<ReturnType<typeof readRemotePhoto>>;
   try {
-    read = await readRemotePhoto(url);
+    read = await readRemotePhoto(picture.url);
   } catch (error) {
     if (errorText(error) === 'PHOTO_UNREADABLE') throw { code: '22023', message: 'SOCIAL_PHOTO_UNREADABLE' };
     throw error;
   }
-  return storeSinglePhoto(profilePhotoBucket, userId, read, (path) => requireSupabase().rpc('set_profile_photo', { p_object_name: path }));
+  return storeSinglePhoto(profilePhotoBucket, userId, read, async (path) => {
+    const db = requireSupabase();
+    const social = await db.rpc('set_social_profile_photo', { p_object_name: path, p_provider: picture.provider });
+    // Before migration 30 the server has no such command: the photo is kept without its source, as in S18-J.
+    if (errorCode(social.error) === 'PGRST202') return db.rpc('set_profile_photo', { p_object_name: path });
+    return social;
+  });
 }
 
-/** S18-J: your own choice, from your own row; null when the server does not have it yet (before migration 29). */
-export async function getMyFace(userId: string): Promise<Face | null> {
-  const { data, error } = await requireSupabase().from('profiles').select('face').eq('user_id', userId).maybeSingle();
-  if (error) {
-    if (errorCode(error) === '42703') return null;
-    throw error;
+async function readOwnProfile(userId: string, columns: string) {
+  const { data, error } = await requireSupabase().from('profiles').select(columns).eq('user_id', userId).maybeSingle();
+  return { data: data as Record<string, unknown> | null, error };
+}
+
+/**
+ * S18-J·K: your own choice and photo source, from your own row. Before migration 30 the source is null; before 29
+ * the whole answer is null and the choice stays hidden.
+ */
+export async function getMyLook(userId: string): Promise<Look | null> {
+  let read = await readOwnProfile(userId, 'face, photo_source');
+  if (errorCode(read.error) === '42703') read = await readOwnProfile(userId, 'face');
+  if (read.error) {
+    if (errorCode(read.error) === '42703') return null;
+    throw read.error;
   }
-  const value = (data as { face?: unknown } | null)?.face;
-  return value === 'avatar' || value === 'photo' ? value : null;
+  const face = read.data?.face;
+  if (face !== 'avatar' && face !== 'photo') return null;
+  const source = read.data?.photo_source;
+  return { face, origin: photoOrigins.find((item) => item === source) ?? null };
 }
 
 /** S18-J: shows your avatar or your photo; the photo needs one (PHOTO_REQUIRED). */

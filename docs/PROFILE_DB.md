@@ -81,3 +81,16 @@
 - **소셜 사진 가져오기**: 앱이 연결된 로그인의 `identity_data`(`avatar_url`·`picture`)에서 https 주소를 찾아(`socialPictures`) 내려받고, JPG·PNG·WEBP 10MB 검사(`readRemotePhoto`) 뒤 내 폴더에 올려 `set_profile_photo`로 지정한다(`importSocialPhoto`). 서버는 외부 주소를 받지 않는다.
 - **앱**: `MemberNamesProvider`가 보이는 사진만 서명해(`usePhotoOf`) `MemberFace`가 사진 또는 아바타를 그린다. 가족 탭 목록(사진에 '이름 프로필 사진' 이름), 홈의 우리 가족, 담당자 얼굴(`AssigneeFaces`)이 같은 것을 쓴다. 사진을 못 불러오면 아바타로 바뀐다.
 - **검증**: `scripts/profile-face-db.test.mjs`(PGlite)와 점검 SQL [S18-J 점검](../supabase/verification/s18j_profile_face_check.sql). 2026-12-18 실제 서버에 29번을 적용했고 `s18j_catalog_ok=true`였다([배포 절차](RELEASE.md) 2절 적용 기록). 실제 JWT는 아직 확인하지 않았다.
+
+## 사진의 출처 (S18-K)
+
+- **저장**: `profiles.photo_source`(`upload`·`google`·`kakao`·`naver`, 비어 있을 수 있음). 표 제약(`profiles_photo_source_check`)이 출처는 사진(`avatar_path`)이 있을 때만, 정해진 값만 지킨다. 사진이 있는데 출처가 없으면 출처를 모르는 사진이다(30번 전 사진).
+- **바뀌는 때**: `set_profile_photo`는 새 사진이면 `upload`, null(지우기)이면 null을 적는다. 사진·`face` 규칙은 S18-J와 같다.
+
+| 명령 | 내용 |
+| --- | --- |
+| `set_social_profile_photo(object_name, provider)` | 앱이 소셜 사진을 내 폴더에 복사한 뒤 부른다. `provider`는 `google`·`kakao`·`naver`(아니면 `22023 VALIDATION_ERROR`). 사진 검사는 `set_profile_photo`와 같다: 내 폴더가 아니거나 null이면 `22023 VALIDATION_ERROR`, 올라가지 않았으면 `PT404 PHOTO_NOT_UPLOADED`, 로그인 없으면 `42501`. 사진·출처를 바꾸고 `face`를 `photo`로 하며, 지울 이전 사진 이름을 돌려준다 |
+
+- 내 출처는 내 프로필 행(`read_own_profile` 정책)에서 `face`와 함께 읽는다(`getMyLook`). 가족 목록(`list_member_profiles`)에는 출처가 없다.
+- **앱**: 내 프로필의 '가족에게 보일 모습'이 '집모리 아바타', 연결된 로그인마다 'OO 프로필 사진', 올린 사진('내가 올린 사진') 또는 출처를 모르는 사진('지금 프로필 사진')을 고르게 한다. 소셜 사진은 고를 때 복사하고, 이미 그 복사본이 있으면 `set_my_face('photo')`만 부른다. 30번이 없는 서버(`PGRST202`)에서는 `set_profile_photo`로 저장한다.
+- **검증**: `scripts/profile-source-db.test.mjs`(PGlite)와 점검 SQL [S18-K 점검](../supabase/verification/s18k_photo_source_check.sql). 서버 적용은 승인 뒤.
