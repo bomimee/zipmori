@@ -1,5 +1,6 @@
+import { StyleSheet } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { Button, Feedback, ToggleRow } from '../components';
+import { Button, ChoiceGroup, Feedback, MultiChoiceGroup, ToggleRow } from '../components';
 
 test('disabled action cannot be submitted', async () => {
   const onPress = jest.fn();
@@ -33,4 +34,14 @@ test('a switch row toggles from its text and from the switch, once per press, an
   await fireEvent.press(screen.getByText('할 일 알림'));
   await fireEvent.press(screen.getByRole('switch', { name: '할 일 알림' }));
   expect(onChange).toHaveBeenCalledTimes(3);
+});
+test('S21-O one-letter choices still give a 48x48 touch area, as radios and as checkboxes', async () => {
+  const options = [{ value: 'month', label: '월' }, { value: 'week', label: '주' }] as const;
+  await render(<>
+    <ChoiceGroup label="보기" options={options} value="month" onChange={jest.fn()} />
+    <MultiChoiceGroup label="요일" options={options} values={['week']} onChange={jest.fn()} />
+  </>);
+  const chips = [...screen.getAllByRole('radio'), ...screen.getAllByRole('checkbox')];
+  expect(chips).toHaveLength(4);
+  for (const chip of chips) expect(StyleSheet.flatten(chip.props.style)).toEqual(expect.objectContaining({ minHeight: 48, minWidth: 48 }));
 });
