@@ -82,7 +82,7 @@ test('eas.json maps each build profile to its variant and EAS environment and ho
   assert.doesNotMatch(read('eas.json'), /eyJ[A-Za-z0-9_-]{10,}|sb_secret_|sb_publishable_|service_role|SECRET|TOKEN/i);
 });
 
-test('the Expo CLI resolves the production build: identifiers, no Face ID text, SecureStore kept out of Android backup',
+test('the Expo CLI resolves the production build: identifiers, no Face ID text, SecureStore kept out of Android backup, the splash',
   { timeout: 120_000 }, () => {
     const env = { ...process.env, EXPO_NO_DOTENV: '1', EXPO_NO_TELEMETRY: '1', APP_VARIANT: 'production',
       ZIPMORI_APP_ID: 'com.example.zipmori', EAS_PROJECT_ID: projectId };
@@ -97,6 +97,14 @@ test('the Expo CLI resolves the production build: identifiers, no Face ID text, 
     assert.deepEqual(config.extra.eas, { projectId });
     assert.equal(config.icon, './assets/icon/icon.png');
     assert.deepEqual(config.android.adaptiveIcon, base.android.adaptiveIcon, 'the icon survives the per-build android settings');
+    // The splash plugin writes the cream background and the house into both native projects.
+    const splash = base.plugins.find((plugin) => Array.isArray(plugin) && plugin[0] === 'expo-splash-screen')[1];
+    const colors = config._internal.modResults.android.colors.resources.color;
+    assert.equal(colors.find((color) => color.$.name === 'splashscreen_background')?._, splash.backgroundColor);
+    assert.match(JSON.stringify(config._internal.modResults.android.styles), /"windowSplashScreenAnimatedIcon"},"_":"@drawable\/splashscreen_logo"/);
+    assert.equal(config.ios.infoPlist.UILaunchStoryboardName, 'SplashScreen');
+    assert.match(JSON.stringify(config._internal.modResults.ios.splashScreenStoryboard),
+      new RegExp(`"name":"SplashScreenLogo","width":${splash.imageWidth},"height":${splash.imageWidth}`));
     const plist = config.ios.infoPlist;
     assert.deepEqual(Object.keys(plist).filter((key) => key.endsWith('UsageDescription')).sort(),
       ['NSCameraUsageDescription', 'NSPhotoLibraryUsageDescription'], 'only photos and camera ask, no Face ID or microphone');

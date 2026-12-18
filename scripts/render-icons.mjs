@@ -1,7 +1,7 @@
-// Draws the 집모리 app icon from one SVG description and renders the PNG files app.json names.
+// Draws the 집모리 app icon and splash image from one SVG description and renders the PNG files app.json names.
 // usage: node scripts/render-icons.mjs [--preview <sheet.png>]
 // It needs Google Chrome, run headless with a throwaway profile. Set CHROME_PATH when Chrome is not in the default
-// Windows place. --preview also writes a sheet that shows the icon on home screens, masked and small.
+// Windows place. --preview also writes a sheet that shows the icon on home screens, masked and small, and the splash.
 import { Buffer } from 'node:buffer';
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -11,6 +11,8 @@ import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, 'assets', 'icon');
+const splashPlugin = JSON.parse(readFileSync(join(root, 'app.json'), 'utf8')).expo.plugins
+  .find((plugin) => Array.isArray(plugin) && plugin[0] === 'expo-splash-screen')?.[1];
 
 // The 포근한 오두막 colors (docs/DECISIONS.md, 디자인 방향).
 const color = {
@@ -66,11 +68,14 @@ const rounded = `<rect width="1024" height="1024" rx="228" fill="${color.cream}"
 
 // iOS fills the whole square (no transparency) and rounds the corners itself. Android shows the middle 72 of 108
 // units of the adaptive foreground and keeps the middle 66 safe from every mask, so the house there is smaller.
+// The splash image is the house alone on a clear canvas; the splash background color comes from app.json. Android 12+
+// cuts the splash image to a circle, so the house fills the canvas but stays round enough to fit (app-icon.test.mjs).
 const icons = [
   { file: 'icon.png', size: 1024, svg: svg(1024, placed(1.18, { ground: true }), square) },
   { file: 'adaptive-icon.png', size: 1024, svg: svg(1024, placed(0.92)) },
   { file: 'monochrome-icon.png', size: 1024, svg: svg(1024, placed(0.92, { mono: true })) },
   { file: 'favicon.png', size: 48, svg: svg(48, placed(1.3), rounded) },
+  { file: 'splash-icon.png', size: 1024, svg: svg(1024, placed(1.4)) },
 ];
 
 function launch() {
@@ -133,6 +138,15 @@ function previewHtml() {
   const themed = (size, bg, fg) => `<div style="width:${size}px;height:${size}px;border-radius:50%;overflow:hidden;`
     + `background:${bg};position:relative"><div style="position:absolute;width:${size * 1.5}px;height:${size * 1.5}px;`
     + `left:${-size / 4}px;top:${-size / 4}px;background:${fg};-webkit-mask:url(${png('monochrome-icon.png')}) center/contain no-repeat"></div></div>`;
+  // A 393-point-wide phone, 150px here. iOS draws the image imageWidth points wide. Android puts it imageWidth dp
+  // wide on a 288dp canvas and shows only the middle 192dp circle.
+  const phone = (inner) => `<div style="width:150px;height:300px;border-radius:22px;background:${splashPlugin.backgroundColor};`
+    + `display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 3px #3B2A20">${inner}</div>`;
+  const point = 150 / 393;
+  const splashIos = phone(`<img src="${png('splash-icon.png')}" style="width:${splashPlugin.imageWidth * point}px">`);
+  const splashAndroid = phone(`<div style="width:${192 * point}px;height:${192 * point}px;border-radius:50%;overflow:hidden;`
+    + `display:flex;align-items:center;justify-content:center"><img src="${png('splash-icon.png')}" `
+    + `style="flex:none;width:${splashPlugin.imageWidth * point}px"></div>`);
   const label = (text) => `<div style="font:13px sans-serif;color:#7A6557;margin-top:6px">${text}</div>`;
   const cell = (inner, text) => `<div style="display:flex;flex-direction:column;align-items:center">${inner}${label(text)}</div>`;
   const row = (bg, cells) => `<div style="display:flex;gap:28px;align-items:flex-end;padding:24px;background:${bg};border-radius:16px">${cells.join('')}</div>`;
@@ -143,6 +157,7 @@ function previewHtml() {
       cell(android(120, '30%'), '둥근 사각'), cell(android(120, '0'), '사각'), cell(android(60, '50%'), '60')])
     + row('#E9EEF3', [cell(themed(120, '#DCE7D9', '#2E4A33'), '테마 아이콘(밝게)'), cell(themed(120, '#24302A', '#C9DCC6'), '테마 아이콘(어둡게)'),
       cell(android(120, '50%'), 'Android 원')])
+    + row('#F1ECE4', [cell(splashIos, '스플래시 iOS'), cell(splashAndroid, '스플래시 Android 12+')])
     + `</body></html>`;
 }
 
@@ -159,7 +174,7 @@ async function main() {
       console.log(`wrote assets/icon/${icon.file} (${icon.size}×${icon.size})`);
     }
     if (preview) {
-      writeFileSync(preview, await shoot(cdp, dataUrl('text/html', previewHtml()), 1000, 700));
+      writeFileSync(preview, await shoot(cdp, dataUrl('text/html', previewHtml()), 1000, 1060));
       console.log(`wrote ${preview}`);
     }
     cdp.ws.close();

@@ -16,7 +16,12 @@
         "microphonePermission": false
       }],
       "expo-web-browser",
-      ["expo-secure-store", { "faceIDPermission": false }]
+      ["expo-secure-store", { "faceIDPermission": false }],
+      ["expo-splash-screen", {
+        "image": "./assets/icon/splash-icon.png",
+        "imageWidth": 200,
+        "backgroundColor": "#FBF4E9"
+      }]
     ],
     "android": {
       "adaptiveIcon": {

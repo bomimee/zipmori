@@ -87,3 +87,10 @@ test('the app loads only the bold heading weight', () => {
   expect(layout).toContain("from '@expo-google-fonts/gowun-batang/700Bold'");
   expect(layout).not.toMatch(/from '@expo-google-fonts\/gowun-batang'/);
 });
+
+test('the splash and the Android icon sit on the app background, so the first screen follows without a color jump', () => {
+  const expo = JSON.parse(readFileSync(join(__dirname, '../../../../app.json'), 'utf8')).expo;
+  const splash = expo.plugins.find((plugin: unknown) => Array.isArray(plugin) && plugin[0] === 'expo-splash-screen')?.[1];
+  expect(splash?.backgroundColor?.toUpperCase()).toBe(colors.background);
+  expect(expo.android.adaptiveIcon.backgroundColor.toUpperCase()).toBe(colors.background);
+});

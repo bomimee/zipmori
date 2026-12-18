@@ -34,7 +34,7 @@ S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 
 - **`GOOGLE_SERVICES_JSON`**: Android FCM 설정 파일의 경로다(EAS 파일 변수). Android 푸시에 필요하다.
 - **앱 공개 값 다섯 개**(`EXPO_PUBLIC_*`): `eas.json`에 적지 않는다. EAS의 `preview`·`production` 환경 변수에 환경마다 넣고, 각 프로필의 `environment`가 그 값을 고른다.
 - **scheme**: 모든 환경에서 `zipmori`다. 초대 링크가 `zipmori:///invite`로 고정되어 있기 때문이다(10절 한계).
-- **아이콘·스플래시**: 아이콘은 제안안이 `assets/icon/`에 있고 `app.json`에 이어져 있다(S21-M, **사용자 확인 필요**). `npm.cmd run icons`로 다시 그린다. 스플래시는 아직 없다.
+- **아이콘·스플래시**: 아이콘은 제안안이 `assets/icon/`에 있고 `app.json`에 이어져 있다(S21-M, **사용자 확인 필요**). `npm.cmd run icons`로 다시 그린다. 스플래시는 `expo-splash-screen` 플러그인으로 크림 바탕에 같은 집을 둔다(S21-N, 아이콘과 함께 **사용자 확인 필요**). 둘 다 빌드에서만 보이며 실기기 확인은 남아 있다.
 - **검사**: `scripts/app-config.test.mjs`(하네스)가 다음을 확인한다.
   - 세 환경의 이름과 식별자, 식별자가 없거나 잘못됐을 때의 거절;
   - 프로젝트 ID 충돌 거절;
