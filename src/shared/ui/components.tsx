@@ -4,7 +4,7 @@ import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Text as ReusableText } from '@/components/ui/text';
 import type { ComponentProps, ReactNode } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, fonts, spacing } from './theme';
 
@@ -84,11 +84,14 @@ export function MultiChoiceGroup<T extends string>({ label, options, values, onC
 export function ToggleRow({ label, detail, value, onChange, disabled = false }: {
   label: string; detail?: string; value: boolean; onChange: (value: boolean) => void; disabled?: boolean;
 }) {
-  return <View style={styles.toggle}>
+  // The whole row toggles: the switch is 16~18px tall and the web ignores hitSlop. The row is not a control of its own
+  // (no role, no tab stop; a web Pressable needs tabIndex for that, focusable is not read); screen readers and the
+  // keyboard use the switch, which carries the full label.
+  return <Pressable style={styles.toggle} accessible={false} tabIndex={-1} disabled={disabled} onPress={() => onChange(!value)}>
     <View style={styles.rowText}><Text style={styles.label}>{label}</Text>{!!detail && <Text style={styles.rowDetail}>{detail}</Text>}</View>
-    <Switch checked={value} onCheckedChange={onChange} disabled={disabled} hitSlop={14}
+    <Switch checked={value} onCheckedChange={onChange} disabled={disabled}
       accessibilityLabel={detail ? `${label}, ${detail}` : label} accessibilityState={{ checked: value, disabled }} />
-  </View>;
+  </Pressable>;
 }
 export type FieldProps =ComponentProps<typeof Input> & { label: string; error?: string; endAdornment?: ReactNode };
 export function Field({ label, error, endAdornment, style, ...inputProps }: FieldProps) {

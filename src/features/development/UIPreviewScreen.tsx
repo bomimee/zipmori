@@ -7,7 +7,7 @@ import { defaultAvatarStyle } from '../avatar/avatars';
 import { heartNotice } from '../stickers/heartNotice';
 import { StickerArt } from '../stickers/StickerArt';
 import { parseStickerBook } from '../stickers/stickers';
-import { Body, Button, Card, ChoiceGroup, Feedback, Field, Heading, ListRow, MultiChoiceGroup, Screen, StatusMessage } from '../../shared/ui/components';
+import { Body, Button, Card, ChoiceGroup, Feedback, Field, Heading, ListRow, MultiChoiceGroup, Screen, StatusMessage, ToggleRow } from '../../shared/ui/components';
 import { PasswordField } from '../../shared/ui/PasswordField';
 
 // S21-H: made-up people and hearts, to see the design pieces on each platform without signing in. Not family data.
@@ -31,6 +31,7 @@ export function UIPreviewScreen() {
   const [one, setOne] = useState<'S' | 'M' | 'L'>('M');
   const [many, setMany] = useState<('S' | 'M' | 'L')[]>(['S']);
   const [secret, setSecret] = useState('');
+  const [switched, setSwitched] = useState(false);
   return <Screen title="UI 상태 확인"><Body>개발용 공통 컴포넌트 확인</Body>
     <Button label="로딩 보기" onPress={() => setState('loading')} />
     <Button label="빈 상태 보기" onPress={() => setState('empty')} />
@@ -70,6 +71,8 @@ export function UIPreviewScreen() {
       <ChoiceGroup label="예시 하나 고르기" options={sizeChoices} value={one} onChange={setOne} />
       <MultiChoiceGroup label="예시 여러 개 고르기" options={sizeChoices} values={many} onChange={setMany} />
       <PasswordField label="예시 비밀번호" autoComplete="new-password" value={secret} onChangeText={setSecret} />
+      {/* Flips from the previous state, so one press that called onChange twice would show as no change. */}
+      <ToggleRow label="예시 스위치" detail="줄 어디를 눌러도 바뀌어요" value={switched} onChange={() => setSwitched((on) => !on)} />
     </Card>
   </Screen>;
 }
