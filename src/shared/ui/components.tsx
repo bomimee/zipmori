@@ -126,5 +126,6 @@ const styles = StyleSheet.create({
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.small },
   toggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.medium, minHeight: 48 },
   // 48: the touch size of every button (the design's 44px chips are drawn at 48, DECISIONS '디자인 방향').
-  choice: { minHeight: 48, paddingHorizontal: 16, borderRadius: 24 },
+  // S21-O: one-letter choices ('월', '나') were 45~47px wide on the web; the touch area is 48 both ways.
+  choice: { minHeight: 48, minWidth: 48, paddingHorizontal: 16, borderRadius: 24 },
 });
