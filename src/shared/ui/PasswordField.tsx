@@ -28,7 +28,8 @@ export function PasswordField({ autoComplete, ...props }: PasswordFieldProps) {
       onPress={() => setVisible((current) => !current)}
       style={{ width: 48, height: 48 }}
     >
-      <Icon as={visible ? EyeOff : Eye} size={22} color={colors.primary} {...(Platform.OS === 'web' ? { 'aria-hidden': true, focusable: false } : { accessible: false })} />
+      {/* size-[22px]: on the web the button shrinks an SVG without a size- class to 16px (S21-I). */}
+      <Icon as={visible ? EyeOff : Eye} size={22} className="size-[22px]" color={colors.primary} {...(Platform.OS === 'web' ? { 'aria-hidden': true, focusable: false } : { accessible: false })} />
     </Button>}
   />;
 }

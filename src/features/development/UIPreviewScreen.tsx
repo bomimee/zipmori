@@ -2,15 +2,23 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { Avatar } from '../avatar/Avatar';
 import { AssigneeFaces } from '../avatar/AssigneeFaces';
+import { DayCell } from '../calendar/CalendarView';
 import { defaultAvatarStyle } from '../avatar/avatars';
 import { heartNotice } from '../stickers/heartNotice';
 import { StickerArt } from '../stickers/StickerArt';
 import { parseStickerBook } from '../stickers/stickers';
-import { Body, Button, Card, Feedback, Field, Heading, ListRow, Screen, StatusMessage } from '../../shared/ui/components';
+import { Body, Button, Card, ChoiceGroup, Feedback, Field, Heading, ListRow, MultiChoiceGroup, Screen, StatusMessage } from '../../shared/ui/components';
+import { PasswordField } from '../../shared/ui/PasswordField';
 
 // S21-H: made-up people and hearts, to see the design pieces on each platform without signing in. Not family data.
 const previewPeople = ['preview-a', 'preview-b', 'preview-c', 'preview-d'];
 const previewHearts = heartNotice(parseStickerBook({ hearts: 7, today: 3, daily_limit: 10, stickers: [] }), 'TASK');
+// S21-I: a made-up week for the calendar cells; the dates are fixed so the cells look the same on every day.
+const previewWeek = ['2026-12-13', '2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19'];
+const previewCounts: Record<string, { TASK: number; CONSUMABLE: number; DEADLINE: number }> = {
+  '2026-12-15': { TASK: 2, CONSUMABLE: 0, DEADLINE: 0 }, '2026-12-17': { TASK: 1, CONSUMABLE: 1, DEADLINE: 1 },
+};
+const sizeChoices = [{ value: 'S', label: '작게' }, { value: 'M', label: '보통' }, { value: 'L', label: '크게' }] as const;
 
 // This gallery is reachable only in development; no form data is persisted.
 export function UIPreviewScreen() {
@@ -19,6 +27,10 @@ export function UIPreviewScreen() {
   const [error, setError] = useState<string>();
   const [preview, setPreview] = useState('');
   const [opened, setOpened] = useState(0);
+  const [day, setDay] = useState('2026-12-17');
+  const [one, setOne] = useState<'S' | 'M' | 'L'>('M');
+  const [many, setMany] = useState<('S' | 'M' | 'L')[]>(['S']);
+  const [secret, setSecret] = useState('');
   return <Screen title="UI 상태 확인"><Body>개발용 공통 컴포넌트 확인</Body>
     <Button label="로딩 보기" onPress={() => setState('loading')} />
     <Button label="빈 상태 보기" onPress={() => setState('empty')} />
@@ -48,6 +60,16 @@ export function UIPreviewScreen() {
         <StickerArt id="sofa" />
         <StickerArt id="bookshelf" locked />
       </View>
+    </Card>
+    <Card>
+      <Heading>버튼 안 배치</Heading>
+      <Body>예시 날짜와 선택지예요. 웹에서 버튼 안의 글·아이콘 배치를 확인해요.</Body>
+      <View testID="preview-week" style={{ flexDirection: 'row' }}>
+        {previewWeek.map((date) => <DayCell key={date} day={date} today="2026-12-16" count={previewCounts[date]} selected={date === day} onSelect={setDay} />)}
+      </View>
+      <ChoiceGroup label="예시 하나 고르기" options={sizeChoices} value={one} onChange={setOne} />
+      <MultiChoiceGroup label="예시 여러 개 고르기" options={sizeChoices} values={many} onChange={setMany} />
+      <PasswordField label="예시 비밀번호" autoComplete="new-password" value={secret} onChangeText={setSecret} />
     </Card>
   </Screen>;
 }

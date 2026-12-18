@@ -8,6 +8,8 @@ import { useAuth } from './AuthProvider';
 import { Agreement, PrivacyNotice, privacyLabel, termsLabel } from './Agreement';
 import { enabledSocialProviders, signInWithSocial, socialErrorMessage, socialProviders, type SocialDeps, type SocialProvider } from './socialAuth';
 
+const linkStyle = { minHeight: 48, justifyContent: 'center' } as const;
+
 type Mode = 'login' | 'signup' | 'reset';
 /** A field rule names its field, so the message shows (and is announced) once, under that field. */
 type Problem = { field?: 'nickname' | 'email' | 'password' | 'confirmation'; text: string };
@@ -97,7 +99,8 @@ export function AuthScreen({ notice, onCancel, onAuthenticated, initialMode = 'l
       <Body>처음 쓰는 방법이면 새 계정이 만들어져요. 이메일 계정에 붙이려면 이메일로 로그인한 뒤 계정 설정에서 연결해 주세요.</Body>
     </View>}
     {onCancel && <Button label="초대 닫기" onPress={onCancel} disabled={busy} />}
-    <View><Pressable accessibilityRole="button" disabled={busy} onPress={() => changeMode(mode === 'login' ? 'signup' : 'login')}><Text>{mode === 'login' ? '처음 오셨나요? 가입하기' : '이미 계정이 있나요? 로그인'}</Text></Pressable>
-    <Pressable accessibilityRole="button" disabled={busy} onPress={() => changeMode('reset')}><Text>비밀번호를 잊으셨나요?</Text></Pressable></View>
+    {/* S21-I: 48 tall like every other button; the text alone was a 20px target. */}
+    <View><Pressable accessibilityRole="button" disabled={busy} style={linkStyle} onPress={() => changeMode(mode === 'login' ? 'signup' : 'login')}><Text>{mode === 'login' ? '처음 오셨나요? 가입하기' : '이미 계정이 있나요? 로그인'}</Text></Pressable>
+    <Pressable accessibilityRole="button" disabled={busy} style={linkStyle} onPress={() => changeMode('reset')}><Text>비밀번호를 잊으셨나요?</Text></Pressable></View>
   </Card></Screen>;
 }

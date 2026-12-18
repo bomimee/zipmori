@@ -37,6 +37,23 @@ const kindChoices = calendarKinds.map((value) => ({ value, label: calendarKindLa
 const everyone = 'ALL';
 const shortKinds: Record<CalendarKind, string> = { TASK: '할', CONSUMABLE: '교', DEADLINE: '만' };
 
+/** One day of the grid: its number and how many of each kind fall on it, read as one label. */
+// On the web the Reusables button's classes (flex-row, px-4, h-10, nowrap) beat the style below, so the count spilled out
+// of the cell (S21-I). The same layout as classes replaces them there; on native the style already wins.
+const dayCellClass = 'h-auto sm:h-auto flex-col gap-0 px-0 py-1 whitespace-normal';
+export function DayCell({ day, today, count, selected, onSelect }: {
+  day: string; today: string; count: Record<CalendarKind, number> | undefined; selected: boolean; onSelect: (day: string) => void;
+}) {
+  return <ReusableButton variant={selected ? 'default' : 'ghost'} className={dayCellClass} role="button" accessibilityLabel={dayCellLabel(day, today, count)}
+    accessibilityState={{ selected }} onPress={() => onSelect(day)}
+    style={[styles.cell, styles.dayButton, day === today && !selected && styles.today]}>
+    <ReusableText style={[styles.dayNumber, selected && styles.selectedText]}>{Number(day.slice(8, 10))}</ReusableText>
+    {!!count && <ReusableText style={[styles.dayCount, selected && styles.selectedText]}>
+      {calendarKinds.filter((kind) => count[kind]).map((kind) => `${shortKinds[kind]}${count[kind]}`).join(' ')}
+    </ReusableText>}
+  </ReusableButton>;
+}
+
 /** CAL-001: tasks, replacements and deadlines on a month or week grid, with the chosen day's list. */
 export function CalendarView({ householdId, refreshSignal = 0, onOpenEvent, onAddTask, onAddDeadline, onOpenDeadlines, onOpenConsumables }: Props) {
   const { session } = useAuth();
@@ -59,19 +76,9 @@ export function CalendarView({ householdId, refreshSignal = 0, onOpenEvent, onAd
     ...orderMembers(members.members, me).map((member) => ({ value: member.user_id, label: memberLabel(member.user_id, me, names) })),
   ];
 
-  const cell = (day: string | null, index: number) => {
-    if (!day) return <View key={`empty-${index}`} style={styles.cell} />;
-    const dayCount = counts.get(day);
-    const isSelected = day === selected;
-    return <ReusableButton key={day} variant={isSelected ? 'default' : 'ghost'} role="button" accessibilityLabel={dayCellLabel(day, today, dayCount)}
-      accessibilityState={{ selected: isSelected }} onPress={() => setSelected(day)}
-      style={[styles.cell, styles.dayButton, day === today && !isSelected && styles.today]}>
-      <ReusableText style={[styles.dayNumber, isSelected && styles.selectedText]}>{Number(day.slice(8, 10))}</ReusableText>
-      {!!dayCount && <ReusableText style={[styles.dayCount, isSelected && styles.selectedText]}>
-        {calendarKinds.filter((kind) => dayCount[kind]).map((kind) => `${shortKinds[kind]}${dayCount[kind]}`).join(' ')}
-      </ReusableText>}
-    </ReusableButton>;
-  };
+  const cell = (day: string | null, index: number) => (day
+    ? <DayCell key={day} day={day} today={today} count={counts.get(day)} selected={day === selected} onSelect={setSelected} />
+    : <View key={`empty-${index}`} style={styles.cell} />);
   const weeks = mode === 'MONTH' ? monthWeeks(selected) : [weekDays(selected)];
 
   return <>
@@ -134,6 +141,6 @@ const styles = StyleSheet.create({
   today: { borderWidth: 1, borderColor: colors.primary },
   weekday: { minHeight: 24, textAlign: 'center', color: colors.muted },
   dayNumber: { color: colors.text, fontSize: 15 },
-  dayCount: { color: colors.primary, fontSize: 10 },
+  dayCount: { color: colors.primary, fontSize: 10, textAlign: 'center' },
   selectedText: { color: '#FFFFFF' },
 });

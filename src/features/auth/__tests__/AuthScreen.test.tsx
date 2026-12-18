@@ -35,6 +35,10 @@ test('passwords start masked, toggle without changing their value, and remask ac
   await fireEvent.press(screen.getByRole('button', { name: '비밀번호 숨기기' }));
   expect(screen.getByLabelText('비밀번호')).toHaveProp('secureTextEntry', true);
   await fireEvent.press(screen.getByRole('button', { name: '비밀번호 표시' }));
+  // S21-I: the text links are full-size touch targets, not just their 20px of text.
+  for (const name of ['처음 오셨나요? 가입하기', '비밀번호를 잊으셨나요?']) {
+    expect(screen.getByRole('button', { name }).props.style).toEqual(expect.objectContaining({ minHeight: 48 }));
+  }
   await fireEvent.press(screen.getByRole('button', { name: '처음 오셨나요? 가입하기' }));
   expect(screen.getByLabelText('비밀번호')).toHaveProp('secureTextEntry', true);
   expect(screen.getByLabelText('비밀번호')).toHaveProp('autoComplete', 'new-password');
