@@ -4,6 +4,8 @@ import { supabase } from '@/lib/supabase';
 import { errorCode } from '@/shared/errors';
 import { readCheckedPhoto, type PhotoType, type PickedPhoto } from './photos';
 
+type ReadPhoto = { contentType: PhotoType; body: ArrayBuffer };
+
 // One current photo per owner: a profile (SET-001, S18) or a household (COM002_GroupImage, S19-E). The file goes into
 // the owner's folder under a new name, a command makes it current and answers with the replaced file, which goes.
 
@@ -37,7 +39,11 @@ async function removeStoredPhoto(bucket: string, path: string | null) {
 
 /** Uploads into `folder` without overwriting, lets `commit` make it current, then removes the file it replaced. */
 export async function replaceSinglePhoto(bucket: string, folder: string, photo: PickedPhoto, commit: (path: string) => PromiseLike<Answer>) {
-  const { contentType, body } = await readCheckedPhoto(photo);
+  return storeSinglePhoto(bucket, folder, await readCheckedPhoto(photo), commit);
+}
+
+/** The same with bytes read and checked already (S18-J: a social login's profile picture). */
+export async function storeSinglePhoto(bucket: string, folder: string, { contentType, body }: ReadPhoto, commit: (path: string) => PromiseLike<Answer>) {
   const path = `${folder}/${randomUUID()}.${extensions[contentType]}`;
   const stored = await requireSupabase().storage.from(bucket).upload(path, body, { contentType, upsert: false });
   if (stored.error) throw stored.error;

@@ -4,7 +4,7 @@ import { supabase } from '@/lib/supabase';
 import {
   consentKey, enabledSocialProviders, linkedSocialProviders, linkSocial, needsSignupConsent, parseOAuthCallback, providerNickname,
   reauthenticateWithSocial, signInWithSocial,
-  SocialAuthError, socialErrorMessage, socialProviderOf, unlinkSocial, type SocialDeps,
+  SocialAuthError, socialErrorMessage, socialPictures, socialProviderOf, unlinkSocial, type SocialDeps,
 } from '../socialAuth';
 
 // S18-C (D-03): Google, Kakao and Naver (`custom:naver`). The app client and the one-off PKCE client are fakes.
@@ -222,4 +222,22 @@ test('the social logins an account has come from its app metadata, in the app\'s
   expect(linkedSocialProviders(user(['email']))).toEqual([]);
   expect(linkedSocialProviders(user('kakao'))).toEqual([]);
   expect(linkedSocialProviders(null)).toEqual([]);
+});
+
+test('S18-J the social logins\' profile pictures: one per provider, https only, Kakao http upgraded, Google asked larger', () => {
+  const identity = (provider: string, data: Record<string, unknown>) => ({ provider, identity_data: data }) as unknown as UserIdentity;
+  expect(socialPictures([
+    identity('email', { avatar_url: 'https://example.test/me.jpg' }),
+    identity('custom:naver', { picture: 'https://phinf.pstatic.net/me.jpg' }),
+    identity('kakao', { avatar_url: 'http://k.kakaocdn.net/dn/me.jpg', picture: 'https://other.test/x.jpg' }),
+    identity('google', { avatar_url: '  ', picture: 'https://lh3.googleusercontent.com/a/abc=s96-c' }),
+  ])).toEqual([
+    { provider: 'google', name: 'Google', url: 'https://lh3.googleusercontent.com/a/abc=s512-c' },
+    { provider: 'kakao', name: '카카오', url: 'https://k.kakaocdn.net/dn/me.jpg' },
+    { provider: 'naver', name: '네이버', url: 'https://phinf.pstatic.net/me.jpg' },
+  ]);
+  expect(socialPictures([
+    identity('kakao', {}), identity('google', { picture: 'javascript:alert(1)' }), identity('custom:naver', { picture: 'https:// bad' }),
+    identity('apple', { picture: 'https://example.test/a.jpg' }), identity('kakao', { avatar_url: 42 }),
+  ])).toEqual([]);
 });

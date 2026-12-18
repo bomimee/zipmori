@@ -94,6 +94,33 @@ export async function readCheckedPhoto(photo: PickedPhoto): Promise<{ contentTyp
   return { contentType, body };
 }
 
+/**
+ * S18-J: a picture on the web, such as a social login's profile picture, read and checked like a picked one. Its type
+ * comes from the answer (or the address), and anything that is not a readable JPG·PNG·WEBP within 10MB is refused.
+ */
+export async function readRemotePhoto(url: string): Promise<{ contentType: PhotoType; body: ArrayBuffer }> {
+  let answer: Response;
+  try {
+    answer = await fetch(url);
+  } catch {
+    throw failure('PHOTO_UNREADABLE');
+  }
+  if (!answer.ok) throw failure('PHOTO_UNREADABLE');
+  const declared = answer.headers.get('content-type')?.split(';')[0]?.trim() || null;
+  const contentType = photoTypeOf({ uri: url, mimeType: declared });
+  if (!contentType) throw failure('PHOTO_TYPE');
+  if (Number(answer.headers.get('content-length') ?? 0) > maxPhotoBytes) throw failure('PHOTO_TOO_LARGE');
+  let body: ArrayBuffer;
+  try {
+    body = await answer.arrayBuffer();
+  } catch {
+    throw failure('PHOTO_UNREADABLE');
+  }
+  if (!body.byteLength) throw failure('PHOTO_UNREADABLE');
+  if (body.byteLength > maxPhotoBytes) throw failure('PHOTO_TOO_LARGE');
+  return { contentType, body };
+}
+
 // Best effort: whatever fails here is left to the server clean-up job (docs/ITEM_DB.md).
 async function release(householdId: string, photoId: string, objectName: string) {
   const client = requireSupabase();

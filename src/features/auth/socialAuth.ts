@@ -183,6 +183,32 @@ export function linkedSocialProviders(user: User | null | undefined): SocialProv
   return order.filter((id) => names.includes(socialProviders[id].provider));
 }
 
+export type SocialPicture = { provider: SocialProvider; name: string; url: string };
+
+/**
+ * S18-J: the profile pictures the linked social logins gave, one per provider, as https addresses (Google `picture`,
+ * Kakao `avatar_url`, Naver's `picture` through the bridge). Kakao may give http; its image server answers on https.
+ * Google's small 96px picture is asked for at 512px.
+ */
+export function socialPictures(identities: readonly UserIdentity[]): SocialPicture[] {
+  const found = new Map<SocialProvider, string>();
+  for (const identity of identities) {
+    const provider = socialProviderOf(identity.provider);
+    if (!provider || found.has(provider)) continue;
+    const data = (identity.identity_data ?? {}) as Record<string, unknown>;
+    const value = [data.avatar_url, data.picture].find((item): item is string => typeof item === 'string' && !!item.trim());
+    if (!value) continue;
+    let url = value.trim().replace(/^http:\/\//i, 'https://');
+    if (!/^https:\/\/[^\s/?#]+\/\S*$/i.test(url)) continue;
+    if (/^https:\/\/lh3\.googleusercontent\.com\//i.test(url)) url = url.replace(/=s\d+(-c)?$/, '=s512-c');
+    found.set(provider, url);
+  }
+  return order.flatMap((id) => {
+    const url = found.get(id);
+    return url ? [{ provider: id, name: socialProviders[id].name, url }] : [];
+  });
+}
+
 /** The ways this account can sign in (email and social), from Auth itself. */
 export async function listIdentities(): Promise<UserIdentity[]> {
   const { data, error } = await requireSupabase().auth.getUserIdentities();
