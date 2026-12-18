@@ -100,3 +100,27 @@ test('the Android house stays inside the safe circle, so no launcher mask cuts i
     assert.equal(png.alpha(0, 0), 0, `${path}: the corners stay clear for the background color`);
   }
 });
+
+test('the splash image is the house on a clear canvas, small enough for the Android 12 splash circle', () => {
+  const splash = expo.plugins.find((plugin) => Array.isArray(plugin) && plugin[0] === 'expo-splash-screen')?.[1];
+  assert.ok(splash, 'app.json configures expo-splash-screen');
+  assert.ok(splash.imageWidth >= 120 && splash.imageWidth <= 288, `imageWidth ${splash.imageWidth} dp`);
+  const png = readPng(splash.image);
+  assert.deepEqual([png.width, png.height], [1024, 1024], splash.image);
+  // Android 12+ draws the image imageWidth dp wide in the middle of a 288dp canvas and shows only a 192dp circle.
+  // iOS shows the whole image, so the house may not be cut on either.
+  const visible = (96 / splash.imageWidth) * png.width;
+  const middle = png.width / 2;
+  let drawn = 0;
+  let farthest = 0;
+  for (let y = 0; y < png.height; y += 1) {
+    for (let x = 0; x < png.width; x += 1) {
+      if (png.alpha(x, y) === 0) continue;
+      drawn += 1;
+      farthest = Math.max(farthest, Math.hypot(x + 0.5 - middle, y + 0.5 - middle));
+    }
+  }
+  assert.ok(farthest <= visible, `drawn ${Math.round(farthest)}px from the middle; Android shows ${Math.round(visible)}px`);
+  assert.ok(drawn > png.width * png.height * 0.25, 'the house fills the image');
+  assert.equal(png.alpha(0, 0), 0, 'the corners stay clear for the background color');
+});

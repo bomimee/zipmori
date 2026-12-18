@@ -8,7 +8,7 @@
 | npm.cmd run typecheck | 앱·공통 UI·테스트 TypeScript |
 | npm.cmd run lint | 소스·설정·검사 스크립트 ESLint, 경고도 실패 |
 | npm.cmd test / run test:watch | jest-expo·React Native Testing Library |
-| npm.cmd run test:harness | 검사 실패·중단·오래된 보고서·타임아웃 검증, [추적표](QA_TRACE.md)의 행 수(필드 204·이벤트 170)·ID 중복·상태·근거 파일 존재·요약 수 검사(`scripts/qa-trace.test.mjs`), [배포 절차](RELEASE.md)의 서버 적용 순서가 모든 마이그레이션·점검 SQL과 맞고 함수·비밀·앱 변수를 빠짐없이 적는지 검사(`scripts/release-doc.test.mjs`), 앱 아이콘 파일의 크기·iOS 투명 없음·Android 안전 원(`scripts/app-icon.test.mjs`) |
+| npm.cmd run test:harness | 검사 실패·중단·오래된 보고서·타임아웃 검증, [추적표](QA_TRACE.md)의 행 수(필드 204·이벤트 170)·ID 중복·상태·근거 파일 존재·요약 수 검사(`scripts/qa-trace.test.mjs`), [배포 절차](RELEASE.md)의 서버 적용 순서가 모든 마이그레이션·점검 SQL과 맞고 함수·비밀·앱 변수를 빠짐없이 적는지 검사(`scripts/release-doc.test.mjs`), 앱 아이콘 파일의 크기·iOS 투명 없음·Android 안전 원, 스플래시 그림의 크기·Android 12 원(`scripts/app-icon.test.mjs`) |
 | npm.cmd run test:db | 빈 PostgreSQL 엔진에 마이그레이션 적용 후 가구 권한·초대·롤백, 장소 계층·권한·롤백, 물건 권한·버전·필터·롤백, 사진 예약·Storage 정책·5장 제한·정리 작업, 상자 일괄 등록 경계·원자성·재시도, 할 일 담당자·상태·목록·공개 범위, 세부 단계·완료 제한, 반복 규칙·회차 생성, 소모품 교체·알림 예약, 만료일 공개 범위·갱신·준비 할 일, 홈 집계·캘린더 조회의 공개 범위·날짜 경계, 통합 검색·최근 검색어와 가족 활동의 공개 범위·철회·삭제·날짜 경계·페이지, 알림 예약·처리·발송 직전 재확인·재시도·영수증·worker 모듈, 알림함 목록·읽음·미루기·알림 설정·기기 토큰 확인, 물건 연관 할 일의 한 줄 선택·정렬·공개 범위, 연결 시나리오, QA seed 넣기·확인·정리, 전체 마이그레이션 뒤 점검 SQL 전부 true(`release-db`)(공통 준비 `scripts/db-harness.mjs`, 백필 검사용 `setupBefore`) |
 | npm.cmd run icons | 앱 아이콘 PNG 네 개를 다시 그린다(헤드리스 Chrome, 다른 곳에 있으면 `CHROME_PATH`). `-- --preview <파일.png>`는 홈 화면·마스크·작은 크기 확인 시트도 만든다 |
 | npm.cmd run check:deps | 공식 Expo SDK 의존성 호환 확인, 네트워크 필요 |
@@ -112,6 +112,7 @@ React Native Reusables + NativeWind 4를 사용한다. 설치된 요소·경로�
   - 앱: `householdPhoto.test.ts` 5개, `FamilyPhoto.test.tsx` 5개. 생성 뒤 업로드 순서, 사진 실패에도 생성 유지, 형식·카메라·취소·빼기, 관리자 교체·삭제·다시 읽기, 구성원은 보기만 확인한다.
   - 변이: 마이그레이션 11가지, 화면·API·공통 함수 11가지가 모두 실패했다.
   - `profile.ts`·`MemberPhoto`도 같은 공통 함수(`singlePhoto.ts`)로 옮겼고, 기존 프로필·사진 테스트 39개가 그대로 통과했다.
+- S21-N: 스플래시는 네 곳에서 본다. `app-icon.test.mjs`(그림 크기·투명 모서리·Android 12+의 192dp 원 안), `theme.test.ts`(스플래시·Android 아이콘 바탕이 앱 바탕색), `splash.test.tsx`(준비 전에는 내리지 않고 준비되면 한 번 내림, 실패를 삼킴, 레이아웃이 모듈에서 붙잡음), `app-config.test.mjs`(Expo CLI가 푼 Android 색·그림과 iOS 스토리보드). 변이 네 가지가 모두 실패했다.
 - S18-J: `scripts/profile-face-db.test.mjs`(test:db 3)는 29번 전 사진이 있던 사람의 시작 값, 표 제약, 명령만으로 바꾸기(`PHOTO_REQUIRED`·`VALIDATION_ERROR`), 새 사진·지우기의 자동 전환, 아바타일 때 가족 목록·Storage에서 사진이 숨는 것을 본다. 마이그레이션 변이 5가지가 모두 실패했다. 점검 SQL은 함수 바꾸기·anon 실행·NOT NULL·제약 제거에서 false다. 앱은 소셜 사진 찾기(https·http 올림·Google 512px), 가져오기(형식·크기·못 읽음), 내 선택 읽기·저장, 프로필 화면 선택·가져오기, 가족 얼굴의 사진·실패 때 아바타를 보고, 변이 5가지가 실패했다.
 - S20-A: `scripts/release-db.test.mjs`(test:db)는 마이그레이션을 모두 적용한 PGlite에 이력(LF 원문)을 넣고 `supabase/verification/`의 점검 SQL 15개가 모두 true인지 본다. 마이그레이션마다 그것을 덮는 점검이 정확히 하나인지, 이력 원문 하나를 바꾸면 그 점검만 false가 되는지도 본다. 그래서 적용·점검을 마친 마이그레이션 파일을 고치거나 뒤 마이그레이션이 앞 점검을 깨면 실패한다(마이그레이션은 새 파일로 고친다). `scripts/release-doc.test.mjs`(test:harness)는 [배포 절차](RELEASE.md)의 순서 표·점검 연결·함수·비밀·`.env.example` 변수를 저장소와 대조하고, 행 빠짐·순서 바뀜·틀린 점검·비밀 이름 빠짐·변수 빠짐·토큰 값 6가지 변형을 모두 잡는 것을 확인했다.
 - S20-B: `scripts/app-config.test.mjs`(하네스 6)는 `app.config.js`와 `eas.json`을 검사한다.
