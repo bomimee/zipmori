@@ -1,4 +1,5 @@
 import { randomUUID } from 'expo-crypto';
+import { Platform } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import {
   changeProfilePhoto, getMyLook, getMyProfile, importSocialPhoto, leaveHousehold, listMemberProfiles, maxNicknameLength, policyLinks,
@@ -175,6 +176,41 @@ test('S18-K before migration 30 the picture is kept without its login; other ref
   await expect(importSocialPhoto(me, { provider: 'kakao', url })).rejects.toEqual({ code: '22023', message: 'VALIDATION_ERROR' });
   expect(rpc()).toHaveBeenCalledTimes(1);
   expect(bucket.remove).toHaveBeenCalledWith([`${me}/new-photo.jpg`]);
+});
+
+test('S18-K a Kakao picture the browser cannot read comes from Kakao\'s thumbnail server; the app reads the original first', async () => {
+  const original = 'https://k.kakaocdn.net/dn/abc/img_640x640.jpg';
+  const thumbnail = 'https://img1.kakaocdn.net/thumb/R640x640.q70/?fname=http%3A%2F%2Fk.kakaocdn.net%2Fdn%2Fabc%2Fimg_640x640.jpg';
+  const fetched = () => jest.mocked(globalThis.fetch).mock.calls.map(([url]) => url);
+  try {
+    // The app: the original first; when it cannot be read, the thumbnail.
+    jest.mocked(globalThis.fetch).mockRejectedValueOnce(new TypeError('Network request failed'))
+      .mockResolvedValueOnce(picture('image/jpeg') as never);
+    rpc().mockResolvedValueOnce(answer(null));
+    await expect(importSocialPhoto(me, { provider: 'kakao', url: original })).resolves.toBe(`${me}/new-photo.jpg`);
+    expect(fetched()).toEqual([original, thumbnail]);
+
+    // The web: the thumbnail first, which sends the CORS header the original server leaves out.
+    jest.replaceProperty(Platform, 'OS', 'web');
+    jest.mocked(globalThis.fetch).mockClear().mockResolvedValueOnce(picture('image/jpeg') as never);
+    rpc().mockResolvedValueOnce(answer(null));
+    await expect(importSocialPhoto(me, { provider: 'kakao', url: original })).resolves.toBe(`${me}/new-photo.jpg`);
+    expect(fetched()).toEqual([thumbnail]);
+    expect(rpc()).toHaveBeenLastCalledWith('set_social_profile_photo', { p_object_name: `${me}/new-photo.jpg`, p_provider: 'kakao' });
+
+    // A picture that is read but refused stops there; only an unreadable one moves on.
+    jest.mocked(globalThis.fetch).mockClear().mockResolvedValueOnce(picture('image/gif') as never);
+    await expect(importSocialPhoto(me, { provider: 'kakao', url: original })).rejects.toEqual({ code: '22023', message: 'PHOTO_TYPE' });
+    expect(fetched()).toEqual([thumbnail]);
+
+    // Neither readable: one message.
+    jest.mocked(globalThis.fetch).mockClear().mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await expect(importSocialPhoto(me, { provider: 'kakao', url: original })).rejects.toEqual({ code: '22023', message: 'SOCIAL_PHOTO_UNREADABLE' });
+    expect(fetched()).toEqual([thumbnail, original]);
+  } finally {
+    jest.restoreAllMocks();
+  }
 });
 
 test('S18-J a picture that cannot be read, is not JPG·PNG·WEBP or is over 10MB is refused before any upload', async () => {
