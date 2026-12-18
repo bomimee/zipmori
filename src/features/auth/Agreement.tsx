@@ -4,13 +4,23 @@ import { colors, spacing } from '@/shared/ui/theme';
 
 export const termsLabel = '서비스 이용약관에 동의해요. (필수)';
 export const privacyLabel = '개인정보 수집·이용에 동의해요. (필수)';
+export const allAgreementsLabel = '이용약관과 개인정보 수집·이용에 모두 동의해요.';
 
 /** COM001_TermsAgree·PrivacyAgree: one required agreement, as a checkbox. */
-export function Agreement({ checked, label, onToggle }: { checked: boolean; label: string; onToggle: () => void }) {
+export function Agreement({ checked, label, onToggle, strong = false }: { checked: boolean; label: string; onToggle: () => void; strong?: boolean }) {
   // minHeight: a text-only Pressable is only as tall as its line (20px); every touch target is at least 48 (S21-K).
   return <Pressable accessibilityRole="checkbox" accessibilityLabel={label} {...a11yState({ checked })} onPress={onToggle} style={styles.agreement}>
-    <Text>{checked ? '✓ ' : '○ '}{label}</Text>
+    <Text style={strong ? styles.strong : undefined}>{checked ? '✓ ' : '○ '}{label}</Text>
   </Pressable>;
+}
+
+/**
+ * S18-I: one check for every agreement on the screen. It is checked only while all of them are, and sets or clears them
+ * together; the separate checks stay below it, so each one can still be read and changed alone.
+ */
+export function AgreeAll({ checked, onChange }: { checked: readonly boolean[]; onChange: (all: boolean) => void }) {
+  const all = checked.every(Boolean);
+  return <Agreement strong checked={all} label={allAgreementsLabel} onToggle={() => onChange(!all)} />;
 }
 
 /** The email form asks for a password; a social sign-up brings what the provider gives instead. */
@@ -45,6 +55,7 @@ export function PrivacyNotice({ method }: { method: SignupMethod }) {
 
 const styles = StyleSheet.create({
   agreement: { minHeight: 48, justifyContent: 'center' },
+  strong: { color: colors.text, fontWeight: '600' },
   notice: { borderWidth: 1, borderColor: colors.border, borderRadius: 8, padding: spacing.small, gap: 4, backgroundColor: colors.background },
   title: { color: colors.text, fontWeight: '600' },
   line: { color: colors.text, lineHeight: 20 },

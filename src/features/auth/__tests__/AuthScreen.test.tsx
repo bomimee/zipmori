@@ -139,3 +139,29 @@ test('COM-001 sign-up checks every original field rule before calling the server
   await fireEvent.press(screen.getByRole('button', { name: '로그인' }));
   await waitFor(() => expect(supabase!.auth.signInWithPassword).toHaveBeenCalledWith({ email: 'member@example.com', password: 'old-6ch' }));
 });
+
+// S18-I: the email sign-up can agree to both at once, and only the sign-up form shows it.
+test('sign-up can agree to all at once, and the all check follows the separate ones', async () => {
+  await open();
+  expect(screen.queryByRole('checkbox', { name: '이용약관과 개인정보 수집·이용에 모두 동의해요.' })).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: '처음 오셨나요? 가입하기' }));
+  await fireEvent.changeText(screen.getByLabelText('닉네임'), '테스트');
+  await fireEvent.changeText(screen.getByLabelText('이메일'), 'member@example.com');
+  await fireEvent.changeText(screen.getByLabelText('비밀번호'), 'example-password');
+  await fireEvent.changeText(screen.getByLabelText('비밀번호 확인'), 'example-password');
+  const all = () => screen.getByRole('checkbox', { name: '이용약관과 개인정보 수집·이용에 모두 동의해요.' });
+  const terms = () => screen.getByRole('checkbox', { name: '서비스 이용약관에 동의해요. (필수)' });
+  const privacy = () => screen.getByRole('checkbox', { name: '개인정보 수집·이용에 동의해요. (필수)' });
+  await fireEvent.press(all());
+  expect([all(), terms(), privacy()].map((box) => box.props.accessibilityState.checked)).toEqual([true, true, true]);
+  await fireEvent.press(terms());
+  expect([all(), terms(), privacy()].map((box) => box.props.accessibilityState.checked)).toEqual([false, false, true]);
+  await fireEvent.press(screen.getByRole('button', { name: '가입하기' }));
+  expect(await screen.findByText('이용약관과 개인정보 수집·이용에 모두 동의해 주세요.')).toBeTruthy();
+  expect(supabase!.auth.signUp).not.toHaveBeenCalled();
+  await fireEvent.press(all());
+  await fireEvent.press(screen.getByRole('button', { name: '가입하기' }));
+  await waitFor(() => expect(supabase!.auth.signUp).toHaveBeenCalledWith({
+    email: 'member@example.com', password: 'example-password', options: { data: { display_name: '테스트', zipmori_terms_agreed_at: expect.any(String) } },
+  }));
+});

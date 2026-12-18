@@ -73,6 +73,8 @@ Supabase의 일반 OAuth2 제공자는 계정 ID를 최상위 `sub`에서 읽는
 1. **Supabase Auth 공통**:
    - URL Configuration의 Redirect URLs에 `zipmori://auth-callback`과 웹의 `<웹 주소>/auth-callback`(연결은 `?next=settings`가 붙는다)을 더한다. 넓은 wildcard는 쓰지 않는다.
    - '로그인 연결'을 쓰려면 Auth 설정에서 manual linking을 켠다.
+   - Supabase는 대시보드에 넣은 값만 쓴다. 저장소의 `.env`에 적은 제공자 값은 메모일 뿐이라 같은 값을 대시보드에 넣고 **Save**까지 눌러야 한다(2026-12-18 설정 때 저장되지 않은 값이 두 번 있었다).
+   - 웹 주소가 Site URL과 같은 호스트(예: `localhost`)면 포트가 달라도 돌아올 수 있었다(2026-12-18 관측: Site URL `http://localhost:3000`, 등록 없이 `http://localhost:8081/auth-callback`으로 돌아옴). 앱 scheme(`zipmori://`)은 이 규칙에 들지 않으니 꼭 등록한다.
 2. **Google**:
    - Google Cloud Console에서 OAuth 동의 화면을 만든다.
    - OAuth 클라이언트(웹 애플리케이션)를 만들고, 승인된 리디렉션 URI에 `<project>/auth/v1/callback`을 넣는다.
@@ -82,13 +84,18 @@ Supabase의 일반 OAuth2 제공자는 계정 ID를 최상위 `sub`에서 읽는
    - 같은 곳의 카카오 로그인 Client Secret을 만들고 활성화한다.
    - 카카오 로그인 Redirect URI에 `<project>/auth/v1/callback`을 넣는다. 카카오 로그인을 켜고 State를 ON으로 한다.
    - 동의 항목은 `profile_nickname`·`profile_image`이고, `account_email`은 비즈 앱일 때만 쓴다.
+   - Supabase는 카카오에 `account_email profile_image profile_nickname`을 늘 함께 요청한다(2026-12-18 관측). 카카오 앱에 이메일 동의 항목이 없으면 카카오가 KOE205로 거절할 수 있다(미검증). 그때는 비즈 앱으로 전환해 이메일을 선택 동의로 둔다.
    - 비즈 앱이 아니면 Supabase 카카오 제공자에서 'Allow users without an email'을 켠다.
    - Supabase의 카카오 제공자에 Client ID·Secret을 넣고 켠다.
 4. **네이버**:
    - 네이버 개발자센터에서 애플리케이션을 등록하고 사용 API로 '네이버 로그인'을 고른다. 별명·프로필 사진은 선택 항목이다.
+   - 서비스 환경은 **PC 웹**이다. 앱도 브라우저에서 네이버 로그인 페이지를 열기 때문이다. 안드로이드·iOS 환경(다운로드 URL·패키지·SHA-256)은 네이버 SDK용이라 쓰지 않는다. 서비스 URL은 로그인에 쓰이지 않아 개발 중에는 개발 서버 주소를 두고, 검수 요청 전에 스토어 페이지 등 실제 서비스 주소로 바꾼다.
+   - 앱이 '개발 중'이면 등록자와 멤버관리의 테스트 계정만 로그인할 수 있다(일반 공개는 검수 후, 미확인 일반 지식).
    - 로그인 오픈 API 서비스 환경의 Callback URL에 `<project>/functions/v1/naver-oauth/callback`을 넣는다.
-   - 함수 비밀 세 개를 정하고 `naver-oauth`를 배포한다(`verify_jwt=false`).
+   - 함수 비밀 세 개를 정하고 `naver-oauth`를 배포한다(`verify_jwt=false`). `NAVER_BRIDGE_KEY`는 32바이트 난수의 base64(44자)여야 한다. 다른 길이면 함수가 모든 요청을 거절한다.
    - Supabase에 사용자 지정 OAuth2 제공자를 만든다(대시보드의 수동 설정 또는 관리 API).
+     - 대시보드에서는 Configuration Method를 **Manual configuration**으로 고른다. Auto-discovery(OIDC)는 ID 토큰을 요구하고, Issuer에 `https://nid.naver.com`을 넣으면 discovery가 세 주소를 네이버 것으로 바꿔 이 함수를 건너뛴다. 종류와 identifier는 만든 뒤 바꿀 수 없어 지우고 다시 만든다.
+     - Issuer URL은 비워 둔다. JWKS URI는 ID 토큰 검증용이라 이 함수에는 쓰이지 않는다.
 
      | 항목 | 값 |
      | --- | --- |
@@ -98,7 +105,7 @@ Supabase의 일반 OAuth2 제공자는 계정 ID를 최상위 `sub`에서 읽는
      | token URL | `<project>/functions/v1/naver-oauth/token` |
      | userinfo URL | `<project>/functions/v1/naver-oauth/userinfo` |
      | scopes | 비움 |
-     | PKCE | 끔 |
+     | PKCE | 대시보드에 스위치가 없어 기본값(켬)으로 둔다. 함수는 `code_challenge`·`code_verifier`를 읽지 않고 네이버로 넘기지 않는다(하네스 테스트) |
      | email optional | 켬 |
 
    - Free 플랜은 사용자 지정 제공자가 3개까지다.
