@@ -38,7 +38,7 @@ test('local development needs nothing set and changes nothing native', () => {
     const config = resolve(env);
     assert.equal(config.name, '집모리 개발');
     assert.equal(config.ios, undefined);
-    assert.equal(config.android, undefined);
+    assert.deepEqual(config.android, base.android, 'only the shared adaptive icon');
     assert.equal(config.extra.eas, undefined, 'no project id: the app shows push as not set up');
   }
 });
@@ -95,6 +95,8 @@ test('the Expo CLI resolves the production build: identifiers, no Face ID text, 
     assert.equal(config.ios.bundleIdentifier, 'com.example.zipmori');
     assert.equal(config.android.package, 'com.example.zipmori');
     assert.deepEqual(config.extra.eas, { projectId });
+    assert.equal(config.icon, './assets/icon/icon.png');
+    assert.deepEqual(config.android.adaptiveIcon, base.android.adaptiveIcon, 'the icon survives the per-build android settings');
     const plist = config.ios.infoPlist;
     assert.deepEqual(Object.keys(plist).filter((key) => key.endsWith('UsageDescription')).sort(),
       ['NSCameraUsageDescription', 'NSPhotoLibraryUsageDescription'], 'only photos and camera ask, no Face ID or microphone');

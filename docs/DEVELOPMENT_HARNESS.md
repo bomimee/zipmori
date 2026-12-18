@@ -8,8 +8,9 @@
 | npm.cmd run typecheck | 앱·공통 UI·테스트 TypeScript |
 | npm.cmd run lint | 소스·설정·검사 스크립트 ESLint, 경고도 실패 |
 | npm.cmd test / run test:watch | jest-expo·React Native Testing Library |
-| npm.cmd run test:harness | 검사 실패·중단·오래된 보고서·타임아웃 검증, [추적표](QA_TRACE.md)의 행 수(필드 204·이벤트 170)·ID 중복·상태·근거 파일 존재·요약 수 검사(`scripts/qa-trace.test.mjs`), [배포 절차](RELEASE.md)의 서버 적용 순서가 모든 마이그레이션·점검 SQL과 맞고 함수·비밀·앱 변수를 빠짐없이 적는지 검사(`scripts/release-doc.test.mjs`) |
+| npm.cmd run test:harness | 검사 실패·중단·오래된 보고서·타임아웃 검증, [추적표](QA_TRACE.md)의 행 수(필드 204·이벤트 170)·ID 중복·상태·근거 파일 존재·요약 수 검사(`scripts/qa-trace.test.mjs`), [배포 절차](RELEASE.md)의 서버 적용 순서가 모든 마이그레이션·점검 SQL과 맞고 함수·비밀·앱 변수를 빠짐없이 적는지 검사(`scripts/release-doc.test.mjs`), 앱 아이콘 파일의 크기·iOS 투명 없음·Android 안전 원(`scripts/app-icon.test.mjs`) |
 | npm.cmd run test:db | 빈 PostgreSQL 엔진에 마이그레이션 적용 후 가구 권한·초대·롤백, 장소 계층·권한·롤백, 물건 권한·버전·필터·롤백, 사진 예약·Storage 정책·5장 제한·정리 작업, 상자 일괄 등록 경계·원자성·재시도, 할 일 담당자·상태·목록·공개 범위, 세부 단계·완료 제한, 반복 규칙·회차 생성, 소모품 교체·알림 예약, 만료일 공개 범위·갱신·준비 할 일, 홈 집계·캘린더 조회의 공개 범위·날짜 경계, 통합 검색·최근 검색어와 가족 활동의 공개 범위·철회·삭제·날짜 경계·페이지, 알림 예약·처리·발송 직전 재확인·재시도·영수증·worker 모듈, 알림함 목록·읽음·미루기·알림 설정·기기 토큰 확인, 물건 연관 할 일의 한 줄 선택·정렬·공개 범위, 연결 시나리오, QA seed 넣기·확인·정리, 전체 마이그레이션 뒤 점검 SQL 전부 true(`release-db`)(공통 준비 `scripts/db-harness.mjs`, 백필 검사용 `setupBefore`) |
+| npm.cmd run icons | 앱 아이콘 PNG 네 개를 다시 그린다(헤드리스 Chrome, 다른 곳에 있으면 `CHROME_PATH`). `-- --preview <파일.png>`는 홈 화면·마스크·작은 크기 확인 시트도 만든다 |
 | npm.cmd run check:deps | 공식 Expo SDK 의존성 호환 확인, 네트워크 필요 |
 | npm.cmd run export:all | Android·iOS·웹 배포용 JS/에셋 번들, worker 2개 |
 | npm.cmd run export:web | 웹 미리보기 번들만 생성 |

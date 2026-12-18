@@ -6,6 +6,7 @@
     "version": "0.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
+    "icon": "./assets/icon/icon.png",
     "plugins": [
       "expo-router",
       "expo-notifications",
@@ -17,6 +18,13 @@
       "expo-web-browser",
       ["expo-secure-store", { "faceIDPermission": false }]
     ],
-    "web": { "bundler": "metro", "output": "single" }
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon/adaptive-icon.png",
+        "monochromeImage": "./assets/icon/monochrome-icon.png",
+        "backgroundColor": "#FBF4E9"
+      }
+    },
+    "web": { "bundler": "metro", "output": "single", "favicon": "./assets/icon/favicon.png" }
   }
 }
