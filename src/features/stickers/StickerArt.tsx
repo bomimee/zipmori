@@ -123,7 +123,7 @@ const darkColors = new Set([ink, wood, '#5C3A26']);
 export function StickerArt({ id, size = 56, locked = false, fill = false }: { id: StickerId; size?: number; locked?: boolean; fill?: boolean }) {
   const paint: Paint = (color) => (locked ? (darkColors.has(color) ? lockedInk : lockedFill) : color);
   const extent = fill ? '100%' : size;
-  return <View accessible={false} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden
+  return <View accessible={false} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden aria-hidden
     style={{ width: extent, height: extent }}>
     <Svg width={extent} height={extent} viewBox="0 0 48 48">{drawings[id](paint)}</Svg>
   </View>;

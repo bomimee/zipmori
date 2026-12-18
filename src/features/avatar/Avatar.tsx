@@ -30,7 +30,8 @@ function Accessory({ kind, outfit }: { kind: AvatarStyle['accessory']; outfit: s
 export function Avatar({ style, size = 40, label }: { style: AvatarStyle; size?: number; label?: string }) {
   const color = avatarColors(style);
   return <View accessible={!!label} accessibilityRole={label ? 'image' : undefined} accessibilityLabel={label}
-    importantForAccessibility={label ? 'yes' : 'no-hide-descendants'} accessibilityElementsHidden={!label} style={{ width: size, height: size }}>
+    importantForAccessibility={label ? 'yes' : 'no-hide-descendants'} accessibilityElementsHidden={!label} aria-hidden={!label}
+    style={{ width: size, height: size }}>
     {/* The size as a style too: on the web a Reusables button shrinks the SVGs inside it to 16px unless an inline size wins. */}
     <Svg width={size} height={size} style={{ width: size, height: size }} viewBox="0 0 40 40">
       <Defs><ClipPath id="zipmori-avatar-circle"><Circle cx={20} cy={20} r={20} /></ClipPath></Defs>

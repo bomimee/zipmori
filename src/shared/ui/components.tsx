@@ -115,7 +115,9 @@ const styles = StyleSheet.create({
   outlineButton: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
   dangerButton: { backgroundColor: colors.danger },
   row: { height: 'auto', minHeight: 56, justifyContent: 'flex-start', paddingVertical: 12, paddingHorizontal: 16, borderRadius: 12, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
-  rowContent: { flexDirection: 'row', alignItems: 'center', gap: 12, flexShrink: 1 },
+  // flexGrow: the web Reusables button centers its content with a class that beats justifyContent; filling the row keeps
+  // the text at the start, as on native.
+  rowContent: { flexDirection: 'row', alignItems: 'center', gap: 12, flexGrow: 1, flexShrink: 1 },
   rowText: { flexShrink: 1, gap: 2 }, rowTitle: { fontSize: 16, fontWeight: '600', color: colors.text }, rowDetail: { fontSize: 14, color: colors.muted },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.small },
   toggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.medium, minHeight: 48 },
