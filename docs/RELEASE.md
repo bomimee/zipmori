@@ -79,9 +79,10 @@ S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 
 | 30 | `20261218000200_profile_photo_source.sql` | [프로필](PROFILE_DB.md#사진의-출처-s18-k) | [`s18k_photo_source_check.sql`](../supabase/verification/s18k_photo_source_check.sql) | `s18k_catalog_ok=true` | 적용(2026-12-18) |
 | 31 | `20261221000100_guardian_consent.sql` | [가구](HOUSEHOLD_DB.md#만-14세-미만-보호자-동의-s18-l) | [`s18l_guardian_consent_check.sql`](../supabase/verification/s18l_guardian_consent_check.sql) | `s18l_catalog_ok=true` | 적용(2026-12-21) |
 | 32 | `20261221000200_unconsented_child_cleanup.sql` | [탈퇴](ACCOUNT_DELETION.md#미동의-만-14세-미만-계정-정리-s18-l-c) | [`s18lc_unconsented_cleanup_check.sql`](../supabase/verification/s18lc_unconsented_cleanup_check.sql) | `s18l_catalog_ok=true` | 적용(2026-12-21, 31과 함께) |
+| 33 | `20261221000300_app_notices.sql` | [앱 안 공지](APP_NOTICE_DB.md) | [`s18n_app_notices_check.sql`](../supabase/verification/s18n_app_notices_check.sql) | `s18n_catalog_ok=true` | 미적용(승인 필요) |
 
 - 새 베타·운영 프로젝트는 1부터 차례로 적용한다. 지금 프로젝트는 32까지 적용했다(아래 적용 기록). 31과 32는 함께 적용한다: 31만 있으면 앱의 나이 확인 화면이 알리는 '7일 뒤 삭제'가 일어나지 않는다. 32는 함수 재배포가 필요 없다.
-- 앞 단계의 점검 SQL은 뒤 단계를 적용한 뒤에도 true여야 한다. 로컬에서는 `scripts/release-db.test.mjs`가 마이그레이션 32개를 모두 적용한 PGlite에서 점검 SQL 28개 전부가 true인지 확인한다(이력은 LF 원문). 서버에서도 전부 적용한 뒤 모든 점검을 한 번 더 실행한다.
+- 앞 단계의 점검 SQL은 뒤 단계를 적용한 뒤에도 true여야 한다. 로컬에서는 `scripts/release-db.test.mjs`가 마이그레이션 33개를 모두 적용한 PGlite에서 점검 SQL 29개 전부가 true인지 확인한다(이력은 LF 원문). 서버에서도 전부 적용한 뒤 모든 점검을 한 번 더 실행한다.
 - 점검 SQL은 객체·권한·이력만 본다. 실제 JWT·PostgREST 경로, 두 계정 격리, 별도 세션 경쟁은 앱과 [QA seed](QA_SEED.md)의 확인 SQL·실기기 표로 확인한다.
 - 이 표가 저장소와 어긋나지 않게 `scripts/release-doc.test.mjs`(하네스)가 마이그레이션 순서·점검 SQL 연결·함수·비밀·환경 변수가 모두 이 문서에 있는지 검사한다.
 
@@ -553,7 +554,7 @@ S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 
 게시 위치는 GitHub Pages다(사용자 확정 2026-12-21). 게시는 외부 공개라 사용자 승인 뒤에만 한다. 아직 게시하지 않았다.
 
 1. 빈칸 채우기: [처리방침 초안](PRIVACY_POLICY_DRAFT.md)과 [약관 초안](TERMS_DRAFT.md)의 `[채울 것: …]`을 모두 채운다. `npm.cmd run policies`가 남은 빈칸을 파일·줄과 함께 보인다. 하나라도 남으면 아무것도 만들지 않는다.
-   - 게시 전 조건: 처리방침 7절과 맞게 Auth 메일을 Resend로 바꾼다(4절). 약관 3조 ③의 '앱 안 공지'가 앱에 있어야 한다(S18-N).
+   - 게시 전 조건: 처리방침 7절과 맞게 Auth 메일을 Resend로 바꾼다(4절). 약관 3조 ③의 '앱 안 공지'는 S18-N으로 앱에 있다. 33번 마이그레이션을 서버에 적용해야 동작한다([앱 안 공지 계약](APP_NOTICE_DB.md)).
 2. 미리보기: `npm.cmd run policies:preview`로 `dist-policies/`를 만들어 연다. 빈칸이 표시되고 모든 쪽에 '게시 전 미리보기' 띠가 붙는다. 이 출력은 게시하지 않는다.
 3. 확인: 빈칸을 채운 뒤 `npm.cmd run policies`가 종료 코드 0인지 보고 세 쪽(목록·처리방침·약관)을 읽는다. 법률 검토를 받는다면 이 출력으로 받는다.
 4. 사용자 승인 뒤 Pages 켜기: 저장소 Settings → Pages → Build and deployment의 Source를 'GitHub Actions'로 한다. `docs/` 폴더나 브랜치를 출처로 쓰지 않는다(내부 문서가 모두 게시됨).
