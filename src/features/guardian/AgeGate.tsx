@@ -8,7 +8,7 @@ import { createHouseholdRequestId, joinHousehold } from '@/features/household/ho
 import { useHousehold } from '@/features/household/HouseholdProvider';
 import { inviteJoinErrorMessage, isFinalInviteError, parseInviteInput } from '@/features/household/inviteLinks';
 import { requestFor, useCommand, type PendingRequest } from '@/shared/commands';
-import { Body, Button, Card, ChoiceGroup, Field, Screen } from '@/shared/ui/components';
+import { Body, Button, Card, ChoiceGroup, Field, Heading, Screen } from '@/shared/ui/components';
 import { householdMoment } from '@/shared/dates';
 import { colors } from '@/shared/ui/theme';
 import {
@@ -29,6 +29,7 @@ const defaultApi: AgeApi = { get: getMyAgeGroup, set: setMyAgeGroup, join: joinH
  * invite link it opens (/invite) is left visible, since that screen joins the same way. Nothing shows when the server
  * has no S18-L yet or the check fails: the server refuses what a child without consent may not do either way.
  * Without consent the account is deleted 7 days after the answer (S18-L-C): both screens say so, the wait with the date.
+ * Choosing 'under 14' asks once more before saving, since the answer cannot be changed and the two choices sit side by side.
  */
 export function AgeGate({ api = defaultApi }: { api?: AgeApi }) {
   const { session } = useAuth();
@@ -73,19 +74,35 @@ function useLeave(api: AgeApi, setError: (message: string) => void) {
 
 function AskAge({ api, onAnswer }: { api: AgeApi; onAnswer: (answer: AgeAnswer) => void }) {
   const [choice, setChoice] = useState<AgeGroup | ''>('');
+  const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState('');
   const [busy, run] = useCommand();
   const leave = useLeave(api, setError);
 
-  const save = () => run(async () => {
+  const save = (confirmed: boolean) => run(async () => {
     setError('');
     if (!choice) return setError('만 14세 이상인지 미만인지 골라 주세요.');
+    if (choice === 'UNDER_14' && !confirmed) return setConfirming(true);
     try {
       onAnswer(await api.set(choice));
     } catch (failure) {
       setError(guardianErrorMessage(failure));
     }
   });
+  const chooseAgain = () => {
+    setError('');
+    setChoice('');
+    setConfirming(false);
+  };
+
+  if (confirming) return <Screen title="나이 확인"><Card>
+    <Heading>만 14세 미만이 맞나요?</Heading>
+    <Body>{`만 14세 미만이면 보호자(법정대리인)가 동의해야 집모리를 쓸 수 있어요. ${guardianConsentWaitDays}일 안에 동의가 없으면 계정과 기록이 지워지고, 이 답은 나중에 바꿀 수 없어요.`}</Body>
+    <Body>만 14세 이상이라면 다시 골라 주세요.</Body>
+    {!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{error}</Text>}
+    <Button label={busy ? '저장하는 중…' : '네, 만 14세 미만이에요'} disabled={busy} onPress={() => void save(true)} />
+    <Button variant="outline" label="다시 고를게요" disabled={busy} onPress={chooseAgain} />
+  </Card></Screen>;
 
   return <Screen title="나이 확인"><Card>
     <Body>집모리는 가족이 함께 쓰는 앱이에요. 만 14세 미만은 보호자(법정대리인)의 동의를 받아야 쓸 수 있어서, 처음 한 번 나이를 확인해요.</Body>
@@ -93,7 +110,7 @@ function AskAge({ api, onAnswer }: { api: AgeApi; onAnswer: (answer: AgeAnswer) 
     <Body>한 번 정하면 바꿀 수 없어요. 정확하게 골라 주세요.</Body>
     <Body>{`만 14세 미만이면 답한 뒤 ${guardianConsentWaitDays}일 안에 보호자 동의를 받아야 해요. 그때까지 동의가 없으면 계정과 기록이 지워져요.`}</Body>
     {!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{error}</Text>}
-    <Button label={busy ? '저장하는 중…' : '확인'} disabled={busy} onPress={() => void save()} />
+    <Button label={busy ? '저장하는 중…' : '확인'} disabled={busy} onPress={() => void save(false)} />
     <Button variant="outline" label="로그아웃" disabled={busy} onPress={() => void run(leave)} />
   </Card></Screen>;
 }
