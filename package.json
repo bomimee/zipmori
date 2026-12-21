@@ -62,7 +62,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint app src scripts *.config.js --max-warnings=0",
     "test": "jest --runInBand",
-    "test:harness": "node --test scripts/check.test.mjs scripts/qa-trace.test.mjs scripts/release-doc.test.mjs scripts/app-config.test.mjs scripts/app-icon.test.mjs scripts/naver-oauth.test.mjs scripts/account-purge.test.mjs scripts/open-source-notices.test.mjs",
+    "test:harness": "node --test scripts/check.test.mjs scripts/qa-trace.test.mjs scripts/release-doc.test.mjs scripts/app-config.test.mjs scripts/app-icon.test.mjs scripts/naver-oauth.test.mjs scripts/account-purge.test.mjs scripts/open-source-notices.test.mjs scripts/policy-site.test.mjs",
     "test:db": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/household-db.test.mjs scripts/location-db.test.mjs scripts/item-db.test.mjs scripts/photo-db.test.mjs scripts/batch-db.test.mjs scripts/task-db.test.mjs scripts/step-db.test.mjs scripts/repeat-db.test.mjs scripts/consumable-db.test.mjs scripts/deadline-db.test.mjs scripts/home-calendar-db.test.mjs scripts/search-db.test.mjs scripts/activity-db.test.mjs scripts/notification-db.test.mjs scripts/notification-inbox-db.test.mjs scripts/notification-policy-db.test.mjs scripts/profile-db.test.mjs scripts/profile-face-db.test.mjs scripts/profile-source-db.test.mjs scripts/guardian-consent-db.test.mjs scripts/unconsented-cleanup-db.test.mjs scripts/member-avatar-db.test.mjs scripts/sticker-db.test.mjs scripts/room-db.test.mjs scripts/sticker-rls-db.test.mjs scripts/item-task-db.test.mjs scripts/scenario-db.test.mjs scripts/qa-seed-db.test.mjs scripts/release-db.test.mjs scripts/household-photo-db.test.mjs scripts/account-deletion-db.test.mjs scripts/account-deletion-log-db.test.mjs",
     "test:watch": "jest --watch",
     "check": "node scripts/check.mjs",
@@ -70,7 +70,9 @@
     "export:all": "expo export --platform all --max-workers 2",
     "check:deps": "expo install --check",
     "icons": "node scripts/render-icons.mjs",
-    "notices": "node scripts/open-source-notices.mjs"
+    "notices": "node scripts/open-source-notices.mjs",
+    "policies": "node scripts/policy-site.mjs",
+    "policies:preview": "node scripts/policy-site.mjs --preview"
   },
   "private": true,
   "engines": {
