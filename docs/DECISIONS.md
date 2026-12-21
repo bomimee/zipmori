@@ -730,3 +730,13 @@ T-06의 실제 도구는 TypeScript 6, ESLint 9 + eslint-config-expo 58, Jest 30
   - CocoaPods·Gradle이 더하는 네이티브 라이브러리(React Native 자체가 쓰는 C++·iOS·Android 라이브러리 등)는 npm 패키지가 아니라 이 목록에 없다. 설치할 빌드를 만들 때(S20) iOS·Android 빌드 결과의 의존성 목록에서 확인해 더한다.
   - 라이선스 폴더 없이 다른 패키지 안에 들어간 코드(react-native-web 안의 React Native 코드 등)는 그 패키지의 고지를 따른다. React Native는 목록에 있다.
   - 고지 형식의 법률 검토, 실기기 확인.
+
+### S21-Q 오픈소스 라이선스 종류 검사 (2026-12-21)
+
+- **진행 판단**: 사용자가 S21-P를 병합하고 고지 화면이 왜 필요한지 물었다. 답에서 "지금 검사는 목록이 최신인지만 보고 라이선스 종류는 따지지 않는다, 허용형이 아닌 라이선스가 들어오면 실패하게 할 수 있다"고 하자 "응"이라고 했다. 데이터·앱 화면 변경은 없다.
+- **개발 채택(허용 목록)**: 앱 배포에 고지만 요구하는 라이선스만 그대로 통과시킨다. Apache-2.0은 NOTICE 파일 전달까지인데, 고지 화면이 NOTICE도 보인다. 목록은 `0BSD`·`Apache-2.0`·`BlueOak-1.0.0`·`BSD-2-Clause`·`BSD-3-Clause`·`CC0-1.0`·`ISC`·`MIT`·`OFL-1.1`·`Unlicense`·`Zlib`다(`scripts/open-source-notices.mjs`의 `permissiveLicenses`).
+  - GPL·LGPL·AGPL은 소스 코드 제공 같은 의무가 붙는다. MPL은 소스를 얻는 방법을 알려야 한다. 그래서 이 라이선스들은 목록에 넣지 않는다. 빌드 도구인 lightningcss(MPL-2.0)는 앱에 들어가지 않아 해당이 없다.
+  - SPDX 식을 읽는다. `A OR B`는 한쪽만, `A AND B`는 둘 다 허용이면 통과한다. 대소문자는 가리지 않고, 끝의 `+`(이후 버전)는 뗀다. `WITH` 예외, 모르는 이름, 읽을 수 없는 식(`UNKNOWN`, `SEE LICENSE IN …`)은 통과하지 않는다.
+- **검사**: 하네스 `open-source-notices.test.mjs`가 고지 목록의 모든 패키지를 이 기준으로 본다. 허용 목록 밖이면 `check`가 실패한다. `npm run notices`도 그런 패키지를 `NOT PERMISSIVE`로 알린다(파일은 그대로 쓴다). 지금 112개는 모두 통과한다(MIT 104, ISC 3, Apache-2.0 2, BSD-3-Clause 1, 0BSD 1, MIT AND OFL-1.1 1).
+- **실패했을 때**: 허용 목록에 바로 더하지 않는다. 그 라이선스가 앱 배포에 요구하는 것(소스 공개, 소스를 얻는 방법 안내, 변경 표시 등)을 확인한다. 그다음 다른 패키지로 바꾸거나, 사용자가 결정한 뒤 허용 목록과 이 기록을 함께 고친다.
+- **남은 일**: 고지 형식과 허용 목록의 법률 검토. 네이티브 빌드에 더해지는 라이브러리(S21-P 남은 일)도 빌드 때 같은 기준으로 본다.

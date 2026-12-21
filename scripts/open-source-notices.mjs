@@ -89,6 +89,58 @@ export function licenseFileNames(names) {
     .sort((a, b) => rank(a) - rank(b) || byCode(a, b));
 }
 
+/**
+ * S21-Q: licenses that ask a shipped app only for their notice (Apache-2.0 also for its NOTICE file), which the
+ * open-source screen gives. Others, such as GPL, LGPL, AGPL or MPL, ask for more, for example the source code or
+ * how to get it. A package under one of them needs a person to decide before it ships: see docs/DECISIONS.md, S21-Q.
+ */
+export const permissiveLicenses = ['0BSD', 'Apache-2.0', 'BlueOak-1.0.0', 'BSD-2-Clause', 'BSD-3-Clause', 'CC0-1.0', 'ISC', 'MIT',
+  'OFL-1.1', 'Unlicense', 'Zlib'];
+
+/**
+ * Whether an SPDX expression can be met with the permissive licenses alone: OR needs one side, AND needs both.
+ * Ids are matched without case, and a trailing `+` (this version or later) is dropped. A WITH exception, an unknown
+ * id or an expression that does not parse ("SEE LICENSE IN …", UNKNOWN) is not met: a person looks at it.
+ */
+export function permissiveLicense(expression, allowed = permissiveLicenses) {
+  const ids = new Set(allowed.map((id) => id.toLowerCase()));
+  const tokens = String(expression ?? '').match(/\(|\)|[^\s()]+/g) ?? [];
+  const word = (token, name) => typeof token === 'string' && token.toLowerCase() === name;
+  let at = 0;
+  const fail = () => { throw new Error(`not an SPDX expression: ${expression}`); };
+  const primary = () => {
+    const token = tokens[at++];
+    if (token === '(') {
+      const value = either();
+      if (tokens[at++] !== ')') fail();
+      return value;
+    }
+    if (!token || token === ')' || ['and', 'or', 'with'].some((name) => word(token, name))) fail();
+    if (word(tokens[at], 'with')) {
+      if (!tokens[at + 1] || tokens[at + 1] === '(' || tokens[at + 1] === ')') fail();
+      at += 2;
+      return false;
+    }
+    return ids.has(token.replace(/\+$/, '').toLowerCase());
+  };
+  const both = () => {
+    let value = primary();
+    while (word(tokens[at], 'and')) { at += 1; value = primary() && value; }
+    return value;
+  };
+  const either = () => {
+    let value = both();
+    while (word(tokens[at], 'or')) { at += 1; value = both() || value; }
+    return value;
+  };
+  try {
+    const value = either();
+    return at === tokens.length && value;
+  } catch {
+    return false;
+  }
+}
+
 /** The package's SPDX expression, from the current `license` or the old `licenses` list. */
 export function licenseOf(pkg) {
   if (typeof pkg.license === 'string') return pkg.license;
@@ -306,6 +358,8 @@ function main() {
       console.log(`no license file: ${entry.name}@${entry.version} → ${entry.licenseFrom ? `${entry.licenseFrom}'s` : 'standard MIT'} (${holder})`);
     }
     for (const entry of notices.packages.filter((item) => item.vendoredIn)) console.log(`vendored in ${entry.vendoredIn}: ${entry.name}@${entry.version}`);
+    const others = notices.packages.filter((entry) => !permissiveLicense(entry.license));
+    for (const entry of others) console.log(`NOT PERMISSIVE: ${entry.name}@${entry.version} (${entry.license}), decide before it ships (docs/DECISIONS.md, S21-Q)`);
   } finally {
     if (throwaway) rmSync(throwaway, { recursive: true, force: true });
   }
