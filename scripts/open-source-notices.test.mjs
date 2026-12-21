@@ -6,7 +6,8 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
   authorName, buildNotices, bundleDirs, copyrightToken, fillMissingLicenses, formatNotices, headerCopyright, licenseFileNames,
-  licenseOf, noticesPath, packageDirOf, projectUrl, repositoryUrl, splitCopyright, standardMit, vendorDirOf, webCssTools,
+  licenseOf, noticesPath, packageDirOf, permissiveLicense, permissiveLicenses, projectUrl, repositoryUrl, splitCopyright, standardMit,
+  vendorDirOf, webCssTools,
 } from './open-source-notices.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -117,6 +118,20 @@ test('identical license texts are kept once, packages are sorted, and the same n
   assert.deepEqual(JSON.parse(formatNotices(notices)), notices);
 });
 
+test('S21-Q a license expression passes only when permissive licenses alone can meet it', () => {
+  for (const expression of ['MIT', 'mit', 'MIT AND OFL-1.1', '(MIT OR GPL-3.0-only)', '(BSD-3-Clause OR GPL-2.0)', 'Apache-2.0+',
+    '(MIT AND (Apache-2.0 OR LGPL-2.1-only))', 'GPL-3.0-only OR ISC']) {
+    assert.equal(permissiveLicense(expression), true, expression);
+  }
+  for (const expression of ['GPL-3.0-only', 'LGPL-2.1-or-later', 'AGPL-3.0', 'MPL-2.0', 'CC-BY-4.0', 'MIT AND GPL-2.0', 'GPL-2.0 AND MIT',
+    '(MIT OR Apache-2.0) AND MPL-2.0', 'Apache-2.0 WITH LLVM-exception', 'UNKNOWN', 'SEE LICENSE IN LICENSE.txt', '', undefined, '(MIT',
+    'MIT)', 'MIT OR', 'AND MIT', 'MIT WITH', 'MIT MIT']) {
+    assert.equal(permissiveLicense(expression), false, String(expression));
+  }
+  assert.equal(permissiveLicense('MPL-2.0', [...permissiveLicenses, 'MPL-2.0']), true);
+  assert.ok(!permissiveLicenses.some((id) => /GPL|MPL|EPL|CDDL|SSPL|EUPL|CC-BY/i.test(id)));
+});
+
 // The checked-in file: run `npm run notices` after changing dependencies.
 const notices = JSON.parse(readFileSync(noticesPath, 'utf8'));
 const lock = JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8')).packages;
@@ -141,4 +156,9 @@ test('every listed package is a version npm installs, and every dependency the a
   const missing = Object.keys(manifest.dependencies).map((name) => `${name}@${lock[`node_modules/${name}`].version}`).filter((key) => !listed.has(key));
   assert.deepEqual(missing, [], 'run npm run notices');
   for (const name of webCssTools) assert.ok(notices.packages.some((entry) => entry.name === name), name);
+});
+
+test('S21-Q every package the app ships is under a permissive license; anything else needs a decision first', () => {
+  const others = notices.packages.filter((entry) => !permissiveLicense(entry.license)).map((entry) => `${entry.name}@${entry.version} (${entry.license})`);
+  assert.deepEqual(others, [], 'not permissive: decide before it ships (docs/DECISIONS.md, S21-Q)');
 });
