@@ -109,7 +109,7 @@ S03의 기준은 `supabase/migrations/20261119000100_household_foundation.sql`�
 
 ## 만 14세 미만 보호자 동의 (S18-L)
 
-[31번 마이그레이션](../supabase/migrations/20261221000100_guardian_consent.sql)은 방식 A(가구 안 보호자 승인, 2026-12-21 사용자 확정)의 서버 규칙이다. 결정과 임시 가정은 [결정 기록](DECISIONS.md) S18-L 절에 있다. 미동의 계정 정리는 [32번](../supabase/migrations/20261221000200_unconsented_child_cleanup.sql)이다(S18-L-C). **실제 서버에는 둘 다 아직 적용하지 않았다.**
+[31번 마이그레이션](../supabase/migrations/20261221000100_guardian_consent.sql)은 방식 A(가구 안 보호자 승인, 2026-12-21 사용자 확정)의 서버 규칙이다. 결정과 임시 가정은 [결정 기록](DECISIONS.md) S18-L 절에 있다. 미동의 계정 정리는 [32번](../supabase/migrations/20261221000200_unconsented_child_cleanup.sql)이다(S18-L-C). **2026-12-21 실제 서버에 둘 다 적용했다**([적용 기록](RELEASE.md), 점검 28/28).
 
 | 항목 | 내용 |
 | --- | --- |
