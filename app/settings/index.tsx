@@ -7,5 +7,6 @@ export default function AccountSettingsRoute() {
   const router = useRouter();
   return <AccountStackRoute title="계정 설정">{(session) => <AccountSettingsView session={session}
     onProfile={() => router.push('/settings/profile')} onNotifications={() => router.push('/notifications/settings')}
-    onHousehold={() => router.dismissTo('/family')} onWithdraw={() => router.push('/settings/delete-account')} />}</AccountStackRoute>;
+    onHousehold={() => router.dismissTo('/family')} onWithdraw={() => router.push('/settings/delete-account')}
+    onOpenSource={() => router.push('/settings/licenses')} />}</AccountStackRoute>;
 }

@@ -9,6 +9,9 @@ import AccountSettingsRoute from '../../../../app/settings';
 import AvatarRoute from '../../../../app/settings/avatar';
 import ProfileRoute from '../../../../app/settings/profile';
 import NotificationSettingsRoute from '../../../../app/notifications/settings';
+import OpenSourceListRoute from '../../../../app/settings/licenses';
+import OpenSourceDetailRoute from '../../../../app/settings/licenses/[id]';
+import { licenseFileText, openSourceNotices, readableLicense } from '@/features/legal/openSourceNotices';
 import { getInitialSession } from '@/features/auth/auth';
 import { getMyAvatar, listMemberAvatars, setMyAvatar } from '@/features/avatar/avatars';
 import { AuthProvider } from '@/features/auth/AuthProvider';
@@ -57,6 +60,7 @@ const routes = {
   _layout: () => <Stack screenOptions={{ headerShown: false }} />,
   '(tabs)/_layout': TabLayout, '(tabs)/index': stub('홈'), '(tabs)/family': Family,
   'settings/index': AccountSettingsRoute, 'settings/profile': ProfileRoute, 'settings/avatar': AvatarRoute, 'notifications/settings': NotificationSettingsRoute,
+  'settings/licenses/index': OpenSourceListRoute, 'settings/licenses/[id]': OpenSourceDetailRoute,
   start: stub('시작 화면'), households: stub('가족 공간 선택'),
 };
 
@@ -97,6 +101,27 @@ test('without a session the account routes redirect to the start', async () => {
   await renderRouter(routes, { initialUrl: '/settings/profile', wrapper: Providers });
   expect(await screen.findByText('시작 화면')).toBeTruthy();
   expect(getMyProfile).not.toHaveBeenCalled();
+});
+
+test('S21-P: SET-003 opens the open-source list, a row opens that package, and back returns to the list', async () => {
+  const supabase = openSourceNotices.packages.find((entry) => entry.name === '@supabase/supabase-js')!;
+  await renderRouter(routes, { initialUrl: '/settings', wrapper: Providers });
+  await fireEvent.press(await screen.findByRole('button', { name: '오픈소스 라이선스' }));
+  await waitFor(() => expect(screen).toHavePathname('/settings/licenses'));
+  await fireEvent.press(await screen.findByRole('button', { name: `@supabase/supabase-js, ${supabase.version} · MIT` }));
+  expect(await screen.findByText(`버전: ${supabase.version}`)).toBeTruthy();
+  expect(screen.getByRole('header', { name: '@supabase/supabase-js' })).toBeTruthy();
+  expect(screen.getByText(readableLicense(licenseFileText(openSourceNotices, supabase.files[0])))).toBeTruthy();
+  expect(licenseFileText(openSourceNotices, supabase.files[0])).toMatch(/^MIT License\n\nCopyright \(c\) 2020 Supabase\n/);
+  await act(async () => { router.back(); });
+  await waitFor(() => expect(screen).toHavePathname('/settings/licenses'));
+});
+
+test('S21-P: the notices need no account, and an unknown package link says so', async () => {
+  jest.mocked(getInitialSession).mockResolvedValue(null);
+  await renderRouter(routes, { initialUrl: '/settings/licenses/no-such-package@0.0.0', wrapper: Providers });
+  expect(await screen.findByText('이 오픈소스 항목을 찾을 수 없어요. 목록에서 다시 골라 주세요.')).toBeTruthy();
+  expect(screen.queryByText('시작 화면')).toBeNull();
 });
 
 test('S21-B: the profile opens the avatar editor, and saving reads the household faces again', async () => {
