@@ -9,8 +9,11 @@ import { useHousehold } from '@/features/household/HouseholdProvider';
 import { inviteJoinErrorMessage, isFinalInviteError, parseInviteInput } from '@/features/household/inviteLinks';
 import { requestFor, useCommand, type PendingRequest } from '@/shared/commands';
 import { Body, Button, Card, ChoiceGroup, Field, Screen } from '@/shared/ui/components';
+import { householdMoment } from '@/shared/dates';
 import { colors } from '@/shared/ui/theme';
-import { ageChoices, ageStep, getMyAgeGroup, guardianErrorMessage, setMyAgeGroup, type AgeAnswer, type AgeGroup } from './guardian';
+import {
+  ageChoices, ageStep, getMyAgeGroup, guardianConsentWaitDays, guardianErrorMessage, setMyAgeGroup, type AgeAnswer, type AgeGroup,
+} from './guardian';
 
 export type AgeApi = {
   get: () => Promise<AgeAnswer | null>;
@@ -25,6 +28,7 @@ const defaultApi: AgeApi = { get: getMyAgeGroup, set: setMyAgeGroup, join: joinH
  * guardian's consent sees the wait over the whole app: it can enter the 아이 초대 its guardian made, or sign out. An
  * invite link it opens (/invite) is left visible, since that screen joins the same way. Nothing shows when the server
  * has no S18-L yet or the check fails: the server refuses what a child without consent may not do either way.
+ * Without consent the account is deleted 7 days after the answer (S18-L-C): both screens say so, the wait with the date.
  */
 export function AgeGate({ api = defaultApi }: { api?: AgeApi }) {
   const { session } = useAuth();
@@ -49,7 +53,7 @@ function AgeCheck({ api }: { api: AgeApi }) {
   if (step === 'open' || (step === 'wait' && pathname.startsWith('/invite'))) return null;
   return <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.background }]}>
     {step === 'ask' ? <AskAge api={api} onAnswer={setAnswer} />
-      : <WaitForGuardian api={api} onJoined={async (householdId) => {
+      : <WaitForGuardian api={api} deleteAfter={answer?.delete_after ?? null} onJoined={async (householdId) => {
         await refresh(householdId).catch(() => false);
         setAnswer(await api.get().catch(() => answer));
       }} />}
@@ -87,13 +91,16 @@ function AskAge({ api, onAnswer }: { api: AgeApi; onAnswer: (answer: AgeAnswer) 
     <Body>집모리는 가족이 함께 쓰는 앱이에요. 만 14세 미만은 보호자(법정대리인)의 동의를 받아야 쓸 수 있어서, 처음 한 번 나이를 확인해요.</Body>
     <ChoiceGroup label="만 나이" options={ageChoices} value={choice} onChange={setChoice} disabled={busy} />
     <Body>한 번 정하면 바꿀 수 없어요. 정확하게 골라 주세요.</Body>
+    <Body>{`만 14세 미만이면 답한 뒤 ${guardianConsentWaitDays}일 안에 보호자 동의를 받아야 해요. 그때까지 동의가 없으면 계정과 기록이 지워져요.`}</Body>
     {!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{error}</Text>}
     <Button label={busy ? '저장하는 중…' : '확인'} disabled={busy} onPress={() => void save()} />
     <Button variant="outline" label="로그아웃" disabled={busy} onPress={() => void run(leave)} />
   </Card></Screen>;
 }
 
-function WaitForGuardian({ api, onJoined }: { api: AgeApi; onJoined: (householdId: string) => Promise<void> }) {
+function WaitForGuardian({ api, deleteAfter, onJoined }: {
+  api: AgeApi; deleteAfter: string | null; onJoined: (householdId: string) => Promise<void>;
+}) {
   const [input, setInput] = useState('');
   const [error, setError] = useState('');
   const [busy, run] = useCommand();
@@ -116,6 +123,7 @@ function WaitForGuardian({ api, onJoined }: { api: AgeApi; onJoined: (householdI
 
   return <Screen title="보호자 동의가 필요해요"><Card>
     <Body>만 14세 미만은 보호자(법정대리인)가 동의해야 집모리를 쓸 수 있어요.</Body>
+    {!!deleteAfter && <Body>{`${householdMoment(deleteAfter)}까지 보호자가 동의하지 않으면 계정과 기록이 지워져요.`}</Body>}
     <Body>{"보호자에게 이렇게 부탁해 주세요. 집모리 가족 탭에서 '아이 초대 만들기'를 누르고, 안내를 읽고 동의한 뒤 초대 링크나 코드를 알려 주면 돼요. 보호자가 가족 공간의 관리자여야 만들 수 있어요."}</Body>
     <Field label="아이 초대 링크 또는 코드" value={input} onChangeText={setInput} autoCapitalize="characters" />
     {!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{error}</Text>}

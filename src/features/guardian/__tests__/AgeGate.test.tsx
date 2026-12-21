@@ -64,6 +64,7 @@ test('the question is answered once, after choosing; under 14 leads to the wait'
   const api = await show(signedIn(), answer(null), '/invite');
   expect(await screen.findByText('나이 확인')).toBeTruthy();
   expect(screen.getByText('한 번 정하면 바꿀 수 없어요. 정확하게 골라 주세요.')).toBeTruthy();
+  expect(screen.getByText('만 14세 미만이면 답한 뒤 7일 안에 보호자 동의를 받아야 해요. 그때까지 동의가 없으면 계정과 기록이 지워져요.')).toBeTruthy();
   await press('확인');
   expect(await screen.findByText('만 14세 이상인지 미만인지 골라 주세요.')).toBeTruthy();
   expect(api.set).not.toHaveBeenCalled();
@@ -112,6 +113,15 @@ test('a waiting child joins with the 아이 초대 code, keeps one request per c
   expect(refresh).toHaveBeenCalledWith('home');
   expect(api.join).toHaveBeenCalledTimes(3);
   expect(api.join.mock.calls[2][1]).not.toBe(api.join.mock.calls[1][1]);
+});
+
+test('the wait says when the account is deleted without consent, and nothing of it on a server without S18-L-C', async () => {
+  await show(signedIn(), { ...answer('UNDER_14'), delete_after: '2026-12-28T03:00:00Z' });
+  expect(await screen.findByText('12월 28일 12:00까지 보호자가 동의하지 않으면 계정과 기록이 지워져요.')).toBeTruthy();
+  await screen.unmount();
+  await show(signedIn(), answer('UNDER_14'));
+  expect(await screen.findByText('보호자 동의가 필요해요')).toBeTruthy();
+  expect(screen.queryByText(/지워져요/)).toBeNull();
 });
 
 test('an invite link stays visible to a waiting child, and the answer is read again when households reload', async () => {
