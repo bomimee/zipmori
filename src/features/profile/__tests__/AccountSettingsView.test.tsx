@@ -128,3 +128,16 @@ test('the withdrawal entry appears when its flow is given', async () => {
   await press('탈퇴');
   expect(onWithdraw).toHaveBeenCalledTimes(1);
 });
+
+test('S21-P the open-source notices sit with the terms and open when given, clearing an earlier message', async () => {
+  await show({ links: { terms: null, privacy: null } });
+  expect(screen.queryByRole('button', { name: '오픈소스 라이선스' })).toBeNull();
+  await screen.unmount();
+  const onOpenSource = jest.fn();
+  await show({ onOpenSource, links: { terms: null, privacy: null } });
+  await press('이용약관');
+  expect(await screen.findByText('이용약관 문서가 아직 준비되지 않았어요.')).toBeTruthy();
+  await press('오픈소스 라이선스');
+  expect(onOpenSource).toHaveBeenCalledTimes(1);
+  await waitFor(() => expect(screen.queryByText('이용약관 문서가 아직 준비되지 않았어요.')).toBeNull());
+});

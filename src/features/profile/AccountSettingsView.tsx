@@ -19,6 +19,8 @@ type Props = {
   onHousehold: () => void;
   /** SET003_BTN_Withdraw (S18-D): the withdrawal screen. */
   onWithdraw?: () => void;
+  /** S21-P: the open-source notices of the packages the app ships. */
+  onOpenSource?: () => void;
   openUrl?: (url: string) => Promise<unknown>;
   links?: { terms: string | null; privacy: string | null };
   appVersion?: string;
@@ -33,7 +35,7 @@ const openPolicyPage = (url: string) => openBrowserAsync(url);
 
 /** SET-003: app and account details, policy pages, password reset, sign-out and withdrawal. */
 export function AccountSettingsView({
-  session, onProfile, onNotifications, onHousehold, onWithdraw, openUrl = openPolicyPage, links = policyLinks(),
+  session, onProfile, onNotifications, onHousehold, onWithdraw, onOpenSource, openUrl = openPolicyPage, links = policyLinks(),
   appVersion = Constants.expoConfig?.version ?? '확인할 수 없음', socialProviders, loginMethodsApi,
 }: Props) {
   const { selected } = useHousehold();
@@ -99,6 +101,7 @@ export function AccountSettingsView({
       <Heading>약관과 정책</Heading>
       <Button variant="outline" label="이용약관" onPress={() => open(links.terms, '이용약관')} />
       <Button variant="outline" label="개인정보 처리방침" onPress={() => open(links.privacy, '개인정보 처리방침')} />
+      {onOpenSource && <Button variant="outline" label="오픈소스 라이선스" onPress={() => { begin(); onOpenSource(); }} />}
     </Card>
     <Card>
       {confirm === 'logout' ? <>
