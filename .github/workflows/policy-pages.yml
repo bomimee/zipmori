@@ -1,0 +1,37 @@
+# S18-M: publishes the privacy policy and terms to GitHub Pages. It runs only by hand (Actions → this workflow →
+# Run workflow), after the blanks in the drafts are filled and the publication is approved (docs/RELEASE.md). The build
+# stops while any [채울 것: …] blank is left, so a run before that publishes nothing.
+name: Publish terms and privacy (GitHub Pages)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node scripts/policy-site.mjs --out dist-policies
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist-policies
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
