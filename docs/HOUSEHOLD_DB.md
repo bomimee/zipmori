@@ -127,7 +127,8 @@ S03의 기준은 `supabase/migrations/20261119000100_household_foundation.sql`�
 - 이미 구성원인 동의 전 아이(31번 전 구성원)가 그 가족 공간의 아이 초대를 쓰면 초대를 소비하고 동의를 기록한다. 역할과 참여 활동은 그대로다. 동의된 구성원이 같은 가족 공간의 아이 초대를 쓰면 소비하지 않는다(형제의 초대를 남김).
 - 가족 공간 생성은 같은 요청의 재사용을 먼저 보고, 그 뒤 동의 전 `UNDER_14`를 `PT403 GUARDIAN_CONSENT_REQUIRED`로 거절한다.
 - **동시성**: 참여는 가구 행을 잠근 뒤 프로필 행을 잠근다. `set_my_age_group`도 프로필 행을 잠가, 초대를 쓰는 동안 답이 바뀌지 않는다. 같은 아이 초대는 가구 잠금으로 한 명만 쓴다(기존 초대 규칙).
-- **검증**: `scripts/guardian-consent-db.test.mjs`(PGlite)와 점검 SQL [S18-L 점검](../supabase/verification/s18l_guardian_consent_check.sql). 실제 JWT·PostgREST에서 `PT403`이 오는 모습, 별도 세션의 동시 사용은 미검증이다. 앱 연결은 S18-L-B다.
+- **검증**: `scripts/guardian-consent-db.test.mjs`(PGlite)와 점검 SQL [S18-L 점검](../supabase/verification/s18l_guardian_consent_check.sql). 실제 JWT·PostgREST에서 `PT403`이 오는 모습, 별도 세션의 동시 사용은 미검증이다.
+- **앱 연결(S18-L-B)**: `src/features/guardian/`. `getMyAgeGroup`(31번 없는 서버의 `PGRST202`는 null: 나이 확인을 하지 않음), `setMyAgeGroup`, `issueChildInvite`(보통 초대와 같은 난수 토큰·코드, 판 `guardianConsentVersion`). 코드 참여의 결과값 `reason`은 `joinHousehold`가 오류의 `message`로 옮겨, 링크 경로와 같은 문구(`guardianRefusalMessage`)를 쓴다. 화면은 `AgeGate`(나이 확인·보호자 동의 대기)와 가족 탭의 `ChildInviteConsent`다.
 
 ## 검증 및 다음 단계
 

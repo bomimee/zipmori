@@ -1,6 +1,8 @@
 import { supabase } from '@/lib/supabase';
 import { getRandomBytesAsync, randomUUID } from 'expo-crypto';
 import { inviteCodeAlphabet, normalizeInviteCode } from './inviteLinks';
+import { guardianRefusalMessage } from '@/features/guardian/refusals';
+import { errorText } from '@/shared/errors';
 
 // photo_path: COM002_GroupImage (S19-E); always listed by the server, optional for callers that only pass the rest.
 export type Household = { id: string; name: string; version: number; photo_path?: string | null };
@@ -19,6 +21,9 @@ export function householdErrorMessage(error: unknown): string {
   const code = typeof error === 'object' && error !== null && 'code' in error ? String(error.code) : '';
   if (message === 'supabase is not configured' || (!supabase && !message && !code)) return '가족 공간 서버 설정이 아직 준비되지 않았어요.';
   if (code === '42501') return '이 작업을 수행할 권한이 없어요. 가족 정보를 새로 확인해 주세요.';
+  if (code === 'PT403') return errorText(error) === 'GUARDIAN_CONSENT_REQUIRED'
+    ? '만 14세 미만은 보호자 동의를 받은 뒤 가족 공간을 만들 수 있어요. 보호자가 만든 아이 초대로 먼저 참여해 주세요.'
+    : guardianRefusalMessage(error) ?? '만 14세 미만 보호자 동의 규칙 때문에 처리하지 못했어요.';
   if (code === 'PT404') return '대상을 찾을 수 없거나 더 이상 접근할 수 없어요. 가족 정보를 새로 확인해 주세요.';
   if (code === 'PT409') return '가족 정보가 바뀌었거나 요청이 충돌했어요. 새로고침 후 다시 선택해 주세요.';
   if (code === 'PT422') return '가족 공간 정원이 가득 찼어요. 구성원을 확인해 주세요.';
@@ -34,7 +39,8 @@ export function createHouseholdRequestId() {
   return randomUUID();
 }
 
-async function inviteCredentials() {
+/** A link token (64 hex) and an 8-symbol code from one Expo Crypto draw (S05-F); also used by the S18-L child invite. */
+export async function inviteCredentials() {
   const values = await getRandomBytesAsync(40);
   return {
     token: Array.from(values.slice(0, 32), (value) => value.toString(16).padStart(2, '0')).join(''),
@@ -73,7 +79,8 @@ export async function joinHousehold(token: string, requestId = createHouseholdRe
   if (error) throw error;
   // Expected code failures arrive as committed values, preserving server counters.
   if (data && typeof data === 'object' && 'error_code' in data) {
-    throw { code: data.error_code, retryAfterSeconds: data.retry_after_seconds };
+    // S18-L: a refusal by age or consent names its reason, as the link path's message does.
+    throw { code: data.error_code, retryAfterSeconds: data.retry_after_seconds, ...(data.reason ? { message: data.reason } : {}) };
   }
   return data as { household_id: string; role: 'ADMIN' | 'MEMBER' };
 }
