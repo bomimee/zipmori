@@ -15,7 +15,9 @@ export const documents = [
 // A draft's link to the other draft becomes a link between the published pages.
 const pageLinks = Object.fromEntries(documents.map((doc) => [doc.source.split('/').pop(), `../${doc.path}/`]));
 const memoStart = '> **게시 전 작성 메모';
-const blankPattern = /\[채울 것:[^\]]*\]/g;
+// `[채울 것: …]`, and the bare `[채울 것]` of the table cells: both are blanks.
+const blankPattern = /\[채울\s*것[^\]]*\]/g;
+const blankWords = /채울\s*것/;
 
 /**
  * The part of a draft that is published: the title without '(초안)', and the body without the memo box at the top.
@@ -40,7 +42,7 @@ export function publishedPart(markdown, expectedTitle) {
   return { title, body };
 }
 
-/** The `[채울 것: …]` blanks still in the published part, with their line in the draft. */
+/** The `[채울 것: …]` and `[채울 것]` blanks still in the published part, with their line in the draft. */
 export function blanksOf(body) {
   return body.flatMap(({ text, line }) => (text.match(blankPattern) ?? []).map((blank) => ({ line, blank })));
 }
@@ -55,7 +57,7 @@ export function headingId(text) {
 export function renderInline(text, { preview = false } = {}) {
   let html = escapeHtml(text);
   html = html.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (whole, label, target) => {
-    if (label.startsWith('채울 것:')) return whole; // '[채울 것: 운영자 이름](이하 '운영자')' is a blank, not a link
+    if (blankWords.test(label)) return whole; // '[채울 것: 운영자 이름](이하 '운영자')' is a blank, not a link
     const [file, fragment] = target.split('#');
     const href = /^https:\/\//.test(target) ? target : pageLinks[file] && `${pageLinks[file]}${fragment ? `#${fragment}` : ''}`;
     if (!href) throw new Error(`The link to "${target}" has no published page.`);
@@ -221,6 +223,9 @@ export function buildSite({ preview = false, read = (path) => readFileSync(join(
     const main = `<h1>${escapeHtml(title)}</h1>\n${renderMarkdown(body.map((entry) => entry.text), { preview })}`;
     files[`${doc.path}/index.html`] = page({ title, main, preview });
   }
+  // A last look at what would be published: '채울 것' in any other form is still a blank.
+  const left = preview ? [] : Object.entries(files).filter(([, html]) => blankWords.test(html)).map(([path]) => path);
+  if (left.length) throw new Error(`"채울 것" is still in ${left.join(', ')}: fill it in the draft, so nothing was built.`);
   return { files, blanks };
 }
 

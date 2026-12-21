@@ -71,26 +71,34 @@ test('links go only to the other published page or to https; a blank before a pa
   assert.equal(renderInline("[채울 것: 운영자 이름](이하 '운영자')"), '[채울 것: 운영자 이름](이하 &#39;운영자&#39;)');
   assert.equal(renderInline('[채울 것: 연락처](x.md)'), '[채울 것: 연락처](x.md)');
   assert.equal(renderInline('[채울 것: 시행일]부터', { preview: true }), '<mark>[채울 것: 시행일]</mark>부터');
+  assert.equal(renderInline('| [채울 것] | [채울것: 붙여 씀] |', { preview: true }), '| <mark>[채울 것]</mark> | <mark>[채울것: 붙여 씀]</mark> |');
 });
 
 test('nothing is built while a blank is left; the error names each one with its draft line', () => {
   const blanks = reader({
-    'docs/PRIVACY_POLICY_DRAFT.md': privacy('[채울 것: 운영자 이름](이하 \'운영자\')은 둡니다.'),
+    'docs/PRIVACY_POLICY_DRAFT.md': privacy('[채울 것: 운영자 이름](이하 \'운영자\')은 둡니다.\n\n| 구분 | 내용 |\n| --- | --- |\n| 이름 | [채울 것] |\n| 직책 | [채울것] |'),
     'docs/TERMS_DRAFT.md': terms('## 부칙\n\n이 약관은 [채울 것: 시행일, YYYY-MM-DD]부터 적용합니다.'),
   });
   assert.throws(() => buildSite({ read: blanks }), (error) => {
-    assert.match(error.message, /^2 blanks are not filled yet, so nothing was built:/);
+    assert.match(error.message, /^4 blanks are not filled yet, so nothing was built:/);
     assert.match(error.message, /docs\/PRIVACY_POLICY_DRAFT\.md:7 \[채울 것: 운영자 이름\]/);
+    assert.match(error.message, /docs\/PRIVACY_POLICY_DRAFT\.md:11 \[채울 것\]\n/);
+    assert.match(error.message, /docs\/PRIVACY_POLICY_DRAFT\.md:12 \[채울것\]\n/);
     assert.match(error.message, /docs\/TERMS_DRAFT\.md:8 \[채울 것: 시행일, YYYY-MM-DD\]/);
     return true;
   });
   const { files, blanks: found } = buildSite({ read: blanks, preview: true });
-  assert.equal(found.length, 2);
+  assert.equal(found.length, 4);
   for (const html of Object.values(files)) {
     assert.match(html, /<meta name="robots" content="noindex">/);
     assert.match(html, /게시 전 미리보기예요\. 빈칸이 남아 있어 아직 게시할 수 없어요\./);
   }
   assert.match(files['privacy/index.html'], /<mark>\[채울 것: 운영자 이름\]<\/mark>/);
+  assert.match(files['privacy/index.html'], /<td><mark>\[채울 것\]<\/mark><\/td>/);
+  // '채울 것' outside brackets is not a blank the drafts use, but it must not be published either.
+  const loose = reader({ 'docs/PRIVACY_POLICY_DRAFT.md': privacy('운영자: 채울 것 (나중에)'), 'docs/TERMS_DRAFT.md': terms('본문') });
+  assert.throws(() => buildSite({ read: loose }), /"채울 것" is still in privacy\/index\.html: fill it in the draft, so nothing was built\./);
+  assert.doesNotThrow(() => buildSite({ read: loose, preview: true }));
 });
 
 test('a filled draft builds three self-contained pages that load nothing from elsewhere', () => {
