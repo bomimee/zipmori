@@ -82,6 +82,11 @@
 - **앱**: `MemberNamesProvider`가 보이는 사진만 서명해(`usePhotoOf`) `MemberFace`가 사진 또는 아바타를 그린다. 가족 탭 목록(사진에 '이름 프로필 사진' 이름), 홈의 우리 가족, 담당자 얼굴(`AssigneeFaces`)이 같은 것을 쓴다. 사진을 못 불러오면 아바타로 바뀐다.
 - **검증**: `scripts/profile-face-db.test.mjs`(PGlite)와 점검 SQL [S18-J 점검](../supabase/verification/s18j_profile_face_check.sql). 2026-12-18 실제 서버에 29번을 적용했고 `s18j_catalog_ok=true`였다([배포 절차](RELEASE.md) 2절 적용 기록). 실제 JWT는 아직 확인하지 않았다.
 
+## 나이 답과 보호자 동의 (S18-L)
+
+- `profiles.age_group`·`age_group_set_at`·`guardian_consented_at`(31번)은 본인만 읽는다(`read_own_profile`, `get_my_age_group`). 가족 목록(`list_member_profiles`)에는 없다. 쓰기는 `set_my_age_group`과 아이 초대 참여로만 한다.
+- 규칙·명령·검증은 [가구 데이터 계약](HOUSEHOLD_DB.md#만-14세-미만-보호자-동의-s18-l)에 있다.
+
 ## 사진의 출처 (S18-K)
 
 - **저장**: `profiles.photo_source`(`upload`·`google`·`kakao`·`naver`, 비어 있을 수 있음). 표 제약(`profiles_photo_source_check`)이 출처는 사진(`avatar_path`)이 있을 때만, 정해진 값만 지킨다. 사진이 있는데 출처가 없으면 출처를 모르는 사진이다(30번 전 사진).

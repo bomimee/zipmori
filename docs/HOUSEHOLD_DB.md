@@ -7,6 +7,7 @@ S03의 기준은 `supabase/migrations/20261119000100_household_foundation.sql`�
 | `create_household` | `p_request_id`, `p_name` | `household_id`, `version` |
 | `issue_household_invite` | `p_request_id`, `p_household_id`, `p_token` | `household_id`, `invite_id`, `expires_at` |
 | `issue_household_invite_with_code` | `p_request_id`, `p_household_id`, `p_token`, `p_code` | `household_id`, `invite_id`, `expires_at` |
+| `issue_household_child_invite` | `p_request_id`, `p_household_id`, `p_token`, `p_code`, `p_consent_version` | `household_id`, `invite_id`, `expires_at` (S18-L 아이 초대) |
 | `join_household` | `p_request_id`, `p_token` | `household_id`, `role` |
 | `join_household_code` | `p_request_id`, `p_code` | `household_id`, `role` 또는 아래 오류 결과값 |
 | `rename_household` | `p_request_id`, `p_household_id`, `p_name` | `household_id`, `name`, `version` |
@@ -25,6 +26,7 @@ S03의 기준은 `supabase/migrations/20261119000100_household_foundation.sql`�
 | `28000` | 로그인 필요. 익명 역할의 RPC 호출은 실행 권한 단계에서 거절될 수 있다 |
 | `22023` | 필수 값 또는 형식 오류 |
 | `42501` | 실행 권한 없음 |
+| `PT403` | 만 14세 미만 보호자 동의 규칙(S18-L). 이유는 링크 참여·생성·아이 초대 발급에서는 메시지, 코드 참여에서는 결과값 `reason`: `GUARDIAN_CONSENT_REQUIRED`·`CHILD_INVITE`·`AGE_GROUP_REQUIRED`·`GUARDIAN_AGE_REQUIRED`. 초대는 소비하지 않는다 |
 | `PT404` | 초대가 유효하지 않거나 접근할 수 없는 가구·이전 대상. 만료·사용·취소의 세부 정보는 반환하지 않는다 |
 | `PT409` | 요청 UUID에 다른 입력 사용, 초대 토큰 충돌 또는 가구 버전 변경. 최신 정보로 다시 선택한다 |
 | `PT422` | 활성 구성원 정원 초과. 초대는 소비하지 않으며 관리자가 구성원을 확인한다 |
@@ -104,6 +106,28 @@ S03의 기준은 `supabase/migrations/20261119000100_household_foundation.sql`�
 - 생성 폼에서 고른 사진은 형식·크기만 먼저 보고, 가족 공간을 만든 뒤 올린다. 사진이 실패해도 가족 공간은 만들어지고, 이유와 다시 올릴 곳을 안내한다.
 - 사진 올리기·교체·이전 파일 정리는 프로필 사진(S18)과 같은 공통 함수(`src/features/photos/singlePhoto.ts`)를 쓴다. 서버가 거절한 새 파일은 지우고, 응답을 받지 못한 파일은 이미 지금 사진일 수 있어 남긴다.
 - 올렸지만 쓰지 않은 파일은 활성 구성원이 읽을 수 있다(가구 공유 자료). 닫힌 가구의 파일 정리는 계정 삭제·보존(D-08)과 함께 정한다.
+
+## 만 14세 미만 보호자 동의 (S18-L)
+
+[31번 마이그레이션](../supabase/migrations/20261221000100_guardian_consent.sql)은 방식 A(가구 안 보호자 승인, 2026-12-21 사용자 확정)의 서버 규칙이다. 결정과 임시 가정은 [결정 기록](DECISIONS.md) S18-L 절에 있다. **실제 서버에는 아직 적용하지 않았다.**
+
+| 항목 | 내용 |
+| --- | --- |
+| `profiles.age_group`·`age_group_set_at` | `UNDER_14`·`AT_LEAST_14`와 답한 시각. 둘 다 있거나 둘 다 없다(표 제약). 31번 전 계정은 null |
+| `profiles.guardian_consented_at` | 보호자의 동의가 닿은 시각(보호자가 동의한 시각). `UNDER_14`일 때만 있다 |
+| `household_invites.guardian_consent_version`·`guardian_consented_at` | 아이 초대 표시: 보호자가 동의한 문구의 판과 시각. 둘 다 있거나 둘 다 없다 |
+| `zipmori_private.guardian_consents` | 아이에게 닿은 동의마다 한 줄: 아이, 보호자, 초대, 판, 동의 시각, 쓴 시각. 행 보안 켬, 정책 없음, 어떤 역할도 직접 읽고 쓰지 못한다. 아이 계정이 지워지면 함께 지워지고, 보호자 계정이 지워지면 보호자 칸이, 초대가 지워지면 초대 칸이 비워진다 |
+| `get_my_age_group()` | 내 `{age_group, guardian_consented_at}`. 로그인 없으면 `42501` |
+| `set_my_age_group(age_group)` | `UNDER_14`·`AT_LEAST_14`만(아니면 `22023`). 처음 한 번 저장한다. 같은 값은 다시 받아들이고(첫 시각 유지), 다른 값은 `PT409 AGE_GROUP_FIXED` |
+| `issue_household_child_invite(...)` | 판이 서버 값(`2026-12-21`)과 다르면 `22023 CONSENT_OUTDATED`, 부른 사람이 `AT_LEAST_14`가 아니면 `PT403 GUARDIAN_AGE_REQUIRED`. 나머지는 `issue_household_invite_with_code`와 같다(관리자만, 정원, 이전 열린 초대 폐기, 같은 요청의 재사용) |
+
+- **참여 순서**(`join_household`·`join_household_code`): 초대 유효성(`PT404`) → 나이·동의(`PT403`) → 정원(`PT422`). 아이 초대는 `UNDER_14`만 쓴다(아니면 `CHILD_INVITE`, 답 전이면 `AGE_GROUP_REQUIRED`). 보통 초대는 동의 전인 `UNDER_14`에게 `GUARDIAN_CONSENT_REQUIRED`다. 답이 없는 계정은 예전과 같다.
+- 링크 경로는 `PT403` 예외의 메시지에 이유를 담는다. 코드 경로는 결과값 `{ "error_code": "PT403", "reason": … }`이고 시도 횟수를 센다.
+- 아이 초대를 쓰면 구성원 추가·초대 소비·`MEMBER_JOINED`와 함께 동의 기록을 남기고 프로필에 동의 시각을 적는다(이미 있으면 첫 시각 유지).
+- 이미 구성원인 동의 전 아이(31번 전 구성원)가 그 가족 공간의 아이 초대를 쓰면 초대를 소비하고 동의를 기록한다. 역할과 참여 활동은 그대로다. 동의된 구성원이 같은 가족 공간의 아이 초대를 쓰면 소비하지 않는다(형제의 초대를 남김).
+- 가족 공간 생성은 같은 요청의 재사용을 먼저 보고, 그 뒤 동의 전 `UNDER_14`를 `PT403 GUARDIAN_CONSENT_REQUIRED`로 거절한다.
+- **동시성**: 참여는 가구 행을 잠근 뒤 프로필 행을 잠근다. `set_my_age_group`도 프로필 행을 잠가, 초대를 쓰는 동안 답이 바뀌지 않는다. 같은 아이 초대는 가구 잠금으로 한 명만 쓴다(기존 초대 규칙).
+- **검증**: `scripts/guardian-consent-db.test.mjs`(PGlite)와 점검 SQL [S18-L 점검](../supabase/verification/s18l_guardian_consent_check.sql). 실제 JWT·PostgREST에서 `PT403`이 오는 모습, 별도 세션의 동시 사용은 미검증이다. 앱 연결은 S18-L-B다.
 
 ## 검증 및 다음 단계
 
