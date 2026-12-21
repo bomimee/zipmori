@@ -35,7 +35,7 @@
 
 ## 미동의 만 14세 미만 계정 정리 (S18-L-C)
 
-[32번 마이그레이션](../supabase/migrations/20261221000200_unconsented_child_cleanup.sql)(서버 미적용, 승인 필요). 결정은 [DECISIONS.md](DECISIONS.md) S18-L 절에 있다.
+[32번 마이그레이션](../supabase/migrations/20261221000200_unconsented_child_cleanup.sql)(2026-12-21 서버에 31번과 함께 적용, 점검 28/28). 결정은 [DECISIONS.md](DECISIONS.md) S18-L 절에 있다.
 
 - **대상**: 만 14세 미만이라고 답했고(S18-L), 답한 때부터 7일이 지나도록 보호자의 동의가 닿지 않은 계정. 답하지 않은 계정과 만 14세 이상은 대상이 아니다.
 - **넘기기**: `due_account_deletions`가 목록을 만들기 전에 `zipmori_private.schedule_unconsented_deletions()`를 부른다. 대기 행이 없으면 대기 행을 쓴다(요청 시각은 기한, 정리 시각은 지금). 그래서 탈퇴 처리 기록에는 `REQUESTED`로 남는다. 30일을 기다리던 탈퇴이면 정리 시각을 지금으로 당긴다(요청 시각은 그대로). 계정마다 탈퇴 단계 잠금(`lock_account_deletion`)과 프로필 행 잠금을 잡고 다시 확인한다. 아이 초대 참여도 프로필 행을 잠그므로, 먼저 닿은 동의는 계정을 남긴다.
