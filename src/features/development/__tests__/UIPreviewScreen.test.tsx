@@ -50,7 +50,7 @@ test('S21-I: the example week, choices and password field; a day cell selects, a
   expect(screen.getByRole('button', { name: '12월 16일 수요일, 오늘, 일정 없음' }).props.accessibilityState.selected).toBe(true);
   expect(screen.getByRole('button', { name: '12월 17일 목요일, 할 일 1개, 교체 1개, 만료 1개' }).props.accessibilityState.selected).toBe(false);
   for (const chip of [...screen.getAllByRole('radio'), ...screen.getAllByRole('checkbox')]) {
-    expect(StyleSheet.flatten(chip.props.style)).toEqual(expect.objectContaining({ minHeight: 48 }));
+    expect(StyleSheet.flatten(chip.props.style)).toEqual(expect.objectContaining({ minHeight: 48, minWidth: 48 }));
   }
   expect(screen.getByRole('button', { name: '비밀번호 표시' })).toBeTruthy();
   const example = () => screen.getByRole('switch', { name: '예시 스위치, 줄 어디를 눌러도 바뀌어요' });
