@@ -60,7 +60,7 @@ test('nothing shows when signed out, before the sign-up agreements, once open, w
   }
 });
 
-test('the question is answered once, after choosing; under 14 leads to the wait', async () => {
+test('the question is answered once, after choosing; under 14, once confirmed, leads to the wait', async () => {
   const api = await show(signedIn(), answer(null), '/invite');
   expect(await screen.findByText('나이 확인')).toBeTruthy();
   expect(screen.getByText('한 번 정하면 바꿀 수 없어요. 정확하게 골라 주세요.')).toBeTruthy();
@@ -73,19 +73,45 @@ test('the question is answered once, after choosing; under 14 leads to the wait'
   await fireEvent.press(screen.getByRole('radio', { name: '만 14세 미만' }));
   expect(screen.getByRole('radio', { name: '만 14세 미만' })).toBeChecked();
   await press('확인');
+  expect(await screen.findByRole('header', { name: '만 14세 미만이 맞나요?' })).toBeTruthy();
+  expect(screen.getByText('만 14세 미만이면 보호자(법정대리인)가 동의해야 집모리를 쓸 수 있어요. 7일 안에 동의가 없으면 계정과 기록이 지워지고, 이 답은 나중에 바꿀 수 없어요.')).toBeTruthy();
+  expect(api.set).not.toHaveBeenCalled();
+  await press('네, 만 14세 미만이에요');
   expect(await screen.findByText('나이는 이미 정해져 있어 바꿀 수 없어요. 잘못 골랐다면 운영자에게 문의해 주세요.')).toBeTruthy();
   jest.mocked(usePathname).mockReturnValue('/home');
-  await press('확인');
+  await press('네, 만 14세 미만이에요');
+  expect(api.set).toHaveBeenCalledTimes(2);
   expect(api.set).toHaveBeenLastCalledWith('UNDER_14');
   expect(await screen.findByText('보호자 동의가 필요해요')).toBeTruthy();
 });
 
-test('an answer of 14 or over opens the app', async () => {
+test('an answer of 14 or over opens the app without the extra question', async () => {
   const api = await show(signedIn(), answer(null));
   api.set.mockResolvedValueOnce(answer('AT_LEAST_14'));
   await fireEvent.press(await screen.findByRole('radio', { name: '만 14세 이상' }));
   await press('확인');
   await waitFor(() => expect(screen.queryByText('나이 확인')).toBeNull());
+  expect(api.set).toHaveBeenCalledTimes(1);
+  expect(api.set).toHaveBeenCalledWith('AT_LEAST_14');
+});
+
+test('choosing again from the under-14 question saves nothing and clears the choice', async () => {
+  const api = await show(signedIn(), answer(null));
+  api.set.mockResolvedValueOnce(answer('AT_LEAST_14'));
+  await fireEvent.press(await screen.findByRole('radio', { name: '만 14세 미만' }));
+  await press('확인');
+  expect(await screen.findByText('만 14세 미만이 맞나요?')).toBeTruthy();
+  await press('다시 고를게요');
+  expect(await screen.findByText('한 번 정하면 바꿀 수 없어요. 정확하게 골라 주세요.')).toBeTruthy();
+  expect(screen.queryByText('만 14세 미만이 맞나요?')).toBeNull();
+  expect(screen.getByRole('radio', { name: '만 14세 미만' })).not.toBeChecked();
+  expect(screen.getByRole('radio', { name: '만 14세 이상' })).not.toBeChecked();
+  await press('확인');
+  expect(await screen.findByText('만 14세 이상인지 미만인지 골라 주세요.')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('radio', { name: '만 14세 이상' }));
+  await press('확인');
+  await waitFor(() => expect(screen.queryByText('나이 확인')).toBeNull());
+  expect(api.set).toHaveBeenCalledTimes(1);
   expect(api.set).toHaveBeenCalledWith('AT_LEAST_14');
 });
 
