@@ -130,6 +130,13 @@ S03의 기준은 `supabase/migrations/20261119000100_household_foundation.sql`�
 - **검증**: `scripts/guardian-consent-db.test.mjs`(PGlite)와 점검 SQL [S18-L 점검](../supabase/verification/s18l_guardian_consent_check.sql). 실제 JWT·PostgREST에서 `PT403`이 오는 모습, 별도 세션의 동시 사용은 미검증이다.
 - **앱 연결(S18-L-B)**: `src/features/guardian/`. `getMyAgeGroup`(31번 없는 서버의 `PGRST202`는 null: 나이 확인을 하지 않음), `setMyAgeGroup`, `issueChildInvite`(보통 초대와 같은 난수 토큰·코드, 판 `guardianConsentVersion`). 코드 참여의 결과값 `reason`은 `joinHousehold`가 오류의 `message`로 옮겨, 링크 경로와 같은 문구(`guardianRefusalMessage`)를 쓴다. 화면은 `AgeGate`(나이 확인·보호자 동의 대기)와 가족 탭의 `ChildInviteConsent`다.
 - **미동의 계정 정리(S18-L-C, 32번)**: 답한 뒤 7일(`zipmori_private.guardian_consent_wait()`)이 지나도록 동의가 없는 `UNDER_14` 계정이 대상이다. `account-purge`가 처음 부르는 `due_account_deletions`가 `schedule_unconsented_deletions`로 이 계정들을 탈퇴 정리에 넘긴다. 대기 행이 없으면 요청 시각을 기한, 정리 시각을 지금으로 쓰고, 탈퇴를 기다리던 행이면 정리 시각을 지금으로 당긴다. 계정마다 탈퇴 단계 잠금과 프로필 행 잠금을 잡고 다시 확인한다. 지우는 범위는 [탈퇴 계약](ACCOUNT_DELETION.md#미동의-만-14세-미만-계정-정리-s18-l-c)과 같다. 검증은 `scripts/unconsented-cleanup-db.test.mjs`와 [S18-L-C 점검](../supabase/verification/s18lc_unconsented_cleanup_check.sql)이다.
+- **나이 답 바로잡기(운영자)**: 앱에서는 답을 바꿀 수 없다(`PT409 AGE_GROUP_FIXED`). 만 14세 이상인 사용자가 '만 14세 미만'을 잘못 골랐다고 알려 오면, 운영자가 SQL Editor에서 그 계정 하나만 고친다.
+  - 대상: 동의 전(`guardian_consented_at` null)인 `UNDER_14`이고 탈퇴 대기 행이 없는 계정. 정리 대상이 된 뒤에는 고치지 않는다(복구 불가).
+  - 먼저 읽기 전용으로 답한 시각·로그인 수단·탈퇴 대기를 본다. 사용자 id·이메일은 기록에 남기지 않는다.
+  - 답한 시각(초 단위 범위)과 로그인 수단으로 좁힌다. 맞는 계정 수를 세고, 정확히 하나가 아니거나 탈퇴 대기 행이 있으면 예외로 중단하는 `DO` 문 하나로 `age_group`만 `AT_LEAST_14`로 바꾼다. `age_group_set_at`은 그대로 둔다(표 제약). `updated_at`은 지금으로 쓴다.
+  - 뒤에 읽기 전용으로 다시 확인하고, [배포 절차](RELEASE.md)의 적용 기록에 까닭·승인·시각·결과(수만)를 남긴다.
+  - 동의를 받은 아이의 답이나 반대 방향(만 14세 이상 → 미만)은 이 절차로 고치지 않는다. 동의 기록과 정리 기한이 걸려 있어 따로 정한다.
+  - 2026-12-21에 한 번 했다([정정 기록](RELEASE.md#운영자-정정-2026-12-21-나이-답-하나)).
 
 ## 검증 및 다음 단계
 
