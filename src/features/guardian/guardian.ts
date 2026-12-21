@@ -11,9 +11,17 @@ export { guardianRefusalMessage };
 // or over makes after agreeing to the consent below; the server records the consent when the child uses it.
 
 export type AgeGroup = 'UNDER_14' | 'AT_LEAST_14';
-export type AgeAnswer = { age_group: AgeGroup | null; guardian_consented_at: string | null };
+export type AgeAnswer = {
+  age_group: AgeGroup | null;
+  guardian_consented_at: string | null;
+  /** While a child waits for a guardian: when the account is deleted without consent (S18-L-C, migration 32). */
+  delete_after?: string | null;
+};
 /** What the app shows over everything: the question, the wait for a guardian, or nothing. */
 export type AgeStep = 'ask' | 'wait' | 'open';
+
+/** How long a child waits for a guardian's consent before the account is deleted (migration 32). */
+export const guardianConsentWaitDays = 7;
 
 /** The consent text's version. The server refuses any other (CONSENT_OUTDATED); a new text needs a new migration. */
 export const guardianConsentVersion = '2026-12-21';

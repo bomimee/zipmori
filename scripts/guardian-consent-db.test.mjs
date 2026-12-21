@@ -14,6 +14,7 @@ const newCode = () => {
 };
 const setAge = (db, user, age) => asUser(db, user, () => rpc(db, 'select public.set_my_age_group($1) as result', [age]));
 const getAge = (db, user) => asUser(db, user, () => rpc(db, 'select public.get_my_age_group() as result'));
+const answerOnly = ({ age_group, guardian_consented_at }) => ({ age_group, guardian_consented_at });
 const childInvite = (db, admin, home, { request = randomUUID(), token = newToken(), value = newCode(), consent = version } = {}) =>
   asUser(db, admin, async () => ({
     ...(await rpc(db, 'select public.issue_household_child_invite($1, $2, $3, $4, $5) as result', [request, home, token, value, consent])),
@@ -57,19 +58,20 @@ test('accounts and invites from before have no answer and no consent; the tables
 
 test('the answer is given once by its owner, read by its owner only, and written through the command only', async (t) => {
   const db = await setup(t);
-  assert.deepEqual(await getAge(db, guest), { age_group: null, guardian_consented_at: null });
+  assert.deepEqual(await getAge(db, guest), { age_group: null, guardian_consented_at: null, delete_after: null });
   for (const bad of [null, '', 'under_14', 'CHILD', 'ADULT']) {
     await assert.rejects(setAge(db, guest, bad), code('22023', 'VALIDATION_ERROR'), String(bad));
   }
   await assert.rejects(setAge(db, null, 'UNDER_14'), code('42501'));
   await assert.rejects(getAge(db, null), code('42501'));
-  assert.deepEqual(await setAge(db, guest, 'UNDER_14'), { age_group: 'UNDER_14', guardian_consented_at: null });
+  // The deadline an answer of under 14 gets (S18-L-C, migration 32) is checked in unconsented-cleanup-db.test.mjs.
+  assert.deepEqual(answerOnly(await setAge(db, guest, 'UNDER_14')), { age_group: 'UNDER_14', guardian_consented_at: null });
   const { age_group_set_at: first } = (await db.query('select age_group_set_at from public.profiles where user_id = $1', [guest])).rows[0];
-  assert.deepEqual(await setAge(db, guest, 'UNDER_14'), { age_group: 'UNDER_14', guardian_consented_at: null }, 'a retry is accepted');
+  assert.deepEqual(answerOnly(await setAge(db, guest, 'UNDER_14')), { age_group: 'UNDER_14', guardian_consented_at: null }, 'a retry is accepted');
   assert.deepEqual((await db.query('select age_group_set_at from public.profiles where user_id = $1', [guest])).rows[0].age_group_set_at, first,
     'and keeps the first time');
   await assert.rejects(setAge(db, guest, 'AT_LEAST_14'), code('PT409', 'AGE_GROUP_FIXED'), 'the answer cannot be changed');
-  assert.deepEqual(await setAge(db, owner, 'AT_LEAST_14'), { age_group: 'AT_LEAST_14', guardian_consented_at: null });
+  assert.deepEqual(await setAge(db, owner, 'AT_LEAST_14'), { age_group: 'AT_LEAST_14', guardian_consented_at: null, delete_after: null });
 
   await assert.rejects(asUser(db, guest, () => db.query("update public.profiles set age_group = 'AT_LEAST_14' where user_id = $1", [guest])), code('42501'));
   await assert.rejects(asUser(db, guest, () => db.query('update public.profiles set guardian_consented_at = now() where user_id = $1', [guest])), code('42501'));

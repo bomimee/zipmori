@@ -4,7 +4,8 @@ import { privacyNotice } from '@/features/auth/Agreement';
 import { householdErrorMessage, joinHousehold } from '@/features/household/household';
 import { inviteJoinErrorMessage, isFinalInviteError } from '@/features/household/inviteLinks';
 import {
-  ageStep, getMyAgeGroup, guardianConsentNotice, guardianConsentVersion, guardianErrorMessage, issueChildInvite, setMyAgeGroup,
+  ageStep, getMyAgeGroup, guardianConsentNotice, guardianConsentVersion, guardianConsentWaitDays, guardianErrorMessage, issueChildInvite,
+  setMyAgeGroup,
 } from '../guardian';
 
 // S18-L: the age answer, the 아이 초대 and the messages for the server's refusals (migration 31).
@@ -63,6 +64,11 @@ test('a 아이 초대 sends fresh credentials with the consent version the app s
 test('the app sends the version the server checks', () => {
   const migration = readFileSync(join(__dirname, '../../../../supabase/migrations/20261221000100_guardian_consent.sql'), 'utf8');
   expect(migration).toContain(`select '${guardianConsentVersion}'::text;`);
+});
+
+test('the app says the wait the server keeps before deleting an account without consent (S18-L-C)', () => {
+  const migration = readFileSync(join(__dirname, '../../../../supabase/migrations/20261221000200_unconsented_child_cleanup.sql'), 'utf8');
+  expect(migration).toContain(`select interval '${guardianConsentWaitDays} days';`);
 });
 
 test('the guardian reads what a consent must state, for both ways a child can sign up', () => {

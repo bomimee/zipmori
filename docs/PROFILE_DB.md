@@ -85,6 +85,7 @@
 ## 나이 답과 보호자 동의 (S18-L)
 
 - `profiles.age_group`·`age_group_set_at`·`guardian_consented_at`(31번)은 본인만 읽는다(`read_own_profile`, `get_my_age_group`). 가족 목록(`list_member_profiles`)에는 없다. 쓰기는 `set_my_age_group`과 아이 초대 참여로만 한다.
+- 동의 전 `UNDER_14`는 답한 뒤 7일이 지나면 탈퇴 정리로 지운다(32번, S18-L-C). 대상을 찾는 부분 색인은 `profiles_waiting_for_guardian(age_group_set_at)`이다.
 - 규칙·명령·검증은 [가구 데이터 계약](HOUSEHOLD_DB.md#만-14세-미만-보호자-동의-s18-l)에 있다.
 
 ## 사진의 출처 (S18-K)

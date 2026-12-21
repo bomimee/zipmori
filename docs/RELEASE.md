@@ -78,9 +78,10 @@ S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 
 | 29 | `20261218000100_profile_face.sql` | [프로필](PROFILE_DB.md) | [`s18j_profile_face_check.sql`](../supabase/verification/s18j_profile_face_check.sql) | `s18j_catalog_ok=true` | 적용(2026-12-18) |
 | 30 | `20261218000200_profile_photo_source.sql` | [프로필](PROFILE_DB.md#사진의-출처-s18-k) | [`s18k_photo_source_check.sql`](../supabase/verification/s18k_photo_source_check.sql) | `s18k_catalog_ok=true` | 적용(2026-12-18) |
 | 31 | `20261221000100_guardian_consent.sql` | [가구](HOUSEHOLD_DB.md#만-14세-미만-보호자-동의-s18-l) | [`s18l_guardian_consent_check.sql`](../supabase/verification/s18l_guardian_consent_check.sql) | `s18l_catalog_ok=true` | 미적용(승인 필요) |
+| 32 | `20261221000200_unconsented_child_cleanup.sql` | [탈퇴](ACCOUNT_DELETION.md#미동의-만-14세-미만-계정-정리-s18-l-c) | [`s18lc_unconsented_cleanup_check.sql`](../supabase/verification/s18lc_unconsented_cleanup_check.sql) | `s18l_catalog_ok=true` | 미적용(승인 필요, 31 뒤) |
 
-- 새 베타·운영 프로젝트는 1부터 차례로 적용한다. 지금 프로젝트는 30까지 적용했다(아래 적용 기록). 31(`20261221000100`)은 아직 적용하지 않았고, 같은 방식으로 승인 뒤 적용한다.
-- 앞 단계의 점검 SQL은 뒤 단계를 적용한 뒤에도 true여야 한다. 로컬에서는 `scripts/release-db.test.mjs`가 마이그레이션 31개를 모두 적용한 PGlite에서 점검 SQL 27개 전부가 true인지 확인한다(이력은 LF 원문). 서버에서도 전부 적용한 뒤 모든 점검을 한 번 더 실행한다.
+- 새 베타·운영 프로젝트는 1부터 차례로 적용한다. 지금 프로젝트는 30까지 적용했다(아래 적용 기록). 31(`20261221000100`)과 32(`20261221000200`)는 아직 적용하지 않았고, 같은 방식으로 승인 뒤 차례로 적용한다. 둘은 함께 적용한다: 31만 있으면 앱의 나이 확인 화면이 알리는 '7일 뒤 삭제'가 일어나지 않는다. 32는 함수 재배포가 필요 없다.
+- 앞 단계의 점검 SQL은 뒤 단계를 적용한 뒤에도 true여야 한다. 로컬에서는 `scripts/release-db.test.mjs`가 마이그레이션 32개를 모두 적용한 PGlite에서 점검 SQL 28개 전부가 true인지 확인한다(이력은 LF 원문). 서버에서도 전부 적용한 뒤 모든 점검을 한 번 더 실행한다.
 - 점검 SQL은 객체·권한·이력만 본다. 실제 JWT·PostgREST 경로, 두 계정 격리, 별도 세션 경쟁은 앱과 [QA seed](QA_SEED.md)의 확인 SQL·실기기 표로 확인한다.
 - 이 표가 저장소와 어긋나지 않게 `scripts/release-doc.test.mjs`(하네스)가 마이그레이션 순서·점검 SQL 연결·함수·비밀·환경 변수가 모두 이 문서에 있는지 검사한다.
 

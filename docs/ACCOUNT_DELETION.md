@@ -1,4 +1,4 @@
-# 탈퇴 계약 (S18-D·S18-E)
+# 탈퇴 계약 (S18-D·S18-E·S18-L-C)
 
 기준: `supabase/migrations/20261214000200_account_deletion.sql`, `20261215000100_account_deletion_log.sql`(S18-E 탈퇴 처리 기록), Edge Function `account-purge`, 화면 SET003_BTN_Withdraw. 정책은 [DECISIONS.md](DECISIONS.md)의 D-08(2026-12-14 사용자 확정, 백업은 2026-12-15)을 따른다. **2026-12-15 실제 Supabase 서버에 적용했고 카탈로그 점검을 통과했다. `account-purge`도 배포했고, 같은 날 비밀·Vault·매일 03:30 KST 예약을 걸었다(시험 호출 200, 대상 0). 실제 탈퇴 흐름 검증은 남아 있다.**
 
@@ -32,6 +32,16 @@
    4. `finish_account_deletion`: Auth 사용자가 없어진 것을 확인하고 대기 행을 지운다.
 
    한 계정이 실패해도 다음 계정은 계속한다. 실패한 계정은 다음 실행에서 다시 한다. 계정을 다 처리한 뒤 `prune_account_deletion_log`로 35일이 지난 탈퇴 처리 기록을 지운다(S18-E). 이 단계가 실패해도 삭제는 그대로이고, 실패 목록에 남는다.
+
+## 미동의 만 14세 미만 계정 정리 (S18-L-C)
+
+[32번 마이그레이션](../supabase/migrations/20261221000200_unconsented_child_cleanup.sql)(서버 미적용, 승인 필요). 결정은 [DECISIONS.md](DECISIONS.md) S18-L 절에 있다.
+
+- **대상**: 만 14세 미만이라고 답했고(S18-L), 답한 때부터 7일이 지나도록 보호자의 동의가 닿지 않은 계정. 답하지 않은 계정과 만 14세 이상은 대상이 아니다.
+- **넘기기**: `due_account_deletions`가 목록을 만들기 전에 `zipmori_private.schedule_unconsented_deletions()`를 부른다. 대기 행이 없으면 대기 행을 쓴다(요청 시각은 기한, 정리 시각은 지금). 그래서 탈퇴 처리 기록에는 `REQUESTED`로 남는다. 30일을 기다리던 탈퇴이면 정리 시각을 지금으로 당긴다(요청 시각은 그대로). 계정마다 탈퇴 단계 잠금(`lock_account_deletion`)과 프로필 행 잠금을 잡고 다시 확인한다. 아이 초대 참여도 프로필 행을 잠그므로, 먼저 닿은 동의는 계정을 남긴다.
+- **지우기**: 같은 실행의 1~4단계가 탈퇴와 똑같이 지운다. 아직 구성원인 가족 공간에서는 나간다(31번 전부터 구성원인 아이). 관리자였으면 먼저 들어온 구성원에게 넘긴다. 복구 기간은 없다(`get_account_deletion`의 `restorable=false`, 복구는 `PT409 DELETION_IN_PROGRESS`).
+- **함수·예약**: 바뀌지 않는다. 배포된 `account-purge`와 03:30 KST 예약을 그대로 쓴다. 한 번에 20계정을 넘으면 남은 계정은 다음 실행에서 지운다.
+- **백업 복원**: 넘긴 계정도 탈퇴 처리 기록에 남으므로 재적용 규칙(아래)이 같다. 복원으로 대기 행이 사라져도, 동의가 없으면 다음 실행에서 다시 넘긴다.
 
 ## 지우는 것과 남기는 것
 
@@ -151,6 +161,7 @@ $$);
   - 권한: Supabase 기본 함수 권한을 흉내 낸 뒤 회수했는지.
   - QA seed 가족에서 정리한 뒤 Auth 사용자를 지우고 흔적이 없는지(예전 Storage의 `owner` 외래 키를 둔 채).
 - `scripts/account-deletion-log-db.test.mjs`(PGlite, test:db 2, S18-E): 요청·복구·정리 기록과 열(ID·단계·시각·예정일만), 35일 정리, 권한. 실제 PGlite 스냅숏으로 백업을 만들고 다시 열어, 예약이 켜져 있으면 거절하는지와 다섯 경우(백업 뒤 복구·요청·복구 후 재요청·삭제·변화 없음)의 재적용, 두 번째 실행, 다시 정리를 확인한다.
+- `scripts/unconsented-cleanup-db.test.mjs`(PGlite, test:db 6, S18-L-C): 기한 표시, 7일 1분 전·후, 동의·만 14세 이상·답 없음 제외, 기록 `REQUESTED`→`PURGED`, 두 번 넘기지 않음, 복구 불가, 31번 전 구성원의 관리자 넘김과 혼자 쓰던 가족 공간 삭제, 탈퇴 대기 단축, 권한.
 - `scripts/account-purge.test.mjs`(하네스 6): 가짜 클라이언트로 단계 순서, 재시도, 실패 격리, 파일 목록 검사, 실행마다 기록 정리와 그 실패 보고.
 - 앱 테스트: `accountDeletion`·`DeleteAccountView`·`AccountRestoreGate`, `socialAuth`의 재로그인.
 - **미검증**(서버 적용·점검은 2026-12-15 통과): 실제 JWT의 `amr`, 실제 30일 정리(함수 배포·비밀·예약은 2026-12-15, 대상 0), Storage 삭제, `auth.admin.deleteUser`, 실기기 공급자 재로그인, 실제 Supabase 백업 복원 뒤 재적용과 `cron.job` 확인.

@@ -109,7 +109,7 @@ S03의 기준은 `supabase/migrations/20261119000100_household_foundation.sql`�
 
 ## 만 14세 미만 보호자 동의 (S18-L)
 
-[31번 마이그레이션](../supabase/migrations/20261221000100_guardian_consent.sql)은 방식 A(가구 안 보호자 승인, 2026-12-21 사용자 확정)의 서버 규칙이다. 결정과 임시 가정은 [결정 기록](DECISIONS.md) S18-L 절에 있다. **실제 서버에는 아직 적용하지 않았다.**
+[31번 마이그레이션](../supabase/migrations/20261221000100_guardian_consent.sql)은 방식 A(가구 안 보호자 승인, 2026-12-21 사용자 확정)의 서버 규칙이다. 결정과 임시 가정은 [결정 기록](DECISIONS.md) S18-L 절에 있다. 미동의 계정 정리는 [32번](../supabase/migrations/20261221000200_unconsented_child_cleanup.sql)이다(S18-L-C). **실제 서버에는 둘 다 아직 적용하지 않았다.**
 
 | 항목 | 내용 |
 | --- | --- |
@@ -117,7 +117,7 @@ S03의 기준은 `supabase/migrations/20261119000100_household_foundation.sql`�
 | `profiles.guardian_consented_at` | 보호자의 동의가 닿은 시각(보호자가 동의한 시각). `UNDER_14`일 때만 있다 |
 | `household_invites.guardian_consent_version`·`guardian_consented_at` | 아이 초대 표시: 보호자가 동의한 문구의 판과 시각. 둘 다 있거나 둘 다 없다 |
 | `zipmori_private.guardian_consents` | 아이에게 닿은 동의마다 한 줄: 아이, 보호자, 초대, 판, 동의 시각, 쓴 시각. 행 보안 켬, 정책 없음, 어떤 역할도 직접 읽고 쓰지 못한다. 아이 계정이 지워지면 함께 지워지고, 보호자 계정이 지워지면 보호자 칸이, 초대가 지워지면 초대 칸이 비워진다 |
-| `get_my_age_group()` | 내 `{age_group, guardian_consented_at}`. 로그인 없으면 `42501` |
+| `get_my_age_group()` | 내 `{age_group, guardian_consented_at, delete_after}`. `delete_after`는 동의 전 `UNDER_14`의 정리 기한(답한 시각 + 7일, 32번)이고, 그 밖에는 null이다. 로그인 없으면 `42501` |
 | `set_my_age_group(age_group)` | `UNDER_14`·`AT_LEAST_14`만(아니면 `22023`). 처음 한 번 저장한다. 같은 값은 다시 받아들이고(첫 시각 유지), 다른 값은 `PT409 AGE_GROUP_FIXED` |
 | `issue_household_child_invite(...)` | 판이 서버 값(`2026-12-21`)과 다르면 `22023 CONSENT_OUTDATED`, 부른 사람이 `AT_LEAST_14`가 아니면 `PT403 GUARDIAN_AGE_REQUIRED`. 나머지는 `issue_household_invite_with_code`와 같다(관리자만, 정원, 이전 열린 초대 폐기, 같은 요청의 재사용) |
 
@@ -129,6 +129,7 @@ S03의 기준은 `supabase/migrations/20261119000100_household_foundation.sql`�
 - **동시성**: 참여는 가구 행을 잠근 뒤 프로필 행을 잠근다. `set_my_age_group`도 프로필 행을 잠가, 초대를 쓰는 동안 답이 바뀌지 않는다. 같은 아이 초대는 가구 잠금으로 한 명만 쓴다(기존 초대 규칙).
 - **검증**: `scripts/guardian-consent-db.test.mjs`(PGlite)와 점검 SQL [S18-L 점검](../supabase/verification/s18l_guardian_consent_check.sql). 실제 JWT·PostgREST에서 `PT403`이 오는 모습, 별도 세션의 동시 사용은 미검증이다.
 - **앱 연결(S18-L-B)**: `src/features/guardian/`. `getMyAgeGroup`(31번 없는 서버의 `PGRST202`는 null: 나이 확인을 하지 않음), `setMyAgeGroup`, `issueChildInvite`(보통 초대와 같은 난수 토큰·코드, 판 `guardianConsentVersion`). 코드 참여의 결과값 `reason`은 `joinHousehold`가 오류의 `message`로 옮겨, 링크 경로와 같은 문구(`guardianRefusalMessage`)를 쓴다. 화면은 `AgeGate`(나이 확인·보호자 동의 대기)와 가족 탭의 `ChildInviteConsent`다.
+- **미동의 계정 정리(S18-L-C, 32번)**: 답한 뒤 7일(`zipmori_private.guardian_consent_wait()`)이 지나도록 동의가 없는 `UNDER_14` 계정이 대상이다. `account-purge`가 처음 부르는 `due_account_deletions`가 `schedule_unconsented_deletions`로 이 계정들을 탈퇴 정리에 넘긴다. 대기 행이 없으면 요청 시각을 기한, 정리 시각을 지금으로 쓰고, 탈퇴를 기다리던 행이면 정리 시각을 지금으로 당긴다. 계정마다 탈퇴 단계 잠금과 프로필 행 잠금을 잡고 다시 확인한다. 지우는 범위는 [탈퇴 계약](ACCOUNT_DELETION.md#미동의-만-14세-미만-계정-정리-s18-l-c)과 같다. 검증은 `scripts/unconsented-cleanup-db.test.mjs`와 [S18-L-C 점검](../supabase/verification/s18lc_unconsented_cleanup_check.sql)이다.
 
 ## 검증 및 다음 단계
 
