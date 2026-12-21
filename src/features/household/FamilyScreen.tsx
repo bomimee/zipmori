@@ -5,6 +5,8 @@ import { useAuth } from '@/features/auth/AuthProvider';
 import { checkPickedPhoto, type PickedPhoto } from '@/features/photos/photos';
 import { pickPhoto, type PhotoSource, type PickResult } from '@/features/photos/pickPhoto';
 import { MemberFace } from '@/features/avatar/MemberFace';
+import { ChildInviteConsent } from '@/features/guardian/ChildInviteConsent';
+import { guardianErrorMessage, issueChildInvite } from '@/features/guardian/guardian';
 import { leaveHousehold, profileErrorMessage } from '@/features/profile/profile';
 import { householdToday } from '@/shared/dates';
 import {
@@ -63,7 +65,9 @@ function FamilyContent({
   const selectedName = editName?.householdId === selectedId ? editName.name : selected?.name ?? '';
   const [memberSnapshot, setMemberSnapshot] = useState<MemberSnapshot | null>(null);
   const [memberRevision, setMemberRevision] = useState(0);
-  const [invite, setInvite] = useState<(HouseholdInvite & { actorId: string }) | null>(null);
+  // `child`: an S18-L 아이 초대, made after the guardian's consent (ChildInviteConsent, open for `childConsentFor`).
+  const [invite, setInvite] = useState<(HouseholdInvite & { actorId: string; child?: boolean }) | null>(null);
+  const [childConsentFor, setChildConsentFor] = useState<string | null>(null);
   const [pendingTransfer, setPendingTransfer] = useState<(AdminTransferRequest & { actorId: string }) | null>(null);
   const [transferAttempted, setTransferAttempted] = useState(false);
   const [transferNeedsRefresh, setTransferNeedsRefresh] = useState(false);
@@ -113,7 +117,7 @@ function FamilyContent({
 
   const selectHousehold = (household: Household) => {
     select(household.id); setEditName(null);
-    setMemberSnapshot(null); setInvite(null); setPendingTransfer(null);
+    setMemberSnapshot(null); setInvite(null); setPendingTransfer(null); setChildConsentFor(null);
     setError(''); setMessage('');
     setMemberRevision((current) => current + 1);
   };
@@ -290,7 +294,15 @@ function FamilyContent({
       <Button label="초대 발급" disabled={managementDisabled} onPress={() => void manage(async () => {
         setInvite({ ...await issueHouseholdInvite(selected.id), actorId }); setMessage('새 초대를 발급했어요. 링크를 공유하거나 코드를 알려 주세요.');
       })} />
+      {childConsentFor === selected.id ? <ChildInviteConsent disabled={managementDisabled} onCancel={() => setChildConsentFor(null)}
+        onAgree={() => void manage(async () => {
+          setInvite({ ...await issueChildInvite(selected.id), actorId, child: true }); setChildConsentFor(null);
+          setMessage('아이 초대를 만들었어요. 아이에게 링크를 공유하거나 코드를 알려 주세요.');
+        }, 'manage', guardianErrorMessage)} />
+        : <Button variant="outline" label="아이 초대 만들기 (만 14세 미만)" disabled={managementDisabled}
+          onPress={() => { setError(''); setMessage(''); setChildConsentFor(selected.id); }} />}
       {currentInvite && <>
+        {currentInvite.child && <Body>아이 초대예요. 만 14세 미만이라고 답한 아이만 쓸 수 있고, 쓰면 보호자 동의가 함께 기록돼요.</Body>}
         <Body>초대는 72시간 동안 한 명이 사용할 수 있어요. 새로 발급하면 이전 초대는 사용할 수 없어요.</Body>
         <Body>집모리 앱이 설치된 기기에서 링크를 열어 주세요.</Body>
         <Body>만료: {new Date(currentInvite.expires_at).toLocaleString('ko-KR')}</Body>
