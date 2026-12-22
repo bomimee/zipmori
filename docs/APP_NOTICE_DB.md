@@ -55,4 +55,4 @@ values (
 
 - DB: `scripts/app-notices-db.test.mjs`(PGlite). 점검 SQL: [S18-N 점검](../supabase/verification/s18n_app_notices_check.sql)(`s18n_catalog_ok`).
 - 앱: `src/features/notices/__tests__/`(`NoticeGate.test.tsx`, `notices.test.ts`).
-- 실제 서버 적용(33번)은 사용자 승인이 필요하다. 실제 JWT·실기기에서 공지가 덮고 사라지는 모습은 미검증이다.
+- 33번은 2026-12-22 서버에 적용했다(점검 29/29, [적용 기록](RELEASE.md#적용-기록-2026-12-22-33번)). 로컬 앱의 사용자 세션에서 공지 읽기 요청이 200이었다. 실제 공지를 올려 덮고 사라지는 모습과 실기기는 미검증이다. 첫 공지는 문구를 사용자와 확인한 뒤 올린다.
