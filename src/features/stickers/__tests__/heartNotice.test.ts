@@ -1,4 +1,5 @@
-import { addHeartNotice, heartNotice } from '../heartNotice';
+import { onHeartBurst, type HeartBurst } from '../heartBurst';
+import { addHeartNotice, heartBurst, heartNotice } from '../heartNotice';
 import { getStickerBook, parseStickerBook } from '../stickers';
 
 jest.mock('../stickers', () => ({ ...jest.requireActual('../stickers'), getStickerBook: jest.fn() }));
@@ -36,14 +37,27 @@ test('a sticker whose mark these hearts crossed a moment ago is named, with the 
   expect(heartNotice(book(20, 4, { sofa: '2026-12-16T12:01:00Z' }), 'TASK', now)).toContain('\'소파\'가 열렸어요!');
 });
 
+test('S22-C: hearts fly only when they surely came, with the new total and a sticker they just opened', () => {
+  expect(heartBurst(book(7, 3), 'TASK', now)).toEqual({ earned: 1, total: 7 });
+  expect(heartBurst(book(8, 9), 'CONSUMABLE', now)).toEqual({ earned: 2, total: 8 });
+  expect(heartBurst(book(10, 4, { lamp: justNow }), 'TASK', now)).toEqual({ earned: 1, total: 10, sticker: 'lamp' });
+  expect(heartBurst(book(10, 4, { lamp: '2026-12-15T09:00:00Z' }), 'TASK', now)).toEqual({ earned: 1, total: 10 });
+  // At the daily limit the hearts may not have come, and a book without a limit says nothing: nothing flies.
+  expect(heartBurst(book(12, 10), 'TASK', now)).toBeNull();
+  expect(heartBurst(parseStickerBook(null), 'TASK', now)).toBeNull();
+});
+
 test('the notice joins the message the screen still shows; a changed message or an unreadable book is left alone', async () => {
   let message = '할 일을 완료했어요.';
   const setMessage = (update: (current: string) => string) => { message = update(message); };
   jest.mocked(getStickerBook).mockResolvedValue(book(7, 3));
+  const bursts: HeartBurst[] = [];
+  const stop = onHeartBurst((burst) => bursts.push(burst));
   addHeartNotice('home', '할 일을 완료했어요.', 'TASK', setMessage);
   await new Promise(process.nextTick);
   expect(getStickerBook).toHaveBeenCalledWith('home');
   expect(message).toBe('할 일을 완료했어요. 가족 하트 +1 (오늘 3/10).');
+  expect(bursts).toEqual([{ earned: 1, total: 7 }]);
 
   message = '다른 안내';
   addHeartNotice('home', '할 일을 완료했어요.', 'TASK', setMessage);
@@ -55,4 +69,15 @@ test('the notice joins the message the screen still shows; a changed message or 
   addHeartNotice('home', '할 일을 완료했어요.', 'TASK', setMessage);
   await new Promise(process.nextTick);
   expect(message).toBe('할 일을 완료했어요.');
+  // The changed message still celebrates (the work was done); an unreadable book does not.
+  expect(bursts).toHaveLength(2);
+
+  // A drawing that throws keeps the message.
+  const broken = onHeartBurst(() => { throw new Error('draw'); });
+  jest.mocked(getStickerBook).mockResolvedValue(book(7, 3));
+  addHeartNotice('home', '할 일을 완료했어요.', 'TASK', setMessage);
+  await new Promise(process.nextTick);
+  expect(message).toBe('할 일을 완료했어요. 가족 하트 +1 (오늘 3/10).');
+  broken();
+  stop();
 });

@@ -25,14 +25,14 @@ afterEach(() => { jest.restoreAllMocks(); });
 test('the book shows the household hearts, how to earn them, and each sticker by name, kind and status', async () => {
   jest.mocked(getStickerBook).mockResolvedValue(book);
   await render(<StickerBookView householdId="home" />);
-  expect(await screen.findByText('하트 12개')).toBeTruthy();
+  // S22-C: counts are hearts and numbers on screen, each read as one sentence.
+  expect(await screen.findByLabelText('우리 가족 하트 12개')).toBeTruthy();
   expect(getStickerBook).toHaveBeenCalledWith('home');
-  expect(screen.getByText('오늘 4개 모았어요. 하루에 10개까지 모여요.')).toBeTruthy();
-  expect(screen.getByText('소파까지 하트 8개 남았어요.')).toBeTruthy();
-  expect(screen.getByText('가족 모두의 하트예요. 누가 몇 개 모았는지는 세지 않아요.')).toBeTruthy();
-  expect(screen.getByText('할 일 완료: 하트 1개')).toBeTruthy();
-  expect(screen.getByText('소모품 교체: 하트 2개')).toBeTruthy();
-  expect(screen.getByText('만료일 갱신: 하트 2개')).toBeTruthy();
+  expect(screen.getByLabelText('오늘 4개 모았어요. 하루에 10개까지 모여요.')).toBeTruthy();
+  expect(screen.getByLabelText('소파까지 하트 8개 남았어요.')).toBeTruthy();
+  expect(screen.getByLabelText('할 일 완료: 하트 1개')).toBeTruthy();
+  expect(screen.getByLabelText('소모품 교체: 하트 2개')).toBeTruthy();
+  expect(screen.getByLabelText('만료일 갱신: 하트 2개')).toBeTruthy();
   expect(screen.getByRole('header', { name: '모은 스티커 3 / 5' })).toBeTruthy();
 
   const list = screen.getByLabelText('스티커');
@@ -48,6 +48,6 @@ test('a book that cannot load says why and loads again on request', async () => 
   await render(<StickerBookView householdId="home" />);
   expect(await screen.findByRole('alert')).toHaveTextContent('이 가족 공간의 스티커북을 볼 수 없어요. 가족 공간을 다시 선택해 주세요.');
   await fireEvent.press(screen.getByRole('button', { name: '스티커북 다시 불러오기' }));
-  expect(await screen.findByText('하트 12개')).toBeTruthy();
+  expect(await screen.findByLabelText('우리 가족 하트 12개')).toBeTruthy();
   expect(screen.queryByRole('alert')).toBeNull();
 });

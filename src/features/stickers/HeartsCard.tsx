@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native';
 import { useLoaded } from '@/shared/data';
 import { Body, Button, Card, Heading } from '@/shared/ui/components';
 import { RoomScene } from './RoomScene';
-import { fetchStickerBook, HeartProgress } from './StickerBook';
+import { fetchStickerBook, HeartProgress, HeartTotal } from './StickerBook';
 import { listRoomStickers, roomLoadErrorMessage } from './room';
 import { stickerErrorMessage } from './stickers';
 
@@ -25,7 +25,7 @@ export function HeartsCard({ householdId, refreshSignal = 0, onOpen, onDecorate 
     {placed && placed.length > 0 && <RoomScene stickers={placed} />}
     {placed && !placed.length && <Body>모은 스티커를 방에 놓아 우리집을 꾸며 보세요.</Body>}
     {book ? <>
-      <Body>{`함께 모은 하트 ${book.hearts}개 · 오늘 ${book.today}개`}</Body>
+      <HeartTotal count={book.hearts} size={34} extra={`오늘 +${book.today}`} label={`함께 모은 하트 ${book.hearts}개, 오늘 ${book.today}개`} />
       <HeartProgress book={book} />
     </> : <Body>할 일을 마치면 가족 하트가 쌓이고, 하트가 모이면 스티커가 열려요.</Body>}
     <View style={styles.actions}>
