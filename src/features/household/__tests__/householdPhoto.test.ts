@@ -1,10 +1,12 @@
 import { randomUUID } from 'expo-crypto';
+import { fileReads, imageBytes } from '@/features/photos/__tests__/imageBytes';
 import { supabase } from '@/lib/supabase';
 import { changeHouseholdPhoto, householdPhotoErrorMessage, householdPhotoUrl, removeHouseholdPhoto } from '../householdPhoto';
 
 const bucket = { upload: jest.fn(), remove: jest.fn(), createSignedUrl: jest.fn() };
 jest.mock('@/lib/supabase', () => ({ supabase: { rpc: jest.fn(), storage: { from: jest.fn() } } }));
 jest.mock('expo-crypto', () => ({ randomUUID: jest.fn() }));
+jest.mock('expo-file-system', () => ({ File: jest.fn() }));
 
 const home = '33333333-3333-4333-8333-333333333333';
 const rpc = () => jest.mocked(supabase!.rpc);
@@ -18,7 +20,7 @@ beforeEach(() => {
   jest.mocked(randomUUID).mockReturnValue('new-cover');
   bucket.upload.mockResolvedValue({ data: {}, error: null });
   bucket.remove.mockResolvedValue({ data: [], error: null });
-  globalThis.fetch = jest.fn(async () => ({ arrayBuffer: async () => new ArrayBuffer(4096) })) as never;
+  fileReads(async () => imageBytes('image/jpeg', 4096));
 });
 
 test('COM002_GroupImage uploads into the household folder without overwriting, makes it current, then removes the old file', async () => {

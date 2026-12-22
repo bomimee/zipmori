@@ -58,6 +58,9 @@ export function ProfileView({ session, refreshSignal = 0, onAccountSettings, onE
   if (loaded.value && loaded.value !== kept) setKept(loaded.value);
   const profile = loaded.value ?? kept;
   const photo = useLoaded(fetchPhoto, { path: profile?.avatar_path ?? null }, noMessage, refreshSignal);
+  // S22-H: a stored file that is no image (an upload before the fix) asks for a new photo instead of an empty circle.
+  const [brokenPhoto, setBrokenPhoto] = useState<string | null>(null);
+  const photoUrl = photo.value && photo.value !== brokenPhoto ? photo.value : null;
   // Null before migration 29 reaches the server: the choice stays hidden and the photo shows as before.
   const loadedLook = useLoaded(fetchLook, { userId }, noMessage, refreshSignal + reload);
   const [keptLook, setKeptLook] = useState<Look | null>(null);
@@ -168,8 +171,10 @@ export function ProfileView({ session, refreshSignal = 0, onAccountSettings, onE
     </Card>}
     <Card>
       <Heading>프로필 사진</Heading>
-      {photo.value ? <Image source={{ uri: photo.value }} resizeMethod="resize" style={styles.photo} accessibilityLabel="내 프로필 사진" />
-        : <Body>{!profile.avatar_path ? '아직 프로필 사진이 없어요.' : photo.status === 'loading' ? '사진을 불러오고 있어요.' : '사진을 불러오지 못했어요.'}</Body>}
+      {photoUrl ? <Image source={{ uri: photoUrl }} resizeMethod="resize" style={styles.photo} accessibilityLabel="내 프로필 사진"
+        onError={() => setBrokenPhoto(photoUrl)} />
+        : <Body>{!profile.avatar_path ? '아직 프로필 사진이 없어요.' : photo.status === 'loading' ? '사진을 불러오고 있어요.'
+          : photo.value ? '저장된 사진이 깨졌어요. 사진을 다시 골라 주세요.' : '사진을 불러오지 못했어요.'}</Body>}
       {!!look && !!profile.avatar_path && <Body>{`지금 사진: ${photoName(look.origin)}`}</Body>}
       <Body>{'JPG·PNG·WEBP, 10MB까지예요. 앨범이나 카메라로 정한 사진은 \'내가 올린 사진\'이 되고, 내가 속한 모든 가족 공간에 보여요.'}</Body>
       <Button variant="outline" label="앨범에서 사진 고르기" disabled={busy} onPress={() => changePhoto('library')} />

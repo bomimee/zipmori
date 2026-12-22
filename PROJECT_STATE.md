@@ -6,12 +6,17 @@ Git 반영 요청(2026-12-04): 사용자가 기존 원격 `bomimee/zipmori`의 `
 
 ## 다음 작업
 
-- **최신 작업(2026-12-22): S22-F 글자 줄이기 2차(목록 화면)**. 홈·할 일 다음으로 자주 보는 목록 화면의 빈 목록과 요약 줄을 그림과 짧은 말로 바꿨다([개발 계획](DEVELOPMENT_PLAN.md) S22-F, [결정 기록](docs/DECISIONS.md) S22-F). 브랜치 `feat/s22f-less-text`(PR #72 위). 데이터·서버 변경 없음.
+- **최신 작업(2026-12-22): S22-H 휴대폰에서 올린 사진이 깨져 저장됨**. 사용자가 "앨범에서 가져온 프로필 사진이 아직도 안 떠"라고 했다. 임시 진단 기록(커밋 안 함, 지움)으로 저장 파일이 14바이트 글자 `File not found`임을 확인했다. 원인과 고침은 [결정 기록](docs/DECISIONS.md) S22-H. 브랜치 `fix/photo-read`(PR #73 위). 데이터·서버 변경 없음. 새 직접 의존성 `expo-file-system`(~58.0.18, Expo Go 포함).
+  - **변경 파일**: `src/features/photos/photos.ts`(파일 모듈 읽기, 웹 `ok`, 바이트 판별), `ProfileView.tsx`·`HouseholdCover.tsx`(깨진 사진 대체 표시), 테스트(`photos.test.ts`, `profile.test.ts`, `householdPhoto.test.ts`, `ProfileView.test.tsx`, 새 `HouseholdCover.test.tsx`, 도우미 `imageBytes.ts`), `package.json`·`package-lock.json`, 계획·결정·하네스·[물건 DB](docs/ITEM_DB.md) 문서.
+  - **테스트**: 위 하네스 기록. 변이 4/4 실패. `check` **13:44:22~13:51:25 KST 종료 코드 0**: 타입·린트, 앱 93 suites/517 tests, 하네스 54, DB 160. `export:all` **13:51:25~13:52:32 KST 종료 코드 0(웹·iOS·Android)**.
+  - **실기기**: 고친 코드는 아직 휴대폰에서 확인하지 못했다(PC가 핫스팟을 떠나 다른 와이파이에 연결됨). 확인할 것: 프로필의 '저장된 사진이 깨졌어요' 안내, 앨범 사진을 다시 골랐을 때 보이는지. 휴대폰에서 올린 물건·장소·대표 사진도 같은 이유로 깨져 있을 수 있어 다시 올려야 한다.
+  - **남은 일**: 실기기 확인. 병합 순서: #68 → #69 → #70 → #71 → #72 → #73 → 이 PR.
+- **이전 작업(2026-12-22): S22-F 글자 줄이기 2차(목록 화면)**. 홈·할 일 다음으로 자주 보는 목록 화면의 빈 목록과 요약 줄을 그림과 짧은 말로 바꿨다([개발 계획](DEVELOPMENT_PLAN.md) S22-F, [결정 기록](docs/DECISIONS.md) S22-F). 브랜치 `feat/s22f-less-text`(PR #72 위). 데이터·서버 변경 없음.
   - **바꾼 곳**: 소모품·만료일(처음·상태별·조건 빈 목록, 요약 줄), 물건, 장소(빈 목록, 고르기 안내 👆 한 줄), 물건 안 소모품, 하위 장소, 알림, 검색(최근 검색어·결과 없음), 가족 활동. 모두 `EmptyState`(이모티콘은 화면 읽기에서 숨김).
   - **변경 파일**: `DeadlineList`, `ConsumableList`, `ItemConsumables`, `ItemList`, `LocationBrowser`, `LocationDetail`, `NotificationInbox`, `SearchView`, `ActivityView`, `components.tsx` 주석, 테스트 10개, 계획·결정·하네스 문서.
   - **테스트**: `EmptyState` 이모티콘 숨김 테스트 1개를 더하고 목록 테스트 문장을 바꿨다. 변이 2/2 실패. `check` **12:49:55~13:00:19 KST 종료 코드 0**: 타입·린트, 앱 92 suites/511 tests, 하네스 54, DB 160. `export:all` **13:00:20~13:02:56 KST 종료 코드 0(웹·iOS·Android)**. 상태 파일을 고친 뒤 `test:harness`를 다시 돌렸다(13:03 KST 54/54).
   - **실기기**: 미검증(S22-A~E와 함께 확인).
-  - **남은 일**: 실기기 확인, S22-G 글자 줄이기 3차(가족·설정·상세·입력). 병합 순서: #68 → #69 → #70 → #71 → #72 → 이 PR.
+  - **남은 일**: 실기기 확인, S22-G 글자 줄이기 3차(가족·설정·상세·입력). 병합 순서: #68 → #69 → #70 → #71 → #72 → 이 PR(#73).
 - **이전 작업(2026-12-22): S22-E 글자 줄이기 1차(홈·할 일·방)**. 사용자가 "전반적으로 앱에 글씨가 너무 많아"라고 해 가장 자주 보는 홈부터 줄였다([개발 계획](DEVELOPMENT_PLAN.md) S22-E, [결정 기록](docs/DECISIONS.md) S22-E). 브랜치 `feat/s22e-less-text`(PR #71 위). 데이터·서버 변경 없음.
   - **공통**: `Emoji`(화면 읽기에서 숨긴 이모티콘), `EmptyState`(이모티콘+한 문장)를 `src/shared/ui/components.tsx`에 더했다.
   - **홈**: 오늘 현황 세 줄 → 📋 오늘 할 일·🧻 교체·⏰ 만료 칸(큰 숫자, 지난 할 일은 빨간 '지남 N'). 버튼 '🔍 검색'·'🔔 N'·'✏️ 할 일'·'📦 물건'·'📅 만료'. 빈 목록 🎉·🤝·📭, '+N개 더'. 화면 읽기는 예전 문장과 버튼 이름('할 일 추가' 등)을 그대로 읽는다.

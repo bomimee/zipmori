@@ -1,22 +1,27 @@
 import { randomUUID } from 'expo-crypto';
+import { File } from 'expo-file-system';
+import { Platform } from 'react-native';
 import { supabase } from '@/lib/supabase';
-import { deletePhoto, listPhotos, maxPhotoBytes, photoErrorMessage, photoTypeOf, uploadPhoto } from '../photos';
+import { deletePhoto, listPhotos, maxPhotoBytes, photoErrorMessage, photoTypeOf, sniffPhotoType, uploadPhoto } from '../photos';
+import { fileReads, imageBytes, notFoundBytes } from './imageBytes';
 
 const bucket = { upload: jest.fn(), remove: jest.fn(), createSignedUrls: jest.fn() };
 jest.mock('@/lib/supabase', () => ({ supabase: { rpc: jest.fn(), storage: { from: jest.fn() } } }));
 jest.mock('expo-crypto', () => ({ randomUUID: jest.fn() }));
+jest.mock('expo-file-system', () => ({ File: jest.fn() }));
 
 const rpc = () => jest.mocked(supabase!.rpc);
 const target = { kind: 'ITEM' as const, id: 'item' };
 const reservation = { household_id: 'home', photo_id: 'photo', object_name: 'home/photo.jpg' };
-const fileOf = (bytes: number) => jest.fn(async () => ({ arrayBuffer: async () => new ArrayBuffer(bytes) }));
+const fileOf = (bytes: number) => fileReads(async () => imageBytes('image/jpeg', bytes));
 
 beforeEach(() => {
   for (const mock of [rpc(), bucket.upload, bucket.remove, bucket.createSignedUrls]) mock.mockReset();
   jest.mocked(supabase!.storage.from).mockReturnValue(bucket as never);
   let id = 0;
   jest.mocked(randomUUID).mockImplementation(() => `request-${++id}`);
-  globalThis.fetch = fileOf(1024) as never;
+  fileOf(1024);
+  globalThis.fetch = jest.fn(async () => { throw new Error('a device reads picked files with the file module'); }) as never;
 });
 
 test('only JPG, PNG and WEBP photos are accepted, by type or else by file name', () => {
@@ -51,17 +56,64 @@ test('photos over 10 MB, of other types or unreadable are refused before anythin
   await expect(upload({ uri: 'file:///a.gif', mimeType: 'image/gif' })).rejects.toEqual({ code: '22023', message: 'PHOTO_TYPE' });
   await expect(upload({ uri: 'file:///a.jpg', mimeType: 'image/jpeg', fileSize: maxPhotoBytes + 1 })).rejects.toEqual({ code: '22023', message: 'PHOTO_TOO_LARGE' });
   // The size the picker reports may be missing; the bytes read decide.
-  globalThis.fetch = fileOf(maxPhotoBytes + 1) as never;
+  fileOf(maxPhotoBytes + 1);
   await expect(upload({ uri: 'file:///a.jpg', mimeType: 'image/jpeg' })).rejects.toEqual({ code: '22023', message: 'PHOTO_TOO_LARGE' });
-  globalThis.fetch = fileOf(0) as never;
+  fileOf(0);
   await expect(upload({ uri: 'file:///a.jpg', mimeType: 'image/jpeg' })).rejects.toEqual({ code: '22023', message: 'PHOTO_UNREADABLE' });
-  globalThis.fetch = jest.fn(async () => { throw new Error('gone'); }) as never;
+  fileReads(async () => { throw new Error('gone'); });
   await expect(upload({ uri: 'file:///a.jpg', mimeType: 'image/jpeg' })).rejects.toEqual({ code: '22023', message: 'PHOTO_UNREADABLE' });
-  globalThis.fetch = fileOf(maxPhotoBytes) as never;
+  // S22-H: bytes that are no image, like the "File not found" answer once stored as a photo, never go up.
+  fileReads(async () => notFoundBytes());
+  await expect(upload({ uri: 'file:///a.jpg', mimeType: 'image/jpeg' })).rejects.toEqual({ code: '22023', message: 'PHOTO_UNREADABLE' });
+  fileOf(maxPhotoBytes);
   rpc().mockResolvedValue({ data: null, error: { code: '22023', message: 'PHOTO_LIMIT' } } as never);
   await expect(upload({ uri: 'file:///a.jpg', mimeType: 'image/jpeg' })).rejects.toEqual({ code: '22023', message: 'PHOTO_LIMIT' });
   expect(rpc()).toHaveBeenCalledTimes(1);
   expect(bucket.upload).not.toHaveBeenCalled();
+});
+
+test('S22-H only bytes that start like a JPG, PNG or WEBP count as a photo', () => {
+  expect(sniffPhotoType(imageBytes('image/jpeg'))).toBe('image/jpeg');
+  expect(sniffPhotoType(imageBytes('image/png'))).toBe('image/png');
+  expect(sniffPhotoType(imageBytes('image/webp'))).toBe('image/webp');
+  expect(sniffPhotoType(notFoundBytes())).toBeNull();
+  expect(sniffPhotoType(new ArrayBuffer(1024))).toBeNull();
+  expect(sniffPhotoType(imageBytes('image/png', 4))).toBeNull();
+  expect(sniffPhotoType(new TextEncoder().encode('RIFF0000WAVE').buffer as ArrayBuffer)).toBeNull();
+});
+
+test('S22-H a device reads the picked file itself, and the photo goes up as the type its bytes show', async () => {
+  rpc().mockResolvedValue({ data: reservation, error: null } as never);
+  bucket.upload.mockResolvedValue({ data: {}, error: null });
+  fileReads(async () => imageBytes('image/png', 2048));
+  const uri = 'file:///data/cache/ExperienceData/%2540anonymous%252Fzipmori/ImagePicker/a.jpeg';
+  await uploadPhoto({ householdId: 'home', target, photo: { uri, mimeType: 'image/jpeg' } });
+  expect(File).toHaveBeenCalledWith(uri);
+  expect(globalThis.fetch).not.toHaveBeenCalled();
+  expect(rpc()).toHaveBeenNthCalledWith(1, 'begin_photo_upload', expect.objectContaining({ p_content_type: 'image/png' }));
+  expect(bucket.upload).toHaveBeenCalledWith('home/photo.jpg', expect.any(ArrayBuffer), { contentType: 'image/png', upsert: false });
+});
+
+test('S22-H the web reads the picked blob with fetch and refuses an answer that is not OK', async () => {
+  const os = jest.replaceProperty(Platform, 'OS', 'web');
+  try {
+    const read = (ok: boolean, body: ArrayBuffer) => jest.fn(async () => ({ ok, status: ok ? 200 : 404, arrayBuffer: async () => body }));
+    const photo = { uri: 'blob:http://localhost/abc', mimeType: 'image/jpeg' };
+    // An error answer is never the photo, even one whose body is a picture (a placeholder).
+    globalThis.fetch = read(false, imageBytes('image/png')) as never;
+    await expect(uploadPhoto({ householdId: 'home', target, photo })).rejects.toEqual({ code: '22023', message: 'PHOTO_UNREADABLE' });
+    globalThis.fetch = read(true, notFoundBytes()) as never;
+    await expect(uploadPhoto({ householdId: 'home', target, photo })).rejects.toEqual({ code: '22023', message: 'PHOTO_UNREADABLE' });
+    expect(rpc()).not.toHaveBeenCalled();
+    globalThis.fetch = read(true, imageBytes('image/jpeg')) as never;
+    rpc().mockResolvedValue({ data: reservation, error: null } as never);
+    bucket.upload.mockResolvedValue({ data: {}, error: null });
+    await expect(uploadPhoto({ householdId: 'home', target, photo })).resolves.toEqual(reservation);
+    expect(globalThis.fetch).toHaveBeenCalledWith('blob:http://localhost/abc');
+    expect(File).not.toHaveBeenCalled();
+  } finally {
+    os.restore();
+  }
 });
 
 test('a failed upload or confirmation releases the reservation and its file, then reports the first error', async () => {
