@@ -1,5 +1,6 @@
 import { randomUUID } from 'expo-crypto';
 import { Platform } from 'react-native';
+import { fileReads, imageBytes, notFoundBytes } from '@/features/photos/__tests__/imageBytes';
 import { supabase } from '@/lib/supabase';
 import {
   changeProfilePhoto, getMyLook, getMyProfile, importSocialPhoto, leaveHousehold, listMemberProfiles, maxNicknameLength, policyLinks,
@@ -9,6 +10,7 @@ import {
 const bucket = { upload: jest.fn(), remove: jest.fn(), createSignedUrl: jest.fn() };
 jest.mock('@/lib/supabase', () => ({ supabase: { rpc: jest.fn(), from: jest.fn(), storage: { from: jest.fn() } } }));
 jest.mock('expo-crypto', () => ({ randomUUID: jest.fn() }));
+jest.mock('expo-file-system', () => ({ File: jest.fn() }));
 
 const me = '11111111-1111-4111-8111-111111111111';
 const rpc = () => jest.mocked(supabase!.rpc);
@@ -22,6 +24,7 @@ beforeEach(() => {
   jest.mocked(randomUUID).mockReturnValue('new-photo');
   bucket.upload.mockResolvedValue({ data: {}, error: null });
   bucket.remove.mockResolvedValue({ data: [], error: null });
+  fileReads(async () => imageBytes('image/png', 2048));
   globalThis.fetch = jest.fn(async () => ({ arrayBuffer: async () => new ArrayBuffer(2048) })) as never;
 });
 
@@ -137,10 +140,10 @@ test('profile errors explain what to do next', () => {
 });
 
 // A fetch answer for a picture on the web: its bytes and headers.
-const picture = (type: string | null, bytes = 2048, extra: { ok?: boolean; length?: number } = {}) => ({
+const picture = (type: string | null, bytes = 2048, extra: { ok?: boolean; length?: number; body?: ArrayBuffer } = {}) => ({
   ok: extra.ok ?? true,
   headers: { get: (name: string) => (name === 'content-type' ? type : name === 'content-length' && extra.length ? String(extra.length) : null) },
-  arrayBuffer: async () => new ArrayBuffer(bytes),
+  arrayBuffer: async () => extra.body ?? imageBytes(type?.startsWith('image/webp') ? 'image/webp' : type?.startsWith('image/png') ? 'image/png' : 'image/jpeg', bytes),
 });
 
 test('S18-J·K a social login\'s picture is copied into my photo folder and made current with its login, like a picked photo', async () => {
@@ -224,6 +227,8 @@ test('S18-J a picture that cannot be read, is not JPG·PNG·WEBP or is over 10MB
   await refused(new Error('Network request failed'), unreadable);
   await refused(picture('image/jpeg', 2048, { ok: false }), unreadable);
   await refused(picture('image/jpeg', 0), unreadable);
+  // S22-H: an answer labelled as a picture whose bytes are no image is refused too.
+  await refused(picture('image/jpeg', 2048, { body: notFoundBytes() }), unreadable);
   await refused(picture('image/gif'), { code: '22023', message: 'PHOTO_TYPE' });
   await refused(picture('text/html'), { code: '22023', message: 'PHOTO_TYPE' });
   await refused(picture('image/png', 2048, { length: 11 * 1024 * 1024 }), { code: '22023', message: 'PHOTO_TOO_LARGE' });

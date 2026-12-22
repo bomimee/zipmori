@@ -1,4 +1,6 @@
 import { randomUUID } from 'expo-crypto';
+import { File } from 'expo-file-system';
+import { Platform } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { commonErrorMessage, errorCode, errorText } from '@/shared/errors';
 
@@ -69,12 +71,41 @@ export async function listPhotos(householdId: string, target: PhotoTarget): Prom
   return rows.map((row) => ({ ...row, url: links.get(row.object_name) ?? null }));
 }
 
+/**
+ * S22-H: the global fetch is expo/fetch, which opens a file:// address without decoding it. Expo Go keeps picked
+ * photos in a folder whose name has %-escapes, so fetch answered 404 with the text "File not found", and that text
+ * was stored as the photo. On a device the file module reads the file itself; the web reads its blob: address.
+ */
 async function readPhoto(uri: string) {
   try {
-    return await (await fetch(uri)).arrayBuffer();
+    if (Platform.OS !== 'web' && /^(file|content):/i.test(uri)) return await new File(uri).arrayBuffer();
+    const answer = await fetch(uri);
+    if (!answer.ok) throw new Error(`HTTP ${answer.status}`);
+    return await answer.arrayBuffer();
   } catch {
     throw failure('PHOTO_UNREADABLE');
   }
+}
+
+const ascii = (bytes: Uint8Array, from: number, to: number) => String.fromCharCode(...bytes.subarray(from, to));
+const pngSignature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+
+/** S22-H: the type the bytes themselves show (JPG·PNG·WEBP), or null for anything else, such as an error page. */
+export function sniffPhotoType(body: ArrayBuffer): PhotoType | null {
+  const bytes = new Uint8Array(body, 0, Math.min(body.byteLength, 12));
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg';
+  if (bytes.length >= 8 && pngSignature.every((value, at) => bytes[at] === value)) return 'image/png';
+  if (bytes.length >= 12 && ascii(bytes, 0, 4) === 'RIFF' && ascii(bytes, 8, 12) === 'WEBP') return 'image/webp';
+  return null;
+}
+
+/** Checked bytes go up with the type they really are; bytes that are no image at all are never uploaded. */
+function checkedBody(body: ArrayBuffer): { contentType: PhotoType; body: ArrayBuffer } {
+  if (!body.byteLength) throw failure('PHOTO_UNREADABLE');
+  if (body.byteLength > maxPhotoBytes) throw failure('PHOTO_TOO_LARGE');
+  const contentType = sniffPhotoType(body);
+  if (!contentType) throw failure('PHOTO_UNREADABLE');
+  return { contentType, body };
 }
 
 /** The checks that need no reading (JPG·PNG·WEBP, the declared size within 10MB), for a photo kept until later. */
@@ -85,13 +116,14 @@ export function checkPickedPhoto(photo: PickedPhoto): PhotoType {
   return contentType;
 }
 
-/** The picked image's bytes, refused before any upload when its type, size or contents are wrong (10MB, JPG·PNG·WEBP). */
+/**
+ * The picked image's bytes, refused before any upload when its type, size or contents are wrong (10MB, JPG·PNG·WEBP).
+ * The declared type is checked before reading; the type that goes up is the one the bytes show.
+ */
 export async function readCheckedPhoto(photo: PickedPhoto): Promise<{ contentType: PhotoType; body: ArrayBuffer }> {
-  const contentType = checkPickedPhoto(photo);
+  checkPickedPhoto(photo);
   const body = await readPhoto(photo.uri);
-  if (!body.byteLength) throw failure('PHOTO_UNREADABLE');
-  if (body.byteLength > maxPhotoBytes) throw failure('PHOTO_TOO_LARGE');
-  return { contentType, body };
+  return checkedBody(body);
 }
 
 /**
@@ -107,8 +139,7 @@ export async function readRemotePhoto(url: string): Promise<{ contentType: Photo
   }
   if (!answer.ok) throw failure('PHOTO_UNREADABLE');
   const declared = answer.headers.get('content-type')?.split(';')[0]?.trim() || null;
-  const contentType = photoTypeOf({ uri: url, mimeType: declared });
-  if (!contentType) throw failure('PHOTO_TYPE');
+  if (!photoTypeOf({ uri: url, mimeType: declared })) throw failure('PHOTO_TYPE');
   if (Number(answer.headers.get('content-length') ?? 0) > maxPhotoBytes) throw failure('PHOTO_TOO_LARGE');
   let body: ArrayBuffer;
   try {
@@ -116,9 +147,7 @@ export async function readRemotePhoto(url: string): Promise<{ contentType: Photo
   } catch {
     throw failure('PHOTO_UNREADABLE');
   }
-  if (!body.byteLength) throw failure('PHOTO_UNREADABLE');
-  if (body.byteLength > maxPhotoBytes) throw failure('PHOTO_TOO_LARGE');
-  return { contentType, body };
+  return checkedBody(body);
 }
 
 // Best effort: whatever fails here is left to the server clean-up job (docs/ITEM_DB.md).

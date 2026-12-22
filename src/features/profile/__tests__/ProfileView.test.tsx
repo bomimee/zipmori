@@ -144,6 +144,21 @@ test('a camera without permission explains how to allow it; a cancelled pick cha
   expect(changeProfilePhoto).not.toHaveBeenCalled();
 });
 
+// S22-H: before the fix the phone stored "File not found" as the photo; such a file cannot be drawn.
+test('a stored photo that cannot be drawn asks for a new one instead of an empty circle, and a new photo shows', async () => {
+  jest.mocked(getMyProfile).mockResolvedValueOnce(stored({ avatar_path: `${me}/broken.jpg` }))
+    .mockResolvedValue(stored({ avatar_path: `${me}/new.jpg` }));
+  jest.mocked(profilePhotoUrl).mockImplementation(async (path) => (path ? `https://signed/${path}` : null));
+  jest.mocked(changeProfilePhoto).mockResolvedValue(`${me}/new.jpg`);
+  await show(jest.fn().mockResolvedValue(picked));
+  await fireEvent(await screen.findByLabelText('내 프로필 사진'), 'error', { nativeEvent: { error: 'unknown image format' } });
+  expect(await screen.findByText('저장된 사진이 깨졌어요. 사진을 다시 골라 주세요.')).toBeTruthy();
+  expect(screen.queryByLabelText('내 프로필 사진')).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: '앨범에서 사진 고르기' }));
+  expect((await screen.findByLabelText('내 프로필 사진')).props.source).toEqual({ uri: `https://signed/${me}/new.jpg` });
+  expect(screen.queryByText(/저장된 사진이 깨졌어요/)).toBeNull();
+});
+
 test('a photo link that cannot be made says so, and a profile that cannot be read can be retried', async () => {
   jest.mocked(getMyProfile).mockRejectedValueOnce(new Error('Network request failed')).mockResolvedValue(stored({ avatar_path: `${me}/a.jpg` }));
   await show();
