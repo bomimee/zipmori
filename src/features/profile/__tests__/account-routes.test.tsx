@@ -131,7 +131,7 @@ test('S21-B: the profile opens the avatar editor, and saving reads the household
   await fireEvent.press(await screen.findByRole('radio', { name: '꽃' }));
   const reads = jest.mocked(listMemberAvatars).mock.calls.length;
   await fireEvent.press(screen.getByRole('button', { name: '저장' }));
-  expect(await screen.findByText('아바타를 저장했어요. 모든 가족 공간에서 이 모습으로 보여요.')).toBeTruthy();
+  expect(await screen.findByText('저장했어요. 모든 가족 공간에서 이 모습으로 보여요.')).toBeTruthy();
   expect(jest.mocked(setMyAvatar).mock.calls[0][0]).toMatchObject({ accessory: 'flower' });
   await waitFor(() => expect(jest.mocked(listMemberAvatars).mock.calls.length).toBeGreaterThan(reads));
 });

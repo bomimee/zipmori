@@ -15,6 +15,7 @@ import { MemberNamesProvider } from '@/features/household/MemberNames';
 import { NoticeGate } from '@/features/notices/NoticeGate';
 import { PushNotificationBridge } from '@/features/notifications/PushNotificationBridge';
 import { AccountRestoreGate } from '@/features/profile/AccountRestoreGate';
+import { HeartBurstLayer } from '@/features/stickers/HeartBurstLayer';
 import { holdSplash, useReleaseSplash } from '@/shared/ui/splash';
 
 holdSplash();
@@ -26,5 +27,5 @@ export default function RootLayout() {
   const ready = fontsLoaded || !!fontError || Platform.OS === 'web';
   useReleaseSplash(ready);
   if (!ready) return null;
-  return <SafeAreaProvider><AuthProvider><HouseholdProvider><MemberNamesProvider><StatusBar style="dark" /><Stack screenOptions={{ headerShown: false }} /><SignupConsentGate /><NoticeGate /><AgeGate /><AccountRestoreGate /><PushNotificationBridge /><PortalHost /></MemberNamesProvider></HouseholdProvider></AuthProvider></SafeAreaProvider>;
+  return <SafeAreaProvider><AuthProvider><HouseholdProvider><MemberNamesProvider><StatusBar style="dark" /><Stack screenOptions={{ headerShown: false }} /><SignupConsentGate /><NoticeGate /><AgeGate /><AccountRestoreGate /><PushNotificationBridge /><HeartBurstLayer /><PortalHost /></MemberNamesProvider></HouseholdProvider></AuthProvider></SafeAreaProvider>;
 }

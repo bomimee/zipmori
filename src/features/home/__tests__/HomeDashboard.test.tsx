@@ -111,10 +111,10 @@ test('HOM-001 shows the counts, my and shared open work, and what comes next; ev
 
   expect(await screen.findByText('알림 3')).toBeTruthy();
   // S21-C/D: the decorated room, the household's hearts and the next sticker, after the day's work.
-  expect(await screen.findByText('함께 모은 하트 7개 · 오늘 3개')).toBeTruthy();
+  expect(await screen.findByLabelText('함께 모은 하트 7개, 오늘 3개')).toBeTruthy();
   expect(await screen.findByLabelText('우리집 꾸민 모습: 화분')).toBeTruthy();
   expect(listRoomStickers).toHaveBeenCalledWith('home');
-  expect(screen.getByText('스탠드까지 하트 3개 남았어요.')).toBeTruthy();
+  expect(screen.getByLabelText('스탠드까지 하트 3개 남았어요.')).toBeTruthy();
   expect(getStickerBook).toHaveBeenCalledWith('home');
   for (const [name, handler] of [['할 일 추가', on.onAddTask], ['물건 추가', on.onAddItem], ['만료 추가', on.onAddDeadline],
     ['전체 할 일', on.onViewTasks], ['일정 보기', on.onViewCalendar],

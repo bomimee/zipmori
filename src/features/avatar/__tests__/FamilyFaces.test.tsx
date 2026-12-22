@@ -73,6 +73,8 @@ test('S18-J a member who shows a photo appears with it; a photo that cannot be s
   const hidden = { includeHiddenElements: true };
   const photo = await waitFor(() => screen.getByTestId('member-photo', hidden));
   expect(photo.props.source).toEqual({ uri: `https://signed/${dad}/p.jpg` });
+  // S22-A: shrunk while decoding, or Android leaves a large phone photo undrawn.
+  expect(photo.props.resizeMethod).toBe('resize');
   expect(photo.props['aria-hidden']).toBe(true);
   expect(photo.props.accessible).toBe(false);
   expect(jest.mocked(profilePhotoUrl).mock.calls).toEqual([[`${me}/gone.jpg`], [`${dad}/p.jpg`]]);

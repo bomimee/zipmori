@@ -98,13 +98,13 @@ export function PhotoSection({ householdId, target, signal }: Props) {
           {...a11yState({ selected: viewing === photo.id })} onPress={() => setViewing(viewing === photo.id ? null : photo.id)}
           style={[styles.tile, viewing === photo.id && styles.selected]}>
           {usable(photo)
-            ? <Image source={{ uri: photo.url! }} style={styles.fill} accessible={false} onError={() => markBroken(photo)} />
+            ? <Image source={{ uri: photo.url! }} resizeMethod="resize" style={styles.fill} accessible={false} onError={() => markBroken(photo)} />
             : <Text style={styles.broken}>불러오지 못함</Text>}
         </Pressable>)}
       </View>}
       {shown && <View style={styles.preview}>
         {usable(shown)
-          ? <Image source={{ uri: shown.url! }} style={styles.large} resizeMode="contain" accessibilityLabel={`사진 ${index(shown)}`} onError={() => markBroken(shown)} />
+          ? <Image source={{ uri: shown.url! }} resizeMethod="resize" style={styles.large} resizeMode="contain" accessibilityLabel={`사진 ${index(shown)}`} onError={() => markBroken(shown)} />
           : <Text accessibilityRole="alert">사진을 불러오지 못했어요. 화면을 다시 열거나 잠시 후 다시 시도해 주세요.</Text>}
         <Button variant="danger" label={`사진 ${index(shown)} 삭제`} disabled={busy} onPress={() => { start(); setConfirming(shown.id); }} />
         <Button variant="outline" label="크게 보기 닫기" onPress={() => setViewing(null)} />

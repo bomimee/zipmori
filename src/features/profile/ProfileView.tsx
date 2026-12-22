@@ -168,7 +168,7 @@ export function ProfileView({ session, refreshSignal = 0, onAccountSettings, onE
     </Card>}
     <Card>
       <Heading>프로필 사진</Heading>
-      {photo.value ? <Image source={{ uri: photo.value }} style={styles.photo} accessibilityLabel="내 프로필 사진" />
+      {photo.value ? <Image source={{ uri: photo.value }} resizeMethod="resize" style={styles.photo} accessibilityLabel="내 프로필 사진" />
         : <Body>{!profile.avatar_path ? '아직 프로필 사진이 없어요.' : photo.status === 'loading' ? '사진을 불러오고 있어요.' : '사진을 불러오지 못했어요.'}</Body>}
       {!!look && !!profile.avatar_path && <Body>{`지금 사진: ${photoName(look.origin)}`}</Body>}
       <Body>{'JPG·PNG·WEBP, 10MB까지예요. 앨범이나 카메라로 정한 사진은 \'내가 올린 사진\'이 되고, 내가 속한 모든 가족 공간에 보여요.'}</Body>

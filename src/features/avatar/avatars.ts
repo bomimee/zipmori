@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import { commonErrorMessage, errorCode } from '@/shared/errors';
+import { irisColors } from './avatarArt';
 import { avatarPartNames, avatarParts, type AvatarPart, type AvatarStyle } from './avatarOptions';
 
 // S21-B: character avatars. One per person for every household, like the nickname; null until chosen.
@@ -36,7 +37,7 @@ export function defaultAvatarStyle(userId: string): AvatarStyle {
   return { hair: pick('hair', 0), hair_color: pick('hair_color', 5), skin: pick('skin', 10), outfit: pick('outfit', 15), accessory: 'none' };
 }
 
-/** Colors for drawing: hair, skin and outfit, and a light tint of the outfit for the background. */
+/** Colors for drawing: hair, skin, outfit and eyes, and a light tint of the outfit for the background. */
 export function avatarColors(style: AvatarStyle) {
   const outfit = optionOf('outfit', style.outfit);
   return {
@@ -44,6 +45,7 @@ export function avatarColors(style: AvatarStyle) {
     skin: optionOf('skin', style.skin)?.color ?? '#F6D7BF',
     outfit: outfit?.color ?? '#C8643B',
     tint: outfit?.tint ?? '#F3E6D3',
+    iris: irisColors[style.hair_color] ?? irisColors.brown,
   };
 }
 

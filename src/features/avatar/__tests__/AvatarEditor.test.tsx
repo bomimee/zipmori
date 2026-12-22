@@ -1,5 +1,5 @@
 import { AppState } from 'react-native';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AvatarEditor } from '../AvatarEditor';
 import { defaultAvatarStyle, describeAvatar, getMyAvatar, setMyAvatar } from '../avatars';
@@ -32,7 +32,13 @@ test('without a saved avatar the default shows, and a choice is saved only on �
   const onSaved = await show();
   const start = defaultAvatarStyle(me);
   await preview(start);
-  expect(screen.getByText('아직 고르지 않아 기본 모습으로 보여요. 마음에 드는 모습을 골라 저장해 주세요.')).toBeTruthy();
+  expect(screen.getByText('아직 기본 모습이에요. 골라서 저장해 보세요.')).toBeTruthy();
+  // S22-A: the preview and 저장 stay above the choices, which scroll under them.
+  const scroll = screen.getByTestId('pinned-screen-scroll');
+  expect(within(scroll).queryByRole('image', { name: `내 아바타 미리보기: ${describeAvatar(start)}` })).toBeNull();
+  expect(within(scroll).queryByRole('button', { name: '저장' })).toBeNull();
+  expect(within(scroll).getByRole('radio', { name: '단발' })).toBeTruthy();
+  expect(within(scroll).getAllByRole('radio')).toHaveLength(25);
   // Saving the default as it is makes it your choice, so 저장 is open before any change.
   expect(button('저장')).toBeEnabled();
   expect(screen.queryByRole('button', { name: '기본 모습으로 되돌리기' })).toBeNull();
@@ -50,9 +56,9 @@ test('without a saved avatar the default shows, and a choice is saved only on �
   jest.mocked(getMyAvatar).mockResolvedValue(next);
   await fireEvent.press(button('저장'));
   await waitFor(() => expect(setMyAvatar).toHaveBeenCalledWith(next));
-  expect(await screen.findByText('아바타를 저장했어요. 모든 가족 공간에서 이 모습으로 보여요.')).toBeTruthy();
+  expect(await screen.findByText('저장했어요. 모든 가족 공간에서 이 모습으로 보여요.')).toBeTruthy();
   expect(onSaved).toHaveBeenCalledTimes(1);
-  expect(await screen.findByText('가족 화면에서 내 이름 옆에 이 모습으로 보여요.')).toBeTruthy();
+  expect(await screen.findByText('가족에게 이 모습으로 보여요.')).toBeTruthy();
   await waitFor(() => expect(button('저장')).toBeDisabled());
 });
 

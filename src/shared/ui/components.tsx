@@ -15,6 +15,16 @@ export function Screen({ title, children, belowHeader = false }: { title: string
     <Text accessibilityRole="header" style={styles.title}>{title}</Text>{children}
   </ScrollView></SafeAreaView>;
 }
+/**
+ * S22-A: a screen whose top part stays in place while the rest scrolls under it, e.g. a preview that follows the
+ * choices made below it.
+ */
+export function PinnedScreen({ title, pinned, children, belowHeader = false }: { title: string; pinned: ReactNode; children: ReactNode; belowHeader?: boolean }) {
+  return <SafeAreaView style={styles.screen} edges={belowHeader ? ['left', 'right'] : ['top', 'left', 'right']}>
+    <View style={styles.pinned}><View style={styles.pinnedContent}><Text accessibilityRole="header" style={styles.pinnedTitle}>{title}</Text>{pinned}</View></View>
+    <ScrollView testID="pinned-screen-scroll" style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">{children}</ScrollView>
+  </SafeAreaView>;
+}
 export function Card({ children }: { children: ReactNode }) { return <ReusableCard style={styles.card}>{children}</ReusableCard>; }
 export function Heading({ children }: { children: ReactNode }) { return <Text accessibilityRole="header" style={styles.heading}>{children}</Text>; }
 export function Body({ children }: { children: ReactNode }) { return <ReusableText style={styles.body}>{children}</ReusableText>; }
@@ -109,6 +119,9 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background }, content: { padding: spacing.large, gap: spacing.medium, maxWidth: 640, width: '100%', alignSelf: 'center' },
   // The heading font is bold itself; a fontWeight on a custom family can make Android fall back to the system font.
   title: { fontSize: 28, fontFamily: fonts.heading, color: colors.text, marginVertical: spacing.medium },
+  pinned: { backgroundColor: colors.background, borderBottomWidth: 1, borderBottomColor: colors.border },
+  pinnedContent: { paddingHorizontal: spacing.large, paddingBottom: spacing.medium, gap: spacing.small, maxWidth: 640, width: '100%', alignSelf: 'center' },
+  pinnedTitle: { fontSize: 22, fontFamily: fonts.heading, color: colors.text, marginTop: spacing.small },
   heading: { fontSize: 18, fontFamily: fonts.heading, color: colors.text },
   card: { padding: spacing.medium, gap: spacing.medium, backgroundColor: colors.surface, borderRadius: 16, borderWidth: 1, borderColor: colors.border },
   body: { fontSize: 16, lineHeight: 25, color: colors.muted }, label: { fontSize: 15, fontWeight: '600', color: colors.text },

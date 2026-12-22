@@ -3,20 +3,41 @@ import { Progress } from '@/components/ui/progress';
 import { useLoaded } from '@/shared/data';
 import { Body, Button, Card, Heading } from '@/shared/ui/components';
 import { colors, fonts } from '@/shared/ui/theme';
+import { HeartIcon } from './HeartIcon';
 import { StickerArt } from './StickerArt';
-import { heartRules, stickerKinds } from './stickerCatalog';
+import { heartRules, stickerKinds, type HeartSource } from './stickerCatalog';
 import {
   getStickerBook, isNewSticker, nextSticker, progressToNext, stickerErrorMessage, stickerStatus, type StickerBook,
 } from './stickers';
 
 export const fetchStickerBook = ({ householdId }: { householdId: string }) => getStickerBook(householdId);
 
-/** The next sticker and the hearts left, in words; the bar beside it repeats that for the eye only. */
+// S22-C: what earns hearts, as a picture before its name.
+const ruleIcons: Record<HeartSource, string> = { TASK: '✅', CONSUMABLE: '🧻', DEADLINE: '📅' };
+
+/** S22-C: a number of hearts as a heart and the number, read as `label`. */
+export function HeartTotal({ count, label, size = 40, extra }: { count: number; label: string; size?: number; extra?: string }) {
+  return <View accessible accessibilityLabel={label} style={styles.totalRow}>
+    <HeartIcon size={size} />
+    <Text style={[styles.total, { fontSize: Math.round(size * 0.8) }]}>{count}</Text>
+    {!!extra && <Text style={styles.extra}>{extra}</Text>}
+  </View>;
+}
+
+/**
+ * The next sticker and the hearts left: its locked drawing, a heart and the number, read as one sentence; the bar
+ * beside it repeats that for the eye only.
+ */
 export function HeartProgress({ book }: { book: StickerBook }) {
   const next = nextSticker(book);
   if (!next) return <Body>모든 스티커를 모았어요.</Body>;
   return <View style={styles.progress}>
-    <Body>{`${next.sticker.name}까지 하트 ${next.remaining}개 남았어요.`}</Body>
+    <View accessible accessibilityLabel={`${next.sticker.name}까지 하트 ${next.remaining}개 남았어요.`} style={styles.nextRow}>
+      <StickerArt id={next.sticker.id} size={40} locked />
+      <Text style={styles.nextText}>{`${next.sticker.name}까지`}</Text>
+      <HeartIcon size={22} />
+      <Text style={styles.nextCount}>{next.remaining}</Text>
+    </View>
     <View accessible={false} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
       <Progress value={progressToNext(book)} className="h-3 bg-secondary" indicatorClassName="bg-primary" />
     </View>
@@ -37,16 +58,24 @@ export function StickerBookView({ householdId, refreshSignal = 0, onDecorate }: 
   const open = book.stickers.filter((sticker) => sticker.unlocked).length;
   return <>
     <Card>
-      <Heading>함께 모은 하트</Heading>
-      <Text style={styles.total}>{`하트 ${book.hearts}개`}</Text>
-      <Body>{`오늘 ${book.today}개 모았어요. 하루에 ${book.daily_limit}개까지 모여요.`}</Body>
+      <Heading>우리 가족 하트</Heading>
+      <HeartTotal count={book.hearts} label={`우리 가족 하트 ${book.hearts}개`} size={44} />
+      <View accessible accessibilityLabel={`오늘 ${book.today}개 모았어요. 하루에 ${book.daily_limit}개까지 모여요.`} style={styles.todayRow}>
+        <Text style={styles.todayLabel}>오늘</Text>
+        {book.daily_limit > 0 && book.daily_limit <= 12
+          ? Array.from({ length: book.daily_limit }, (_, index) => <HeartIcon key={index} size={20} faded={index >= book.today} />)
+          : <Text style={styles.todayLabel}>{`${book.today} / ${book.daily_limit}`}</Text>}
+      </View>
       <HeartProgress book={book} />
-      <Body>가족 모두의 하트예요. 누가 몇 개 모았는지는 세지 않아요.</Body>
     </Card>
     <Card>
       <Heading>하트 모으는 법</Heading>
-      {heartRules.map((rule) => <Body key={rule.label}>{`${rule.label}: 하트 ${rule.hearts}개`}</Body>)}
-      <Body>완료를 취소하면 그 하트도 돌아가요. 한 번 열린 스티커는 하트가 줄어도 닫히지 않아요.</Body>
+      {heartRules.map((rule) => <View key={rule.source} accessible accessibilityLabel={`${rule.label}: 하트 ${rule.hearts}개`} style={styles.ruleRow}>
+        <Text style={styles.ruleIcon}>{ruleIcons[rule.source]}</Text>
+        <Text style={styles.ruleLabel}>{rule.label}</Text>
+        <View style={styles.ruleHearts}>{Array.from({ length: rule.hearts }, (_, index) => <HeartIcon key={index} size={28} />)}</View>
+      </View>)}
+      <Body>완료를 취소하면 하트도 돌아가요. 열린 스티커는 그대로예요.</Body>
     </Card>
     <Card>
       <Heading>{`모은 스티커 ${open} / ${book.stickers.length}`}</Heading>
@@ -58,9 +87,9 @@ export function StickerBookView({ householdId, refreshSignal = 0, onDecorate }: 
             style={[styles.tile, sticker.unlocked ? styles.openTile : styles.lockedTile, fresh && styles.newTile]}>
             <StickerArt id={sticker.id} locked={!sticker.unlocked} />
             <Text style={styles.name} numberOfLines={1}>{sticker.name}</Text>
-            <Text style={[styles.status, fresh && styles.newStatus]} numberOfLines={1}>
-              {sticker.unlocked ? (fresh ? '새로 열림' : stickerKinds[sticker.kind]) : `하트 ${sticker.hearts_needed}개`}
-            </Text>
+            {sticker.unlocked ? <Text style={[styles.status, fresh && styles.newStatus]} numberOfLines={1}>
+              {fresh ? '새로 열림' : stickerKinds[sticker.kind]}
+            </Text> : <View style={styles.need}><HeartIcon size={14} /><Text style={styles.status}>{sticker.hearts_needed}</Text></View>}
           </View>;
         })}
       </View>
@@ -70,7 +99,19 @@ export function StickerBookView({ householdId, refreshSignal = 0, onDecorate }: 
 
 const styles = StyleSheet.create({
   progress: { gap: 6 },
-  total: { fontFamily: fonts.heading, fontSize: 28, color: colors.primary },
+  totalRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  total: { fontFamily: fonts.heading, fontSize: 32, color: colors.text },
+  extra: { fontSize: 15, fontWeight: '600', color: colors.primary, backgroundColor: colors.soft, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4, overflow: 'hidden' },
+  todayRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 4 },
+  todayLabel: { fontSize: 15, fontWeight: '600', color: colors.softText, marginRight: 4 },
+  nextRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  nextText: { fontSize: 16, color: colors.text },
+  nextCount: { fontFamily: fonts.heading, fontSize: 20, color: colors.text },
+  ruleRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
+  ruleIcon: { fontSize: 26 },
+  ruleLabel: { flex: 1, fontSize: 16, color: colors.text },
+  ruleHearts: { flexDirection: 'row', gap: 2 },
+  need: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   error: { color: colors.danger },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   tile: { width: '31%', minHeight: 112, borderRadius: 16, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', gap: 4, padding: 6 },
