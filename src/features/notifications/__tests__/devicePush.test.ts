@@ -1,14 +1,16 @@
+import { isRunningInExpoGo } from 'expo';
 import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 import { supabase } from '@/lib/supabase';
-import { getDevicePushState, pushTarget, registerDevicePush, releaseDevicePush } from '../devicePush';
+import { easProjectId, getDevicePushState, pushTarget, registerDevicePush, releaseDevicePush } from '../devicePush';
 
 jest.mock('expo-notifications', () => ({
   getPermissionsAsync: jest.fn(), requestPermissionsAsync: jest.fn(), getExpoPushTokenAsync: jest.fn(), setNotificationChannelAsync: jest.fn(),
   AndroidImportance: { HIGH: 6 }, IosAuthorizationStatus: { PROVISIONAL: 3 },
 }));
+jest.mock('expo', () => ({ ...jest.requireActual('expo'), isRunningInExpoGo: jest.fn() }));
 jest.mock('expo-secure-store', () => ({ getItemAsync: jest.fn(), setItemAsync: jest.fn(), deleteItemAsync: jest.fn() }));
 jest.mock('expo-constants', () => ({ __esModule: true, default: { expoConfig: { extra: {} }, easConfig: null } }));
 jest.mock('@/lib/supabase', () => ({ supabase: { rpc: jest.fn() } }));
@@ -69,6 +71,27 @@ test('the device state is read without asking; web and builds without an EAS pro
   expect(await getDevicePushState()).toBe('UNSUPPORTED');
   expect(await registerDevicePush({ ask: true })).toBe('UNSUPPORTED');
   expect(Notifications.getExpoPushTokenAsync).not.toHaveBeenCalled();
+});
+
+test('Expo Go on Android makes no push token since SDK 53: it counts as a build without push; iOS and other builds keep it', async () => {
+  jest.mocked(Notifications.getPermissionsAsync).mockResolvedValue(permission(true));
+  platform('android');
+  jest.mocked(isRunningInExpoGo).mockReturnValue(true);
+  expect(easProjectId()).toBeNull();
+  expect(await getDevicePushState()).toBe('UNCONFIGURED');
+  expect(await registerDevicePush({ ask: true })).toBe('UNCONFIGURED');
+  expect(Notifications.setNotificationChannelAsync).not.toHaveBeenCalled();
+  expect(Notifications.requestPermissionsAsync).not.toHaveBeenCalled();
+  expect(Notifications.getExpoPushTokenAsync).not.toHaveBeenCalled();
+
+  // Expo Go on iOS still makes one, and so does an Android build that is not Expo Go.
+  platform('ios');
+  expect(await registerDevicePush({ ask: false })).toBe('GRANTED');
+  platform('android');
+  jest.mocked(isRunningInExpoGo).mockReturnValue(false);
+  expect(easProjectId()).toBe('project-1');
+  expect(await registerDevicePush({ ask: false })).toBe('GRANTED');
+  expect(Notifications.getExpoPushTokenAsync).toHaveBeenCalledTimes(2);
 });
 
 test('registering asks the OS only when told to, then sends the token for this account and keeps it here', async () => {
