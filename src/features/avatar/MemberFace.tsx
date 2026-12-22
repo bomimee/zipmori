@@ -15,7 +15,9 @@ export function MemberFace({ userId, size, label }: { userId: string; size: numb
   const url = photoOf(userId);
   const [failed, setFailed] = useState<string>();
   if (url && url !== failed) {
-    return <Image testID="member-photo" source={{ uri: url }} onError={() => setFailed(url)} accessible={!!label} accessibilityLabel={label}
+    // resizeMethod: Android draws a network photo at full size unless told to shrink it while decoding, and a large
+    // phone photo (50MP) then exceeds the texture limit and is silently not drawn (S22-A).
+    return <Image testID="member-photo" source={{ uri: url }} resizeMethod="resize" onError={() => setFailed(url)} accessible={!!label} accessibilityLabel={label}
       aria-hidden={!label} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: colors.soft }} />;
   }
   return <Avatar style={avatarOf(userId)} size={size} />;

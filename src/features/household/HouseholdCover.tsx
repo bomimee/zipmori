@@ -9,7 +9,7 @@ import { householdPhotoUrl } from './householdPhoto';
  */
 export function HouseholdCover({ path, name }: { path: string | null; name: string }) {
   const url = useSignedPhoto(path, householdPhotoUrl);
-  if (url) return <Image source={{ uri: url }} style={styles.photo} accessibilityLabel={`${name} 대표 사진`} />;
+  if (url) return <Image source={{ uri: url }} resizeMethod="resize" style={styles.photo} accessibilityLabel={`${name} 대표 사진`} />;
   return <View style={[styles.photo, styles.empty]} accessible={false} importantForAccessibility="no-hide-descendants">
     <Text style={styles.initial}>{[...name.trim()][0] ?? '?'}</Text>
   </View>;
