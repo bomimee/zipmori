@@ -6,7 +6,15 @@ Git 반영 요청(2026-12-04): 사용자가 기존 원격 `bomimee/zipmori`의 `
 
 ## 다음 작업
 
-- **최신 작업(2026-12-22): Expo Go 안드로이드 로그인 직후 멈춤 고침**. 사용자가 안드로이드 Expo Go로 접속하자 "Something went wrong"이 떴다. 브랜치 `fix/expo-go-android-push`(PR #69 위, 상태 파일 충돌을 피하려고 쌓음).
+- **최신 작업(2026-12-22): S22-A~D 아이도 쓰고 싶은 화면**. 사용자가 Expo Go로 써 보고 아바타 편집·프로필 사진·하트·방 꾸미기·글자 양·아바타 그림에 의견을 줬다([개발 계획](DEVELOPMENT_PLAN.md) S22, [결정 기록](docs/DECISIONS.md) S22). 브랜치 `feat/s22-kid-friendly`(PR #70 위). 데이터·서버 변경 없음.
+  - **A**: 아바타 편집의 미리보기·저장을 위에 고정(`PinnedScreen`), 머리 모양·소품은 작은 내 모습, 색은 동그라미로 고름. Android 큰 사진이 그려지지 않는 문제를 `resizeMethod="resize"`로 고침(프로필·가족 얼굴·대표 사진·물건 사진). 원인 확인용 기록은 휴대폰 연결이 끊겨 받지 못했고 커밋하지 않았다(가정으로 기록).
+  - **B**: 아바타를 애니메이션풍으로 다시 그림(`avatarArt.ts`). 저장값 그대로, 마이그레이션 없음.
+  - **C**: 하트 그림(`HeartIcon`), 스티커북·홈 카드의 하트 표시, 완료 뒤 날아가는 하트와 하트 통(`HeartBurstLayer`, 루트 레이아웃).
+  - **D**: 방 스티커를 손가락으로 끌어 옮김, 이동 버튼 제거, 화면 읽기 동작, 모은 스티커 그림 칸.
+  - **테스트**: 위 하네스 기록. 변이 4/4 실패. `check` **12:12:38~12:21:37 KST 종료 코드 0**: 타입·린트, 앱 92 suites/510 tests, 하네스 54, DB 160. `export:all` **12:21:38~12:22:54 KST 종료 코드 0(웹·iOS·Android)**. 문서를 고친 뒤 `test:harness` 54/54를 다시 돌렸다.
+  - **실기기**: 미검증. PC가 핫스팟에서 사무실 와이파이로 돌아가 휴대폰이 개발 서버에 닿지 않는다. 다시 핫스팟에 연결하면 서버 주소를 바꿔 다시 띄운다.
+  - **남은 일**: 사용자 실기기 확인(아바타 그림이 마음에 드는지, 사진이 보이는지, 하트 비행, 끌기), S22-E 글자 줄이기. 병합 순서: #68 → #69 → #70 → 이 PR.
+- **이전 작업(2026-12-22): Expo Go 안드로이드 로그인 직후 멈춤 고침**. 사용자가 안드로이드 Expo Go로 접속하자 "Something went wrong"이 떴다. 브랜치 `fix/expo-go-android-push`(PR #69 위, 상태 파일 충돌을 피하려고 쌓음).
   - **접속**: 처음 와이파이에서는 서버 기록과 연결에 휴대폰 요청이 하나도 없었다(기기끼리 통신을 막는 와이파이로 봄). 사용자가 PC를 휴대폰 핫스팟에 연결하자 접속됐다. 개발 서버는 `REACT_NATIVE_PACKAGER_HOSTNAME=<PC 주소>`로 LAN 8082에 다시 띄웠다(파일 감시 켬). manifest의 `hostUri`가 그 주소였다.
   - **원인**: 로그인하면 `PushNotificationBridge`가 `Notifications.addPushTokenListener`를 부르는데, Expo Go는 SDK 53부터 안드로이드 원격 푸시를 지원하지 않아 이 호출이 오류를 던진다(서버 기록의 `warnOfExpoGoPushUsage`). 효과 안의 오류라 앱 전체가 멈췄다. 이 프로젝트에는 아직 EAS projectId가 없어 등록 자체는 `UNCONFIGURED`로 끝나지만, 토큰 감지는 projectId와 상관없이 붙었다.
   - **고침**: `easProjectId()`가 Expo Go 안드로이드(`isRunningInExpoGo()`, expo-notifications와 같은 판단)에서 null을 돌려준다. 그래서 기기 상태는 `UNCONFIGURED`(설정 화면 '이 앱 빌드에는 아직 푸시 설정이 없어요')이고, 브리지는 토큰을 만들 수 없는 빌드에서 등록과 토큰 감지를 하지 않는다. 푸시를 눌러 여는 처리는 그대로다. Expo Go iOS와 설치·개발 빌드는 바뀌지 않는다.
