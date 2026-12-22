@@ -1,7 +1,7 @@
 import type { PropsWithChildren } from 'react';
 import { Text } from 'react-native';
 import { Stack } from 'expo-router';
-import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import { fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import TabLayout from '../../../../app/(tabs)/_layout';
 import Home from '../../../../app/(tabs)';
@@ -157,6 +157,8 @@ test('ITM-004: the detail of a box opens batch registration with the box chosen,
   await waitFor(() => expect(screen).toHavePathname('/locations/house'));
   expect(await screen.findByText('이곳에 2개')).toBeTruthy();
   expect(await screen.findByRole('button', { name: '양말, 기타' })).toBeTruthy();
+  // S22-I: each item is a chip in the place's "inside" card.
+  expect(within(screen.getByTestId('location-inside')).getByText('양말')).toBeTruthy();
   expect(createItemsInBox).toHaveBeenCalledWith({ householdId: 'synthetic-home', locationId: 'house', names: ['양말', '장갑'], category: 'OTHER' }, 'request');
 });
 

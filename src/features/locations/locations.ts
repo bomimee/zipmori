@@ -7,6 +7,10 @@ export type LocationKind = (typeof locationKinds)[number];
 export const locationKindLabels: Record<LocationKind, string> = {
   ROOM: '방', FURNITURE: '가구', SHELF: '선반', BOX: '상자', OTHER: '기타',
 };
+/** S22-I: a picture for each kind, beside its name. A trail's upper places have no kind, so they show 📍. */
+export const locationKindEmoji: Record<LocationKind, string> = {
+  ROOM: '🚪', FURNITURE: '🗄️', SHELF: '📚', BOX: '📦', OTHER: '📍',
+};
 export const locationKindChoices = locationKinds.map((value) => ({ value, label: locationKindLabels[value] }));
 // P-06 development default, enforced by the server: levels including the top level.
 export const maxLocationDepth = 6;

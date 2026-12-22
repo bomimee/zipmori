@@ -7,7 +7,11 @@ import { defaultAvatarStyle } from '../avatar/avatars';
 import { heartNotice } from '../stickers/heartNotice';
 import { StickerArt } from '../stickers/StickerArt';
 import { parseStickerBook } from '../stickers/stickers';
-import { Body, Button, Card, ChoiceGroup, Feedback, Field, Heading, ListRow, MultiChoiceGroup, Screen, StatusMessage, ToggleRow } from '../../shared/ui/components';
+import { LocationTrail } from '../locations/LocationTrail';
+import { locationKindEmoji, type Location } from '../locations/locations';
+import {
+  Body, Button, Card, ChipButton, ChoiceGroup, Feedback, Field, Heading, ListRow, MultiChoiceGroup, Screen, StatusMessage, TileButton, Tiles, ToggleRow,
+} from '../../shared/ui/components';
 import { PasswordField } from '../../shared/ui/PasswordField';
 
 // S21-H: made-up people and hearts, to see the design pieces on each platform without signing in. Not family data.
@@ -19,6 +23,17 @@ const previewCounts: Record<string, { TASK: number; CONSUMABLE: number; DEADLINE
   '2026-12-15': { TASK: 2, CONSUMABLE: 0, DEADLINE: 0 }, '2026-12-17': { TASK: 1, CONSUMABLE: 1, DEADLINE: 1 },
 };
 const sizeChoices = [{ value: 'S', label: '작게' }, { value: 'M', label: '보통' }, { value: 'L', label: '크게' }] as const;
+// S22-I: a made-up place three levels down, to see the path chips and the "inside" card without signing in.
+const previewPlace: Location = {
+  id: 'preview-shelf', parent_id: 'preview-shelf-unit', name: '예시 2층 칸', kind: 'SHELF', description: null, version: 1,
+  child_count: 2, item_count: 3, total_item_count: 8,
+  path: [{ id: 'preview-room', name: '예시 거실' }, { id: 'preview-shelf-unit', name: '예시 책장' }],
+};
+const previewInside = [
+  { name: '예시 왼쪽 상자', kind: 'BOX' as const, badges: ['물건 3'] },
+  { name: '예시 바구니', kind: 'BOX' as const, badges: ['안쪽 1곳', '물건 2'] },
+];
+const previewItems = [{ emoji: '🎨', label: '예시 레고 ×3' }, { emoji: '🔌', label: '예시 건전지' }, { emoji: '📄', label: '예시 설명서' }];
 
 // This gallery is reachable only in development; no form data is persisted.
 export function UIPreviewScreen() {
@@ -73,6 +88,18 @@ export function UIPreviewScreen() {
       <PasswordField label="예시 비밀번호" autoComplete="new-password" value={secret} onChangeText={setSecret} />
       {/* Flips from the previous state, so one press that called onChange twice would show as no change. */}
       <ToggleRow label="예시 스위치" detail="줄 어디를 눌러도 바뀌어요" value={switched} onChange={() => setSwitched((on) => !on)} />
+    </Card>
+    <Card>
+      <Heading>장소 경로와 안에 든 것</Heading>
+      <Body>예시 장소예요. 위쪽 장소 칩, 지금 장소, 안쪽 장소 타일과 물건 칩을 확인해요.</Body>
+      <View testID="preview-place">
+        <LocationTrail location={previewPlace} onOpen={() => setOpened((count) => count + 1)} />
+      </View>
+      <Tiles>{previewInside.map((place) => <TileButton key={place.name} emoji={locationKindEmoji[place.kind]} title={place.name} badges={place.badges}
+        onPress={() => setOpened((count) => count + 1)} />)}</Tiles>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {previewItems.map((item) => <ChipButton key={item.label} emoji={item.emoji} label={item.label} onPress={() => setOpened((count) => count + 1)} />)}
+      </View>
     </Card>
   </Screen>;
 }
