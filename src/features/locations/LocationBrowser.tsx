@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Text, View } from 'react-native';
-import { Body, Button, Card, Feedback, Field, Heading, ListRow } from '@/shared/ui/components';
+import { Body, Button, Card, EmptyState, Feedback, Field, Heading, ListRow } from '@/shared/ui/components';
 import {
   formatLocationTrail, isInsideLocation, locationDepth, locationKindLabels, maxLocationDepth, trailOf,
   type Location, type LocationKind, type LocationPathEntry, type LocationTarget,
@@ -64,22 +64,22 @@ export function LocationBrowser({ householdId, mode, refreshSignal = 0 }: Props)
     </View>;
   };
 
-  const emptyText = query ? '검색 결과가 없어요.'
-    : trail.length ? '이 장소 안에 하위 장소가 없어요.'
-      : mode.kind === 'select' ? '아직 등록된 장소가 없어요.' : '아직 등록된 장소가 없어요. 방이나 가구부터 추가해 보세요.';
+  const empty = query ? { emoji: '🔎', text: '검색 결과가 없어요.' }
+    : trail.length ? { emoji: '📭', text: '이 안에는 장소가 없어요.' }
+      : { emoji: '🏠', text: mode.kind === 'select' ? '아직 등록된 장소가 없어요.' : '아직 장소가 없어요. 방이나 가구부터 추가해 보세요.' };
 
   return <>
     {mode.kind === 'select' && <Card>
       <Heading>{movingId ? '옮길 위치 선택' : '상위 장소 선택'}</Heading>
-      <Body>목록에서 장소를 누르면 그 안에 두어요. 하위 장소를 보려면 아래의 장소 보기 버튼을 눌러 주세요.</Body>
+      <EmptyState emoji="👆">장소를 누르면 그 안에 둬요. 더 안쪽은 ‘안의 장소 보기’로 들어가요.</EmptyState>
       <Button variant="outline" label="최상위에 두기" onPress={() => mode.onSelect(null)} />
       <Button variant="outline" label="선택 취소" onPress={mode.onCancel} />
     </Card>}
     {mode.kind === 'place' && <Card>
       <Heading>{mode.only ? `${locationKindLabels[mode.only]} 선택` : '보관 장소 선택'}</Heading>
-      <Body>{mode.only
-        ? `${locationKindLabels[mode.only]}을(를) 누르면 그곳에 담아요. 다른 장소 안에 있으면 아래의 장소 보기 버튼으로 들어가 주세요.`
-        : '목록에서 장소를 누르면 그곳에 보관해요. 더 안쪽 장소를 고르려면 아래의 장소 보기 버튼을 눌러 주세요.'}</Body>
+      <EmptyState emoji="👆">{mode.only
+        ? `${locationKindLabels[mode.only]}을(를) 누르면 그곳에 담아요. 안쪽에 있으면 ‘안의 장소 보기’로 들어가요.`
+        : '장소를 누르면 그곳에 보관해요. 더 안쪽은 ‘안의 장소 보기’로 들어가요.'}</EmptyState>
       <Button variant="outline" label="선택 취소" onPress={mode.onCancel} />
     </Card>}
     <Field label="장소 검색" value={searchInput} onChangeText={setSearchInput} maxLength={100} returnKeyType="search" onSubmitEditing={search} />
@@ -99,7 +99,7 @@ export function LocationBrowser({ householdId, mode, refreshSignal = 0 }: Props)
       <Button label="다시 시도" onPress={list.retry} />
       {trail.length > 0 && <Button variant="outline" label="최상위로 이동" onPress={() => openLevel([])} />}
     </Card>}
-    {list.status === 'ready' && list.rows.length === 0 && <Card><Body>{emptyText}</Body></Card>}
+    {list.status === 'ready' && list.rows.length === 0 && <Card><EmptyState emoji={empty.emoji}>{empty.text}</EmptyState></Card>}
     {list.rows.map(renderRow)}
     {list.hasMore && <Button variant="outline" label={list.loadingMore ? '불러오는 중…' : '더 보기'} disabled={list.loadingMore} onPress={list.loadMore} />}
     {!!list.moreError && <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{list.moreError}</Text>}

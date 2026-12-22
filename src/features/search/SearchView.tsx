@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { useLoaded } from '@/shared/data';
 import { householdToday } from '@/shared/dates';
-import { Body, Button, Card, ChoiceGroup, Field, Heading, ListRow } from '@/shared/ui/components';
+import { Body, Button, Card, ChoiceGroup, EmptyState, Field, Heading, ListRow } from '@/shared/ui/components';
 import {
   clearHistoryErrorMessage, clearRecentSearches, groupResults, keywordMaxLength, listRecentSearches, resultDetail, searchCategoryChoices, searchErrorMessage,
   searchHousehold, searchKindLabels, validateKeyword, type SearchCategory, type SearchResult,
@@ -85,7 +85,7 @@ export function SearchView({ householdId, onOpen }: Props) {
         <Text accessibilityRole="alert">{recent.error}</Text>
         <Button variant="outline" label="최근 검색어 다시 불러오기" onPress={recent.retry} />
       </>}
-      {recent.status === 'ready' && !recent.value?.length && <Body>최근 검색어가 없어요. 찾은 검색어는 나에게만 10개까지 보여요.</Body>}
+      {recent.status === 'ready' && !recent.value?.length && <EmptyState emoji="🕘">최근 검색어가 없어요. 나에게만 10개까지 보여요.</EmptyState>}
       {(recent.value ?? []).map((keyword) => <ListRow key={keyword} title={keyword} detail="다시 검색"
         onPress={() => run(keyword, category)} />)}
       {!!recent.value?.length && (confirmClear ? <>
@@ -103,7 +103,7 @@ export function SearchView({ householdId, onOpen }: Props) {
         <Button label="다시 시도" onPress={results.retry} />
       </Card>}
       {results.status === 'ready' && !groups.length && <Card>
-        <Body>{`"${query.keyword}"에 맞는 결과가 없어요. 다른 검색어나 범위로 찾아보세요.`}</Body>
+        <EmptyState emoji="🔎">{`"${query.keyword}"에 맞는 결과가 없어요.`}</EmptyState>
       </Card>}
       {results.status === 'ready' && groups.map((group) => <Card key={group.kind}>
         <Heading>{`${searchKindLabels[group.kind]} ${group.total}개`}</Heading>

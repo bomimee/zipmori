@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Text, View } from 'react-native';
-import { Body, Button, Card, ChoiceGroup, Feedback, Field, Heading, ListRow } from '@/shared/ui/components';
+import { Body, Button, Card, ChoiceGroup, EmptyState, Feedback, Field, Heading, ListRow } from '@/shared/ui/components';
 import { LocationBrowser } from '@/features/locations/LocationBrowser';
 import {
   defaultItemFilters, formatItemPlace, itemCategoryChoices, itemCategoryLabels, itemSortLabels, itemSorts,
@@ -46,8 +46,8 @@ export function ItemList({ householdId, mode, refreshSignal = 0 }: Props) {
     filters.category && itemCategoryLabels[filters.category],
     filters.location && `${formatItemPlace(filters.location.trail)} 안`,
   ].filter(Boolean).join(' · ');
-  const emptyText = filtered ? '조건에 맞는 물건이 없어요. 검색어나 필터를 바꿔 보세요.'
-    : mode.kind === 'browse' ? '아직 등록된 물건이 없어요. 이름과 보관 장소만으로 첫 물건을 등록해 보세요.' : '아직 등록된 물건이 없어요.';
+  const empty = filtered ? { emoji: '🔎', text: '조건에 맞는 물건이 없어요.' }
+    : { emoji: '📦', text: mode.kind === 'browse' ? '아직 물건이 없어요. 이름과 보관 장소만 넣어 등록해 보세요.' : '아직 등록된 물건이 없어요.' };
 
   return <>
     {mode.kind === 'select' && <Card>
@@ -81,7 +81,7 @@ export function ItemList({ householdId, mode, refreshSignal = 0 }: Props) {
       <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{list.error}</Text>
       <Button label="다시 시도" onPress={list.retry} />
     </Card>}
-    {list.status === 'ready' && list.rows.length === 0 && <Card><Body>{emptyText}</Body></Card>}
+    {list.status === 'ready' && list.rows.length === 0 && <Card><EmptyState emoji={empty.emoji}>{empty.text}</EmptyState></Card>}
     {list.rows.map((item) => <ListRow key={item.id} title={item.name} detail={itemRowDetail(item)}
       onPress={() => (mode.kind === 'browse' ? mode.onOpen(item) : mode.onSelect(item))} />)}
     {list.hasMore && <Button variant="outline" label={list.loadingMore ? '불러오는 중…' : '더 보기'} disabled={list.loadingMore} onPress={list.loadMore} />}

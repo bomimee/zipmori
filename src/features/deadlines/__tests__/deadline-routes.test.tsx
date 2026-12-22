@@ -84,7 +84,8 @@ test('the schedule tab opens EXP-001; a deadline is added, opened, edited, prepa
   await renderRouter(routes, { initialUrl: '/calendar', wrapper: Providers });
   await fireEvent.press(await screen.findByRole('button', { name: '만료일 관리' }));
   await waitFor(() => expect(screen).toHavePathname('/deadlines'));
-  expect(await screen.findByText('아직 관리하는 만료일이 없어요. 보험·자동차 검사·계약처럼 놓치면 안 되는 날짜를 추가해 보세요.')).toBeTruthy();
+  expect(await screen.findByText('아직 만료일이 없어요. 보험·검사처럼 놓치면 안 되는 날을 추가해 보세요.')).toBeTruthy();
+  expect(screen.getByText('한 달 안에 만료될 게 없어요.')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: '만료 추가' }));
   await waitFor(() => expect(screen).toHavePathname('/deadlines/new'));
   await fireEvent.press(await screen.findByRole('radio', { name: '자동차' }));
@@ -126,7 +127,7 @@ test('EXP002_BTN_Delete from the edit screen returns to EXP-001', async () => {
   await fireEvent.press(screen.getByRole('button', { name: '삭제 확정' }));
   await waitFor(() => expect(screen).toHavePathname('/deadlines'));
   expect(deleteDeadline).toHaveBeenCalledWith({ householdId: 'synthetic-home', deadlineId: 'd-9', expectedVersion: 2 }, 'request');
-  expect(await screen.findByText('아직 관리하는 만료일이 없어요. 보험·자동차 검사·계약처럼 놓치면 안 되는 날짜를 추가해 보세요.')).toBeTruthy();
+  expect(await screen.findByText('아직 만료일이 없어요. 보험·검사처럼 놓치면 안 되는 날을 추가해 보세요.')).toBeTruthy();
 });
 
 test('a prep task for a deadline that cannot be read is not made', async () => {

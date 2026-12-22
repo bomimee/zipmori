@@ -6,7 +6,7 @@ import { memberLabel, orderMembers } from '@/features/household/members';
 import { useHouseholdMembers } from '@/features/household/useMembers';
 import { usePagedList } from '@/shared/data';
 import { formatDay, householdToday } from '@/shared/dates';
-import { Body, Button, Card, ChoiceGroup, Field, Heading, ListRow } from '@/shared/ui/components';
+import { Body, Button, Card, ChoiceGroup, EmptyState, Field, Heading, ListRow } from '@/shared/ui/components';
 import {
   activityDetail, activityErrorMessage, activityPath, activityTypeChoices, defaultActivityFilters,
   listFamilyActivity, validateActivityRange, type Activity, type ActivityCursor, type ActivityFilters,
@@ -71,7 +71,7 @@ export function ActivityView({ householdId, refreshSignal = 0, onOpen, member = 
         <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{list.error}</Text>
         <Button label="다시 시도" onPress={list.retry} />
       </>}
-      {list.status === 'ready' && !list.rows.length && <Body>이 조건에 맞는 활동이 없어요. 기간이나 유형을 바꿔 보세요.</Body>}
+      {list.status === 'ready' && !list.rows.length && <EmptyState emoji="🔎">이 조건에 맞는 활동이 없어요.</EmptyState>}
       {list.rows.map((row) => {
         const path = activityPath(row);
         return <ListRow key={row.cursor_key} title={row.title} detail={activityDetail(row, me, today, names)}

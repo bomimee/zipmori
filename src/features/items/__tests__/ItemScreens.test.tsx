@@ -89,7 +89,7 @@ test('ITM-001 lists with paths and a total, searches, filters by category and lo
 
   await fireEvent.changeText(screen.getByLabelText('물건 검색'), ' 여권 ');
   await fireEvent.press(screen.getByRole('button', { name: '검색' }));
-  expect(await screen.findByText('조건에 맞는 물건이 없어요. 검색어나 필터를 바꿔 보세요.')).toBeTruthy();
+  expect(await screen.findByText('조건에 맞는 물건이 없어요.')).toBeTruthy();
   expect(screen.getByText("'여권' 검색 · 물건 0개")).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: '필터·정렬' }));
   await fireEvent.press(screen.getByRole('radio', { name: '서류·문구' }));
@@ -114,7 +114,7 @@ test('ITM-001 lists with paths and a total, searches, filters by category and lo
 
 test('ITM-001 explains an empty household and returns a chosen item in select mode', async () => {
   const view = await show(<ItemList householdId={household} mode={{ kind: 'browse', onOpen: jest.fn(), onAdd: jest.fn(), onLocations: jest.fn() }} />);
-  expect(await screen.findByText('아직 등록된 물건이 없어요. 이름과 보관 장소만으로 첫 물건을 등록해 보세요.')).toBeTruthy();
+  expect(await screen.findByText('아직 물건이 없어요. 이름과 보관 장소만 넣어 등록해 보세요.')).toBeTruthy();
   await view.unmount();
 
   const onSelect = jest.fn();

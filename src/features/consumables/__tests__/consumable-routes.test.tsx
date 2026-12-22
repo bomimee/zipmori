@@ -114,7 +114,7 @@ test('the items tab opens CNS-001, adds a consumable for a chosen item, opens it
   await renderRouter(routes, { initialUrl: '/items', wrapper: Providers });
   await fireEvent.press(await screen.findByRole('button', { name: '소모품 교체 관리' }));
   await waitFor(() => expect(screen).toHavePathname('/consumables'));
-  expect(await screen.findByText('아직 관리하는 소모품이 없어요. 필터·칫솔처럼 주기적으로 바꾸는 소모품을 추가해 보세요.')).toBeTruthy();
+  expect(await screen.findByText('아직 소모품이 없어요. 필터·칫솔처럼 바꿔 줄 것을 추가해 보세요.')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: '소모품 추가' }));
   await waitFor(() => expect(screen).toHavePathname('/consumables/new'));
   await fireEvent.press(await screen.findByRole('button', { name: '물건 선택' }));
@@ -153,7 +153,7 @@ test('the items tab opens CNS-001, adds a consumable for a chosen item, opens it
 
 test('ITM003_BTN_AddConsumable starts CNS-002 with the item; an item that is gone can be swapped for another', async () => {
   await renderRouter(routes, { initialUrl: '/items/purifier', wrapper: Providers });
-  expect(await screen.findByText('교체 주기를 관리하는 소모품이 없어요. 필터처럼 갈아 줘야 하는 부품을 등록해 보세요.')).toBeTruthy();
+  expect(await screen.findByText('이 물건의 소모품이 없어요. 필터처럼 갈아 줄 부품을 등록해 보세요.')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: '이 물건의 소모품 등록' }));
   await waitFor(() => expect(screen).toHavePathname('/consumables/new'));
   expect(screen).toHaveSearchParams({ item: 'purifier' });
