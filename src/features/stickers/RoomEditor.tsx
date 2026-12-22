@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { useMemberNames } from '@/features/household/MemberNames';
 import { memberLabel } from '@/features/household/members';
@@ -9,23 +9,21 @@ import { errorCode, errorText } from '@/shared/errors';
 import { Body, Button, Card, Heading, StatusMessage } from '@/shared/ui/components';
 import { colors } from '@/shared/ui/theme';
 import { RoomScene } from './RoomScene';
+import { StickerArt } from './StickerArt';
 import { fetchStickerBook } from './StickerBook';
 import {
-  clampPercent, createRoomRequestId, describePosition, dropSpot, listRoomStickers, moveStep, moveSticker, placeSticker, removeSticker,
+  createRoomRequestId, describePosition, dropSpot, listRoomStickers, moveSticker, placeSticker, removeSticker,
   roomErrorMessage, roomLoadErrorMessage, stickerName, type RoomSticker,
 } from './room';
 import type { StickerId } from './stickerCatalog';
 import { stickerErrorMessage } from './stickers';
 
 type Room = { status: 'loading' } | { status: 'error'; error: string } | { status: 'ready'; stickers: RoomSticker[] };
-const moves = [
-  { label: '위로', dx: 0, dy: -moveStep }, { label: '아래로', dx: 0, dy: moveStep },
-  { label: '왼쪽으로', dx: -moveStep, dy: 0 }, { label: '오른쪽으로', dx: moveStep, dy: 0 },
-] as const;
 
 /**
- * S21-D: the household's room. Tap a sticker in the room to choose it, then move, flip or put it back; place the
- * unlocked stickers that are not in the room yet. Every change is saved at once, as the person last saw the sticker.
+ * S21-D: the household's room. Tap a sticker in the room to choose it, then flip or put it back; place the unlocked
+ * stickers that are not in the room yet. S22-D: drag a sticker with a finger to move it (screen readers move it a step
+ * at a time with its actions). Every change is saved at once, as the person last saw the sticker.
  */
 export function RoomEditor({ householdId, refreshSignal = 0 }: { householdId: string; refreshSignal?: number }) {
   const { session } = useAuth();
@@ -40,6 +38,8 @@ export function RoomEditor({ householdId, refreshSignal = 0 }: { householdId: st
   const [busy, run] = useCommand();
   const pending = useRef<PendingRequest>(null);
   const [roomSignal, setRoomSignal] = useState(0);
+  // Where a dragged sticker was let go, drawn there while the move is saved; gone after, saved or not.
+  const [moving, setMoving] = useState<{ id: StickerId; x: number; y: number } | null>(null);
   const reloadRoom = () => setRoomSignal((value) => value + 1);
 
   // The room as saved. A reload keeps the room on screen until the answer comes; an answer from before a newer
@@ -88,7 +88,13 @@ export function RoomEditor({ householdId, refreshSignal = 0 }: { householdId: st
 
   const change = (sticker: RoomSticker, x: number, y: number, flipped: boolean, done: string) => command(async () => {
     const input = { householdId, stickerId: sticker.sticker_id, expectedVersion: sticker.version, x, y, flipped };
-    const receipt = await moveSticker(input, requestFor(pending, ['move', input], createRoomRequestId));
+    if (x !== sticker.x || y !== sticker.y) setMoving({ id: sticker.sticker_id, x, y });
+    let receipt;
+    try {
+      receipt = await moveSticker(input, requestFor(pending, ['move', input], createRoomRequestId));
+    } finally {
+      setMoving(null);
+    }
     setRoom((current) => current.status !== 'ready' ? current : { status: 'ready', stickers: current.stickers.map((entry) =>
       entry.sticker_id === sticker.sticker_id ? { ...entry, x: receipt.x, y: receipt.y, flipped: receipt.flipped, version: receipt.version,
         updated_by: me ?? null, updated_at: new Date().toISOString() } : entry) });
@@ -111,13 +117,16 @@ export function RoomEditor({ householdId, refreshSignal = 0 }: { householdId: st
   </>;
 
   const placed = new Set(stickers.map((sticker) => sticker.sticker_id));
+  const shown = moving ? stickers.map((sticker) => (sticker.sticker_id === moving.id ? { ...sticker, x: moving.x, y: moving.y } : sticker)) : stickers;
+  const move = (sticker: RoomSticker, x: number, y: number) =>
+    change(sticker, x, y, sticker.flipped, `${stickerName(sticker.sticker_id)} 스티커를 옮겼어요. 지금 자리: ${describePosition(x, y)}.`);
   const unlocked = book.status === 'ready' && book.value ? book.value.stickers.filter((sticker) => sticker.unlocked) : [];
   const tray = unlocked.filter((sticker) => !placed.has(sticker.id));
   const locked = book.status === 'ready' && book.value ? book.value.stickers.length - unlocked.length : 0;
   const name = selected ? stickerName(selected.sticker_id) : '';
 
   return <>
-    <RoomScene stickers={stickers} selected={selectedId} describe={describe}
+    <RoomScene stickers={shown} selected={selectedId} describe={describe} disabled={busy} onMove={move}
       onSelect={(sticker) => { setSelectedId(sticker.sticker_id); setNotice(''); setFailure(''); }} />
     {!!notice && <StatusMessage>{notice}</StatusMessage>}
     {!!failure && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>{failure}</Text>}
@@ -125,22 +134,11 @@ export function RoomEditor({ householdId, refreshSignal = 0 }: { householdId: st
       <Heading>{`고른 스티커: ${name}`}</Heading>
       <Body>{`${describePosition(selected.x, selected.y)} · 놓은 사람 ${who(selected.placed_by)}`}</Body>
       {selected.updated_by !== selected.placed_by && <Body>{`마지막으로 옮긴 사람 ${who(selected.updated_by)}`}</Body>}
-      <View style={styles.controls}>
-        {moves.map((step) => {
-          const x = clampPercent(selected.x + step.dx);
-          const y = clampPercent(selected.y + step.dy);
-          return <View key={step.label} style={styles.control}>
-            <Button variant="outline" label={step.label} accessibilityLabel={`${name} ${step.label} 옮기기`}
-              disabled={busy || (x === selected.x && y === selected.y)}
-              onPress={() => change(selected, x, y, selected.flipped, `${name} 스티커를 옮겼어요. 지금 자리: ${describePosition(x, y)}.`)} />
-          </View>;
-        })}
-      </View>
       <Button variant="outline" label="좌우 뒤집기" accessibilityLabel={`${name} 좌우 뒤집기`} disabled={busy}
         onPress={() => change(selected, selected.x, selected.y, !selected.flipped, `${name} 스티커를 뒤집었어요.`)} />
       <Button variant="outline" label="스티커북에 다시 넣기" accessibilityLabel={`${name} 스티커북에 다시 넣기`} disabled={busy}
         onPress={() => putBack(selected)} />
-    </Card> : <Body>{stickers.length ? '방에서 스티커를 골라 옮기거나 뒤집을 수 있어요.' : '아직 놓은 스티커가 없어요. 아래 모은 스티커에서 골라 놓아 보세요.'}</Body>}
+    </Card> : <Body>{stickers.length ? '스티커를 손가락으로 끌어 옮겨 보세요.' : '아직 놓은 스티커가 없어요. 아래 모은 스티커를 눌러 놓아 보세요.'}</Body>}
     <Card>
       <Heading>모은 스티커</Heading>
       {book.status === 'loading' && <Body>모은 스티커를 불러오고 있어요.</Body>}
@@ -149,7 +147,14 @@ export function RoomEditor({ householdId, refreshSignal = 0 }: { householdId: st
         <Button variant="outline" label="모은 스티커 다시 불러오기" onPress={book.retry} />
       </>}
       {book.status === 'ready' && !tray.length && <Body>모은 스티커를 모두 놓았어요.</Body>}
-      {tray.map((sticker) => <Button key={sticker.id} variant="outline" label={`${sticker.name} 놓기`} disabled={busy} onPress={() => place(sticker.id)} />)}
+      {tray.length > 0 && <View style={styles.tray}>
+        {tray.map((sticker) => <Pressable key={sticker.id} accessibilityRole="button" accessibilityLabel={`${sticker.name} 놓기`}
+          accessibilityState={{ disabled: busy }} disabled={busy} onPress={() => place(sticker.id)}
+          style={({ pressed }) => [styles.trayItem, pressed && styles.pressed, busy && styles.disabled]}>
+          <StickerArt id={sticker.id} size={52} />
+          <Text style={styles.trayName} numberOfLines={1}>{sticker.name}</Text>
+        </Pressable>)}
+      </View>}
       {locked > 0 && <Body>{`아직 열리지 않은 스티커 ${locked}개는 하트를 모으면 열려요.`}</Body>}
     </Card>
   </>;
@@ -157,6 +162,10 @@ export function RoomEditor({ householdId, refreshSignal = 0 }: { householdId: st
 
 const styles = StyleSheet.create({
   error: { color: colors.danger },
-  controls: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  control: { flexGrow: 1, flexBasis: '45%' },
+  tray: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  trayItem: { width: 84, minHeight: 88, alignItems: 'center', justifyContent: 'center', gap: 2, padding: 6, borderRadius: 16,
+    borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  trayName: { fontSize: 13, color: colors.text },
+  pressed: { opacity: 0.7 },
+  disabled: { opacity: 0.45 },
 });

@@ -34,29 +34,58 @@ beforeEach(() => {
 });
 afterEach(() => { jest.restoreAllMocks(); });
 
-test('choose a sticker in the room, move and flip it as last seen, and put it back', async () => {
+// S22-D: a screen reader's actions on a sticker, and a finger's drag (the responder events a touch sends).
+type Element = Parameters<typeof fireEvent>[0];
+const action = (element: Element, actionName: string) => fireEvent(element, 'accessibilityAction', { nativeEvent: { actionName } });
+const touch = (pageX: number, pageY: number, timestamp: number) => ({
+  nativeEvent: { pageX, pageY, locationX: pageX, locationY: pageY, timestamp, identifier: 0, touches: [], changedTouches: [] },
+  touchHistory: { numberActiveTouches: 1, indexOfSingleActiveTouch: 0, mostRecentTimeStamp: timestamp, touchBank: [{
+    touchActive: true, startPageX: 100, startPageY: 100, startTimeStamp: 1, currentPageX: pageX, currentPageY: pageY,
+    currentTimeStamp: timestamp, previousPageX: 100, previousPageY: 100, previousTimeStamp: 1,
+  }] },
+});
+async function dragBy(element: Element, dx: number, dy: number) {
+  await fireEvent(element, 'responderGrant', touch(100, 100, 1));
+  await fireEvent(element, 'responderMove', touch(100 + dx, 100 + dy, 2));
+  await fireEvent(element, 'responderRelease', touch(100 + dx, 100 + dy, 3));
+}
+
+test('choose a sticker in the room, drag and flip it as last seen, and put it back', async () => {
   await render(<RoomEditor householdId="home" />);
   const sticker = await screen.findByRole('button', { name: '화분, 왼쪽 아래, 놓은 사람 구성원 other-ac' });
-  expect(within(screen.getByLabelText('우리집 꾸민 모습')).getAllByRole('button')).toHaveLength(1);
-  await fireEvent.press(sticker);
+  const room = screen.getByLabelText('우리집 꾸민 모습');
+  expect(within(room).getAllByRole('button')).toHaveLength(1);
+  // A tap (a touch that does not move) chooses it; there are no move buttons.
+  await dragBy(sticker, 2, 1);
   expect(screen.getByRole('header', { name: '고른 스티커: 화분' })).toBeTruthy();
   expect(screen.getByText('왼쪽 아래 · 놓은 사람 구성원 other-ac')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /옮기기$/ })).toBeNull();
+  expect(moveSticker).not.toHaveBeenCalled();
 
+  // The room is 300×240 here: 30px right and 30px up are 10% and 12.5% of it.
+  await fireEvent(room, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 300, height: 240 } } });
   jest.mocked(moveSticker).mockImplementation(async (input) => receipt({ ...plant, x: input.x, y: input.y, flipped: input.flipped,
     version: input.expectedVersion + 1 }));
-  await fireEvent.press(screen.getByRole('button', { name: '화분 위로 옮기기' }));
-  expect(moveSticker).toHaveBeenLastCalledWith({ householdId: 'home', stickerId: 'plant', expectedVersion: 3, x: 20, y: 60, flipped: false },
+  await dragBy(screen.getByRole('button', { name: /^화분, / }), 30, -30);
+  expect(moveSticker).toHaveBeenLastCalledWith({ householdId: 'home', stickerId: 'plant', expectedVersion: 3, x: 30, y: 58, flipped: false },
     'request-1');
   expect(await screen.findByText('화분 스티커를 옮겼어요. 지금 자리: 왼쪽 가운데.')).toBeTruthy();
   expect(screen.getByText('마지막으로 옮긴 사람 나')).toBeTruthy();
-  await fireEvent.press(screen.getByRole('button', { name: '화분 좌우 뒤집기' }));
-  expect(moveSticker).toHaveBeenLastCalledWith({ householdId: 'home', stickerId: 'plant', expectedVersion: 4, x: 20, y: 60, flipped: true },
+  expect(screen.getByRole('button', { name: '화분, 왼쪽 가운데, 놓은 사람 구성원 other-ac' })).toBeTruthy();
+
+  // A screen reader moves it a step with the sticker's actions.
+  await action(screen.getByRole('button', { name: /^화분, / }), 'up');
+  expect(moveSticker).toHaveBeenLastCalledWith({ householdId: 'home', stickerId: 'plant', expectedVersion: 4, x: 30, y: 48, flipped: false },
     'request-2');
+  expect(await screen.findByText('화분 스티커를 옮겼어요. 지금 자리: 왼쪽 가운데.')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: '화분 좌우 뒤집기' }));
+  expect(moveSticker).toHaveBeenLastCalledWith({ householdId: 'home', stickerId: 'plant', expectedVersion: 5, x: 30, y: 48, flipped: true },
+    'request-3');
   expect(await screen.findByText('화분 스티커를 뒤집었어요.')).toBeTruthy();
 
   jest.mocked(removeSticker).mockResolvedValue({ household_id: 'home', sticker_id: 'plant', removed: true });
   await fireEvent.press(screen.getByRole('button', { name: '화분 스티커북에 다시 넣기' }));
-  expect(removeSticker).toHaveBeenCalledWith({ householdId: 'home', stickerId: 'plant', expectedVersion: 5 }, 'request-3');
+  expect(removeSticker).toHaveBeenCalledWith({ householdId: 'home', stickerId: 'plant', expectedVersion: 6 }, 'request-4');
   expect(await screen.findByText('화분 스티커를 스티커북에 넣었어요.')).toBeTruthy();
   expect(screen.queryByRole('button', { name: /^화분, / })).toBeNull();
   expect(screen.getByRole('button', { name: '화분 놓기' })).toBeTruthy();
@@ -65,7 +94,7 @@ test('choose a sticker in the room, move and flip it as last seen, and put it ba
 test('unlocked stickers not in the room can be placed; locked ones wait for hearts', async () => {
   jest.mocked(listRoomStickers).mockResolvedValue([]);
   await render(<RoomEditor householdId="home" />);
-  expect(await screen.findByText('아직 놓은 스티커가 없어요. 아래 모은 스티커에서 골라 놓아 보세요.')).toBeTruthy();
+  expect(await screen.findByText('아직 놓은 스티커가 없어요. 아래 모은 스티커를 눌러 놓아 보세요.')).toBeTruthy();
   expect(await screen.findByRole('button', { name: '액자 놓기' })).toBeTruthy();
   expect(screen.getByRole('button', { name: '화분 놓기' })).toBeTruthy();
   expect(screen.getByRole('button', { name: '스탠드 놓기' })).toBeTruthy();
@@ -81,29 +110,36 @@ test('unlocked stickers not in the room can be placed; locked ones wait for hear
   expect(screen.queryByRole('button', { name: '액자 놓기' })).toBeNull();
 });
 
-test('a sticker at the edge of the room cannot move past it', async () => {
+test('a sticker at the edge of the room cannot move past it, by a step or a drag', async () => {
   jest.mocked(listRoomStickers).mockResolvedValue([{ ...plant, x: 0, y: 100 }]);
   await render(<RoomEditor householdId="home" />);
-  await fireEvent.press(await screen.findByRole('button', { name: /^화분, 왼쪽 아래/ }));
-  expect(screen.getByRole('button', { name: '화분 왼쪽으로 옮기기' })).toBeDisabled();
-  expect(screen.getByRole('button', { name: '화분 아래로 옮기기' })).toBeDisabled();
-  expect(screen.getByRole('button', { name: '화분 위로 옮기기' })).toBeEnabled();
-  expect(screen.getByRole('button', { name: '화분 오른쪽으로 옮기기' })).toBeEnabled();
+  const sticker = await screen.findByRole('button', { name: /^화분, 왼쪽 아래/ });
+  await fireEvent(screen.getByLabelText('우리집 꾸민 모습'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 300, height: 240 } } });
+  await action(sticker, 'left');
+  await action(sticker, 'down');
+  await dragBy(sticker, -60, 80);
+  expect(moveSticker).not.toHaveBeenCalled();
+  expect(screen.getByRole('header', { name: '고른 스티커: 화분' })).toBeTruthy();
+
+  jest.mocked(moveSticker).mockResolvedValue({ household_id: 'home', sticker_id: 'plant', x: 10, y: 100, flipped: false, version: 4 });
+  await action(sticker, 'right');
+  expect(moveSticker).toHaveBeenCalledWith({ householdId: 'home', stickerId: 'plant', expectedVersion: 3, x: 10, y: 100, flipped: false },
+    'request-1');
 });
 
 test('a change from an older view is refused, the room is read again, and the same request is not reused', async () => {
   await render(<RoomEditor householdId="home" />);
-  await fireEvent.press(await screen.findByRole('button', { name: /^화분, / }));
+  await action(await screen.findByRole('button', { name: /^화분, / }), 'activate');
   jest.mocked(moveSticker).mockRejectedValueOnce({ code: 'PT409', message: 'STICKER_CHANGED' });
   jest.mocked(listRoomStickers).mockResolvedValue([{ ...plant, x: 80, y: 20, version: 4 }]);
-  await fireEvent.press(screen.getByRole('button', { name: '화분 오른쪽으로 옮기기' }));
+  await action(screen.getByRole('button', { name: /^화분, / }), 'right');
   expect(await screen.findByRole('alert')).toHaveTextContent('다른 가족이 먼저 옮겼어요. 방을 다시 불러왔어요.');
   expect(await screen.findByText('오른쪽 위 · 놓은 사람 구성원 other-ac')).toBeTruthy();
   expect(listRoomStickers).toHaveBeenCalledTimes(2);
 
   // The next try starts from what is saved now.
   jest.mocked(moveSticker).mockResolvedValueOnce({ household_id: 'home', sticker_id: 'plant', x: 90, y: 20, flipped: false, version: 5 });
-  await fireEvent.press(screen.getByRole('button', { name: '화분 오른쪽으로 옮기기' }));
+  await action(screen.getByRole('button', { name: /^화분, / }), 'right');
   expect(moveSticker).toHaveBeenLastCalledWith({ householdId: 'home', stickerId: 'plant', expectedVersion: 4, x: 90, y: 20, flipped: false },
     'request-2');
   expect(screen.queryByRole('alert')).toBeNull();
