@@ -1,6 +1,6 @@
-import type { ReactElement } from 'react';
-import { AppState, Text } from 'react-native';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { useState, type ReactElement } from 'react';
+import { AppState, Pressable, Text, type AppStateStatus } from 'react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { LocationBrowser } from '../LocationBrowser';
 import { LocationDetail } from '../LocationDetail';
@@ -245,6 +245,62 @@ test('S22-I LOC-003 shows the path as chips, and what is inside in one card: pla
   expect(onOpen).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'basket' }));
   expect(inside.getByText('여기 둔 물건')).toBeTruthy();
   expect(inside.getByRole('button', { name: '하위 장소 추가' })).toBeTruthy();
+});
+
+// Stands in for the photo section: it counts presses, so a remount shows as a count back at 0.
+function PhotoStandIn() {
+  const [count, setCount] = useState(0);
+  return <Pressable accessibilityRole="button" onPress={() => setCount(count + 1)}><Text>{`사진 칸 ${count}`}</Text></Pressable>;
+}
+
+test('S22-J LOC-003 shows the photos first and keeps the screen while the place is read again after a foreground return', async () => {
+  const returns: ((state: AppStateStatus) => void)[] = [];
+  jest.spyOn(AppState, 'addEventListener').mockImplementation((_event, handler) => {
+    returns.push(handler);
+    return { remove: jest.fn() };
+  });
+  const again = deferred<Location>();
+  jest.mocked(getLocation).mockResolvedValueOnce(room).mockReturnValueOnce(again.promise);
+  jest.mocked(listLocations).mockResolvedValue(page([]));
+  await show(<LocationDetail householdId={household} locationId="room" onOpen={jest.fn()} onAddChild={jest.fn()} onEdit={jest.fn()} onClose={jest.fn()}
+    renderPhotos={() => <PhotoStandIn />} />);
+
+  // The photos come before the path chips and the title.
+  await screen.findByText('사진 칸 0');
+  const tree = JSON.stringify(screen.toJSON());
+  expect(tree.indexOf('사진 칸 0')).toBeLessThan(tree.indexOf('위쪽 장소 집'));
+  await fireEvent.press(screen.getByRole('button', { name: '사진 칸 0' }));
+
+  // Picking a photo sends the app to the background; coming back reads the place again. The screen stays meanwhile,
+  // so whatever the photo section was doing (an upload) carries on and shows its result.
+  await act(async () => { returns.forEach((handler) => handler('active')); });
+  expect(getLocation).toHaveBeenCalledTimes(2);
+  expect(screen.getByText('사진 칸 1')).toBeTruthy();
+  expect(screen.getByLabelText('지금 장소 안방, 방')).toBeTruthy();
+  await act(async () => { again.resolve({ ...room, description: '새로 읽은 설명' }); });
+  expect(await screen.findByText('새로 읽은 설명')).toBeTruthy();
+  expect(screen.getByText('사진 칸 1')).toBeTruthy();
+});
+
+test('S22-J a place that failed to load still shows loading when retried, and another place never shows the last one', async () => {
+  const retry = deferred<Location>();
+  const other = deferred<Location>();
+  jest.mocked(getLocation).mockRejectedValueOnce(new Error('offline')).mockReturnValueOnce(retry.promise).mockReturnValueOnce(other.promise);
+  jest.mocked(listLocations).mockResolvedValue(page([]));
+  const props = { householdId: household, onOpen: jest.fn(), onAddChild: jest.fn(), onEdit: jest.fn(), onClose: jest.fn() };
+  const view = await show(<LocationDetail {...props} locationId="room" />);
+  await fireEvent.press(await screen.findByRole('button', { name: '다시 시도' }));
+  expect(screen.getByRole('progressbar', { name: '불러오는 중' })).toBeTruthy();
+  await act(async () => { retry.resolve(room); });
+  expect(await screen.findByLabelText('지금 장소 안방, 방')).toBeTruthy();
+
+  await view.rerender(<SafeAreaProvider initialMetrics={{
+    frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, bottom: 0, left: 0, right: 0 },
+  }}><LocationDetail {...props} locationId="closet" /></SafeAreaProvider>);
+  expect(screen.queryByLabelText('지금 장소 안방, 방')).toBeNull();
+  expect(screen.getByRole('progressbar', { name: '불러오는 중' })).toBeTruthy();
+  await act(async () => { other.resolve(closet); });
+  expect(await screen.findByLabelText('지금 장소 옷장, 가구')).toBeTruthy();
 });
 
 test('LOC-003 blocks deleting a location with children, confirms other deletes and leaves a missing location', async () => {

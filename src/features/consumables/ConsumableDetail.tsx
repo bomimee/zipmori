@@ -87,7 +87,8 @@ export function ConsumableDetail({ householdId, consumableId, refreshSignal = 0,
       {!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{error}</Text>}
       {!!message && <StatusMessage>{message}</StatusMessage>}
     </Card>
-    <Replace householdId={householdId} consumable={consumable} today={today}
+    {/* Keyed by what they act on: a new round or version starts them afresh (S22-J: a reload keeps this screen mounted). */}
+    <Replace key={consumable.round} householdId={householdId} consumable={consumable} today={today}
       onDone={(text) => { setError(''); setMessage(text); addHeartNotice(householdId, text, 'CONSUMABLE', setMessage); refresh(); }}
       onStale={(text) => { setMessage(''); setError(text); refresh(); }} />
     <Card>
@@ -107,7 +108,7 @@ export function ConsumableDetail({ householdId, consumableId, refreshSignal = 0,
       <Button variant="outline" label="교체 할 일 만들기" onPress={() => onAddTask(consumable)} />
       <Body>할 일을 완료해도 교체 기록은 따로 남겨야 해요. 교체한 뒤 이 화면에서 교체 완료를 눌러 주세요.</Body>
     </Card>
-    <ConsumableDelete householdId={householdId} consumable={consumable} onDeleted={onClose}
+    <ConsumableDelete key={consumable.version} householdId={householdId} consumable={consumable} onDeleted={onClose}
       onStale={(text) => { setMessage(''); setError(text); refresh(); }} />
   </>;
 }

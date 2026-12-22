@@ -23,13 +23,14 @@ type Props = {
   onClose: () => void;
   /** LOC003_Items: the items stored here, re-read whenever this screen reloads. */
   renderItems?: (location: Location, signal: number) => ReactNode;
-  /** LOC003_Photos, composed by the route. */
+  /** LOC003_Photos, composed by the route and shown first (S22-J). */
   renderPhotos?: (location: Location, signal: number) => ReactNode;
 };
 
 /**
  * LOC-003: path, type, description, child locations and items, with move and delete. S22-I: the path is a row of chips,
  * and what is inside (places as tiles, then the items kept here) shares one card, so the nesting is seen at a glance.
+ * S22-J: the photos come first, where adding one is easy to find.
  */
 export function LocationDetail({ householdId, locationId, refreshSignal = 0, onOpen, onAddChild, onEdit, onClose, renderItems, renderPhotos }: Props) {
   const [reload, setReload] = useState(0);
@@ -79,6 +80,7 @@ export function LocationDetail({ householdId, locationId, refreshSignal = 0, onO
 
   const canAddChild = locationDepth(location) < maxLocationDepth;
   return <>
+    {renderPhotos?.(location, signal)}
     <LocationTrail location={location} onOpen={onOpen} />
     <Card>
       <View style={styles.title}>
@@ -93,7 +95,6 @@ export function LocationDetail({ householdId, locationId, refreshSignal = 0, onO
       {!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{error}</Text>}
       {!!message && <StatusMessage>{message}</StatusMessage>}
     </Card>
-    {renderPhotos?.(location, signal)}
     <Card>
       <View testID="location-inside" style={styles.inside}>
         <Heading>{`${location.name} 안에`}</Heading>

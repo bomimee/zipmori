@@ -316,6 +316,31 @@ test('EXP-003 shows the deadline, renews with an offered date only when applied,
   await waitFor(() => expect(onClose).toHaveBeenCalled());
 });
 
+test('S22-J a round renewed elsewhere clears the date typed for the old round; a refused delete asks again from the start', async () => {
+  const onClose = jest.fn();
+  jest.mocked(getDeadline).mockResolvedValueOnce(stored())
+    .mockResolvedValueOnce(stored({ round: 3, version: 5, expires_on: addDays(today, 375) }))
+    .mockResolvedValue(stored({ round: 3, version: 6, expires_on: addDays(today, 375) }));
+  jest.mocked(renewDeadline).mockRejectedValue({ code: 'PT409', message: 'ALREADY_RENEWED' });
+  jest.mocked(deleteDeadline).mockRejectedValue({ code: 'PT409', message: 'DEADLINE_CHANGED' });
+  await show(<DeadlineDetail householdId="home" deadlineId="health" onEdit={jest.fn()} onAddTask={jest.fn()} onOpenTask={jest.fn()} onClose={onClose} />);
+
+  await fireEvent.changeText(await screen.findByLabelText('새 만료일 (예: 2028-03-01)'), addDays(today, 370));
+  await fireEvent.press(screen.getByRole('button', { name: '갱신 완료' }));
+  expect(await screen.findByText('다른 가족이 이미 이번 갱신을 완료했어요. 최신 만료일을 확인해 주세요.')).toBeTruthy();
+  await waitFor(() => expect(getDeadline).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(screen.getByLabelText('새 만료일 (예: 2028-03-01)').props.value).toBe(''));
+
+  await fireEvent.press(screen.getByRole('button', { name: '만료일 삭제' }));
+  await fireEvent.press(screen.getByRole('button', { name: '삭제 확정' }));
+  expect(await screen.findByText('다른 가족이 먼저 이 만료일을 바꿨어요. 최신 내용을 불러온 뒤 다시 시도해 주세요.')).toBeTruthy();
+  await waitFor(() => expect(getDeadline).toHaveBeenCalledTimes(3));
+  expect(await screen.findByRole('button', { name: '만료일 삭제' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: '삭제 확정' })).toBeNull();
+  expect(jest.mocked(deleteDeadline).mock.calls.map(([input]) => input.expectedVersion)).toEqual([5]);
+  expect(onClose).not.toHaveBeenCalled();
+});
+
 test('EXP-003 for a selected reader: read only, still preparing tasks; nobody to remind is said; a hidden deadline leaves', async () => {
   const onClose = jest.fn();
   jest.mocked(getDeadline).mockResolvedValueOnce(stored({ owner_id: other, members: ['me-account'], can_edit: false, can_share: false,

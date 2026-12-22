@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react';
-import { AppState } from 'react-native';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { AppState, type AppStateStatus } from 'react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { listHouseholdMembers, type HouseholdMember } from '@/features/household/household';
 import { getStickerBook, parseStickerBook } from '@/features/stickers/stickers';
@@ -232,6 +232,31 @@ test('TSK004_BTN_EditStep saves with the stored version, shows a departed assign
   expect(await screen.findByText('완료된 할 일의 단계는 바꿀 수 없어요. 할 일의 완료를 취소한 뒤 다시 시도해 주세요.')).toBeTruthy();
   expect(await screen.findByText('완료된 할 일이에요. 단계를 바꾸려면 할 일 상세에서 완료를 취소해 주세요.')).toBeTruthy();
   expect(screen.queryByRole('button', { name: '바닥 물걸레 완료' })).toBeNull();
+});
+
+test('S22-J an open step form keeps what was typed when the app comes back, and starts again from a step changed elsewhere', async () => {
+  const returns: ((state: AppStateStatus) => void)[] = [];
+  jest.spyOn(AppState, 'addEventListener').mockImplementation((_event, handler) => {
+    returns.push(handler);
+    return { remove: jest.fn() };
+  });
+  const comeBack = () => act(async () => { returns.forEach((handler) => handler('active')); });
+  store.steps = [step('a', '창문 닦기')];
+  renumber();
+  await open();
+  await fireEvent.press(await screen.findByRole('button', { name: '창문 닦기 수정' }));
+  await fireEvent.changeText(await screen.findByLabelText('단계 이름'), '창문 안팎 닦기');
+
+  // Nothing changed meanwhile: the steps are read again and the typing stays.
+  await comeBack();
+  expect(screen.getByLabelText('단계 이름').props.value).toBe('창문 안팎 닦기');
+
+  // Someone else renamed it: the form starts from their copy, so no save goes out on a version it never showed.
+  setStep('a', { title: '창문 물청소' });
+  await comeBack();
+  expect(await screen.findByDisplayValue('창문 물청소')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: '단계 저장' }));
+  expect(updateTaskStep).toHaveBeenLastCalledWith(expect.objectContaining({ stepId: 'a', expectedVersion: 2, title: '창문 물청소' }), expect.any(String));
 });
 
 test('TSK-004 stops adding at the step limit, retries a failed read, and leaves a task deleted elsewhere', async () => {

@@ -65,26 +65,35 @@ export function usePagedList<Params, Row, Cursor>(
   } as const;
 }
 
-type LoadedState<Value> = { key: string; status: 'ready' | 'error'; value: Value | null; error: string; missing: boolean };
+type LoadedState<Value> = {
+  key: string; query: string; status: 'ready' | 'error'; value: Value | null; error: string; missing: boolean;
+};
 
-/** The latest copy of one record; `missing` when it was deleted or is no longer visible (PT404). */
+/**
+ * The latest copy of one record; `missing` when it was deleted or is no longer visible (PT404). While the same record is
+ * read again (focus, a foreground return, a retry), the last good copy stays visible: a screen that waited for it then
+ * stays mounted, so work it started keeps going. S22-J: picking a photo puts the app in the background, and the
+ * returning reload used to swap the place screen for a spinner, so the upload finished in a section nobody saw.
+ */
 export function useLoaded<Params, Value>(
   fetchOne: (params: Params) => Promise<Value>, params: Params, describe: (error: unknown) => string, signal = 0,
 ) {
   const [reload, retry] = useForegroundReload();
-  const key = JSON.stringify([params, signal, reload]);
+  const query = JSON.stringify(params);
+  const key = JSON.stringify([query, signal, reload]);
   const [state, setState] = useState<LoadedState<Value> | null>(null);
   useEffect(() => {
     let active = true;
-    const [current] = JSON.parse(key) as [Params];
-    fetchOne(current).then((value) => {
-      if (active) setState({ key, status: 'ready', value, error: '', missing: false });
+    const [current] = JSON.parse(key) as [string];
+    fetchOne(JSON.parse(current) as Params).then((value) => {
+      if (active) setState({ key, query: current, status: 'ready', value, error: '', missing: false });
     }).catch((error: unknown) => {
-      if (active) setState({ key, status: 'error', value: null, error: describe(error), missing: errorCode(error) === 'PT404' });
+      if (active) setState({ key, query: current, status: 'error', value: null, error: describe(error), missing: errorCode(error) === 'PT404' });
     });
     return () => { active = false; };
   }, [describe, fetchOne, key]);
-  const visible = state?.key === key ? state : null;
+  // Other params, or an error being retried, show loading as before.
+  const visible = state?.key === key || (state?.query === query && state.status === 'ready') ? state : null;
   return {
     status: visible?.status ?? 'loading', value: visible?.value ?? null,
     error: visible?.error ?? '', missing: visible?.missing ?? false, retry,

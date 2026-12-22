@@ -6,16 +6,22 @@ Git 반영 요청(2026-12-04): 사용자가 기존 원격 `bomimee/zipmori`의 `
 
 ## 다음 작업
 
-- **최신 작업(2026-12-22): S22-I 장소 경로를 한눈에(1안)**. 사용자가 장소 상세의 '상위장소 - 하위장소 - 물건' 경로가 잘 안 보인다고 해 세 안을 제안했고, 사용자가 1안(경로 칩 + 안에 든 것)을 골랐다([결정 기록](docs/DECISIONS.md) S22-I). 브랜치 `feat/s22i-location-map`(PR #74 위). 데이터·서버 변경 없음.
+- **최신 작업(2026-12-22): S22-J 휴대폰 의견 반영(사진이 바로 보이게, 사진 맨 위, 색 있는 메뉴 아이콘)**. 사용자가 핫스팟에서 S22-H·S22-I를 휴대폰으로 보고 "이제 사진은 잘떠"라고 했다(S22-H 실기기 확인). 이어서 사진을 올리면 바로 뜨지 않고 나갔다 들어와야 보인다, 장소 상세의 사진 칸을 맨 위로, 메뉴 아이콘에 색을 넣어 달라고 했다([결정 기록](docs/DECISIONS.md) S22-J). 브랜치 `fix/s22j-photo-refresh`(최신 `main`, #68~#75 병합 뒤). 데이터·서버 변경 없음.
+  - **원인과 고침**: 앨범·카메라가 열리면 앱이 뒤로 갔다 돌아오고, 그때 `useLoaded`가 장소를 다시 읽으며 화면 전체를 '불러오는 중'으로 바꿔 사진 칸이 새로 만들어졌다. 이제 같은 기록을 다시 읽는 동안 마지막 사본을 보인다(`src/shared/data.ts`). 그래서 상세 안의 입력 칸 다섯 곳에 회차·버전 `key`를 더했다(소모품 교체·삭제, 만료일 갱신·삭제, 단계 수정).
+  - **변경 파일**: `src/shared/data.ts`, `LocationDetail.tsx`(사진 맨 위), `ConsumableDetail.tsx`, `DeadlineDetail.tsx`, `TaskSteps.tsx`, `src/shared/ui/TabIcon.tsx`(색 그림, 알약 바탕), `app/(tabs)/_layout.tsx`(`tabBarIconStyle`, `focused`), `UIPreviewScreen.tsx`(메뉴 줄 예시), 테스트(`LocationScreens`, `TaskSteps`, `DeadlineScreens`, 새 `src/shared/ui/__tests__/TabIcon.test.tsx`), 계획·결정·하네스 문서.
+  - **테스트**: 위 하네스 기록. 변이 13/13 실패. 첫 `check`(16:50:41~17:02:23 KST, 종료 코드 1)에서 소모품 테스트 2개가 실패해 빠진 `key`를 찾았다(DB는 메모리 부족으로 멈춤). 고친 뒤 `check` **17:12:43~17:22:24 KST 종료 코드 1**: 타입·린트 통과, 앱 94 suites/524 tests 통과, 하네스 54 통과, DB는 142개 중 6개 실패였다. 실패는 모두 Node 메모리 부족(`Fatal process out of memory`, PGlite `unreachable`)이고, 같은 때 개발 서버 두 개와 다른 프로그램이 메모리를 쓰고 있었다. `test:db`만 다시 돌린 17:22:52~17:25:18 KST도 같은 메모리 부족으로 8개 실패(종료 코드 1). 같은 33개 파일을 동시에 2개씩(`node --test --test-concurrency=2`) 돌린 **17:25:33~17:31:31 KST 종료 코드 0, 160/160**. `export:all` **17:31:37~17:33:48 KST 종료 코드 0(웹·iOS·Android)**. 개발용 `/ui-preview`를 headless Chrome(520px, 3배율)으로 찍어 메뉴 그림 다섯과 알약 바탕을 눈으로 확인했다.
+  - **실기기**: S22-H 사진 표시는 사용자가 확인했다. S22-J(사진 바로 보임, 사진 위치, 메뉴 그림)는 미검증.
+  - **남은 일**: 휴대폰 확인과 메뉴 그림 의견. 물건 상세의 사진 위치는 의견 뒤. DB 테스트를 기본 동시 실행으로 다시 통과시키는 것은 메모리가 여유 있을 때.
+- **이전 작업(2026-12-22): S22-I 장소 경로를 한눈에(1안)**. 사용자가 장소 상세의 '상위장소 - 하위장소 - 물건' 경로가 잘 안 보인다고 해 세 안을 제안했고, 사용자가 1안(경로 칩 + 안에 든 것)을 골랐다([결정 기록](docs/DECISIONS.md) S22-I). 브랜치 `feat/s22i-location-map`(PR #74 위). 데이터·서버 변경 없음.
   - **변경 파일**: 새 `src/features/locations/LocationTrail.tsx`, `LocationDetail.tsx`(경로 칩, 제목 카드, '○○ 안에' 카드), `LocationBrowser.tsx`(줄 앞 종류 그림), `locations.ts`(`locationKindEmoji`), `src/features/items/LocationItems.tsx`(카드 없이 물건 칩), `items.ts`(`itemCategoryEmoji`), `src/shared/ui/components.tsx`(`ChipButton`·`TileButton`·`Tiles`), `UIPreviewScreen.tsx`(예시 장소 절), 테스트 2개, 계획·결정·하네스 문서.
   - **테스트**: 위 하네스 기록. 변이 3/3 실패. `check` **14:03:16~14:13:58 KST 종료 코드 1**: 타입·린트 통과, 앱 93 suites/518 tests 통과, 하네스 54 통과, DB는 145개 중 4개 실패였다. 실패는 검사가 아니라 PGlite가 DB를 만드는 중 멈춘 것이다(`initdb`에서 wasm `unreachable`, 파일 3개). 같은 때 개발 서버와 headless Chrome이 돌고 있었다. 이 변경은 DB를 건드리지 않는다. `test:db`만 다시 돌려 **14:16:30~14:19:35 KST 종료 코드 0, 160/160**. `export:all` **14:13:58~14:16:11 KST 종료 코드 0(웹·iOS·Android)**.
-  - **실기기**: 미검증. PC가 핫스팟이 아닌 다른 와이파이에 있어 휴대폰이 개발 서버에 닿지 않는다. S22-H 사진 고침과 함께 확인한다.
-  - **남은 일**: 실기기 확인(경로 칩 줄바꿈, 타일 두 개씩, 물건 칩). 물건 상세·검색 결과의 위치 줄도 같은 칩으로 맞출지는 사용자 의견 뒤. 병합 순서: #68 → #69 → #70 → #71 → #72 → #73 → #74 → 이 PR.
+  - **실기기**: 사용자가 핫스팟에서 장소 상세를 보고 사진 칸 위치를 바꿔 달라고 했다(S22-J). 경로 칩 자체에 대한 의견은 아직 없다.
+  - **남은 일**: 경로 칩 줄바꿈·타일·물건 칩에 대한 사용자 의견. 물건 상세·검색 결과의 위치 줄도 같은 칩으로 맞출지는 사용자 의견 뒤. PR #75는 병합됐다(#68~#75 모두 병합).
 - **이전 작업(2026-12-22): S22-H 휴대폰에서 올린 사진이 깨져 저장됨**. 사용자가 "앨범에서 가져온 프로필 사진이 아직도 안 떠"라고 했다. 임시 진단 기록(커밋 안 함, 지움)으로 저장 파일이 14바이트 글자 `File not found`임을 확인했다. 원인과 고침은 [결정 기록](docs/DECISIONS.md) S22-H. 브랜치 `fix/photo-read`(PR #73 위). 데이터·서버 변경 없음. 새 직접 의존성 `expo-file-system`(~58.0.18, Expo Go 포함).
   - **변경 파일**: `src/features/photos/photos.ts`(파일 모듈 읽기, 웹 `ok`, 바이트 판별), `ProfileView.tsx`·`HouseholdCover.tsx`(깨진 사진 대체 표시), 테스트(`photos.test.ts`, `profile.test.ts`, `householdPhoto.test.ts`, `ProfileView.test.tsx`, 새 `HouseholdCover.test.tsx`, 도우미 `imageBytes.ts`), `package.json`·`package-lock.json`, 계획·결정·하네스·[물건 DB](docs/ITEM_DB.md) 문서.
   - **테스트**: 위 하네스 기록. 변이 4/4 실패. `check` **13:44:22~13:51:25 KST 종료 코드 0**: 타입·린트, 앱 93 suites/517 tests, 하네스 54, DB 160. `export:all` **13:51:25~13:52:32 KST 종료 코드 0(웹·iOS·Android)**.
-  - **실기기**: 고친 코드는 아직 휴대폰에서 확인하지 못했다(PC가 핫스팟을 떠나 다른 와이파이에 연결됨). 확인할 것: 프로필의 '저장된 사진이 깨졌어요' 안내, 앨범 사진을 다시 골랐을 때 보이는지. 휴대폰에서 올린 물건·장소·대표 사진도 같은 이유로 깨져 있을 수 있어 다시 올려야 한다.
-  - **남은 일**: 실기기 확인. 병합 순서: #68 → #69 → #70 → #71 → #72 → #73 → 이 PR(#74).
+  - **실기기**: 2026-12-22 사용자가 핫스팟에서 앨범 사진이 보이는 것을 확인했다("이제 사진은 잘떠"). 고치기 전에 휴대폰에서 올린 물건·장소·대표 사진은 깨져 있을 수 있어 다시 올려야 한다.
+  - **남은 일**: 없음. PR #74는 병합됐다.
 - **이전 작업(2026-12-22): S22-F 글자 줄이기 2차(목록 화면)**. 홈·할 일 다음으로 자주 보는 목록 화면의 빈 목록과 요약 줄을 그림과 짧은 말로 바꿨다([개발 계획](DEVELOPMENT_PLAN.md) S22-F, [결정 기록](docs/DECISIONS.md) S22-F). 브랜치 `feat/s22f-less-text`(PR #72 위). 데이터·서버 변경 없음.
   - **바꾼 곳**: 소모품·만료일(처음·상태별·조건 빈 목록, 요약 줄), 물건, 장소(빈 목록, 고르기 안내 👆 한 줄), 물건 안 소모품, 하위 장소, 알림, 검색(최근 검색어·결과 없음), 가족 활동. 모두 `EmptyState`(이모티콘은 화면 읽기에서 숨김).
   - **변경 파일**: `DeadlineList`, `ConsumableList`, `ItemConsumables`, `ItemList`, `LocationBrowser`, `LocationDetail`, `NotificationInbox`, `SearchView`, `ActivityView`, `components.tsx` 주석, 테스트 10개, 계획·결정·하네스 문서.

@@ -78,7 +78,8 @@ export function DeadlineDetail({ householdId, deadlineId, refreshSignal = 0, onE
       {!!message && <StatusMessage>{message}</StatusMessage>}
     </Card>
     {deadline.can_edit
-      ? <Renew householdId={householdId} deadline={deadline} today={today}
+      // Keyed by what they act on: a new round or version starts them afresh (S22-J: a reload keeps this screen mounted).
+      ? <Renew key={deadline.round} householdId={householdId} deadline={deadline} today={today}
         onDone={(text) => { setError(''); setMessage(text); addHeartNotice(householdId, text, 'DEADLINE', setMessage); refresh(); }}
         onStale={stale} />
       : <Card><Body>이 만료일은 등록한 사람만 갱신하고 수정할 수 있어요. 준비 할 일은 함께 만들고 진행할 수 있어요.</Body></Card>}
@@ -109,7 +110,7 @@ export function DeadlineDetail({ householdId, deadlineId, refreshSignal = 0, onE
     </Card>
     {deadline.can_edit && <>
       <Card><Button variant="outline" label="수정" onPress={() => onEdit(deadline)} /></Card>
-      <DeadlineDelete householdId={householdId} deadline={deadline} onDeleted={onClose} onStale={stale} />
+      <DeadlineDelete key={deadline.version} householdId={householdId} deadline={deadline} onDeleted={onClose} onStale={stale} />
     </>}
   </>;
 }
