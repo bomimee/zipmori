@@ -79,16 +79,18 @@ test('HOM-001 shows the counts, my and shared open work, and what comes next; ev
   const on = callbacks();
   await show(<HomeDashboard householdId="home" householdName="우리 가족" {...on} />);
   expect(screen.getByRole('header', { name: '우리 가족' })).toBeTruthy();
-  expect(await screen.findByText('오늘 할 일 2개 · 기한 지난 할 일 1개')).toBeTruthy();
-  expect(screen.getByText('교체 예정 3개 (7일 안·지남)')).toBeTruthy();
-  expect(screen.getByText('만료 임박 1개 (30일 안·만료됨)')).toBeTruthy();
+  // S22-E: each count is a picture, a number and a word, read as the full sentence.
+  expect(await screen.findByLabelText('오늘 할 일 2개 · 기한 지난 할 일 1개')).toBeTruthy();
+  expect(screen.getByLabelText('교체 예정 3개 (7일 안·지남)')).toBeTruthy();
+  expect(screen.getByLabelText('만료 임박 1개 (30일 안·만료됨)')).toBeTruthy();
+  expect(screen.getByText('지남 1')).toBeTruthy();
   expect(listHomeTasks).toHaveBeenCalledWith('home', 'MY');
   expect(listHomeTasks).toHaveBeenCalledWith('home', 'SHARED');
 
   const laundry = await screen.findByRole('button', { name: '분리수거, 어제 · 예정 · 기한 지남 · 나' });
   expect(screen.getByRole('button', { name: '화분 물주기, 오늘 · 예정 · 나 외 1명 · 단계 1/3 · 반복' })).toBeTruthy();
-  expect(screen.getByText('그 밖에 4개가 더 있어요.')).toBeTruthy();
-  expect(screen.getByText('두 명 이상이 함께 맡은 남은 할 일이 없어요.')).toBeTruthy();
+  expect(screen.getByText('+4개 더')).toBeTruthy();
+  expect(screen.getByText('함께 맡은 남은 할 일이 없어요.')).toBeTruthy();
   await fireEvent.press(laundry);
   expect(on.onOpenTask).toHaveBeenCalledWith(expect.objectContaining({ occurrence_id: 'o1' }));
 
@@ -109,7 +111,7 @@ test('HOM-001 shows the counts, my and shared open work, and what comes next; ev
   expect(within(screen.getByRole('button', { name: /^공기청정기 필터, / })).getByTestId('assignee-faces', hidden)).toBeTruthy();
   expect(within(screen.getByRole('button', { name: /^여권, / })).queryByTestId('assignee-faces', hidden)).toBeNull();
 
-  expect(await screen.findByText('알림 3')).toBeTruthy();
+  expect(await screen.findByText('🔔 3')).toBeTruthy();
   // S21-C/D: the decorated room, the household's hearts and the next sticker, after the day's work.
   expect(await screen.findByLabelText('함께 모은 하트 7개, 오늘 3개')).toBeTruthy();
   expect(await screen.findByLabelText('우리집 꾸민 모습: 화분')).toBeTruthy();
@@ -140,12 +142,12 @@ test('HOM-001 cards fail on their own: a failed count, a failed list and a half-
   await show(<HomeDashboard householdId="home" householdName="우리 가족" {...on} />);
 
   expect(await screen.findByRole('button', { name: '오늘 현황 다시 불러오기' })).toBeTruthy();
-  expect(await screen.findByText('나에게 맡겨진 남은 할 일이 없어요.')).toBeTruthy();
+  expect(await screen.findByText('남은 할 일이 없어요!')).toBeTruthy();
   expect(await screen.findByRole('button', { name: '공동 작업 다시 불러오기' })).toBeTruthy();
   expect(await screen.findByText('소모품 교체 일정을 불러오지 못했어요.')).toBeTruthy();
   expect(screen.getByRole('button', { name: /^여권, / })).toBeTruthy();
   expect(screen.getByRole('button', { name: '알림함' })).toBeTruthy();
-  expect(screen.getByText('알림')).toBeTruthy();
+  expect(screen.getByText('🔔 알림')).toBeTruthy();
   // Hearts are a hint like the badge: before the server has them, the card explains them and the book still opens.
   expect(await screen.findByText('할 일을 마치면 가족 하트가 쌓이고, 하트가 모이면 스티커가 열려요.')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: '스티커북 보기' }));
@@ -155,18 +157,18 @@ test('HOM-001 cards fail on their own: a failed count, a failed list and a half-
   expect(on.onOpenRoom).toHaveBeenCalledTimes(1);
 
   await fireEvent.press(screen.getByRole('button', { name: '오늘 현황 다시 불러오기' }));
-  expect(await screen.findByText('오늘 할 일 0개')).toBeTruthy();
-  expect(screen.queryByText(/기한 지난 할 일/)).toBeNull();
+  expect(await screen.findByLabelText('오늘 할 일 0개')).toBeTruthy();
+  expect(screen.queryByText(/^지남/)).toBeNull();
 
   // Nothing from the half that loaded is not "nothing upcoming" while the other half failed.
   jest.mocked(listDeadlines).mockResolvedValue({ rows: [], next: null });
   await fireEvent.press(screen.getByRole('button', { name: '다시 불러오기' }));
   await waitFor(() => expect(screen.queryByRole('button', { name: /^여권, / })).toBeNull());
   expect(screen.getByText('소모품 교체 일정을 불러오지 못했어요.')).toBeTruthy();
-  expect(screen.queryByText(/다가오는 교체·만료 일정이 없어요/)).toBeNull();
+  expect(screen.queryByText('다가오는 교체·만료 일정이 없어요.')).toBeNull();
   jest.mocked(listConsumables).mockResolvedValue({ rows: [], next: null });
   await fireEvent.press(screen.getByRole('button', { name: '다시 불러오기' }));
-  expect(await screen.findByText('다가오는 교체·만료 일정이 없어요. 소모품이나 만료일을 등록하면 여기에 모여요.')).toBeTruthy();
+  expect(await screen.findByText('다가오는 교체·만료 일정이 없어요.')).toBeTruthy();
 
   jest.mocked(listDeadlines).mockRejectedValue(new Error('offline'));
   jest.mocked(listConsumables).mockRejectedValue(new Error('offline'));
@@ -178,15 +180,15 @@ test('HOM-001 cards fail on their own: a failed count, a failed list and a half-
 test('HOM-001 reads again when the tab is shown, so a completion or renewal shows in the counts', async () => {
   const on = callbacks();
   const view = await show(<HomeDashboard householdId="home" householdName="우리 가족" {...on} />);
-  expect(await screen.findByText('오늘 할 일 2개 · 기한 지난 할 일 1개')).toBeTruthy();
-  expect(await screen.findByText('알림 3')).toBeTruthy();
+  expect(await screen.findByLabelText('오늘 할 일 2개 · 기한 지난 할 일 1개')).toBeTruthy();
+  expect(await screen.findByText('🔔 3')).toBeTruthy();
   jest.mocked(getHomeSummary).mockResolvedValue({ today_task_count: 1, overdue_task_count: 0, replace_count: 3, expiry_count: 0 });
   jest.mocked(countUnreadNotifications).mockResolvedValue(0);
   await view.rerender(<SafeAreaProvider initialMetrics={{
     frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, bottom: 0, left: 0, right: 0 },
   }}><HomeDashboard householdId="home" householdName="우리 가족" refreshSignal={1} {...on} /></SafeAreaProvider>);
-  expect(await screen.findByText('오늘 할 일 1개')).toBeTruthy();
-  expect(screen.getByText('만료 임박 0개 (30일 안·만료됨)')).toBeTruthy();
+  expect(await screen.findByLabelText('오늘 할 일 1개')).toBeTruthy();
+  expect(screen.getByLabelText('만료 임박 0개 (30일 안·만료됨)')).toBeTruthy();
   expect(await screen.findByRole('button', { name: '알림함, 안 읽은 알림 0개' })).toBeTruthy();
   await waitFor(() => expect(listHomeTasks).toHaveBeenCalledTimes(4));
   expect(listConsumables).toHaveBeenCalledTimes(2);

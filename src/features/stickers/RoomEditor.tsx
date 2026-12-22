@@ -6,7 +6,7 @@ import { memberLabel } from '@/features/household/members';
 import { requestFor, useCommand, type PendingRequest } from '@/shared/commands';
 import { useLoaded } from '@/shared/data';
 import { errorCode, errorText } from '@/shared/errors';
-import { Body, Button, Card, Heading, StatusMessage } from '@/shared/ui/components';
+import { Body, Button, Card, EmptyState, Heading, StatusMessage } from '@/shared/ui/components';
 import { colors } from '@/shared/ui/theme';
 import { RoomScene } from './RoomScene';
 import { StickerArt } from './StickerArt';
@@ -155,7 +155,7 @@ export function RoomEditor({ householdId, refreshSignal = 0 }: { householdId: st
           <Text style={styles.trayName} numberOfLines={1}>{sticker.name}</Text>
         </Pressable>)}
       </View>}
-      {locked > 0 && <Body>{`아직 열리지 않은 스티커 ${locked}개는 하트를 모으면 열려요.`}</Body>}
+      {locked > 0 && <EmptyState emoji="🔒">{`${locked}개는 하트를 모으면 열려요.`}</EmptyState>}
     </Card>
   </>;
 }

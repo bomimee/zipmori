@@ -84,7 +84,7 @@ test('TSK-001 lists in due order with status and assignees, and filters by view,
   await fireEvent.press(screen.getByRole('radio', { name: '내 할 일' }));
   await fireEvent.press(screen.getByRole('button', { name: '필터' }));
   await fireEvent.press(screen.getByRole('radio', { name: '오늘' }));
-  expect(screen.getByText('오늘·7일 안을 고르면 기한이 지난 할 일도 함께 보여요.')).toBeTruthy();
+  expect(screen.getByText('오늘·7일 안에는 지난 할 일도 보여요.')).toBeTruthy();
   await fireEvent.press(screen.getByRole('radio', { name: '기한 지남' }));
   const assigneeChoices = (await screen.findAllByRole('radio')).map((choice) => choice.props.accessibilityLabel);
   expect(assigneeChoices.slice(-3)).toEqual(['모든 담당자', '나', '구성원 other-ac']);
@@ -116,7 +116,7 @@ test('TSK-001 explains empty views and pages on', async () => {
   expect(await screen.findByRole('button', { name: /^다음 장, / })).toBeTruthy();
   expect(listTasks).toHaveBeenLastCalledWith({ householdId: 'home', filters: defaultTaskFilters, after: { dueDate: today, dueTime: '24:00', id: 'a' } });
   await fireEvent.press(screen.getByRole('radio', { name: '공동 할 일' }));
-  expect(await screen.findByText('담당자가 2명 이상인 공동 할 일이 없어요.')).toBeTruthy();
+  expect(await screen.findByText('함께 맡은 할 일이 없어요.')).toBeTruthy();
 });
 
 test('TSK001_BTN_Complete completes from the list once, and a task completed elsewhere is reported and re-read', async () => {

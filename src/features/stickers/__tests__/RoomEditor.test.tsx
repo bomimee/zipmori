@@ -99,7 +99,7 @@ test('unlocked stickers not in the room can be placed; locked ones wait for hear
   expect(screen.getByRole('button', { name: '화분 놓기' })).toBeTruthy();
   expect(screen.getByRole('button', { name: '스탠드 놓기' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: '소파 놓기' })).toBeNull();
-  expect(screen.getByText('아직 열리지 않은 스티커 1개는 하트를 모으면 열려요.')).toBeTruthy();
+  expect(screen.getByText('1개는 하트를 모으면 열려요.')).toBeTruthy();
 
   jest.mocked(placeSticker).mockResolvedValue({ household_id: 'home', sticker_id: 'frame', x: 50, y: 70, flipped: false, version: 1 });
   await fireEvent.press(screen.getByRole('button', { name: '액자 놓기' }));

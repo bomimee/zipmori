@@ -94,7 +94,7 @@ async function backTo(pathname: string) {
 
 test('HOM-001 leads to each next step: a task, an upcoming date, the calendar and every add', async () => {
   await renderRouter(routes, { initialUrl: '/', wrapper: Providers });
-  expect(await screen.findByText('오늘 할 일 1개')).toBeTruthy();
+  expect(await screen.findByLabelText('오늘 할 일 1개')).toBeTruthy();
   const steps: [RegExp | string, string][] = [
     [/^분리수거, /, '/tasks/o1'], [/^자동차 보험, /, '/deadlines/d1'], [/^공기청정기 필터, /, '/consumables/c1'], ['일정 보기', '/calendar'], ['전체 할 일', '/tasks'],
     ['할 일 추가', '/tasks/new'], ['물건 추가', '/items/new'], ['만료 추가', '/deadlines/new'], ['스티커북 보기', '/stickers'],

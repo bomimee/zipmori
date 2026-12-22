@@ -8,7 +8,7 @@ import { useHouseholdMembers } from '@/features/household/useMembers';
 import { addHeartNotice } from '@/features/stickers/heartNotice';
 import { useCommand, type PendingRequest } from '@/shared/commands';
 import { householdToday } from '@/shared/dates';
-import { Body, Button, Card, ChoiceGroup, Feedback, Field, ListRow, StatusMessage } from '@/shared/ui/components';
+import { Body, Button, Card, ChoiceGroup, EmptyState, Feedback, Field, ListRow, StatusMessage } from '@/shared/ui/components';
 import {
   changeTaskStatus, defaultTaskFilters, isStaleTaskError, taskErrorMessage, taskPeriodLabels, taskPeriods, taskRowDetail,
   taskStatusFilterLabels, taskStatusFilters, taskViewLabels, taskViews, type TaskFilters, type TaskSummary,
@@ -24,10 +24,11 @@ type Props = {
 const viewChoices = taskViews.map((value) => ({ value, label: taskViewLabels[value] }));
 const periodChoices = taskPeriods.map((value) => ({ value, label: taskPeriodLabels[value] }));
 const statusChoices = taskStatusFilters.map((value) => ({ value, label: taskStatusFilterLabels[value] }));
+// S22-E: an empty list is a picture and one short sentence.
 const emptyTexts = {
-  MY: '내가 맡은 할 일이 없어요.',
-  SHARED: '담당자가 2명 이상인 공동 할 일이 없어요.',
-  ALL: '아직 할 일이 없어요. 할 일을 추가하고 담당자를 정해 보세요.',
+  MY: { emoji: '🎉', text: '내가 맡은 할 일이 없어요.' },
+  SHARED: { emoji: '🤝', text: '함께 맡은 할 일이 없어요.' },
+  ALL: { emoji: '✏️', text: '아직 할 일이 없어요. 할 일을 추가해 보세요.' },
 } as const;
 
 /** TSK-001: my, shared or all tasks by period, status, assignee and keyword, in due order. */
@@ -96,7 +97,7 @@ export function TaskList({ householdId, refreshSignal = 0, onOpen, onAdd, onAddR
     </View>
     {showFilters && <Card>
       <ChoiceGroup label="기간" options={periodChoices} value={filters.period} onChange={(period) => change({ period })} />
-      <Body>오늘·7일 안을 고르면 기한이 지난 할 일도 함께 보여요.</Body>
+      <Body>오늘·7일 안에는 지난 할 일도 보여요.</Body>
       <ChoiceGroup label="상태" options={statusChoices} value={filters.status} onChange={(status) => change({ status })} />
       {members.status === 'ready' && <ChoiceGroup label="담당자" options={assigneeChoices} value={filters.assignee ?? 'ALL'}
         onChange={(value) => change({ assignee: value === 'ALL' ? null : value })} />}
@@ -119,7 +120,8 @@ export function TaskList({ householdId, refreshSignal = 0, onOpen, onAdd, onAddR
       <Button label="다시 시도" onPress={list.retry} />
     </Card>}
     {list.status === 'ready' && list.rows.length === 0 && <Card>
-      <Body>{narrowed ? '조건에 맞는 할 일이 없어요. 기간·상태·담당자나 검색어를 바꿔 보세요.' : emptyTexts[filters.view]}</Body>
+      {narrowed ? <EmptyState emoji="🔎">조건에 맞는 할 일이 없어요.</EmptyState>
+        : <EmptyState emoji={emptyTexts[filters.view].emoji}>{emptyTexts[filters.view].text}</EmptyState>}
     </Card>}
     {list.rows.map((task) => <View key={task.occurrence_id} style={{ flexDirection: 'row', gap: 8 }}>
       <View style={{ flex: 1 }}><ListRow title={task.title} detail={taskRowDetail(task, me, today, names)} onPress={() => onOpen(task)}
