@@ -126,6 +126,7 @@ React Native Reusables + NativeWind 4를 사용한다. 설치된 요소·경로�
   - C: `heartNotice.test.ts`에 1개(하루 최대 전에만 날기, 새 합계, 방금 열린 스티커)와 알림·실패한 그림이 문장을 막지 않음을 더했다. `HeartBurstLayer.test.tsx` 2개(하트 수, 통의 숫자 이전→이후, 사라짐, 화면 읽기에서 숨김, 동작 줄이기, 새 스티커).
   - D: `RoomEditor.test.tsx`가 터치(responder 이벤트)로 끌어 옮기기(300×240에서 30px→10%·12.5%), 누르기로 고르기, 이동 버튼 없음, 화면 읽기 동작으로 한 칸, 가장자리에서 더 못 감을 본다.
   - 변이 4가지(가족 사진의 `resizeMethod` 없앰, 하루 최대에도 날기, 같은 자리로도 옮기기 요청, 미리보기를 스크롤 안으로)가 모두 실패했다.
+  - E: `HomeDashboard.test.tsx`가 오늘 현황 칸을 전체 문장 이름으로 찾고 '지남 N'·'🔔 N'·빈 목록 문장을 본다. 할 일·방 테스트의 문장을 새 문장으로 바꿨다.
 - S21-Q: 같은 파일에 2개를 더했다(test:harness 11). SPDX 식이 허용형 라이선스만으로 충족되는지(OR·AND·괄호·대소문자·`+`·`WITH`·읽을 수 없는 식)와, 실제 고지 목록의 모든 패키지가 허용형인지 본다. 변이 7가지(허용 목록에 MPL 더하기, AND↔OR 바꾸기, `WITH` 통과, 남은 토큰 무시, 대소문자 구분, 목록의 패키지를 GPL로 바꾸기)가 모두 실패했다.
 - S21-P: `scripts/open-source-notices.test.mjs`(test:harness 9)는 소스맵에서 패키지·vendored 폴더 찾기(중첩·범위·역슬래시·섹션 맵), 저작권 줄 떼기, 라이선스 파일 고르기, 저장소 주소·작성자, 라이선스 파일이 없을 때의 대체(같은 저장소 우선, MIT 표준 문구, 그 밖에는 멈춤), 본문 묶기·정렬을 본다. 또 실제 목록이 생성기 형식 그대로인지, 버전이 `package-lock.json`에 있고 `package.json` 의존성이 모두 실렸는지 본다. 앱은 `openSourceNotices.test.ts`(실린 것·빠진 빌드 도구, 글꼴 OFL, 대체 출처, 읽기용 줄 잇기에서 낱말 보존), `OpenSourceViews.test.tsx`, `AccountSettingsView.test.tsx`·`account-routes.test.tsx`(설정 → 목록 → 패키지 → 뒤로, 로그인 없이 열기)다. 변이 8가지가 모두 실패했다.
 - S21-O: 칩 최소 크기는 `components.test.tsx`(글자 하나짜리 단일·여러 선택 칩이 48×48)와 `UIPreviewScreen.test.tsx`(미리보기의 모든 칩)가 본다. `minWidth`를 빼면 둘 다 실패한다. 웹 측정은 테스트가 아니라 Claude in Chrome의 같은 출처 iframe(430·1280px)으로 했다([결정 기록](DECISIONS.md) S21-O 절).

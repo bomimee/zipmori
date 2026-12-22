@@ -128,7 +128,7 @@ const routes = {
 
 test('the tasks tab adds a task, opens it, completes it and returns to it after an edit', async () => {
   await renderRouter(routes, { initialUrl: '/tasks', wrapper: Providers });
-  expect(await screen.findByText('아직 할 일이 없어요. 할 일을 추가하고 담당자를 정해 보세요.')).toBeTruthy();
+  expect(await screen.findByText('아직 할 일이 없어요. 할 일을 추가해 보세요.')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: '할 일 추가' }));
   await waitFor(() => expect(screen).toHavePathname('/tasks/new'));
   await fireEvent.changeText(await screen.findByLabelText('할 일 이름'), '분리수거');

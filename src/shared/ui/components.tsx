@@ -25,6 +25,14 @@ export function PinnedScreen({ title, pinned, children, belowHeader = false }: {
     <ScrollView testID="pinned-screen-scroll" style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">{children}</ScrollView>
   </SafeAreaView>;
 }
+/** S22-E: a picture for the eye beside words that say the same; screen readers skip it. */
+export function Emoji({ children, size = 22 }: { children: string; size?: number }) {
+  return <Text accessible={false} importantForAccessibility="no" accessibilityElementsHidden aria-hidden style={{ fontSize: size, lineHeight: Math.round(size * 1.25) }}>{children}</Text>;
+}
+/** S22-E: an empty list as a picture and one short sentence. */
+export function EmptyState({ emoji, children }: { emoji: string; children: string }) {
+  return <View style={styles.empty}><Emoji size={28}>{emoji}</Emoji><View style={styles.emptyText}><Body>{children}</Body></View></View>;
+}
 export function Card({ children }: { children: ReactNode }) { return <ReusableCard style={styles.card}>{children}</ReusableCard>; }
 export function Heading({ children }: { children: ReactNode }) { return <Text accessibilityRole="header" style={styles.heading}>{children}</Text>; }
 export function Body({ children }: { children: ReactNode }) { return <ReusableText style={styles.body}>{children}</ReusableText>; }
@@ -137,6 +145,8 @@ const styles = StyleSheet.create({
   rowContent: { flexDirection: 'row', alignItems: 'center', gap: 12, flexGrow: 1, flexShrink: 1 },
   rowText: { flexShrink: 1, gap: 2 }, rowTitle: { fontSize: 16, fontWeight: '600', color: colors.text }, rowDetail: { fontSize: 14, color: colors.muted },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.small },
+  empty: { flexDirection: 'row', alignItems: 'center', gap: spacing.small },
+  emptyText: { flex: 1 },
   toggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.medium, minHeight: 48 },
   // 48: the touch size of every button (the design's 44px chips are drawn at 48, DECISIONS '디자인 방향').
   // S21-O: one-letter choices ('월', '나') were 45~47px wide on the web; the touch area is 48 both ways.
