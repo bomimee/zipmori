@@ -5,7 +5,7 @@ import { useMemberNames } from '@/features/household/MemberNames';
 import { memberLabel, orderMembers } from '@/features/household/members';
 import { useHouseholdMembers } from '@/features/household/useMembers';
 import { householdToday } from '@/shared/dates';
-import { Body, Button, Card, ChoiceGroup, Feedback, Field, ListRow } from '@/shared/ui/components';
+import { Body, Button, Card, ChoiceGroup, EmptyState, Feedback, Field, ListRow } from '@/shared/ui/components';
 import {
   deadlineCategoryFilters, deadlineCategoryLabels, deadlineRowDetail, deadlineSortLabels, deadlineSorts, deadlineStatusFilterLabels,
   deadlineStatusFilters, defaultDeadlineFilters, type DeadlineFilters, type DeadlineSummary,
@@ -26,11 +26,11 @@ const categoryChoices = deadlineCategoryFilters.map((value) => ({ value, label: 
 const statusChoices = deadlineStatusFilters.map((value) => ({ value, label: deadlineStatusFilterLabels[value] }));
 const sortChoices = deadlineSorts.map((value) => ({ value, label: deadlineSortLabels[value] }));
 const everyone = 'ALL';
-const emptyTexts = {
-  ALL: '아직 관리하는 만료일이 없어요. 보험·자동차 검사·계약처럼 놓치면 안 되는 날짜를 추가해 보세요.',
-  DUE_SOON: '30일 안에 만료되는 항목이 없어요.',
-  EXPIRED: '만료된 항목이 없어요.',
-  NORMAL: '여유 있는 항목이 없어요.',
+const emptyStates = {
+  ALL: { emoji: '📅', text: '아직 만료일이 없어요. 보험·검사처럼 놓치면 안 되는 날을 추가해 보세요.' },
+  DUE_SOON: { emoji: '🌿', text: '30일 안에 만료되는 항목이 없어요.' },
+  EXPIRED: { emoji: '👍', text: '만료된 항목이 없어요.' },
+  NORMAL: { emoji: '📭', text: '여유 있는 항목이 없어요.' },
 } as const;
 
 /** EXP-001: the deadlines the caller may read, soonest first or by name, with the due count, filters and search. */
@@ -62,7 +62,8 @@ export function DeadlineList({ householdId, refreshSignal = 0, onOpen, onAdd, on
   return <>
     {/* The due count comes with the rows (over everything the caller reads), so an empty filtered page has nothing to say. */}
     {list.status === 'ready' && (list.rows.length > 0 || !narrowed) && <Card>
-      <Body>{list.dueCount ? `만료 임박·만료됨 ${list.dueCount}개` : '30일 안에 만료되는 항목이 없어요. 다가오면 여기에 모아 보여 줘요.'}</Body>
+      {list.dueCount ? <EmptyState emoji="⏰">{`만료 임박·만료됨 ${list.dueCount}개`}</EmptyState>
+        : <EmptyState emoji="🌿">한 달 안에 만료될 게 없어요.</EmptyState>}
     </Card>}
     <Button label="만료 추가" onPress={onAdd} />
     {onCalendar && <Button variant="outline" label="달력으로 보기" onPress={onCalendar} />}
@@ -86,7 +87,8 @@ export function DeadlineList({ householdId, refreshSignal = 0, onOpen, onAdd, on
       <Button label="다시 시도" onPress={list.retry} />
     </Card>}
     {list.status === 'ready' && list.rows.length === 0 && <Card>
-      <Body>{filters.query || filters.category !== 'ALL' || filters.target ? '조건에 맞는 만료일이 없어요. 필터나 검색어를 바꿔 보세요.' : emptyTexts[filters.status]}</Body>
+      {filters.query || filters.category !== 'ALL' || filters.target ? <EmptyState emoji="🔎">조건에 맞는 만료일이 없어요.</EmptyState>
+        : <EmptyState emoji={emptyStates[filters.status].emoji}>{emptyStates[filters.status].text}</EmptyState>}
     </Card>}
     {list.rows.map((row) => <ListRow key={row.deadline_id} title={row.title} detail={deadlineRowDetail(row, me, today, names)} onPress={() => onOpen(row)} />)}
     {list.hasMore && <Button variant="outline" label={list.loadingMore ? '불러오는 중…' : '더 보기'} disabled={list.loadingMore} onPress={list.loadMore} />}

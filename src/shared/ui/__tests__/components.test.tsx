@@ -1,12 +1,20 @@
 import { StyleSheet } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { Button, ChoiceGroup, Feedback, MultiChoiceGroup, ToggleRow } from '../components';
+import { Button, ChoiceGroup, EmptyState, Feedback, MultiChoiceGroup, ToggleRow } from '../components';
 
 test('disabled action cannot be submitted', async () => {
   const onPress = jest.fn();
   await render(<Button label="저장" disabled onPress={onPress} />);
   await fireEvent.press(screen.getByRole('button', { name: '저장' }));
   expect(onPress).not.toHaveBeenCalled();
+});
+// S22-E/F: the picture is for the eye only; screen readers hear just the sentence.
+test('an empty state shows its picture but reads only its sentence', async () => {
+  await render(<EmptyState emoji="📭">아직 하위 장소가 없어요.</EmptyState>);
+  const picture = screen.getByText('📭', { includeHiddenElements: true });
+  expect(picture.props).toMatchObject({ accessible: false, importantForAccessibility: 'no', accessibilityElementsHidden: true, 'aria-hidden': true });
+  expect(screen.queryByText('📭')).toBeNull();
+  expect(screen.getByText('아직 하위 장소가 없어요.')).toBeTruthy();
 });
 test('failure offers a working retry action', async () => {
   const retry = jest.fn();

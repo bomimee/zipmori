@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { Text } from 'react-native';
-import { Body, Button, Card, Feedback, Heading, ListRow, StatusMessage } from '@/shared/ui/components';
+import { Body, Button, Card, EmptyState, Feedback, Heading, ListRow, StatusMessage } from '@/shared/ui/components';
 import { LocationBrowser } from './LocationBrowser';
 import { LocationDelete } from './LocationDelete';
 import {
@@ -94,7 +94,7 @@ export function LocationDetail({ householdId, locationId, refreshSignal = 0, onO
         <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{children.error}</Text>
         <Button variant="outline" label="하위 장소 다시 불러오기" onPress={children.retry} />
       </>}
-      {children.status === 'ready' && children.rows.length === 0 && <Body>아직 하위 장소가 없어요.</Body>}
+      {children.status === 'ready' && children.rows.length === 0 && <EmptyState emoji="📭">아직 하위 장소가 없어요.</EmptyState>}
       {children.rows.map((child) => <ListRow key={child.id} title={child.name}
         detail={[locationKindLabels[child.kind], child.child_count ? `하위 ${child.child_count}곳` : '',
           child.total_item_count ? `물건 ${child.total_item_count}개` : ''].filter(Boolean).join(' · ')}

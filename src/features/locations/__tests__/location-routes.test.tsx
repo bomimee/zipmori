@@ -74,7 +74,7 @@ const routes = {
 
 test('the items tab opens storage locations; a new location opens its detail and an edit returns to the re-read detail', async () => {
   await renderRouter(routes, { initialUrl: '/items', wrapper: Providers });
-  expect(await screen.findByText('아직 등록된 물건이 없어요. 이름과 보관 장소만으로 첫 물건을 등록해 보세요.')).toBeTruthy();
+  expect(await screen.findByText('아직 물건이 없어요. 이름과 보관 장소만 넣어 등록해 보세요.')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: '보관 장소' }));
   await waitFor(() => expect(screen).toHavePathname('/locations'));
   expect(await screen.findByRole('button', { name: '집, 기타' })).toBeTruthy();

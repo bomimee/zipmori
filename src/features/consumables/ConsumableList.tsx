@@ -5,7 +5,7 @@ import { useMemberNames } from '@/features/household/MemberNames';
 import { addHeartNotice } from '@/features/stickers/heartNotice';
 import { useCommand, type PendingRequest } from '@/shared/commands';
 import { formatDay, householdToday } from '@/shared/dates';
-import { Body, Button, Card, ChoiceGroup, Feedback, Field, ListRow, StatusMessage } from '@/shared/ui/components';
+import { Body, Button, Card, ChoiceGroup, EmptyState, Feedback, Field, ListRow, StatusMessage } from '@/shared/ui/components';
 import {
   consumableErrorMessage, consumableRowDetail, consumableStatusFilterLabels, consumableStatusFilters, defaultConsumableFilters,
   describeCycle, isStaleConsumableError, replaceConsumable, type ConsumableFilters, type ConsumableSummary,
@@ -21,11 +21,11 @@ type Props = {
 };
 
 const statusChoices = consumableStatusFilters.map((value) => ({ value, label: consumableStatusFilterLabels[value] }));
-const emptyTexts = {
-  ALL: '아직 관리하는 소모품이 없어요. 필터·칫솔처럼 주기적으로 바꾸는 소모품을 추가해 보세요.',
-  DUE_SOON: '7일 안에 교체할 소모품이 없어요.',
-  OVERDUE: '교체일이 지난 소모품이 없어요.',
-  NORMAL: '여유 있는 소모품이 없어요.',
+const emptyStates = {
+  ALL: { emoji: '🪥', text: '아직 소모품이 없어요. 필터·칫솔처럼 바꿔 줄 것을 추가해 보세요.' },
+  DUE_SOON: { emoji: '🌿', text: '7일 안에 교체할 소모품이 없어요.' },
+  OVERDUE: { emoji: '👍', text: '교체일이 지난 소모품이 없어요.' },
+  NORMAL: { emoji: '📭', text: '여유 있는 소모품이 없어요.' },
 } as const;
 
 /** CNS-001: consumables by next replacement date, with the due count, status filter, search and quick replacement. */
@@ -77,7 +77,8 @@ export function ConsumableList({ householdId, refreshSignal = 0, onOpen, onAdd }
   return <>
     {/* The due count comes with the rows (over every status), so an empty filtered page has nothing to say. */}
     {list.status === 'ready' && (list.rows.length > 0 || !narrowed) && <Card>
-      <Body>{list.dueCount ? `교체 임박·지남 ${list.dueCount}개` : '지금 교체할 소모품이 없어요. 7일 안에 다가오면 여기에 모아 보여 줘요.'}</Body>
+      {list.dueCount ? <EmptyState emoji="🧻">{`교체 임박·지남 ${list.dueCount}개`}</EmptyState>
+        : <EmptyState emoji="🌿">지금 바꿀 소모품이 없어요.</EmptyState>}
     </Card>}
     <Button label="소모품 추가" onPress={onAdd} />
     <ChoiceGroup label="교체 상태" options={statusChoices} value={filters.status} onChange={(status) => change({ status })} />
@@ -98,7 +99,8 @@ export function ConsumableList({ householdId, refreshSignal = 0, onOpen, onAdd }
       <Button label="다시 시도" onPress={list.retry} />
     </Card>}
     {list.status === 'ready' && list.rows.length === 0 && <Card>
-      <Body>{filters.query ? '조건에 맞는 소모품이 없어요. 상태나 검색어를 바꿔 보세요.' : emptyTexts[filters.status]}</Body>
+      {filters.query ? <EmptyState emoji="🔎">조건에 맞는 소모품이 없어요.</EmptyState>
+        : <EmptyState emoji={emptyStates[filters.status].emoji}>{emptyStates[filters.status].text}</EmptyState>}
     </Card>}
     {list.rows.map((row) => <View key={row.consumable_id} style={{ flexDirection: 'row', gap: 8 }}>
       <View style={{ flex: 1 }}>

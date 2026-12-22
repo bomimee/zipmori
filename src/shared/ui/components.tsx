@@ -29,7 +29,7 @@ export function PinnedScreen({ title, pinned, children, belowHeader = false }: {
 export function Emoji({ children, size = 22 }: { children: string; size?: number }) {
   return <Text accessible={false} importantForAccessibility="no" accessibilityElementsHidden aria-hidden style={{ fontSize: size, lineHeight: Math.round(size * 1.25) }}>{children}</Text>;
 }
-/** S22-E: an empty list as a picture and one short sentence. */
+/** S22-E: a picture and one short sentence, for an empty list or a short status line. */
 export function EmptyState({ emoji, children }: { emoji: string; children: string }) {
   return <View style={styles.empty}><Emoji size={28}>{emoji}</Emoji><View style={styles.emptyText}><Body>{children}</Body></View></View>;
 }

@@ -101,7 +101,7 @@ test('FAM003_BTN_Filter applies kind, member and dates together; reversed or unr
   jest.mocked(listFamilyActivity).mockImplementation(async () => ({ rows: [], next: null }));
   await fireEvent.press(within(screen.getByLabelText('유형')).getByRole('radio', { name: '갱신' }));
   await fireEvent.press(screen.getByRole('button', { name: '조건 적용' }));
-  expect(await screen.findByText('이 조건에 맞는 활동이 없어요. 기간이나 유형을 바꿔 보세요.')).toBeTruthy();
+  expect(await screen.findByText('이 조건에 맞는 활동이 없어요.')).toBeTruthy();
 });
 
 test('FAM001_EVT_SelectMember opens FAM-003 already filtered to that member; reset shows everyone again', async () => {

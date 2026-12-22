@@ -6,7 +6,7 @@ import { useMemberNames } from '@/features/household/MemberNames';
 import { requestFor, useCommand, type PendingRequest } from '@/shared/commands';
 import { useLoaded, usePagedList } from '@/shared/data';
 import { householdToday } from '@/shared/dates';
-import { Body, Button, Card, ChoiceGroup, Heading, ListRow, StatusMessage } from '@/shared/ui/components';
+import { Body, Button, Card, ChoiceGroup, EmptyState, Heading, ListRow, StatusMessage } from '@/shared/ui/components';
 import { spacing } from '@/shared/ui/theme';
 import {
   canComplete, canSnooze, completeFromNotification, countUnreadNotifications, listNotifications, markNotificationsRead,
@@ -94,9 +94,8 @@ export function NotificationInbox({ householdId, refreshSignal = 0, onOpen, onSe
         <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{list.error}</Text>
         <Button label="다시 시도" onPress={list.retry} />
       </>}
-      {list.status === 'ready' && !list.rows.length && <Body>
-        {filters.kind === 'ALL' && filters.read === 'ALL' ? '아직 받은 알림이 없어요.' : '이 조건에 맞는 알림이 없어요.'}
-      </Body>}
+      {list.status === 'ready' && !list.rows.length && (filters.kind === 'ALL' && filters.read === 'ALL'
+        ? <EmptyState emoji="🔔">아직 받은 알림이 없어요.</EmptyState> : <EmptyState emoji="🔎">이 조건에 맞는 알림이 없어요.</EmptyState>)}
       {list.rows.map((row) => {
         const title = notificationTitle(row, me, names);
         const path = notificationPath(row);

@@ -77,7 +77,7 @@ test('COM-003 searches every kind, groups the readable results with their counts
 
   await fireEvent.changeText(screen.getByLabelText('검색어'), '없는 물건');
   await fireEvent.press(screen.getByRole('button', { name: '검색' }));
-  expect(await screen.findByText('"없는 물건"에 맞는 결과가 없어요. 다른 검색어나 범위로 찾아보세요.')).toBeTruthy();
+  expect(await screen.findByText('"없는 물건"에 맞는 결과가 없어요.')).toBeTruthy();
 });
 
 test('COM003_RecentKeywords: a recent keyword searches again, clearing input shows the updated list, and only my history is cleared', async () => {
@@ -104,7 +104,7 @@ test('COM003_RecentKeywords: a recent keyword searches again, clearing input sho
   expect(await screen.findByText('검색 기록을 지우지 못했어요. 잠시 후 다시 시도해 주세요.')).toBeTruthy();
   expect(screen.getByRole('button', { name: '필터, 다시 검색' })).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: '검색 기록 지우기' }));
-  expect(await screen.findByText('최근 검색어가 없어요. 찾은 검색어는 나에게만 10개까지 보여요.')).toBeTruthy();
+  expect(await screen.findByText('최근 검색어가 없어요. 나에게만 10개까지 보여요.')).toBeTruthy();
   expect(clearRecentSearches).toHaveBeenLastCalledWith('home');
   expect(screen.queryByRole('button', { name: '검색 기록 삭제' })).toBeNull();
 });

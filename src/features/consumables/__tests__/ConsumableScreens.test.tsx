@@ -107,7 +107,7 @@ test('CNS-001 shows the due count and rows by next date, filters by status, sear
   expect(listConsumables).toHaveBeenLastCalledWith(expect.objectContaining({ householdId: 'home', filters: { status: 'DUE_SOON', query: '' }, itemId: null, after: null }));
   await fireEvent.press(screen.getByRole('radio', { name: '여유 있음' }));
   expect(await screen.findByText('여유 있는 소모품이 없어요.')).toBeTruthy();
-  expect(screen.queryByText(/지금 교체할 소모품이 없어요/)).toBeNull();
+  expect(screen.queryByText('지금 바꿀 소모품이 없어요.')).toBeNull();
   expect(screen.queryByText(/교체 임박·지남/)).toBeNull();
 
   await fireEvent.press(screen.getByRole('button', { name: '검색·필터 초기화' }));
@@ -116,7 +116,7 @@ test('CNS-001 shows the due count and rows by next date, filters by status, sear
   expect(await screen.findByText("'정수' 검색 · 소모품 1개")).toBeTruthy();
   await fireEvent.changeText(screen.getByLabelText('소모품 검색 (이름·물건·규격)'), '없음');
   await fireEvent.press(screen.getByRole('button', { name: '검색' }));
-  expect(await screen.findByText('조건에 맞는 소모품이 없어요. 상태나 검색어를 바꿔 보세요.')).toBeTruthy();
+  expect(await screen.findByText('조건에 맞는 소모품이 없어요.')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: '검색·필터 초기화' }));
   expect(await screen.findByText('소모품 3개')).toBeTruthy();
   expect(screen.getByLabelText('소모품 검색 (이름·물건·규격)').props.value).toBe('');
@@ -129,8 +129,8 @@ test('CNS-001 tells a round someone else closed and re-reads; an empty household
   await show(<ConsumableList householdId="home" onOpen={jest.fn()} onAdd={jest.fn()} />);
   await fireEvent.press(await screen.findByRole('button', { name: '정수 필터 오늘 교체 완료' }));
   expect(await screen.findByText('다른 가족이 이미 이번 교체를 완료했어요. 최신 일정을 확인해 주세요.')).toBeTruthy();
-  expect(await screen.findByText('아직 관리하는 소모품이 없어요. 필터·칫솔처럼 주기적으로 바꾸는 소모품을 추가해 보세요.')).toBeTruthy();
-  expect(screen.getByText('지금 교체할 소모품이 없어요. 7일 안에 다가오면 여기에 모아 보여 줘요.')).toBeTruthy();
+  expect(await screen.findByText('아직 소모품이 없어요. 필터·칫솔처럼 바꿔 줄 것을 추가해 보세요.')).toBeTruthy();
+  expect(screen.getByText('지금 바꿀 소모품이 없어요.')).toBeTruthy();
 });
 
 test('CNS-003 shows the schedule, place, product details and history, opens the link and records an actual date', async () => {

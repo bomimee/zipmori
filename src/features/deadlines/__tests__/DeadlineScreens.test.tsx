@@ -114,13 +114,13 @@ test('EXP-001 shows the due count and what the caller reads, filters by category
 
   await fireEvent.press(group('카테고리').getByRole('radio', { name: '문서' }));
   await fireEvent.press(screen.getByRole('radio', { name: '여유 있음' }));
-  expect(await screen.findByText('조건에 맞는 만료일이 없어요. 필터나 검색어를 바꿔 보세요.')).toBeTruthy();
+  expect(await screen.findByText('조건에 맞는 만료일이 없어요.')).toBeTruthy();
   expect(screen.queryByText(/만료 임박·만료됨/)).toBeNull();
-  expect(screen.queryByText('30일 안에 만료되는 항목이 없어요. 다가오면 여기에 모아 보여 줘요.')).toBeNull();
+  expect(screen.queryByText('한 달 안에 만료될 게 없어요.')).toBeNull();
   await fireEvent.press(screen.getByRole('button', { name: '검색·필터 초기화' }));
   await fireEvent.press(group('상태').getByRole('radio', { name: '만료 임박' }));
   expect(await screen.findByText('30일 안에 만료되는 항목이 없어요.')).toBeTruthy();
-  expect(screen.queryByText('30일 안에 만료되는 항목이 없어요. 다가오면 여기에 모아 보여 줘요.')).toBeNull();
+  expect(screen.queryByText('한 달 안에 만료될 게 없어요.')).toBeNull();
 });
 
 test('EXP-002 create: required fields, a past date kept as expired, P-05 visibility with chosen members, readers only as assignees', async () => {

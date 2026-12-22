@@ -2,7 +2,7 @@ import { Text } from 'react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { useMemberNames } from '@/features/household/MemberNames';
 import { householdToday } from '@/shared/dates';
-import { Body, Button, Card, Heading, ListRow } from '@/shared/ui/components';
+import { Body, Button, Card, EmptyState, Heading, ListRow } from '@/shared/ui/components';
 import { consumableRowDetail, defaultConsumableFilters, describeCycle } from './consumables';
 import { useConsumableList } from './useConsumables';
 
@@ -28,7 +28,7 @@ export function ItemConsumables({ householdId, itemId, signal = 0, onOpen, onAdd
       <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{list.error}</Text>
       <Button variant="outline" label="소모품 다시 불러오기" onPress={list.retry} />
     </>}
-    {list.status === 'ready' && !list.rows.length && <Body>교체 주기를 관리하는 소모품이 없어요. 필터처럼 갈아 줘야 하는 부품을 등록해 보세요.</Body>}
+    {list.status === 'ready' && !list.rows.length && <EmptyState emoji="🪥">이 물건의 소모품이 없어요. 필터처럼 갈아 줄 부품을 등록해 보세요.</EmptyState>}
     {list.rows.map((row) => <ListRow key={row.consumable_id} title={row.name}
       detail={`${consumableRowDetail(row, session?.user.id, today, names)} · ${describeCycle(row.cycle_value, row.cycle_unit)}`} onPress={() => onOpen(row.consumable_id)} />)}
     {list.hasMore && <Button variant="outline" label={list.loadingMore ? '불러오는 중…' : '더 보기'} disabled={list.loadingMore} onPress={list.loadMore} />}
