@@ -275,6 +275,7 @@ T-06의 실제 도구는 TypeScript 6, ESLint 9 + eslint-config-expo 58, Jest 30
 - **개발 채택(푸시 눌러 이동, S17-C)**: 푸시 데이터는 앱 밖에서 오므로 알림 ID(양의 정수)·가구 UUID·종류·원본 UUID 형식이 맞을 때만 연다. 로그인과 가구 목록이 준비되면 새 목록으로 가구 소속을 확인하고 그 가구로 바꾼 뒤 원본 상세(가족 활동은 활동 화면)를 열고 그 행을 읽음 처리한다. 원본 상세가 최신 상태(완료·삭제·권한 없음)를 보여 준다(TC-019). 더는 소속이 아니면 원본 대신 지금 가구의 알림함을 연다. 같은 응답은 한 번만 처리한다.
 - **개발 채택(로그아웃 정리, S17-C)**: 로그아웃은 세션이 남아 있을 때 먼저 이 기기 토큰을 끄고(`unregister_push_token`) 이 기기 세션만 지운다. 서버에 알리지 못해도 로그아웃은 막지 않고 결과(`pushReleased=false`)를 돌려준다. 토큰은 기기에 남아 다음 로그인 때 새 계정으로 옮겨진다. 로그아웃 화면은 S18에서 연결한다.
 - **임시 가정(EAS 프로젝트)**: Expo 푸시 토큰에는 EAS projectId가 필요하다. 아직 `eas init` 전이라 앱 설정에 projectId가 없으면 이 빌드는 푸시 없음(`UNCONFIGURED`)으로 안내한다. projectId·FCM(Android)·APNs(iOS) 자격 증명과 development build는 사용자 계정이 필요한 외부 설정이다.
+- **개발 채택(Expo Go 안드로이드, 2026-12-22)**: Expo Go는 SDK 53부터 안드로이드에서 원격 푸시를 지원하지 않아, 토큰 호출(`addPushTokenListener`·`getExpoPushTokenAsync`)이 오류를 던진다. 실제로 사용자 안드로이드에서 로그인 직후 앱이 멈췄다. 그래서 Expo Go 안드로이드는 projectId가 있어도 푸시 없음(`UNCONFIGURED`)으로 보고, 토큰 등록과 토큰 변경 감지를 하지 않는다. 푸시를 눌러 여는 처리는 그대로다. Expo Go iOS와 설치·개발 빌드는 바뀌지 않는다. 판단은 expo-notifications와 같은 `isRunningInExpoGo()`를 쓴다(`executionEnvironment`의 `storeClient`는 개발 빌드도 포함해 쓰지 않는다).
 - 마이그레이션 `20261211001400_notification_inbox.sql`은 로컬만 적용했다. RPC·오류는 [알림 계약](NOTIFICATION_DB.md)의 사용자 명령 절에 정리했다.
 
 ### S17-D 알림 읽기 정책의 호출자 계산 (2026-12-16)

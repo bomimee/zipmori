@@ -6,7 +6,16 @@ Git 반영 요청(2026-12-04): 사용자가 기존 원격 `bomimee/zipmori`의 `
 
 ## 다음 작업
 
-- **최신 작업(2026-12-22): 약관 게시 시점과 Expo Go 확인 시작**. 사용자가 "약관·처리방침 게시 승인할게"라고 했다. 빈칸 3개(시행일 2, Resend 발송 지역)가 남았고, 처리방침 7절의 Resend 발송이 아직 사실이 아니라 바로 게시하지 않았다. 사용자는 "도메인산 후에 resend는 연결할게"라고 정했다: 도메인 구입 → Resend 연결 → 게시.
+- **최신 작업(2026-12-22): Expo Go 안드로이드 로그인 직후 멈춤 고침**. 사용자가 안드로이드 Expo Go로 접속하자 "Something went wrong"이 떴다. 브랜치 `fix/expo-go-android-push`(PR #69 위, 상태 파일 충돌을 피하려고 쌓음).
+  - **접속**: 처음 와이파이에서는 서버 기록과 연결에 휴대폰 요청이 하나도 없었다(기기끼리 통신을 막는 와이파이로 봄). 사용자가 PC를 휴대폰 핫스팟에 연결하자 접속됐다. 개발 서버는 `REACT_NATIVE_PACKAGER_HOSTNAME=<PC 주소>`로 LAN 8082에 다시 띄웠다(파일 감시 켬). manifest의 `hostUri`가 그 주소였다.
+  - **원인**: 로그인하면 `PushNotificationBridge`가 `Notifications.addPushTokenListener`를 부르는데, Expo Go는 SDK 53부터 안드로이드 원격 푸시를 지원하지 않아 이 호출이 오류를 던진다(서버 기록의 `warnOfExpoGoPushUsage`). 효과 안의 오류라 앱 전체가 멈췄다. 이 프로젝트에는 아직 EAS projectId가 없어 등록 자체는 `UNCONFIGURED`로 끝나지만, 토큰 감지는 projectId와 상관없이 붙었다.
+  - **고침**: `easProjectId()`가 Expo Go 안드로이드(`isRunningInExpoGo()`, expo-notifications와 같은 판단)에서 null을 돌려준다. 그래서 기기 상태는 `UNCONFIGURED`(설정 화면 '이 앱 빌드에는 아직 푸시 설정이 없어요')이고, 브리지는 토큰을 만들 수 없는 빌드에서 등록과 토큰 감지를 하지 않는다. 푸시를 눌러 여는 처리는 그대로다. Expo Go iOS와 설치·개발 빌드는 바뀌지 않는다.
+  - **테스트**: `devicePush.test.ts`·`PushNotificationBridge.test.tsx`에 1개씩 더했다(알림 테스트 23/23). 변이 3가지(브리지의 확인 없앰, Expo Go 확인 없앰, 안드로이드 조건 없앰) 모두 실패.
+  - **문서**: [결정 기록](docs/DECISIONS.md) S17-C의 Expo Go 안드로이드, [개발 하네스](docs/DEVELOPMENT_HARNESS.md) Expo Go 접속 메모.
+  - **검증**: `check` **11:07:26~11:16:54 KST 종료 코드 0**: 타입·린트, 앱 90 suites/505 tests, 하네스 54, DB 160(최신 `main` 위에서 돌린 뒤 문서만 다른 #69 위로 옮김). #69 위에서 `export:all` **11:18:14~11:19:24 KST 종료 코드 0(웹·iOS·Android)**, `test:harness` 54/54. 개발 서버가 새로 묶은 Android 번들에 고친 확인이 들어 있음을 직접 받아 확인했다.
+  - **실기기**: 고친 뒤 화면 확인(홈·탭·잘림·키보드·하트·사진·공유·뒤로 가기·약관 '준비 중')은 사용자 결과 대기, 미검증.
+  - **병합 순서**: #68 → #69 → 이 PR.
+- **이전 작업(2026-12-22): 약관 게시 시점과 Expo Go 확인 시작**. 사용자가 "약관·처리방침 게시 승인할게"라고 했다. 빈칸 3개(시행일 2, Resend 발송 지역)가 남았고, 처리방침 7절의 Resend 발송이 아직 사실이 아니라 바로 게시하지 않았다. 사용자는 "도메인산 후에 resend는 연결할게"라고 정했다: 도메인 구입 → Resend 연결 → 게시.
   - **확인한 사실**(공식 문서, 2026-12-22): Supabase 기본 메일은 프로젝트 팀원 주소에만, 1시간에 2통까지 보낸다. 다른 가족의 가입 확인·비밀번호 재설정 메일은 지금 가지 않는다. Resend는 내가 가진 도메인을 인증해야 보낸다(`github.io` 불가). 무료 플랜은 하루 100통, 한 달 3,000통이다.
   - **문서**: [배포 절차](docs/RELEASE.md) 4절 메일 행·11절 게시 전 조건, [결정 기록](docs/DECISIONS.md) S18-M의 게시 시점 결정.
   - **Expo Go**(사용자 안드로이드): 개발 서버를 LAN 8082에 띄웠다(`npm.cmd start -- --lan --port 8082`, CI 모드라 자동 새로 고침 없음). Android manifest 200, 개발 번들 200(약 11MB, 21.8초). Windows 방화벽에 Node 허용 규칙이 있다. 사용자가 Expo Go에서 `exp://<PC의 LAN 주소>:8082`로 접속해 확인 중이다. 결과는 아직 없다(미검증). 웹 개발 서버(8081)는 그대로 둔다.

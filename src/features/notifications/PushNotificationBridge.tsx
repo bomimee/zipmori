@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { useHousehold } from '@/features/household/HouseholdProvider';
-import { pushPlatform, pushTarget, registerDevicePush, type PushTarget } from './devicePush';
+import { easProjectId, pushPlatform, pushTarget, registerDevicePush, type PushTarget } from './devicePush';
 import { markNotificationsRead } from './notifications';
 
 /**
@@ -42,9 +42,10 @@ export function PushNotificationBridge() {
     };
   }, []);
 
-  // Never prompts: the OS question is asked from SET-002. A new account here takes the token over.
+  // Never prompts: the OS question is asked from SET-002. A new account here takes the token over. A build that
+  // can't make a token has nothing to register, and Expo Go on Android throws on the token listener.
   useEffect(() => {
-    if (!userId || !pushPlatform()) return;
+    if (!userId || !pushPlatform() || !easProjectId()) return;
     const register = () => { void registerDevicePush({ ask: false }).catch(() => undefined); };
     register();
     const subscription = Notifications.addPushTokenListener(register);

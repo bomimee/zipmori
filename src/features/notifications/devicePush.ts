@@ -1,3 +1,4 @@
+import { isRunningInExpoGo } from 'expo';
 import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance, IosAuthorizationStatus } from 'expo-notifications';
@@ -8,8 +9,9 @@ import { commonErrorMessage } from '@/shared/errors';
 import { notificationKinds, notificationPath, type NotificationKind } from './notifications';
 
 /**
- * S17-C: this device's push. UNSUPPORTED is the web build; UNCONFIGURED is a build without an EAS project
- * (no Expo push token can be made); ASK can still show the OS prompt; BLOCKED needs the device settings (TC-020).
+ * S17-C: this device's push. UNSUPPORTED is the web build; UNCONFIGURED is a build that can't make an Expo push
+ * token (no EAS project, or Expo Go on Android); ASK can still show the OS prompt; BLOCKED needs the device settings
+ * (TC-020).
  */
 export type DevicePushState = 'UNSUPPORTED' | 'UNCONFIGURED' | 'GRANTED' | 'ASK' | 'BLOCKED';
 export type PushTarget = { notificationId: number; householdId: string; kind: NotificationKind; path: string };
@@ -22,7 +24,12 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const pushPlatform = (): 'ios' | 'android' | null =>
   Platform.OS === 'ios' || Platform.OS === 'android' ? Platform.OS : null;
 
+/**
+ * The EAS project this build makes Expo push tokens for; null when it can't make one. Expo Go on Android has had
+ * no remote push since SDK 53, and its token calls throw there.
+ */
 export function easProjectId(): string | null {
+  if (Platform.OS === 'android' && isRunningInExpoGo()) return null;
   const extra = Constants.expoConfig?.extra as { eas?: { projectId?: unknown } } | undefined;
   const id = Constants.easConfig?.projectId ?? extra?.eas?.projectId;
   return typeof id === 'string' && id ? id : null;

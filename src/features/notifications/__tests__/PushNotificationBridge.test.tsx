@@ -5,7 +5,7 @@ import { act, render, waitFor } from '@testing-library/react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { useHousehold } from '@/features/household/HouseholdProvider';
 import { PushNotificationBridge } from '../PushNotificationBridge';
-import { registerDevicePush } from '../devicePush';
+import { easProjectId, registerDevicePush } from '../devicePush';
 import { markNotificationsRead } from '../notifications';
 
 const DEFAULT_ACTION = 'expo.modules.notifications.actions.DEFAULT';
@@ -17,7 +17,7 @@ jest.mock('expo-notifications', () => ({
 jest.mock('expo-router', () => ({ useRouter: jest.fn() }));
 jest.mock('@/features/auth/AuthProvider', () => ({ useAuth: jest.fn() }));
 jest.mock('@/features/household/HouseholdProvider', () => ({ useHousehold: jest.fn() }));
-jest.mock('../devicePush', () => ({ ...jest.requireActual('../devicePush'), registerDevicePush: jest.fn() }));
+jest.mock('../devicePush', () => ({ ...jest.requireActual('../devicePush'), registerDevicePush: jest.fn(), easProjectId: jest.fn() }));
 jest.mock('../notifications', () => ({ ...jest.requireActual('../notifications'), markNotificationsRead: jest.fn() }));
 
 const home = '11111111-2222-4333-8444-555555555555';
@@ -55,6 +55,7 @@ beforeEach(() => {
     return { remove: removed.token } as never;
   });
   jest.mocked(registerDevicePush).mockResolvedValue('GRANTED');
+  jest.mocked(easProjectId).mockReturnValue('project-1');
   jest.mocked(markNotificationsRead).mockResolvedValue(1);
   refresh.mockResolvedValue(true);
 });
@@ -110,6 +111,16 @@ test('a tap waits for sign-in and the household list; a household no longer join
   refresh.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
   await act(async () => { tapped(taskTap('push-4')); });
   await waitFor(() => expect(router.push).toHaveBeenLastCalledWith(`/tasks/${subject}`));
+});
+
+test('a build that makes no push token (Expo Go on Android) registers nothing and adds no token listener; taps still open', async () => {
+  jest.replaceProperty(Platform, 'OS', 'android');
+  jest.mocked(easProjectId).mockReturnValue(null);
+  jest.mocked(Notifications.getLastNotificationResponseAsync).mockResolvedValue(taskTap('push-8'));
+  await render(<PushNotificationBridge />);
+  await waitFor(() => expect(router.push).toHaveBeenCalledWith(`/tasks/${subject}`));
+  expect(Notifications.addPushTokenListener).not.toHaveBeenCalled();
+  expect(registerDevicePush).not.toHaveBeenCalled();
 });
 
 test('other actions, malformed data and the web build open nothing', async () => {
