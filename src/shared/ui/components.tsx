@@ -29,6 +29,31 @@ export function PinnedScreen({ title, pinned, children, belowHeader = false }: {
 export function Emoji({ children, size = 22 }: { children: string; size?: number }) {
   return <Text accessible={false} importantForAccessibility="no" accessibilityElementsHidden aria-hidden style={{ fontSize: size, lineHeight: Math.round(size * 1.25) }}>{children}</Text>;
 }
+/**
+ * S22-I: a small pressable picture and name, such as a place in a trail or an item kept in a place. 48 high like every
+ * button; the label may say more than the chip shows.
+ */
+export function ChipButton({ emoji, label, accessibilityLabel, onPress, disabled = false }: {
+  emoji: string; label: string; accessibilityLabel?: string; onPress: () => void; disabled?: boolean;
+}) {
+  return <ReusableButton variant="outline" accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? label} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
+    style={[styles.choice, styles.outlineButton, styles.chip, disabled && { opacity: 0.45 }]}>
+    <View style={styles.chipContent}><Emoji size={16}>{emoji}</Emoji><ReusableText numberOfLines={1} style={styles.chipText}>{label}</ReusableText></View>
+  </ReusableButton>;
+}
+/** S22-I: a pressable picture tile with its name and short badges, two to a row (e.g. the places inside a place). */
+export function TileButton({ emoji, title, badges = [], accessibilityLabel, onPress }: {
+  emoji: string; title: string; badges?: string[]; accessibilityLabel?: string; onPress: () => void;
+}) {
+  return <ReusableButton variant="outline" accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? title} onPress={onPress} style={styles.tile}>
+    <View style={styles.tileContent}>
+      <Emoji size={30}>{emoji}</Emoji>
+      <ReusableText numberOfLines={2} style={styles.tileTitle}>{title}</ReusableText>
+      {badges.length > 0 && <View style={styles.badges}>{badges.map((badge) => <Text key={badge} style={styles.badge}>{badge}</Text>)}</View>}
+    </View>
+  </ReusableButton>;
+}
+export function Tiles({ children }: { children: ReactNode }) { return <View style={styles.tiles}>{children}</View>; }
 /** S22-E: a picture and one short sentence, for an empty list or a short status line. */
 export function EmptyState({ emoji, children }: { emoji: string; children: string }) {
   return <View style={styles.empty}><Emoji size={28}>{emoji}</Emoji><View style={styles.emptyText}><Body>{children}</Body></View></View>;
@@ -146,6 +171,16 @@ const styles = StyleSheet.create({
   rowText: { flexShrink: 1, gap: 2 }, rowTitle: { fontSize: 16, fontWeight: '600', color: colors.text }, rowDetail: { fontSize: 14, color: colors.muted },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.small },
   empty: { flexDirection: 'row', alignItems: 'center', gap: spacing.small },
+  chip: { paddingHorizontal: 12, maxWidth: '100%' },
+  chipContent: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
+  chipText: { fontSize: 15, fontWeight: '600', color: colors.text, flexShrink: 1 },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.small },
+  // Two to a row: 47% twice plus the 8px gap fits from a 200px wide card up.
+  tile: { flexBasis: '47%', flexGrow: 0, height: 'auto', minHeight: 104, paddingVertical: 12, paddingHorizontal: 12, borderRadius: 14, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
+  tileContent: { alignItems: 'flex-start', gap: 4, flexGrow: 1, alignSelf: 'stretch' },
+  tileTitle: { fontSize: 16, fontWeight: '600', color: colors.text },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
+  badge: { fontSize: 13, color: colors.sageText, backgroundColor: colors.sage, borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2, overflow: 'hidden' },
   emptyText: { flex: 1 },
   toggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.medium, minHeight: 48 },
   // 48: the touch size of every button (the design's 44px chips are drawn at 48, DECISIONS '디자인 방향').

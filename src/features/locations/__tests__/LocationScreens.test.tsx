@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react';
-import { AppState } from 'react-native';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { AppState, Text } from 'react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { LocationBrowser } from '../LocationBrowser';
 import { LocationDetail } from '../LocationDetail';
@@ -202,8 +202,8 @@ test('LOC-003 moves with the current version, reports a refused move and re-read
     .mockRejectedValueOnce({ code: '22023', message: 'LOCATION_CYCLE' })
     .mockResolvedValueOnce({ household_id: household, location_id: 'room', version: 4 });
   await show(<LocationDetail householdId={household} locationId="room" onOpen={jest.fn()} onAddChild={jest.fn()} onEdit={jest.fn()} onClose={jest.fn()} />);
-  expect(await screen.findByText('경로: 집')).toBeTruthy();
-  expect(screen.getByText('유형: 방')).toBeTruthy();
+  expect(await screen.findByRole('button', { name: '위쪽 장소 집' })).toBeTruthy();
+  expect(screen.getByLabelText('지금 장소 안방, 방')).toBeTruthy();
   expect(screen.getByText('남쪽 방')).toBeTruthy();
   expect(await screen.findByText('아직 하위 장소가 없어요.')).toBeTruthy();
 
@@ -218,6 +218,33 @@ test('LOC-003 moves with the current version, reports a refused move and re-read
   const move = { householdId: household, locationId: 'room', expectedVersion: 3, parentId: 'storage', name: '안방', kind: 'ROOM', description: '남쪽 방' };
   expect(jest.mocked(updateLocation).mock.calls).toEqual([[move, 'request-1'], [move, 'request-1']]);
   await waitFor(() => expect(getLocation).toHaveBeenCalledTimes(2));
+});
+
+test('S22-I LOC-003 shows the path as chips, and what is inside in one card: places as tiles, then the items kept there', async () => {
+  const onOpen = jest.fn();
+  const deep = loc('shelf', '2층 칸', [entry(house), entry(room)], { kind: 'SHELF', child_count: 1, item_count: 2, total_item_count: 5 });
+  jest.mocked(getLocation).mockResolvedValue(deep);
+  jest.mocked(listLocations).mockResolvedValue(page([loc('basket', '바구니', [entry(house), entry(room), entry(deep)], { kind: 'BOX', child_count: 2, total_item_count: 3 })]));
+  await show(<LocationDetail householdId={household} locationId="shelf" onOpen={onOpen} onAddChild={jest.fn()} onEdit={jest.fn()} onClose={jest.fn()}
+    renderItems={() => <Text>여기 둔 물건</Text>} />);
+
+  // From the top down: each upper place opens; the place itself is the last chip and no button.
+  expect((await screen.findAllByRole('button', { name: /^위쪽 장소 / })).map((chip) => chip.props.accessibilityLabel)).toEqual(['위쪽 장소 집', '위쪽 장소 안방']);
+  await fireEvent.press(screen.getByRole('button', { name: '위쪽 장소 안방' }));
+  expect(onOpen).toHaveBeenLastCalledWith({ id: 'room', name: '안방' });
+  expect(screen.getByLabelText('지금 장소 2층 칸, 선반')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /지금 장소/ })).toBeNull();
+
+  // Inside: a tile per place, read with the words the list row used to say; the items share the card.
+  const inside = within(screen.getByTestId('location-inside'));
+  expect(inside.getByText('2층 칸 안에')).toBeTruthy();
+  const tile = await inside.findByRole('button', { name: '바구니, 상자 · 하위 2곳 · 물건 3개' });
+  expect(inside.getByText('안쪽 2곳')).toBeTruthy();
+  expect(inside.getByText('물건 3')).toBeTruthy();
+  await fireEvent.press(tile);
+  expect(onOpen).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'basket' }));
+  expect(inside.getByText('여기 둔 물건')).toBeTruthy();
+  expect(inside.getByRole('button', { name: '하위 장소 추가' })).toBeTruthy();
 });
 
 test('LOC-003 blocks deleting a location with children, confirms other deletes and leaves a missing location', async () => {

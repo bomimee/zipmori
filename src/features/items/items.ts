@@ -11,6 +11,10 @@ export const itemCategoryLabels: Record<ItemCategory, string> = {
   APPLIANCE: '가전', KITCHEN: '주방', CLOTHING: '의류·잡화', LIVING: '생활용품', TOOL: '공구',
   HEALTH: '건강·위생', DOCUMENT: '서류·문구', HOBBY: '취미·레저', OTHER: '기타',
 };
+/** S22-I: a picture for each category, beside an item's name. */
+export const itemCategoryEmoji: Record<ItemCategory, string> = {
+  APPLIANCE: '🔌', KITCHEN: '🍳', CLOTHING: '👕', LIVING: '🧴', TOOL: '🔧', HEALTH: '💊', DOCUMENT: '📄', HOBBY: '🎨', OTHER: '🧺',
+};
 export const itemCategoryChoices = itemCategories.map((value) => ({ value, label: itemCategoryLabels[value] }));
 export const itemSorts = ['UPDATED', 'NAME'] as const;
 export type ItemSort = (typeof itemSorts)[number];

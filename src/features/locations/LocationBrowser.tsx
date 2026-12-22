@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Text, View } from 'react-native';
-import { Body, Button, Card, EmptyState, Feedback, Field, Heading, ListRow } from '@/shared/ui/components';
+import { Body, Button, Card, Emoji, EmptyState, Feedback, Field, Heading, ListRow } from '@/shared/ui/components';
 import {
-  formatLocationTrail, isInsideLocation, locationDepth, locationKindLabels, maxLocationDepth, trailOf,
+  formatLocationTrail, isInsideLocation, locationDepth, locationKindEmoji, locationKindLabels, maxLocationDepth, trailOf,
   type Location, type LocationKind, type LocationPathEntry, type LocationTarget,
 } from './locations';
 import { useLocationList } from './useLocations';
@@ -58,7 +58,7 @@ export function LocationBrowser({ householdId, mode, refreshSignal = 0 }: Props)
       : mode.kind !== 'select' ? '' : inside ? '옮기는 장소 또는 그 안의 장소예요' : full ? `${maxLocationDepth}단계 장소라 하위에 둘 수 없어요` : '';
     const detail = rowDetail(location, !!query);
     return <View key={location.id} style={{ gap: 8 }}>
-      <ListRow title={location.name} detail={reason ? `${detail} · ${reason}` : detail} disabled={!!reason}
+      <ListRow title={location.name} detail={reason ? `${detail} · ${reason}` : detail} disabled={!!reason} leading={<Emoji>{locationKindEmoji[location.kind]}</Emoji>}
         onPress={() => (mode.kind === 'browse' ? mode.onOpen(location) : mode.onSelect({ id: location.id, trail: trailOf(location) }))} />
       {!inside && location.child_count > 0 && <Button variant="outline" label={`${location.name} 안의 장소 보기`} onPress={() => openLevel(trailOf(location))} />}
     </View>;
