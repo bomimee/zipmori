@@ -14,6 +14,7 @@ import {
 } from '../../shared/ui/components';
 import { DateField, TimeField, soonDays } from '../../shared/ui/DateField';
 import { PasswordField } from '../../shared/ui/PasswordField';
+import { QuickAddField } from '../../shared/ui/QuickAddField';
 import { TabIcon, type TabIconName } from '../../shared/ui/TabIcon';
 import { colors } from '../../shared/ui/theme';
 
@@ -56,6 +57,8 @@ export function UIPreviewScreen() {
   const [switched, setSwitched] = useState(false);
   const [due, setDue] = useState('2026-12-30');
   const [dueTime, setDueTime] = useState('');
+  const [line, setLine] = useState('');
+  const [lineAdded, setLineAdded] = useState('');
   return <Screen title="UI 상태 확인"><Body>개발용 공통 컴포넌트 확인</Body>
     <Button label="로딩 보기" onPress={() => setState('loading')} />
     <Button label="빈 상태 보기" onPress={() => setState('empty')} />
@@ -97,6 +100,12 @@ export function UIPreviewScreen() {
       <Body>예시 날짜예요(오늘은 2026-12-23으로 고정). 빠른 선택, 달력, 시간 고르기를 확인해요.</Body>
       <DateField label="기한 (선택, 예: 2026-03-01)" value={due} onChangeText={setDue} presets={soonDays('2026-12-23')} today="2026-12-23" clearable />
       <TimeField label="시간 (선택, 예: 09:30)" value={dueTime} onChangeText={setDueTime} clearable />
+    </Card>
+    <Card>
+      <Heading>한 줄로 추가</Heading>
+      <Body>예시 입력이에요. 저장되지 않아요. 이름을 쓰고 추가를 누르거나 키보드의 완료 키를 눌러요.</Body>
+      <QuickAddField label="예시 한 줄" placeholder="예: 예시 할 일" value={line} onChangeText={(text) => { setLine(text); setLineAdded(''); }}
+        onAdd={() => { setLineAdded(line.trim()); setLine(''); }} addLabel="예시 한 줄 추가" notice={lineAdded && `예시로 추가했어요: ${lineAdded}`} maxLength={100} />
     </Card>
     <Card>
       <Heading>버튼 안 배치</Heading>

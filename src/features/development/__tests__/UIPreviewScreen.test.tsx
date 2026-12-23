@@ -59,3 +59,15 @@ test('S21-I: the example week, choices and password field; a day cell selects, a
   await fireEvent.press(example());
   expect(example().props.accessibilityState).toMatchObject({ checked: false });
 });
+
+test('S23-B: the example quick line adds what was typed, says so and is empty for the next; nothing is saved', async () => {
+  await render(<UIPreviewScreen />);
+  expect(screen.getByRole('header', { name: '한 줄로 추가' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '예시 한 줄 추가' })).toBeDisabled();
+  await fireEvent.changeText(screen.getByLabelText('예시 한 줄'), ' 예시 장보기 ');
+  await fireEvent.press(screen.getByRole('button', { name: '예시 한 줄 추가' }));
+  expect(screen.getByText('예시로 추가했어요: 예시 장보기')).toBeTruthy();
+  expect(screen.getByLabelText('예시 한 줄').props.value).toBe('');
+  await fireEvent.changeText(screen.getByLabelText('예시 한 줄'), '다음');
+  expect(screen.queryByText('예시로 추가했어요: 예시 장보기')).toBeNull();
+});

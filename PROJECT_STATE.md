@@ -6,12 +6,18 @@ Git 반영 요청(2026-12-04): 사용자가 기존 원격 `bomimee/zipmori`의 `
 
 ## 다음 작업
 
-- **최신 작업(2026-12-23): S23-A 날짜·시간 고르기**. 사용자가 앱을 더 편하게·생활을 편하게·가족애에 도움이 되게 할 방법을 물었고, 제안 목록을 보고 "모두 적용해줘"라고 했다([개발 계획](DEVELOPMENT_PLAN.md) S23-A~K, [결정 기록](docs/DECISIONS.md) S23). 첫 하위 작업이다. 브랜치 `feat/s23a-date-pick`(최신 `main`, #77 병합 뒤). 데이터·서버 변경 없음.
+- **최신 작업(2026-12-23): S23-B 한 줄로 빠르게 추가**. S23의 두 번째 하위 작업이다([개발 계획](DEVELOPMENT_PLAN.md) S23-B, [결정 기록](docs/DECISIONS.md) S23-B). 브랜치 `feat/s23b-quick-add`(S23-A의 PR #78 위에 쌓음, #78이 먼저 병합돼야 한다). 데이터·서버 변경 없음.
+  - **한 일**: 홈의 '내 할 일' 카드 맨 위에 한 줄 칸을 뒀다. 이름만 쓰고 '추가'나 키보드 완료 키를 누르면 오늘·나에게(등록 화면의 기본값)로 저장되고, 오늘 할 일 수와 내 할 일 목록이 다시 읽힌다. 실패하면 이름이 남고 같은 요청으로 다시 보낸다. 오늘 날짜는 누를 때 읽는다(자정 경계). 한 줄 칸은 공통 `QuickAddField`로 만들었다.
+  - **변경 파일**: 새 `src/shared/ui/QuickAddField.tsx`, `src/features/home/HomeDashboard.tsx`(`QuickTask`, 수·내 목록 다시 읽기), `UIPreviewScreen.tsx`(예시), 테스트(새 `QuickAddField.test.tsx`, `HomeDashboard.test.tsx`, `UIPreviewScreen.test.tsx`), 계획·결정·하네스 문서.
+  - **테스트**: 위 하네스 기록. 변이 39/39 실패(처음 돌린 변이는 jest가 돌지 않아 무효였고, 실행기를 고쳐 다시 돌렸다). `check` **18:05:56~18:13:18 KST 종료 코드 0**: 타입·린트, 앱 96 suites/541 tests, 하네스 54, DB 160. `export:all` **18:13:19~18:14:36 KST 종료 코드 0(웹·iOS·Android)**. 문서를 고친 뒤 `test:harness`를 다시 돌렸다(18:15 KST 54/54). 개발용 `/ui-preview`를 Chrome에서 390px 폭으로 열어 긴 글, Enter 추가, 빈 줄 Enter를 봤다(결정 기록).
+  - **실기기**: 미검증.
+  - **남은 일**: 휴대폰에서 모양과 키보드 동작 확인. 다음은 S23-C(생활 묶음으로 시작하기).
+- **이전 작업(2026-12-23): S23-A 날짜·시간 고르기**. 사용자가 앱을 더 편하게·생활을 편하게·가족애에 도움이 되게 할 방법을 물었고, 제안 목록을 보고 "모두 적용해줘"라고 했다([개발 계획](DEVELOPMENT_PLAN.md) S23-A~K, [결정 기록](docs/DECISIONS.md) S23). 첫 하위 작업이다. 브랜치 `feat/s23a-date-pick`(최신 `main`, #77 병합 뒤). 데이터·서버 변경 없음.
   - **한 일**: 공통 `DateField`·`TimeField`를 만들어 날짜·시간 칸 13곳에 빠른 선택 알약, 달력, 시간 고르기를 더했다. 글자 칸은 그대로다. 월 격자 도우미는 `src/shared/dates.ts`로 옮겼다. `test:db`를 `--test-concurrency=2`로 바꿨다(이 PC에서 기본 동시 실행이 매번 메모리 부족으로 멈춤).
   - **변경 파일**: 새 `src/shared/ui/DateField.tsx`, `src/shared/dates.ts`, `src/shared/ui/components.tsx`(`PillButton`, `ChoiceGroup`의 `accessibilityLabel`), `src/features/calendar/calendar.ts`(도우미 다시 내보내기), 화면 9개(`TaskForm`, `TaskRepeat`, `ConsumableForm`, `ConsumableDetail`, `DeadlineForm`, `DeadlineDetail`, `ItemForm`, `ActivityView`, `NotificationSettingsView`), `UIPreviewScreen.tsx`(예시), 테스트(새 `DateField.test.tsx`, 화면 테스트 7개), `package.json`, 계획·결정·하네스 문서.
   - **테스트**: 위 하네스 기록. 변이 27/27 실패. 첫 `check`(17:08:13~17:12:59 KST, 종료 코드 1)는 타입·린트·앱·하네스가 통과하고 DB 파일 3개가 메모리 부족으로 멈췄다. `test:db`를 2개씩 돌리게 바꾼 뒤 `check` **17:21:45~17:28:53 KST 종료 코드 0**: 타입·린트, 앱 95 suites/533 tests, 하네스 54, DB 160. `export:all` **17:28:53~17:29:34 KST 종료 코드 0(웹·iOS·Android)**. 개발용 `/ui-preview`를 Chrome에서 1920px·390px 폭으로 열어 달력과 시간 고르기를 눌러 봤다(결정 기록).
   - **실기기**: 미검증.
-  - **남은 일**: 휴대폰에서 모양과 누르기 확인. 다음은 S23-B(한 줄로 빠르게 추가).
+  - **남은 일**: 휴대폰에서 모양과 누르기 확인. PR #78(열림, 병합은 사용자).
 - **이전 작업(2026-12-23): S22-K 쿠팡 최저가 검색**. 사용자가 S22-J를 휴대폰에서 보고 "다 맘에 들어"라고 한 뒤, 재구매 링크를 넣는 일이 귀찮으니 선택으로 두고 쿠팡 최저가로 넘어가는 버튼이 가능한지 물었다([결정 기록](docs/DECISIONS.md) S22-K). 링크는 처음부터 선택이었다. 브랜치 `feat/s22k-coupang-search`(최신 `main`, #76 병합 뒤). 데이터·서버·외부 키 변경 없음.
   - **한 일**: 소모품 상세에 '쿠팡에서 최저가 검색' 버튼을 늘 보이고(저장한 링크가 있으면 '구매 링크 열기'와 함께), 누르면 이름·규격으로 쿠팡 검색을 '낮은가격순'(`sorter=salePriceAsc`)으로 연다. 주소 형식은 2026-12-23 브라우저로 쿠팡 검색 쪽을 열어 '낮은가격순' 선택과 가격 오름차순을 확인했다. 입력 화면은 링크 칸이 비었을 때 비워도 된다고 한 줄 알린다. 한 상품으로 바로 넘기기(쿠팡 파트너스 API)는 승인·비밀 키·서버 함수·수수료 고지가 필요해 제안으로만 남겼다.
   - **변경 파일**: `src/features/consumables/consumables.ts`(`shopSearchWords`, `coupangSearchUrl`), `ConsumableDetail.tsx`(버튼), `ConsumableForm.tsx`(안내 한 줄), 테스트(`consumables.test.ts`, `ConsumableScreens.test.tsx`), 계획·결정·하네스 문서.
