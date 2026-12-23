@@ -9,8 +9,8 @@ import { useCommand, type PendingRequest } from '@/shared/commands';
 import { formatDay, householdMoment, householdToday, isCalendarDate } from '@/shared/dates';
 import { Body, Button, Card, Feedback, Field, Heading, StatusMessage } from '@/shared/ui/components';
 import {
-  consumableErrorMessage, consumableStatusLabels, dDay, deleteConsumable, describeCycle, describeReminders, describeReminderTo, isPlainHttp,
-  isStaleConsumableError, nextReplaceDate, replaceConsumable, type Consumable,
+  consumableErrorMessage, consumableStatusLabels, coupangSearchUrl, dDay, deleteConsumable, describeCycle, describeReminders, describeReminderTo, isPlainHttp,
+  isStaleConsumableError, nextReplaceDate, replaceConsumable, shopSearchWords, type Consumable,
 } from './consumables';
 import { requestFor, useConsumableDetail, useConsumableHistory } from './useConsumables';
 
@@ -52,14 +52,13 @@ export function ConsumableDetail({ householdId, consumableId, refreshSignal = 0,
 
   const today = householdToday();
   const url = consumable.purchase_url;
-  // CNS003_BTN_Buy: only a stored web address is opened.
-  const buy = async () => {
+  // CNS003_BTN_Buy opens only a stored web address; S22-K's search needs none, so a link stays optional.
+  const open = async (address: string, failed: string) => {
     setError('');
     try {
-      if (!url) return;
-      await Linking.openURL(url);
+      await Linking.openURL(address);
     } catch {
-      setError('구매 링크를 열지 못했어요. 설정 변경에서 주소를 확인해 주세요.');
+      setError(failed);
     }
   };
   const facts = [
@@ -78,8 +77,10 @@ export function ConsumableDetail({ householdId, consumableId, refreshSignal = 0,
       <Heading>{consumable.name}</Heading>
       {facts.map((fact) => <Body key={fact}>{fact}</Body>)}
       <Button variant="outline" label={`관련 물건: ${consumable.item_name}`} onPress={() => onOpenItem(consumable.item_id)} />
+      <Button variant="outline" label="쿠팡에서 최저가 검색" accessibilityLabel={`쿠팡에서 최저가 검색: ${shopSearchWords(consumable)}`}
+        onPress={() => void open(coupangSearchUrl(shopSearchWords(consumable)), '쿠팡을 열지 못했어요. 잠시 뒤 다시 시도해 주세요.')} />
       {!!url && <>
-        <Button variant="outline" label="구매 링크 열기" onPress={() => void buy()} />
+        <Button variant="outline" label="구매 링크 열기" onPress={() => void open(url, '구매 링크를 열지 못했어요. 설정 변경에서 주소를 확인해 주세요.')} />
         {isPlainHttp(url) && <Body>보안 연결(https)이 아닌 주소예요. 열기 전에 주소를 확인해 주세요.</Body>}
       </>}
       {!!consumable.description && <Body>{consumable.description}</Body>}

@@ -109,6 +109,19 @@ export function validateConsumableDraft(draft: ConsumableDraft, today: string): 
 /** CNS002_PurchaseUrl: https is recommended, http is allowed with a note. */
 export const isPlainHttp = (url: string) => /^http:\/\//i.test(url.trim());
 
+const oneLine = (text: string) => text.trim().replace(/\s+/g, ' ');
+/** S22-K: what a shop search looks for, the name with its size or model so a cheaper part of another size ranks lower; once if the name has it. */
+export function shopSearchWords(consumable: Pick<Consumable, 'name' | 'model_number'>) {
+  const name = oneLine(consumable.name);
+  const model = oneLine(consumable.model_number ?? '');
+  return model && !name.toLowerCase().includes(model.toLowerCase()) ? `${name} ${model}` : name;
+}
+/**
+ * S22-K: Coupang's own search with '낮은가격순' chosen (`sorter=salePriceAsc`, seen on its search page 2026-12-23).
+ * Opened only when someone presses the button; no partner tag, key or price read, and the person picks the product there.
+ */
+export const coupangSearchUrl = (words: string) => `https://www.coupang.com/np/search?q=${encodeURIComponent(oneLine(words))}&sorter=salePriceAsc`;
+
 /** "3개월마다", "2주마다", "10일마다". */
 export const describeCycle = (value: number, unit: CycleUnit) => `${value}${cycleUnitLabels[unit]}마다`;
 // CNS002_Reminders and CNS003_DDay wording is shared with S13 deadlines.
