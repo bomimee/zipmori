@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Text, View } from 'react-native';
 import { Avatar } from '../avatar/Avatar';
 import { AssigneeFaces } from '../avatar/AssigneeFaces';
 import { DayCell } from '../calendar/CalendarView';
@@ -13,6 +13,8 @@ import {
   Body, Button, Card, ChipButton, ChoiceGroup, Feedback, Field, Heading, ListRow, MultiChoiceGroup, Screen, StatusMessage, TileButton, Tiles, ToggleRow,
 } from '../../shared/ui/components';
 import { PasswordField } from '../../shared/ui/PasswordField';
+import { TabIcon, type TabIconName } from '../../shared/ui/TabIcon';
+import { colors } from '../../shared/ui/theme';
 
 // S21-H: made-up people and hearts, to see the design pieces on each platform without signing in. Not family data.
 const previewPeople = ['preview-a', 'preview-b', 'preview-c', 'preview-d'];
@@ -32,6 +34,10 @@ const previewPlace: Location = {
 const previewInside = [
   { name: '예시 왼쪽 상자', kind: 'BOX' as const, badges: ['물건 3'] },
   { name: '예시 바구니', kind: 'BOX' as const, badges: ['안쪽 1곳', '물건 2'] },
+];
+// S22-J: the bottom tabs as the app shows them, the first one open.
+const previewTabs: { name: TabIconName; label: string }[] = [
+  { name: 'home', label: '홈' }, { name: 'items', label: '물건' }, { name: 'tasks', label: '할 일' }, { name: 'calendar', label: '일정' }, { name: 'family', label: '가족' },
 ];
 const previewItems = [{ emoji: '🎨', label: '예시 레고 ×3' }, { emoji: '🔌', label: '예시 건전지' }, { emoji: '📄', label: '예시 설명서' }];
 
@@ -71,6 +77,12 @@ export function UIPreviewScreen() {
         leading={<AssigneeFaces ids={previewPeople} me={previewPeople[0]} />} />
       {opened > 0 && <Body>{`예시 할 일 줄을 ${opened}번 눌렀어요.`}</Body>}
       <StatusMessage>{`'예시 할 일'을(를) 완료했어요. ${previewHearts}`}</StatusMessage>
+      <View testID="preview-tabs" style={{ flexDirection: 'row', justifyContent: 'space-around', paddingVertical: 6, borderTopWidth: 1, borderColor: colors.border }}>
+        {previewTabs.map((tab, index) => <View key={tab.name} style={{ alignItems: 'center', gap: 2 }}>
+          <TabIcon name={tab.name} focused={index === 0} />
+          <Text style={{ fontSize: 10, color: index === 0 ? colors.primary : colors.muted }}>{tab.label}</Text>
+        </View>)}
+      </View>
       <View testID="preview-stickers" style={{ flexDirection: 'row', gap: 8 }}>
         <StickerArt id="lamp" />
         <StickerArt id="sofa" />

@@ -126,7 +126,8 @@ export function TaskSteps({ householdId, occurrenceId, refreshSignal = 0, onBack
       <Button label={busy ? '처리하는 중…' : '할 일 완료'} disabled={busy} onPress={() => void completeParent()} />
     </Card>}
     {steps.map((step, index) => (editing === step.id
-      ? <StepForm key={step.id} householdId={householdId} occurrenceId={occurrenceId} step={step} parentAssignees={parentAssignees}
+      // A changed step starts its form afresh, so an edit never goes out on a newer version it did not see (S22-J).
+      ? <StepForm key={`${step.id}:${step.version}`} householdId={householdId} occurrenceId={occurrenceId} step={step} parentAssignees={parentAssignees}
         onSaved={finish} onStale={(text) => { setError(text); setEditing(null); refresh(); }} onCancel={() => setEditing(null)} />
       : <Card key={step.id}>
         <Heading>{`${index + 1}. ${step.title}`}</Heading>
