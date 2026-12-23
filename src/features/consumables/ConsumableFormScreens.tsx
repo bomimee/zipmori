@@ -3,16 +3,19 @@ import { Text } from 'react-native';
 import { useItemDetail } from '@/features/items/useItems';
 import { Button, Card, Feedback } from '@/shared/ui/components';
 import { ConsumableForm } from './ConsumableForm';
+import type { CycleUnit } from './consumables';
 import { useConsumableDetail } from './useConsumables';
 
 type Shared = { householdId: string; onSaved: (consumableId: string) => void; onCancel: () => void };
+/** The name and cycle a new consumable starts from (S23-C, a starter shortcut). */
+type Start = { initialName?: string; initialCycle?: { value: number; unit: CycleUnit } };
 
 /** CNS-002 create. A requested item (ItemId from ITM-002/ITM-003) is read first so its name is shown. */
-export function NewConsumable({ itemId, ...props }: Shared & { itemId?: string }) {
+export function NewConsumable({ itemId, ...props }: Shared & Start & { itemId?: string }) {
   return itemId ? <NewConsumableFor itemId={itemId} {...props} /> : <ConsumableForm {...props} />;
 }
 
-function NewConsumableFor({ itemId, ...props }: Shared & { itemId: string }) {
+function NewConsumableFor({ itemId, ...props }: Shared & Start & { itemId: string }) {
   const item = useItemDetail(props.householdId, itemId);
   const [withoutItem, setWithoutItem] = useState(false);
   if (withoutItem) return <ConsumableForm {...props} />;

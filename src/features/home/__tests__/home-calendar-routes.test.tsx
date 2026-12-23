@@ -85,7 +85,7 @@ const routes = {
   '(tabs)/_layout': TabLayout, '(tabs)/index': Home, '(tabs)/calendar': Calendar, '(tabs)/tasks': stub('할 일 목록'),
   'deadlines/index': DeadlinesRoute, 'deadlines/new': NewDeadlineRoute, 'deadlines/[id]': stub('만료일 상세'),
   'tasks/new': NewTaskRoute, 'tasks/[id]': stub('할 일 상세'), 'consumables/[id]': stub('소모품 상세'), 'items/new': stub('물건 등록'),
-  start: stub('시작 화면'), households: stub('가족 공간 선택'), stickers: StickersRoute, room: RoomRoute,
+  start: stub('시작 화면'), households: stub('가족 공간 선택'), stickers: StickersRoute, room: RoomRoute, starter: stub('생활 묶음'),
 };
 async function backTo(pathname: string) {
   await act(async () => { router.back(); });
@@ -108,6 +108,16 @@ test('HOM-001 leads to each next step: a task, an upcoming date, the calendar an
     await backTo('/');
   }
   expect(getStickerBook).toHaveBeenCalledWith('synthetic-home');
+  // With something of mine to do the home does not push the starter kit.
+  expect(screen.queryByRole('button', { name: '생활 묶음: 자주 하는 일 고르기' })).toBeNull();
+});
+
+test('S23-C HOM-001 with nothing of mine to do leads to the starter kit', async () => {
+  jest.mocked(listHomeTasks).mockResolvedValue([]);
+  await renderRouter(routes, { initialUrl: '/', wrapper: Providers });
+  await fireEvent.press(await screen.findByRole('button', { name: '생활 묶음: 자주 하는 일 고르기' }));
+  await waitFor(() => expect(screen).toHavePathname('/starter'));
+  expect(screen.getByText('생활 묶음')).toBeTruthy();
 });
 
 test('CAL-001 opens each kind of event at its own detail and adds on the chosen day', async () => {

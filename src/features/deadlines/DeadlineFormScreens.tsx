@@ -1,12 +1,13 @@
 import { Text } from 'react-native';
 import { Body, Button, Card, Feedback } from '@/shared/ui/components';
 import { DeadlineForm } from './DeadlineForm';
+import type { DeadlineCategory } from './deadlines';
 import { useDeadlineDetail } from './useDeadlines';
 
 type Shared = { householdId: string; onSaved: (deadlineId: string) => void; onCancel: () => void };
 
 /** EXP-002 create: the caller becomes the owner. */
-export function NewDeadline(props: Shared & { initialExpiresOn?: string }) {
+export function NewDeadline(props: Shared & { initialExpiresOn?: string; initialTitle?: string; initialCategory?: DeadlineCategory }) {
   return <DeadlineForm {...props} />;
 }
 

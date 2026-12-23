@@ -39,6 +39,8 @@ type Props = {
   onOpenStickers: () => void;
   /** S21-D: the household's room to decorate. */
   onOpenRoom: () => void;
+  /** S23-C: common chores to pick and register in one go, offered while I have nothing left to do. */
+  onOpenStarter: () => void;
 };
 
 const taskCards: Record<HomeTaskView, { title: string; empty: string; emoji: string }> = {
@@ -108,7 +110,7 @@ function QuickTask({ householdId, me, onAdded }: { householdId: string; me: stri
 /** HOM-001: today's work and what comes next for the selected household. Each card loads and fails on its own. */
 export function HomeDashboard({
   householdId, householdName, refreshSignal = 0, onOpenTask, onOpenUpcoming, onAddTask, onAddItem, onAddDeadline, onViewTasks, onViewCalendar,
-  onSearch, onNotifications, onOpenStickers, onOpenRoom,
+  onSearch, onNotifications, onOpenStickers, onOpenRoom, onOpenStarter,
 }: Props) {
   const { session } = useAuth();
   const me = session?.user.id;
@@ -125,12 +127,15 @@ export function HomeDashboard({
   const unreadCount = unread.status === 'ready' ? unread.value ?? 0 : null;
   const counts = summary.summary;
 
-  const taskCard = (view: HomeTaskView, state: typeof mine, top?: ReactNode) => <Card>
+  const taskCard = (view: HomeTaskView, state: typeof mine, top?: ReactNode, whenEmpty?: ReactNode) => <Card>
     <Heading>{taskCards[view].title}</Heading>
     {top}
     {state.status === 'loading' && <Body>할 일을 불러오고 있어요.</Body>}
     {state.status === 'error' && <Failure error={state.error} retry={state.retry} label={`${taskCards[view].title} 다시 불러오기`} />}
-    {state.status === 'ready' && !state.tasks.length && <EmptyState emoji={taskCards[view].emoji}>{taskCards[view].empty}</EmptyState>}
+    {state.status === 'ready' && !state.tasks.length && <>
+      <EmptyState emoji={taskCards[view].emoji}>{taskCards[view].empty}</EmptyState>
+      {whenEmpty}
+    </>}
     {state.tasks.map((task) => <ListRow key={task.occurrence_id} title={task.title} detail={homeTaskRowDetail(task, me, today, names)}
       leading={<AssigneeFaces ids={task.assignees} me={me} />} onPress={() => onOpenTask(task)} />)}
     {state.tasks.length > 0 && state.tasks[0].total_count > state.tasks.length
@@ -160,7 +165,8 @@ export function HomeDashboard({
       <View style={styles.grow}><Button variant="outline" label="📦 물건" accessibilityLabel="물건 추가" onPress={onAddItem} /></View>
       <View style={styles.grow}><Button variant="outline" label="📅 만료" accessibilityLabel="만료 추가" onPress={onAddDeadline} /></View>
     </View>
-    {taskCard('MY', mine, me ? <QuickTask householdId={householdId} me={me} onAdded={() => setAdded((count) => count + 1)} /> : null)}
+    {taskCard('MY', mine, me ? <QuickTask householdId={householdId} me={me} onAdded={() => setAdded((count) => count + 1)} /> : null,
+      <Button variant="outline" label="🧺 자주 하는 일 고르기" accessibilityLabel="생활 묶음: 자주 하는 일 고르기" onPress={onOpenStarter} />)}
     {taskCard('SHARED', shared)}
     <Button variant="outline" label="전체 할 일" onPress={onViewTasks} />
     <Card>

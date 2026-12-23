@@ -6,12 +6,19 @@ Git 반영 요청(2026-12-04): 사용자가 기존 원격 `bomimee/zipmori`의 `
 
 ## 다음 작업
 
-- **최신 작업(2026-12-23): S23-B 한 줄로 빠르게 추가**. S23의 두 번째 하위 작업이다([개발 계획](DEVELOPMENT_PLAN.md) S23-B, [결정 기록](docs/DECISIONS.md) S23-B). 브랜치 `feat/s23b-quick-add`(S23-A의 PR #78 위에 쌓음, #78이 먼저 병합돼야 한다). 데이터·서버 변경 없음.
+- **최신 작업(2026-12-23): S23-C 생활 묶음으로 시작하기**. S23의 세 번째 하위 작업이다([개발 계획](DEVELOPMENT_PLAN.md) S23-C, [결정 기록](docs/DECISIONS.md) S23-C). 브랜치 `feat/s23c-starter-kit`(S23-B의 PR #79 위에 쌓음, #78 → #79가 먼저 병합돼야 한다). 데이터·서버 변경 없음.
+  - **한 일**: 자주 하는 집안일 10개를 골라 한 번에 반복 할 일로 등록하는 화면 `/starter`를 더했다. 할 일 탭의 '🧺 생활 묶음'과, 내 할 일이 비었을 때 홈의 '🧺 자주 하는 일 고르기'로 연다. 일마다 할 일을 만들고 그 회차부터 반복을 건다(등록 화면의 '저장 후 반복 설정'과 같은 명령 둘). 분리수거는 요일을 고르게 하고, 이미 반복 중인 이름은 잠근다. 하나가 실패해도 나머지는 등록하고, 다시 누르면 남은 것만 같은 요청으로 보낸다. 만료일 6개·소모품 4개는 이름(과 카테고리·교체 주기)을 채운 등록 화면을 여는 바로가기다(`/deadlines/new?title=&category=`, `/consumables/new?name=&cycle=&unit=`).
+  - **변경 파일**: 새 `src/features/starter/{starter.ts,StarterKit.tsx}`, `app/starter.tsx`. `app/deadlines/new.tsx`·`app/consumables/new.tsx`(주소의 시작값), `DeadlineForm.tsx`·`DeadlineFormScreens.tsx`·`ConsumableForm.tsx`·`ConsumableFormScreens.tsx`(시작값을 받는 속성), `TaskList.tsx`·`TasksScreen.tsx`·`HomeDashboard.tsx`·`HomeScreen.tsx`(들어가는 버튼), 테스트(새 3개 파일, `consumable-routes`·`home-calendar-routes`·`HomeDashboard`·`TaskScreens`), 계획·결정·하네스 문서.
+  - **테스트**: 위 하네스 기록. 변이 135/135 실패(처음 134, 확인 한 줄을 더해 135). `check` **19:30:35~19:37:54 KST 종료 코드 0**: 타입·린트, 앱 99 suites/577 tests, 하네스 54, DB 160. `export:all` **19:37:54~19:40:05 KST 종료 코드 0(웹·iOS·Android)**. 문서를 고친 뒤 `test:harness`를 다시 돌렸다(19:40 KST 54/54). 서버 연결을 끈 웹 개발 서버의 임시 경로를 Chrome 390px 폭으로 열어 묶음 목록·요일 칸·안내 문구·바로가기 칩을 봤다(결정 기록). 담당자 칸과 등록 뒤 상태는 테스트로만 확인했다.
+  - **알려진 것(이번 범위 밖)**: `consumable-routes.test.tsx`를 통째로 돌리면 React의 '같은 key `1`' 경고가 찍힌다(이번 변경 전에도 2번, 지금은 테스트가 늘어 3번. 테스트를 하나씩 돌리면 안 나온다). 테스트는 모두 통과한다. 원인은 따로 찾는다.
+  - **실기기**: 미검증.
+  - **남은 일**: 휴대폰에서 모양과 여러 개를 이어 등록할 때 걸리는 시간 확인. 다음은 S23-D(고마워요 보내기, 마이그레이션 필요).
+- **이전 작업(2026-12-23): S23-B 한 줄로 빠르게 추가**. S23의 두 번째 하위 작업이다([개발 계획](DEVELOPMENT_PLAN.md) S23-B, [결정 기록](docs/DECISIONS.md) S23-B). 브랜치 `feat/s23b-quick-add`(S23-A의 PR #78 위에 쌓음, #78이 먼저 병합돼야 한다). 데이터·서버 변경 없음.
   - **한 일**: 홈의 '내 할 일' 카드 맨 위에 한 줄 칸을 뒀다. 이름만 쓰고 '추가'나 키보드 완료 키를 누르면 오늘·나에게(등록 화면의 기본값)로 저장되고, 오늘 할 일 수와 내 할 일 목록이 다시 읽힌다. 실패하면 이름이 남고 같은 요청으로 다시 보낸다. 오늘 날짜는 누를 때 읽는다(자정 경계). 한 줄 칸은 공통 `QuickAddField`로 만들었다.
   - **변경 파일**: 새 `src/shared/ui/QuickAddField.tsx`, `src/features/home/HomeDashboard.tsx`(`QuickTask`, 수·내 목록 다시 읽기), `UIPreviewScreen.tsx`(예시), 테스트(새 `QuickAddField.test.tsx`, `HomeDashboard.test.tsx`, `UIPreviewScreen.test.tsx`), 계획·결정·하네스 문서.
   - **테스트**: 위 하네스 기록. 변이 39/39 실패(처음 돌린 변이는 jest가 돌지 않아 무효였고, 실행기를 고쳐 다시 돌렸다). `check` **18:05:56~18:13:18 KST 종료 코드 0**: 타입·린트, 앱 96 suites/541 tests, 하네스 54, DB 160. `export:all` **18:13:19~18:14:36 KST 종료 코드 0(웹·iOS·Android)**. 문서를 고친 뒤 `test:harness`를 다시 돌렸다(18:15 KST 54/54). 개발용 `/ui-preview`를 Chrome에서 390px 폭으로 열어 긴 글, Enter 추가, 빈 줄 Enter를 봤다(결정 기록).
   - **실기기**: 미검증.
-  - **남은 일**: 휴대폰에서 모양과 키보드 동작 확인. 다음은 S23-C(생활 묶음으로 시작하기).
+  - **남은 일**: 휴대폰에서 모양과 키보드 동작 확인. PR #79(열림, 병합은 사용자).
 - **이전 작업(2026-12-23): S23-A 날짜·시간 고르기**. 사용자가 앱을 더 편하게·생활을 편하게·가족애에 도움이 되게 할 방법을 물었고, 제안 목록을 보고 "모두 적용해줘"라고 했다([개발 계획](DEVELOPMENT_PLAN.md) S23-A~K, [결정 기록](docs/DECISIONS.md) S23). 첫 하위 작업이다. 브랜치 `feat/s23a-date-pick`(최신 `main`, #77 병합 뒤). 데이터·서버 변경 없음.
   - **한 일**: 공통 `DateField`·`TimeField`를 만들어 날짜·시간 칸 13곳에 빠른 선택 알약, 달력, 시간 고르기를 더했다. 글자 칸은 그대로다. 월 격자 도우미는 `src/shared/dates.ts`로 옮겼다. `test:db`를 `--test-concurrency=2`로 바꿨다(이 PC에서 기본 동시 실행이 매번 메모리 부족으로 멈춤).
   - **변경 파일**: 새 `src/shared/ui/DateField.tsx`, `src/shared/dates.ts`, `src/shared/ui/components.tsx`(`PillButton`, `ChoiceGroup`의 `accessibilityLabel`), `src/features/calendar/calendar.ts`(도우미 다시 내보내기), 화면 9개(`TaskForm`, `TaskRepeat`, `ConsumableForm`, `ConsumableDetail`, `DeadlineForm`, `DeadlineDetail`, `ItemForm`, `ActivityView`, `NotificationSettingsView`), `UIPreviewScreen.tsx`(예시), 테스트(새 `DateField.test.tsx`, 화면 테스트 7개), `package.json`, 계획·결정·하네스 문서.

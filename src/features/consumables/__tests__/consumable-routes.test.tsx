@@ -168,6 +168,28 @@ test('a consumable link to an item that is gone offers to pick another one', asy
   expect(await screen.findByText('관련 물건을 아직 고르지 않았어요.')).toBeTruthy();
 });
 
+test('S23-C a link with an item keeps the name and cycle it came with, and they are what is saved', async () => {
+  await renderRouter(routes, { initialUrl: '/consumables/new?item=purifier&name=%ED%97%A4%ED%8C%8C%20%ED%95%84%ED%84%B0&cycle=6&unit=MONTH', wrapper: Providers });
+  expect(await screen.findByText('관련 물건: 공기청정기')).toBeTruthy();
+  expect(screen.getByLabelText('소모품 이름 (예: 정수기 필터)').props.value).toBe('헤파 필터');
+  expect(screen.getByLabelText('교체 주기 (1~999)').props.value).toBe('6');
+  expect(screen.getByText(`다음 교체일: ${formatDay(addMonths(today, 6), today)} (최근 교체일 + 주기, 없는 날짜는 그달 말일)`)).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: '저장' }));
+  await waitFor(() => expect(screen).toHavePathname('/consumables/c-1'));
+  expect(createConsumable).toHaveBeenCalledWith(expect.objectContaining({
+    item: { id: 'purifier', name: '공기청정기' }, name: '헤파 필터', lastReplacedOn: today, cycleValue: '6', cycleUnit: 'MONTH',
+  }), 'request');
+});
+
+test('S23-C the name and cycle of a link stay when its item is gone and another is to be picked', async () => {
+  await renderRouter(routes, { initialUrl: '/consumables/new?item=gone&name=%EC%B9%AB%EC%86%94&cycle=2&unit=WEEK', wrapper: Providers });
+  await fireEvent.press(await screen.findByRole('button', { name: '다른 물건을 골라 등록하기' }));
+  expect(await screen.findByText('관련 물건을 아직 고르지 않았어요.')).toBeTruthy();
+  expect(screen.getByLabelText('소모품 이름 (예: 정수기 필터)').props.value).toBe('칫솔');
+  expect(screen.getByLabelText('교체 주기 (1~999)').props.value).toBe('2');
+  expect(screen.getByRole('radio', { name: '주', checked: true })).toBeTruthy();
+});
+
 test('ITM002_BTN_AddConsumable goes from a saved item straight to CNS-002 for it', async () => {
   await renderRouter(routes, { initialUrl: '/items/new?location=house', wrapper: Providers });
   await fireEvent.changeText(await screen.findByLabelText('물건 이름'), '주방 수전');
