@@ -145,6 +145,9 @@ test('EXP-002 create: required fields, a past date kept as expired, P-05 visibil
   const past = addDays(today, -3);
   await fireEvent.press(screen.getByRole('radio', { name: '보험' }));
   await fireEvent.changeText(screen.getByLabelText('기한 이름 (예: 자동차 보험)'), '자동차 보험');
+  // S23-A: a date months or years away is one press.
+  await fireEvent.press(screen.getByRole('button', { name: '만료일: 1년 뒤' }));
+  expect(screen.getByLabelText('만료일 (예: 2027-03-01)').props.value).toBe(addMonths(today, 12));
   await fireEvent.changeText(screen.getByLabelText('만료일 (예: 2027-03-01)'), past);
   expect(screen.getByText(`${formatDay(past, today)}은 지난 날짜예요. 만료됨으로 저장되고, 이미 지난 알림은 보내지 않아요.`)).toBeTruthy();
   expect(screen.queryByText('카테고리를 골라 주세요.')).toBeNull();
@@ -290,6 +293,9 @@ test('EXP-003 shows the deadline, renews with an offered date only when applied,
   // D-09: the new date is entered; the usual period is only offered.
   await fireEvent.press(screen.getByRole('button', { name: '갱신 완료' }));
   expect(screen.getByText('새 만료일을 2027-03-01 형식으로 입력해 주세요.')).toBeTruthy();
+  // S23-A: the quick choices count from the expiry shown, not from today.
+  await fireEvent.press(screen.getByRole('button', { name: '새 만료일: 2년 뒤' }));
+  expect(screen.getByLabelText('새 만료일 (예: 2028-03-01)').props.value).toBe(addMonths(deadline.expires_on, 24));
   await fireEvent.changeText(screen.getByLabelText('새 만료일 (예: 2028-03-01)'), deadline.expires_on);
   await fireEvent.press(screen.getByRole('button', { name: '갱신 완료' }));
   expect(screen.getByText('새 만료일은 지금 만료일보다 뒤 날짜로 입력해 주세요.')).toBeTruthy();

@@ -3,7 +3,7 @@ import { AppState } from 'react-native';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { listHouseholdMembers, type HouseholdMember } from '@/features/household/household';
-import { addDays, formatDay, householdToday } from '@/shared/dates';
+import { addDays, addMonths, dayInWords, formatDay, householdToday, monthStart } from '@/shared/dates';
 import { ActivityView } from '../ActivityView';
 import { activityDetail, activityPageSize, listFamilyActivity, type Activity, type ActivityFilters } from '../activity';
 
@@ -79,6 +79,14 @@ test('FAM003_BTN_Filter applies kind, member and dates together; reversed or unr
     .toEqual(['전체', '나', '구성원 other-ac']);
   await fireEvent.press(within(screen.getByLabelText('구성원')).getByRole('radio', { name: '구성원 other-ac' }));
   expect(listFamilyActivity).toHaveBeenCalledTimes(1);
+  // S23-A: quick days are named after their field; text typed afterwards still replaces them.
+  await fireEvent.press(screen.getByRole('button', { name: '종료 날짜 달력 열기' }));
+  await fireEvent.press(screen.getByRole('button', { name: '종료 날짜 달력: 다음 달' }));
+  expect(screen.getByRole('button', { name: dayInWords(addMonths(monthStart(today), 1), today) }).props.accessibilityState.disabled).toBe(true);
+  await fireEvent.press(screen.getByRole('button', { name: '종료 날짜 달력 닫기' }));
+  await fireEvent.press(screen.getByRole('button', { name: '시작 날짜: 어제' }));
+  expect(screen.getByLabelText('시작 날짜 (예: 2026-03-01)').props.value).toBe(addDays(today, -1));
+  expect(screen.queryByRole('button', { name: '종료 날짜: 일주일 전' })).toBeNull();
   await fireEvent.changeText(screen.getByLabelText('시작 날짜 (예: 2026-03-01)'), ` ${addDays(today, -7)} `);
   await fireEvent.press(screen.getByRole('button', { name: '조건 적용' }));
   await waitFor(() => expect(lastFilters()).toEqual({ type: 'TASK', member: other, from: addDays(today, -7), to: today }));

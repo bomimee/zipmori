@@ -5,6 +5,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import {
   createLocation, createLocationRequestId, getLocation, listLocations, type Location, type LocationPage,
 } from '@/features/locations/locations';
+import { addDays, householdToday } from '@/shared/dates';
 import { ItemDetail } from '../ItemDetail';
 import { ItemForm } from '../ItemForm';
 import { ItemList } from '../ItemList';
@@ -230,12 +231,20 @@ test('ITM-002 edit keeps details, sends the stored version and requires reloadin
   await show(<ItemForm householdId={household} item={stored} initialPlace={livingPlace} onSaved={onSaved} onCancel={jest.fn()} onReload={onReload} />);
   expect(screen.getByLabelText('브랜드 (선택)').props.value).toBe('맑음전자');
   expect(screen.getByLabelText('태그 (선택, 쉼표로 구분·10개까지)').props.value).toBe('거실');
+  // S23-A: an optional day is picked and emptied without typing.
+  const yesterday = addDays(householdToday(), -1);
+  expect(screen.queryByRole('button', { name: '구매일 지우기' })).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: '구매일: 어제' }));
+  expect(screen.getByLabelText('구매일 (선택, 예: 2026-03-01)').props.value).toBe(yesterday);
+  await fireEvent.press(screen.getByRole('button', { name: '구매일 지우기' }));
+  expect(screen.getByLabelText('구매일 (선택, 예: 2026-03-01)').props.value).toBe('');
+  await fireEvent.press(screen.getByRole('button', { name: '구매일: 어제' }));
   await fireEvent.changeText(screen.getByLabelText('수량'), '4');
   await fireEvent.press(screen.getByRole('button', { name: '저장' }));
   expect(await screen.findByText('다른 가족이 먼저 이 물건을 바꿨어요. 최신 내용을 불러온 뒤 다시 시도해 주세요.')).toBeTruthy();
   // The name and place did not change, so no duplicate check ran.
   expect(listItems).not.toHaveBeenCalled();
-  expect(updateItem).toHaveBeenCalledWith(expect.objectContaining({ itemId: 'remote', expectedVersion: 2, quantity: '4', locationId: 'living' }), 'request-1');
+  expect(updateItem).toHaveBeenCalledWith(expect.objectContaining({ itemId: 'remote', expectedVersion: 2, quantity: '4', locationId: 'living', purchaseDate: yesterday }), 'request-1');
   expect(screen.getByRole('button', { name: '저장' }).props.accessibilityState).toMatchObject({ disabled: true });
   await fireEvent.press(screen.getByRole('button', { name: '최신 내용 다시 불러오기' }));
   expect(onReload).toHaveBeenCalledTimes(1);

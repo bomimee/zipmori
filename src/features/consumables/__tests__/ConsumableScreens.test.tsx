@@ -5,7 +5,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { listHouseholdMembers, type HouseholdMember } from '@/features/household/household';
 import { getStickerBook, parseStickerBook } from '@/features/stickers/stickers';
 import { listItems, type ItemSummary } from '@/features/items/items';
-import { addDays, addMonths, formatDay, householdToday } from '@/shared/dates';
+import { addDays, addMonths, dayInWords, formatDay, householdToday, monthStart } from '@/shared/dates';
 import { ConsumableDetail } from '../ConsumableDetail';
 import { ConsumableForm } from '../ConsumableForm';
 import { ConsumableList } from '../ConsumableList';
@@ -185,7 +185,16 @@ test('CNS-003 shows the schedule, place, product details and history, opens the 
   expect(await screen.findByText('실제 교체일을 2026-12-01 형식으로 입력해 주세요.')).toBeTruthy();
   expect(replaceConsumable).not.toHaveBeenCalled();
 
-  await fireEvent.changeText(screen.getByLabelText('실제 교체일 (예: 2026-12-01)'), yesterday);
+  // S23-A: the day is picked, not typed; the calendar offers no day after today or before the last replacement.
+  const offered = (day: string) => !screen.getByRole('button', { name: dayInWords(day, today) }).props.accessibilityState.disabled;
+  await fireEvent.press(screen.getByRole('button', { name: '실제 교체일 달력 열기' }));
+  await fireEvent.press(screen.getByRole('button', { name: '실제 교체일 달력: 다음 달' }));
+  expect(offered(addMonths(monthStart(today), 1))).toBe(false);
+  await fireEvent.press(screen.getByRole('button', { name: '실제 교체일 달력: 이전 해' }));
+  expect(offered(addMonths(monthStart(today), -11))).toBe(false);
+  await fireEvent.press(screen.getByRole('button', { name: '실제 교체일 달력 닫기' }));
+  await fireEvent.press(screen.getByRole('button', { name: '실제 교체일: 어제' }));
+  expect(screen.getByLabelText('실제 교체일 (예: 2026-12-01)').props.value).toBe(yesterday);
   expect(screen.getByText(`기록하면 다음 교체일은 ${formatDay(addMonths(yesterday, 1), today)}이 돼요.`)).toBeTruthy();
   // S21-C: these two hearts crossed the sofa's mark a moment ago (synthetic values).
   jest.mocked(getStickerBook).mockResolvedValue(parseStickerBook({ hearts: 21, today: 6, daily_limit: 10, stickers: [
@@ -290,6 +299,14 @@ test('TC-008 on CNS-002: the next date follows the last day and cycle until set 
   expect(screen.getByText('교체 주기는 1~999 사이의 숫자로 입력해 주세요.')).toBeTruthy();
   expect(screen.getByText('최근 교체일은 오늘이나 지난 날짜로 입력해 주세요.')).toBeTruthy();
   const last = addDays(today, -3);
+  // S23-A: a past day is one press; a day after today is not offered.
+  await fireEvent.press(screen.getByRole('button', { name: '최근 교체일 달력 열기' }));
+  await fireEvent.press(screen.getByRole('button', { name: '최근 교체일 달력: 다음 달' }));
+  // The calendar opened on the month of the day typed above (tomorrow).
+  expect(screen.getByRole('button', { name: dayInWords(addMonths(monthStart(addDays(today, 1)), 1), today) }).props.accessibilityState.disabled).toBe(true);
+  await fireEvent.press(screen.getByRole('button', { name: '최근 교체일: 일주일 전' }));
+  expect(screen.queryByLabelText('최근 교체일 달력')).toBeNull();
+  expect(screen.getByLabelText('최근 교체일 (예: 2026-12-01)').props.value).toBe(addDays(today, -7));
   await fireEvent.changeText(screen.getByLabelText('최근 교체일 (예: 2026-12-01)'), last);
   await fireEvent.changeText(screen.getByLabelText('교체 주기 (1~999)'), '2');
   await fireEvent.press(screen.getByRole('radio', { name: '주' }));

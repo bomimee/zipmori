@@ -8,7 +8,8 @@ import { assigneeSummary, formatDue, taskStatusLabels } from '@/features/tasks/t
 import { useCommand, type PendingRequest } from '@/shared/commands';
 import { dDay, formatDay, householdMoment, householdToday } from '@/shared/dates';
 import { describeReminders } from '@/shared/reminders';
-import { Body, Button, Card, Feedback, Field, Heading, ListRow, StatusMessage } from '@/shared/ui/components';
+import { Body, Button, Card, Feedback, Heading, ListRow, StatusMessage } from '@/shared/ui/components';
+import { DateField, laterDays } from '@/shared/ui/DateField';
 import { DeadlineDelete } from './DeadlineForm';
 import {
   deadlineCategoryLabels, deadlineErrorMessage, deadlineStatusLabels, describeDeadlineReminderTo, describeRepeat, isStaleDeadlineError,
@@ -142,7 +143,8 @@ function Renew({ householdId, deadline, today, onDone, onStale }: {
   return <Card>
     <Heading>갱신 완료</Heading>
     <Body>{`지금 만료일은 ${formatDay(deadline.expires_on, today)}이에요. 갱신한 뒤의 새 만료일을 입력해 주세요.`}</Body>
-    <Field label="새 만료일 (예: 2028-03-01)" value={day} maxLength={10} onChangeText={(text) => { setDay(text); setError(''); }} />
+    <DateField label="새 만료일 (예: 2028-03-01)" value={day} onChangeText={(text) => { setDay(text); setError(''); }}
+      presets={laterDays(deadline.expires_on, [12, 24])} today={today} disabled={busy} />
     {!!suggestion && day.trim() !== suggestion && <Button variant="outline"
       label={`${describeRepeat(deadline.repeat_value, deadline.repeat_unit)} 기준 ${suggestion}로 채우기`}
       onPress={() => { setDay(suggestion); setError(''); }} />}

@@ -3,7 +3,8 @@ import { Linking, Text } from 'react-native';
 import { useCommand } from '@/shared/commands';
 import { useLoaded } from '@/shared/data';
 import { errorCode } from '@/shared/errors';
-import { Body, Button, Card, Field, Heading, StatusMessage, ToggleRow } from '@/shared/ui/components';
+import { Body, Button, Card, Heading, StatusMessage, ToggleRow } from '@/shared/ui/components';
+import { TimeField, type TimePreset } from '@/shared/ui/DateField';
 import { devicePushErrorMessage, getDevicePushState, registerDevicePush, type DevicePushState } from './devicePush';
 import {
   defaultNotificationSettings, getNotificationSettings, quietWindowLabel, saveNotificationSettings, settingsErrorMessage,
@@ -15,6 +16,9 @@ type Props = {
   /** SET002_BTN_SystemSettings: the device's own notification settings (OS push refusal, TC-020). */
   openSystemSettings?: () => Promise<void>;
 };
+// S23-A: quiet hours usually start late in the evening and end in the morning.
+const nightTimes: TimePreset[] = [{ label: '오후 9시', time: '21:00' }, { label: '오후 10시', time: '22:00' }, { label: '오후 11시', time: '23:00' }];
+const morningTimes: TimePreset[] = [{ label: '오전 6시', time: '06:00' }, { label: '오전 7시', time: '07:00' }, { label: '오전 8시', time: '08:00' }];
 const fetchSettings = () => getNotificationSettings();
 const fetchDevice = () => getDevicePushState();
 const values = ({ version: _version, ...rest }: NotificationSettings): SettingsValues => rest;
@@ -118,9 +122,9 @@ export function NotificationSettingsView({ refreshSignal = 0, openSystemSettings
       <Heading>방해금지</Heading>
       <ToggleRow label="방해금지 사용" detail={quietWindowLabel(saved.quiet_start, saved.quiet_end)} value={current.quiet_enabled} disabled={busy}
         onChange={(quiet_enabled) => save({ ...current, quiet_enabled }, quiet_enabled ? '방해금지를 켰어요. 이 시간의 푸시는 끝나는 시각에 보내요.' : '방해금지를 껐어요.')} />
-      <Field label="시작 시각 (예: 22:00)" value={quiet.start} maxLength={5} keyboardType="numbers-and-punctuation" error={quietErrors.start}
+      <TimeField label="시작 시각 (예: 22:00)" value={quiet.start} error={quietErrors.start} presets={nightTimes} disabled={busy}
         onChangeText={(start) => setQuiet((value) => ({ ...value, start }))} />
-      <Field label="종료 시각 (예: 08:00)" value={quiet.end} maxLength={5} keyboardType="numbers-and-punctuation" error={quietErrors.end}
+      <TimeField label="종료 시각 (예: 08:00)" value={quiet.end} error={quietErrors.end} presets={morningTimes} disabled={busy}
         onChangeText={(end) => setQuiet((value) => ({ ...value, end }))} />
       <Body>종료가 시작보다 이르면 다음 날 그 시각까지예요.</Body>
       <Button label="방해금지 시간 저장" disabled={busy} onPress={saveQuietWindow} />
