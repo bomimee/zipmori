@@ -10,11 +10,12 @@ import { errorText } from '@/shared/errors';
 import { reminderLabel } from '@/shared/reminders';
 import { Body, Button, Card, ChoiceGroup, Field, Heading, MultiChoiceGroup } from '@/shared/ui/components';
 import { DateField, laterDays } from '@/shared/ui/DateField';
+import { birthdayErrorMessage } from './birthdays';
 import {
-  allowedAssignees, createDeadline, deadlineCategories, deadlineCategoryLabels, deadlineErrorMessage, deadlineReminderChoices, deleteDeadline,
-  draftOfDeadline, isStaleDeadlineError, maxDeadlineReminders, maxRepeatValue, newDeadlineDraft, repeatUnitLabels, repeatUnits,
+  allowedAssignees, createDeadline, deadlineCategoryLabels, deadlineErrorMessage, deadlineReminderChoices, deleteDeadline,
+  draftOfDeadline, expiryCategories, isStaleDeadlineError, maxDeadlineReminders, maxRepeatValue, newDeadlineDraft, repeatUnitLabels, repeatUnits,
   updateDeadline, validateDeadlineDraft, visibilities, visibilityDescriptions, visibilityLabels, type Deadline, type DeadlineCategory,
-  type DeadlineDraft, type DeadlineFieldErrors, type RepeatUnit, type Visibility,
+  type DeadlineDraft, type DeadlineFieldErrors, type ExpiryCategory, type RepeatUnit, type Visibility,
 } from './deadlines';
 import { requestFor } from './useDeadlines';
 
@@ -33,10 +34,11 @@ type Props = {
   initialExpiresOn?: string;
   /** Create mode: the name and category to start from (S23-C, a starter shortcut). */
   initialTitle?: string;
-  initialCategory?: DeadlineCategory;
+  initialCategory?: ExpiryCategory;
 };
 
-const categoryChoices = deadlineCategories.map((value) => ({ value, label: deadlineCategoryLabels[value] }));
+// A birthday has its own form (S23-F), so it is not among the categories offered here.
+const categoryChoices = expiryCategories.map((value) => ({ value, label: deadlineCategoryLabels[value] }));
 const visibilityChoices = visibilities.map((value) => ({ value, label: visibilityLabels[value] }));
 const unitChoices = repeatUnits.map((value) => ({ value, label: repeatUnitLabels[value] }));
 const repeatChoices = [{ value: 'OFF', label: '반복 안 함' }, { value: 'ON', label: '반복' }] as const;
@@ -202,10 +204,12 @@ export function DeadlineForm({ householdId, deadline, onSaved, onCancel, onDelet
   </>;
 }
 
-/** EXP002_BTN_Delete / EXP003_BTN_Delete: confirm, then a logical delete of the version read. */
+/** EXP002_BTN_Delete / EXP003_BTN_Delete: confirm, then a logical delete of the version read. A birthday is called one. */
 export function DeadlineDelete({ householdId, deadline, onDeleted, onStale }: {
   householdId: string; deadline: Deadline; onDeleted: () => void; onStale: (message: string) => void;
 }) {
+  const birthday = deadline.category === 'BIRTHDAY';
+  const describe = birthday ? birthdayErrorMessage : deadlineErrorMessage;
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState('');
   const [busy, run] = useCommand();
@@ -218,17 +222,17 @@ export function DeadlineDelete({ householdId, deadline, onDeleted, onStale }: {
       pending.current = null;
       onDeleted();
     } catch (nextError) {
-      if (isStaleDeadlineError(nextError)) onStale(deadlineErrorMessage(nextError));
-      else setError(deadlineErrorMessage(nextError));
+      if (isStaleDeadlineError(nextError)) onStale(describe(nextError));
+      else setError(describe(nextError));
     }
   });
   return <Card>
-    <Heading>만료일 삭제</Heading>
+    <Heading>{birthday ? '생일 삭제' : '만료일 삭제'}</Heading>
     {confirming ? <>
-      <Body>{`'${deadline.title}'을(를) 삭제할까요? 목록과 알림에서 사라지고, 갱신 이력과 준비 할 일은 지금 볼 수 있는 사람에게만 남아요.`}</Body>
+      <Body>{`'${deadline.title}'을(를) 삭제할까요? 목록과 알림에서 사라지고, ${birthday ? '' : '갱신 이력과 '}준비 할 일은 지금 볼 수 있는 사람에게만 남아요.`}</Body>
       <Button variant="danger" label={busy ? '삭제하는 중…' : '삭제 확정'} disabled={busy} onPress={() => void remove()} />
       <Button variant="outline" label="삭제 취소" disabled={busy} onPress={() => { setConfirming(false); setError(''); }} />
-    </> : <Button variant="danger" label="만료일 삭제" onPress={() => setConfirming(true)} />}
+    </> : <Button variant="danger" label={birthday ? '생일 삭제' : '만료일 삭제'} onPress={() => setConfirming(true)} />}
     {!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{error}</Text>}
   </Card>;
 }

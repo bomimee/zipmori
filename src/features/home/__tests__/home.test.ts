@@ -1,8 +1,8 @@
 import { defaultConsumableFilters, listConsumables } from '@/features/consumables/consumables';
-import { defaultDeadlineFilters, listDeadlines } from '@/features/deadlines/deadlines';
+import { defaultDeadlineFilters, listDeadlines, type DeadlineSummary } from '@/features/deadlines/deadlines';
 import { fillTaskOccurrences } from '@/features/tasks/repeat';
 import { supabase } from '@/lib/supabase';
-import { getHomeSummary, listHomeTasks, listUpcoming } from '../home';
+import { getHomeSummary, listHomeTasks, listUpcoming, mergeUpcoming, upcomingDetail, upcomingTitle } from '../home';
 
 jest.mock('@/lib/supabase', () => ({ supabase: { rpc: jest.fn() } }));
 jest.mock('@/features/tasks/repeat', () => ({ fillTaskOccurrences: jest.fn() }));
@@ -48,4 +48,30 @@ test('upcoming reads the first replacement and deadline pages; one failing is re
   expect(listDeadlines).toHaveBeenCalledWith({ householdId: 'home', filters: defaultDeadlineFilters });
   jest.mocked(listConsumables).mockRejectedValue(forbidden);
   await expect(listUpcoming('home')).rejects.toEqual(forbidden);
+});
+
+test('S23-F HOM001_Upcoming words a birthday as one: when it is, how far, and who sees it; an expiry keeps its category', () => {
+  const today = '2026-12-11';
+  const deadline = (extra: Partial<DeadlineSummary>): DeadlineSummary => ({
+    deadline_id: 'b1', category: 'BIRTHDAY', title: '엄마 생일', expires_on: '2026-12-18', status: 'DUE_SOON', days_left: 7, target_member_id: 'mom',
+    assignee_id: null, visibility: 'SELECTED', owner_id: 'me', can_edit: true, reminder_to: null, round: 1, version: 1,
+    updated_at: '2026-12-11T00:00:00Z', sort_key: '2026-12-18', total_count: 3, due_count: 1, ...extra,
+  });
+  const entry = (extra: Partial<DeadlineSummary> = {}) => {
+    const row = deadline(extra);
+    return { kind: 'DEADLINE' as const, date: row.expires_on, deadline: row };
+  };
+  expect(upcomingTitle(entry())).toBe('엄마 생일');
+  expect(upcomingDetail(entry(), 'me', today)).toBe('생일 · 12월 18일 (금) · D-7 · 곧 생일 · 선택한 가족만');
+  expect(upcomingDetail(entry({ expires_on: today, days_left: 0, visibility: 'HOUSEHOLD' }), 'me', today)).toBe('생일 · 오늘 · D-day · 오늘 생일');
+  expect(upcomingDetail(entry({ expires_on: '2026-12-09', days_left: -2, status: 'EXPIRED', visibility: 'PRIVATE' }), 'me', today))
+    .toBe('생일 · 12월 9일 (수) · D+2 · 지난 생일 · 나만 보기');
+  // Far off there is no state to say.
+  expect(upcomingDetail(entry({ expires_on: '2027-05-03', days_left: 143, status: 'NORMAL', visibility: 'HOUSEHOLD' }), 'me', today))
+    .toBe('생일 · 2027년 5월 3일 (월) · D-143');
+  expect(upcomingDetail(entry({ category: 'DOCUMENT', title: '여권', visibility: 'HOUSEHOLD' }), 'me', today)).toBe('만료 · 문서 · 12월 18일 (금) · D-7 · 만료 임박');
+
+  // It keeps its place by date among the others.
+  const rows = [deadline({ deadline_id: 'car', category: 'CAR', title: '자동차 보험', expires_on: '2026-12-20', days_left: 9 }), deadline({})];
+  expect(mergeUpcoming([], rows).map(upcomingTitle)).toEqual(['엄마 생일', '자동차 보험']);
 });

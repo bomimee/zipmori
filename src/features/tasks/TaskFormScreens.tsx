@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Text } from 'react-native';
+import { householdToday } from '@/shared/dates';
 import { Body, Button, Card, Feedback } from '@/shared/ui/components';
 import type { Deadline } from '@/features/deadlines/deadlines';
 import { useDeadlineDetail } from '@/features/deadlines/useDeadlines';
@@ -9,16 +10,20 @@ import { useTaskDetail } from './useTasks';
 
 type Shared = { householdId: string; onSaved: (occurrenceId: string, next?: 'REPEAT') => void; onCancel: () => void };
 
-/** TSK-002 create. A requested item (ITM003_BTN_AddTask) or deadline (EXP003_BTN_CreateTask) is read first so its name is shown. */
-export function NewTask({ itemId, deadlineId, dueDate, repeat = false, ...props }: Shared & {
-  itemId?: string; deadlineId?: string; dueDate?: string; repeat?: boolean;
+/**
+ * TSK-002 create. A requested item (ITM003_BTN_AddTask) or deadline (EXP003_BTN_CreateTask) is read first so its name is
+ * shown. `title` is the name to start from.
+ */
+export function NewTask({ itemId, deadlineId, dueDate, repeat = false, title, ...props }: Shared & {
+  itemId?: string; deadlineId?: string; dueDate?: string; repeat?: boolean; title?: string;
 }) {
-  if (deadlineId) return <NewPrepTask deadlineId={deadlineId} {...props} />;
-  return itemId ? <NewTaskFor itemId={itemId} initialRepeat={repeat} {...props} /> : <TaskForm initialRepeat={repeat} initialDueDate={dueDate} {...props} />;
+  if (deadlineId) return <NewPrepTask deadlineId={deadlineId} title={title} {...props} />;
+  return itemId ? <NewTaskFor itemId={itemId} initialRepeat={repeat} initialTitle={title} {...props} />
+    : <TaskForm initialRepeat={repeat} initialDueDate={dueDate} initialTitle={title} {...props} />;
 }
 
 // D-10: a prep task never loses its deadline, so a deadline that cannot be read ends here instead of making a plain task.
-function NewPrepTask({ deadlineId, ...props }: Shared & { deadlineId: string }) {
+function NewPrepTask({ deadlineId, title, ...props }: Shared & { deadlineId: string; title?: string }) {
   const detail = useDeadlineDetail(props.householdId, deadlineId);
   // While it is read again (after ASSIGNEE_NOT_ALLOWED) the form and what was typed stay; only who can be assigned changes.
   const [shown, setShown] = useState<Deadline | null>(null);
@@ -34,11 +39,13 @@ function NewPrepTask({ deadlineId, ...props }: Shared & { deadlineId: string }) 
       </> : <Button label="다시 시도" onPress={detail.retry} />}
     </Card>;
   }
-  return <TaskForm deadline={{ id: deadline.deadline_id, title: deadline.title, allowedAssignees: deadline.allowed_assignees, refresh: detail.retry }}
-    {...props} />;
+  // S23-F: what is prepared for a birthday is to be ready by that day, unless it has passed.
+  const birthday = deadline.category === 'BIRTHDAY';
+  return <TaskForm deadline={{ id: deadline.deadline_id, title: deadline.title, allowedAssignees: deadline.allowed_assignees, refresh: detail.retry, birthday }}
+    initialTitle={title} initialDueDate={birthday && deadline.expires_on >= householdToday() ? deadline.expires_on : undefined} {...props} />;
 }
 
-function NewTaskFor({ itemId, ...props }: Shared & { itemId: string; initialRepeat: boolean }) {
+function NewTaskFor({ itemId, ...props }: Shared & { itemId: string; initialRepeat: boolean; initialTitle?: string }) {
   const item = useItemDetail(props.householdId, itemId);
   const [withoutItem, setWithoutItem] = useState(false);
   if (withoutItem) return <TaskForm {...props} />;

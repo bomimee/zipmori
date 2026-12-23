@@ -210,10 +210,10 @@ test('HOM-001 cards fail on their own: a failed count, a failed list and a half-
   await fireEvent.press(screen.getByRole('button', { name: '다시 불러오기' }));
   await waitFor(() => expect(screen.queryByRole('button', { name: /^여권, / })).toBeNull());
   expect(screen.getByText('소모품 교체 일정을 불러오지 못했어요.')).toBeTruthy();
-  expect(screen.queryByText('다가오는 교체·만료 일정이 없어요.')).toBeNull();
+  expect(screen.queryByText('다가오는 교체·만료·생일 일정이 없어요.')).toBeNull();
   jest.mocked(listConsumables).mockResolvedValue({ rows: [], next: null });
   await fireEvent.press(screen.getByRole('button', { name: '다시 불러오기' }));
-  expect(await screen.findByText('다가오는 교체·만료 일정이 없어요.')).toBeTruthy();
+  expect(await screen.findByText('다가오는 교체·만료·생일 일정이 없어요.')).toBeTruthy();
 
   jest.mocked(listDeadlines).mockRejectedValue(new Error('offline'));
   jest.mocked(listConsumables).mockRejectedValue(new Error('offline'));

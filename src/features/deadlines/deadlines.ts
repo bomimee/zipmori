@@ -5,11 +5,15 @@ import { addMonths, dDay, formatDay, isCalendarDate } from '@/shared/dates';
 import { memberLabel } from '@/features/household/members';
 
 // S13 (EXP-001~003, TC-015/016): expiry dates with a visibility (P-05, D-10, D-11), renewal history and prep tasks.
-export const deadlineCategories = ['INSURANCE', 'CAR', 'CONTRACT', 'DOCUMENT', 'OTHER'] as const;
+// S23-F: a family birthday is a deadline of its own category, with its own form and words (birthdays.ts).
+export const deadlineCategories = ['INSURANCE', 'CAR', 'CONTRACT', 'DOCUMENT', 'OTHER', 'BIRTHDAY'] as const;
 export type DeadlineCategory = (typeof deadlineCategories)[number];
 export const deadlineCategoryLabels: Record<DeadlineCategory, string> = {
-  INSURANCE: '보험', CAR: '자동차', CONTRACT: '계약', DOCUMENT: '문서', OTHER: '기타',
+  INSURANCE: '보험', CAR: '자동차', CONTRACT: '계약', DOCUMENT: '문서', OTHER: '기타', BIRTHDAY: '생일',
 };
+/** What EXP-002 offers: a birthday is registered through its own form. */
+export type ExpiryCategory = Exclude<DeadlineCategory, 'BIRTHDAY'>;
+export const expiryCategories = deadlineCategories.filter((value): value is ExpiryCategory => value !== 'BIRTHDAY');
 export type DeadlineCategoryFilter = 'ALL' | DeadlineCategory;
 export const deadlineCategoryFilters: readonly DeadlineCategoryFilter[] = ['ALL', ...deadlineCategories];
 export const deadlineStatusFilters = ['ALL', 'DUE_SOON', 'EXPIRED', 'NORMAL'] as const;
@@ -17,6 +21,14 @@ export type DeadlineStatusFilter = (typeof deadlineStatusFilters)[number];
 export type DeadlineStatus = Exclude<DeadlineStatusFilter, 'ALL'>;
 export const deadlineStatusLabels: Record<DeadlineStatus, string> = { DUE_SOON: '만료 임박', EXPIRED: '만료됨', NORMAL: '여유 있음' };
 export const deadlineStatusFilterLabels: Record<DeadlineStatusFilter, string> = { ALL: '전체', ...deadlineStatusLabels };
+/** The same states as the birthday view of the list names them (S23-F): a birthday is coming or has passed, it does not expire. */
+export const birthdayStatusFilterLabels: Record<DeadlineStatusFilter, string> = { ...deadlineStatusFilterLabels, DUE_SOON: '곧 생일', EXPIRED: '지난 생일' };
+/** A deadline's state in words. A birthday does not expire: it is today, coming, or has passed (and far off says nothing). */
+export function deadlineStatusText(category: DeadlineCategory | null | undefined, status: DeadlineStatus, daysLeft?: number) {
+  if (category !== 'BIRTHDAY') return deadlineStatusLabels[status];
+  if (daysLeft === 0) return '오늘 생일';
+  return status === 'EXPIRED' ? '지난 생일' : status === 'DUE_SOON' ? '곧 생일' : null;
+}
 export const deadlineSorts = ['DUE', 'NAME'] as const;
 export type DeadlineSort = (typeof deadlineSorts)[number];
 export const deadlineSortLabels: Record<DeadlineSort, string> = { DUE: '기한순', NAME: '이름순' };
@@ -136,11 +148,16 @@ export const describeRepeat = (value: number | null, unit: RepeatUnit | null) =>
   (value && unit ? `${value}${repeatUnitLabels[unit]}마다` : '반복 안 함');
 export const visibilityBadge = (visibility: Visibility) => (visibility === 'HOUSEHOLD' ? null : visibilityLabels[visibility]);
 export const needsReminderLabel = '알림 받을 사람 없음';
-/** EXP-001 row: category, date in words, D-day, status, the person it is about and who sees it. */
+/**
+ * EXP-001 row: category, date in words, D-day, status, the person it is about and who sees it. A birthday says when
+ * it is, and never that nobody is reminded: its reminders go to everyone who reads it, not to one person.
+ */
 export const deadlineRowDetail = (row: DeadlineSummary, actorId: string | undefined, today: string, names?: ReadonlyMap<string, string>) => [
-  deadlineCategoryLabels[row.category], `만료 ${formatDay(row.expires_on, today)}`, dDay(row.days_left), deadlineStatusLabels[row.status],
+  ...(row.category === 'BIRTHDAY'
+    ? [`생일 ${formatDay(row.expires_on, today)}`, dDay(row.days_left), deadlineStatusText(row.category, row.status, row.days_left)]
+    : [deadlineCategoryLabels[row.category], `만료 ${formatDay(row.expires_on, today)}`, dDay(row.days_left), deadlineStatusLabels[row.status]]),
   row.target_member_id && `대상 ${memberLabel(row.target_member_id, actorId, names)}`, visibilityBadge(row.visibility),
-  !row.reminder_to && needsReminderLabel,
+  row.category !== 'BIRTHDAY' && !row.reminder_to && needsReminderLabel,
 ].filter(Boolean).join(' · ');
 /** Who is reminded, in words: the assignee, the owner standing in, or nobody (never the whole family). */
 export const describeDeadlineReminderTo = (
@@ -168,6 +185,12 @@ export function deadlineErrorMessage(error: unknown): string {
   if (code === '22023') return '입력값을 다시 확인해 주세요.';
   return '만료일 요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.';
 }
+/**
+ * EXP-001 sends only what its filters offer, so a refused value means a server that does not know one of them yet
+ * (a birthday before its migration, S23-F).
+ */
+export const deadlineListErrorMessage = (error: unknown) =>
+  (errorCode(error) === '22023' ? '서버에 이 기능이 아직 준비되지 않았어요. 서버 업데이트 후 다시 시도해 주세요.' : deadlineErrorMessage(error));
 /** The stored copy is outdated, gone or no longer visible: reload before trying again. */
 export const isStaleDeadlineError = (error: unknown) => ['PT409', 'PT404'].includes(errorCode(error));
 

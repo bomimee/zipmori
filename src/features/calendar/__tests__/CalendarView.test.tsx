@@ -53,7 +53,7 @@ test('TC-014: the month shows each kind on a day, the chosen day lists every eve
   const on = callbacks();
   await show(<CalendarView householdId="home" {...on} />);
   expect(screen.getByRole('header', { name: periodTitle('MONTH', today) })).toBeTruthy();
-  const todayCell = await screen.findByRole('button', { name: dayCellLabel(today, today, { TASK: 1, CONSUMABLE: 1, DEADLINE: 1 }) });
+  const todayCell = await screen.findByRole('button', { name: dayCellLabel(today, today, { TASK: 1, CONSUMABLE: 1, DEADLINE: 1, BIRTHDAY: 0 }) });
   expect(todayCell.props.accessibilityState.selected).toBe(true);
   expect(lastCall()).toEqual({ householdId: 'home', ...calendarRange('MONTH', today), today,
     filters: { kinds: ['TASK', 'CONSUMABLE', 'DEADLINE'], assignee: null } });
@@ -68,7 +68,7 @@ test('TC-014: the month shows each kind on a day, the chosen day lists every eve
     .queryByTestId('assignee-faces', { includeHiddenElements: true }) !== null);
   expect(faces).toEqual([true, false, true]);
 
-  await fireEvent.press(screen.getByRole('button', { name: dayCellLabel(otherDay, today, { TASK: 1, CONSUMABLE: 0, DEADLINE: 0 }) }));
+  await fireEvent.press(screen.getByRole('button', { name: dayCellLabel(otherDay, today, { TASK: 1, CONSUMABLE: 0, DEADLINE: 0, BIRTHDAY: 0 }) }));
   expect(screen.getByRole('header', { name: `${formatDay(otherDay, today)} 일정` })).toBeTruthy();
   expect(screen.getByRole('button', { name: rowLabel(elsewhere) })).toBeTruthy();
   expect(screen.queryByRole('button', { name: rowLabel(sameDay[0]) })).toBeNull();
@@ -120,15 +120,15 @@ test('CAL001_BTN_Filter narrows by kind (one at least) and by person; a failed r
   await show(<CalendarView householdId="home" {...callbacks()} />);
   await screen.findByRole('button', { name: rowLabel(sameDay[1]) });
   const kinds = within(screen.getByLabelText('일정 유형'));
-  await fireEvent.press(kinds.getByRole('checkbox', { name: '만료' }));
+  await fireEvent.press(kinds.getByRole('checkbox', { name: '만료·생일' }));
   await waitFor(() => expect(lastCall()?.filters).toEqual({ kinds: ['TASK', 'CONSUMABLE'], assignee: null }));
   expect(screen.queryByRole('button', { name: rowLabel(sameDay[1]) })).toBeNull();
-  expect(await screen.findByRole('button', { name: dayCellLabel(today, today, { TASK: 1, CONSUMABLE: 1, DEADLINE: 0 }) })).toBeTruthy();
+  expect(await screen.findByRole('button', { name: dayCellLabel(today, today, { TASK: 1, CONSUMABLE: 1, DEADLINE: 0, BIRTHDAY: 0 }) })).toBeTruthy();
   await fireEvent.press(kinds.getByRole('checkbox', { name: '교체' }));
   await fireEvent.press(kinds.getByRole('checkbox', { name: '할 일' }));
   expect(screen.getByText('일정 유형을 하나 이상 골라 주세요.')).toBeTruthy();
   expect(kinds.getByRole('checkbox', { name: '할 일', checked: true })).toBeTruthy();
-  await fireEvent.press(kinds.getByRole('checkbox', { name: '만료' }));
+  await fireEvent.press(kinds.getByRole('checkbox', { name: '만료·생일' }));
   expect(screen.queryByText('일정 유형을 하나 이상 골라 주세요.')).toBeNull();
   await waitFor(() => expect(lastCall()?.filters.kinds).toEqual(['TASK', 'DEADLINE']));
 
@@ -157,4 +157,42 @@ test('CAL-001 reads the period again when the tab is shown, so a change elsewher
   expect(screen.getByRole('button', { name: rowLabel(sameDay[1]) })).toBeTruthy();
   expect(listCalendarEvents).toHaveBeenCalledTimes(2);
   expect(jest.mocked(listCalendarEvents).mock.calls[1][0]).toEqual(jest.mocked(listCalendarEvents).mock.calls[0][0]);
+});
+
+test('S23-F a birthday has its own mark in the cell and its own row; the chosen day can start a birthday', async () => {
+  const birthday = event('b1', '엄마 생일', { kind: 'DEADLINE', status: 'DUE_SOON', assignees: [], category: 'BIRTHDAY', visibility: 'SELECTED' });
+  const later = event('b2', '하준 생일', { kind: 'DEADLINE', status: 'DUE_SOON', assignees: [], category: 'BIRTHDAY', visibility: 'SELECTED', event_date: otherDay });
+  jest.mocked(listCalendarEvents).mockImplementation(async ({ filters }) => [...sameDay, birthday, later].filter((row) => filters.kinds.includes(row.kind)));
+  const onAddBirthday = jest.fn();
+  const on = { ...callbacks(), onAddBirthday };
+  await show(<CalendarView householdId="home" {...on} />);
+  const cell = await screen.findByRole('button', { name: dayCellLabel(today, today, { TASK: 1, CONSUMABLE: 1, DEADLINE: 1, BIRTHDAY: 1 }) });
+  expect(within(cell).getByText('할1 교1 만1 생1')).toBeTruthy();
+  expect(screen.getByText('할: 할 일 · 교: 소모품 교체 · 만: 만료일 · 생: 생일')).toBeTruthy();
+  // Today's birthday says so; the expiry beside it keeps its category.
+  const row = screen.getByRole('button', { name: '엄마 생일, 생일 · 오늘 생일 · 선택한 가족만' });
+  expect(screen.getByRole('button', { name: '자동차 보험, 만료 · 만료 임박 · 자동차' })).toBeTruthy();
+  await fireEvent.press(row);
+  expect(on.onOpenEvent).toHaveBeenCalledWith(birthday);
+
+  const otherCell = screen.getByRole('button', { name: dayCellLabel(otherDay, today, { TASK: 0, CONSUMABLE: 0, DEADLINE: 0, BIRTHDAY: 1 }) });
+  expect(within(otherCell).getByText('생1')).toBeTruthy();
+  await fireEvent.press(otherCell);
+  expect(screen.getByRole('button', { name: '하준 생일, 생일 · 곧 생일 · 선택한 가족만' })).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: '이 날 생일 등록' }));
+  expect(onAddBirthday).toHaveBeenCalledWith(otherDay);
+  expect(on.onAddDeadline).not.toHaveBeenCalled();
+  expect(on.onAddTask).not.toHaveBeenCalled();
+
+  // The server reads a birthday with the deadlines, so one chip hides both.
+  await fireEvent.press(within(screen.getByLabelText('일정 유형')).getByRole('checkbox', { name: '만료·생일' }));
+  await waitFor(() => expect(lastCall()?.filters.kinds).toEqual(['TASK', 'CONSUMABLE']));
+  await waitFor(() => expect(screen.queryByRole('button', { name: /^하준 생일, / })).toBeNull());
+  await screen.unmount();
+
+  // A caller without the birthday form does not offer it.
+  await show(<CalendarView householdId="home" {...callbacks()} />);
+  await screen.findByRole('button', { name: /^엄마 생일, / });
+  expect(screen.queryByRole('button', { name: '이 날 생일 등록' })).toBeNull();
+  expect(screen.getByRole('button', { name: '이 날 만료 등록' })).toBeTruthy();
 });

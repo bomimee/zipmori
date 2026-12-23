@@ -1,6 +1,7 @@
 import { memberLabel } from '@/features/household/members';
 import { changeTaskStatus } from '@/features/tasks/tasks';
 import { getConsumable, replaceConsumable } from '@/features/consumables/consumables';
+import type { DeadlineCategory } from '@/features/deadlines/deadlines';
 import { supabase } from '@/lib/supabase';
 import type { Page } from '@/shared/data';
 import { formatDay, householdMoment, householdToday, isClockTime } from '@/shared/dates';
@@ -12,7 +13,7 @@ export type NotificationFilter = 'ALL' | NotificationKind;
 export type ReadFilter = 'ALL' | 'UNREAD';
 export type SourceState = 'OPEN' | 'DONE' | 'DELETED';
 export const notificationKindLabels: Record<NotificationKind, string> = {
-  TASK: '할 일', CONSUMABLE: '교체', DEADLINE: '만료', FAMILY: '가족 활동', THANKS: '고마워요',
+  TASK: '할 일', CONSUMABLE: '교체', DEADLINE: '만료·생일', FAMILY: '가족 활동', THANKS: '고마워요',
 };
 export const notificationFilterChoices: readonly { value: NotificationFilter; label: string }[] = [
   { value: 'ALL', label: '전체' }, ...notificationKinds.map((kind) => ({ value: kind, label: notificationKindLabels[kind] })),
@@ -24,11 +25,13 @@ export const notificationPageSize = 20;
  * One COM-004 row: the source is read as it is now, so a title is null once it is deleted or no longer readable.
  * S23-D: a THANKS row is about a finished task (`subject_id`, `title`) and names who thanked in `actor_id`; it has
  * no due day, and its `source_state` is null unless the task is deleted.
+ * S23-F: a DEADLINE row carries its deadline's `category` where the title is readable (absent from an older server),
+ * so the reminder of a birthday is worded as one.
  */
 export type InboxNotification = {
   id: number; kind: NotificationKind; subject_id: string | null; due_on: string | null; days_before: number | null;
   shown_at: string; read_at: string | null; snoozed: boolean; title: string | null; source_state: SourceState | null;
-  due_time: string | null; activity_kind: string | null; actor_id: string | null;
+  due_time: string | null; activity_kind: string | null; actor_id: string | null; category?: DeadlineCategory | null;
 };
 export type InboxFilters = { kind: NotificationFilter; read: ReadFilter };
 export type InboxCursor = { at: string; id: number };
@@ -37,6 +40,7 @@ export type InboxCursor = { at: string; id: number };
 type DueKind = Exclude<NotificationKind, 'FAMILY' | 'THANKS'>;
 const deletedTitles: Record<DueKind, string> = { TASK: '삭제된 할 일', CONSUMABLE: '삭제된 소모품', DEADLINE: '삭제된 만료일' };
 const doneLabels: Record<DueKind, string> = { TASK: '완료됨', CONSUMABLE: '교체됨', DEADLINE: '갱신됨' };
+const isBirthday = (row: Pick<InboxNotification, 'kind' | 'category'>) => row.kind === 'DEADLINE' && row.category === 'BIRTHDAY';
 
 /** The row's first line: the source's current title, or what happened in the family. */
 export function notificationTitle(row: InboxNotification, actorId: string | undefined, names?: ReadonlyMap<string, string>) {
@@ -45,7 +49,7 @@ export function notificationTitle(row: InboxNotification, actorId: string | unde
       : `${memberLabel(row.actor_id, actorId, names)}님이 가족에 참여했어요`;
   }
   if (row.kind === 'THANKS') return `${memberLabel(row.actor_id, actorId, names)}님이 고마워요를 보냈어요`;
-  return row.source_state === 'DELETED' || !row.title ? deletedTitles[row.kind] : row.title;
+  return row.source_state === 'DELETED' || !row.title ? (isBirthday(row) ? '삭제된 생일' : deletedTitles[row.kind]) : row.title;
 }
 
 /** When it is due, in the words of each kind, e.g. "할 일 · 오늘 18:30까지". */
@@ -53,7 +57,7 @@ function dueWords(row: InboxNotification, today: string) {
   if (row.kind === 'FAMILY' || row.kind === 'THANKS' || !row.due_on) return notificationKindLabels[row.kind];
   const day = formatDay(row.due_on, today);
   if (row.kind === 'TASK') return `할 일 · ${day}${row.due_time ? ` ${row.due_time.slice(0, 5)}` : ''}까지`;
-  return row.kind === 'CONSUMABLE' ? `교체일 ${day}` : `만료일 ${day}`;
+  return row.kind === 'CONSUMABLE' ? `교체일 ${day}` : isBirthday(row) ? `생일 ${day}` : `만료일 ${day}`;
 }
 
 /**
@@ -63,7 +67,9 @@ function dueWords(row: InboxNotification, today: string) {
 export function notificationDetail(row: InboxNotification, today = householdToday()) {
   const state = row.kind === 'FAMILY' ? null
     : row.kind === 'THANKS' ? (row.source_state === 'DELETED' || !row.title ? deletedTitles.TASK : row.title)
-      : row.source_state === 'DONE' ? doneLabels[row.kind] : row.source_state === 'DELETED' ? '삭제되어 열 수 없음' : null;
+      // A birthday that has moved on to its next year is one that has passed, not one that was renewed.
+      : row.source_state === 'DONE' ? (isBirthday(row) ? '지난 생일' : doneLabels[row.kind])
+        : row.source_state === 'DELETED' ? '삭제되어 열 수 없음' : null;
   return [dueWords(row, today), state, row.snoozed && '미룬 알림', row.read_at ? '읽음' : '안 읽음', householdMoment(row.shown_at)]
     .filter(Boolean).join(' · ');
 }
@@ -72,10 +78,11 @@ const detailRoots: Record<Exclude<NotificationKind, 'FAMILY'>, string> = {
   TASK: '/tasks', CONSUMABLE: '/consumables', DEADLINE: '/deadlines', THANKS: '/tasks',
 };
 /** COM004_EVT_Open: the source's detail (family activity opens FAM-003, a thanks its task); none once the source is gone. */
-export function notificationPath(row: Pick<InboxNotification, 'kind' | 'subject_id' | 'source_state'>) {
+export function notificationPath(row: Pick<InboxNotification, 'kind' | 'subject_id' | 'source_state' | 'category'>) {
   if (row.kind === 'FAMILY') return '/activity';
   if (row.source_state === 'DELETED' || !row.subject_id) return null;
-  return `${detailRoots[row.kind]}/${row.subject_id}`;
+  // A push carries no category, so the screen it opens names itself once the deadline is read.
+  return `${detailRoots[row.kind]}/${row.subject_id}${isBirthday(row) ? '?category=BIRTHDAY' : ''}`;
 }
 
 /** COM004_BTN_Complete: an open task or replacement; a deadline needs its new date, so it opens instead. */
@@ -172,7 +179,7 @@ export const defaultNotificationSettings: SettingsValues = {
 export const typeToggles: readonly { key: 'task_enabled' | 'consumable_enabled' | 'deadline_enabled' | 'family_activity_enabled'; label: string; detail: string }[] = [
   { key: 'task_enabled', label: '할 일 알림', detail: '기한이 다가온 내 할 일' },
   { key: 'consumable_enabled', label: '교체 알림', detail: '교체일이 다가온 소모품' },
-  { key: 'deadline_enabled', label: '만료 알림', detail: '만료일이 다가온 항목' },
+  { key: 'deadline_enabled', label: '만료·생일 알림', detail: '만료일이나 가족 생일이 다가올 때' },
   { key: 'family_activity_enabled', label: '가족 활동', detail: '구성원 참여와 관리자 변경' },
 ];
 

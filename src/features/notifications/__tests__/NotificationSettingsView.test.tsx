@@ -71,7 +71,7 @@ test('quiet hours are checked before saving and may cross midnight; another devi
   jest.mocked(getNotificationSettings).mockResolvedValue(stored({ deadline_enabled: false, version: 5 }));
   await fireEvent.press(toggle('교체 알림, 교체일이 다가온 소모품'));
   expect(await screen.findByText('다른 기기에서 설정이 바뀌어 최신 설정을 다시 불러왔어요. 다시 확인해 주세요.')).toBeTruthy();
-  await waitFor(() => expect(toggle('만료 알림, 만료일이 다가온 항목').props.accessibilityState).toMatchObject({ checked: false }));
+  await waitFor(() => expect(toggle('만료·생일 알림, 만료일이나 가족 생일이 다가올 때').props.accessibilityState).toMatchObject({ checked: false }));
   await fireEvent.press(toggle('교체 알림, 교체일이 다가온 소모품'));
   await waitFor(() => expect(saveNotificationSettings).toHaveBeenLastCalledWith(5, { ...defaultNotificationSettings, deadline_enabled: false, consumable_enabled: false }));
 });

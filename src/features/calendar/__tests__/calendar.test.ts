@@ -2,7 +2,8 @@ import { fillTaskOccurrences } from '@/features/tasks/repeat';
 import { supabase } from '@/lib/supabase';
 import { addDays } from '@/shared/dates';
 import {
-  calendarRange, dayCellLabel, dayCounts, eventDetail, listCalendarEvents, monthWeeks, periodTitle, shiftDay, weekDays, weekStart,
+  calendarKindLabels, calendarKinds, calendarMarkLabels, calendarMarks, calendarRange, dayCellLabel, dayCounts, eventDetail, listCalendarEvents, markOf,
+  monthWeeks, periodTitle, shiftDay, weekDays, weekStart,
   type CalendarEvent,
 } from '../calendar';
 
@@ -54,7 +55,7 @@ test('day counts and labels name each kind on a day; rows say kind, time, status
     event({ id: 'd1', kind: 'DEADLINE', status: 'EXPIRED', event_date: '2026-12-10' }),
   ];
   const counts = dayCounts(events);
-  expect(counts.get('2026-12-11')).toEqual({ TASK: 2, CONSUMABLE: 1, DEADLINE: 0 });
+  expect(counts.get('2026-12-11')).toEqual({ TASK: 2, CONSUMABLE: 1, DEADLINE: 0, BIRTHDAY: 0 });
   expect(dayCellLabel('2026-12-11', '2026-12-11', counts.get('2026-12-11'))).toBe('12월 11일 금요일, 오늘, 할 일 2개, 교체 1개');
   expect(dayCellLabel('2026-12-10', '2026-12-11', counts.get('2026-12-10'))).toBe('12월 10일 목요일, 만료 1개');
   expect(dayCellLabel('2026-12-12', '2026-12-11', undefined)).toBe('12월 12일 토요일, 일정 없음');
@@ -92,4 +93,33 @@ test('events fill repeat occurrences through the range (a year ahead at most) fi
   jest.mocked(supabase!.rpc).mockResolvedValueOnce({ data: null, error: { code: '42501', message: 'FORBIDDEN' } } as never);
   await expect(listCalendarEvents({ householdId: 'home', from: '2026-12-01', to: '2026-12-31', filters: { kinds: ['TASK'], assignee: null }, today }))
     .rejects.toEqual({ code: '42501', message: 'FORBIDDEN' });
+});
+
+test('S23-F a birthday is its own mark on a day and its own words in a row, though the server reads it with the deadlines', () => {
+  const birthday = event({ id: 'b1', kind: 'DEADLINE', category: 'BIRTHDAY', status: 'DUE_SOON', visibility: 'SELECTED', title: '엄마 생일' });
+  const expiry = event({ id: 'd1', kind: 'DEADLINE', category: 'CAR', status: 'DUE_SOON', visibility: 'HOUSEHOLD' });
+  // What the server filters by, and what the filter chips are called.
+  expect(calendarKinds).toEqual(['TASK', 'CONSUMABLE', 'DEADLINE']);
+  expect(calendarKindLabels).toEqual({ TASK: '할 일', CONSUMABLE: '교체', DEADLINE: '만료·생일' });
+  // What a day shows.
+  expect(calendarMarks).toEqual(['TASK', 'CONSUMABLE', 'DEADLINE', 'BIRTHDAY']);
+  expect(calendarMarkLabels).toEqual({ TASK: '할 일', CONSUMABLE: '교체', DEADLINE: '만료', BIRTHDAY: '생일' });
+  expect([markOf(birthday), markOf(expiry), markOf(event({})), markOf(event({ kind: 'CONSUMABLE' }))]).toEqual(['BIRTHDAY', 'DEADLINE', 'TASK', 'CONSUMABLE']);
+  // Only a deadline can be a birthday.
+  expect(markOf({ kind: 'TASK', category: 'BIRTHDAY' })).toBe('TASK');
+
+  const counts = dayCounts([birthday, expiry, event({ id: 't1' }), event({ id: 'b2', kind: 'DEADLINE', category: 'BIRTHDAY', event_date: '2026-12-12' })]);
+  expect(counts.get('2026-12-11')).toEqual({ TASK: 1, CONSUMABLE: 0, DEADLINE: 1, BIRTHDAY: 1 });
+  expect(counts.get('2026-12-12')).toEqual({ TASK: 0, CONSUMABLE: 0, DEADLINE: 0, BIRTHDAY: 1 });
+  expect(dayCellLabel('2026-12-11', '2026-12-11', counts.get('2026-12-11'))).toBe('12월 11일 금요일, 오늘, 할 일 1개, 만료 1개, 생일 1개');
+  expect(dayCellLabel('2026-12-12', '2026-12-11', counts.get('2026-12-12'))).toBe('12월 12일 토요일, 생일 1개');
+
+  // Its row says a birthday, not a category of expiry; it is "today" only when its day is today.
+  expect(eventDetail(birthday, 'me', undefined, '2026-12-11')).toBe('생일 · 오늘 생일 · 선택한 가족만');
+  expect(eventDetail(birthday, 'me', undefined, '2026-12-01')).toBe('생일 · 곧 생일 · 선택한 가족만');
+  expect(eventDetail(birthday, 'me')).toBe('생일 · 곧 생일 · 선택한 가족만');
+  expect(eventDetail({ ...birthday, status: 'EXPIRED', visibility: 'HOUSEHOLD' }, 'me', undefined, '2026-12-20')).toBe('생일 · 지난 생일');
+  expect(eventDetail({ ...birthday, status: 'NORMAL', visibility: 'PRIVATE' }, 'me', undefined, '2026-10-01')).toBe('생일 · 나만 보기');
+  // An expiry on its day is still one that is due, with its category.
+  expect(eventDetail(expiry, 'me', undefined, '2026-12-11')).toBe('만료 · 만료 임박 · 자동차');
 });

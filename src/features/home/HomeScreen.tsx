@@ -12,8 +12,8 @@ export function HomeScreen() {
   return <Screen title="집모리">
     {selected ? <HomeDashboard key={selected.id} householdId={selected.id} householdName={selected.name} refreshSignal={signal}
       onOpenTask={(task) => router.push(`/tasks/${task.occurrence_id}`)}
-      onOpenUpcoming={(entry) => router.push(entry.kind === 'CONSUMABLE'
-        ? `/consumables/${entry.consumable.consumable_id}` : `/deadlines/${entry.deadline.deadline_id}`)}
+      onOpenUpcoming={(entry) => router.push(entry.kind === 'CONSUMABLE' ? `/consumables/${entry.consumable.consumable_id}`
+        : `/deadlines/${entry.deadline.deadline_id}${entry.deadline.category === 'BIRTHDAY' ? '?category=BIRTHDAY' : ''}`)}
       onAddTask={() => router.push('/tasks/new')} onAddItem={() => router.push('/items/new')} onAddDeadline={() => router.push('/deadlines/new')}
       onViewTasks={() => router.push('/tasks')} onViewCalendar={() => router.push('/calendar')}
       onSearch={() => router.push('/search')} onNotifications={() => router.push('/notifications')}

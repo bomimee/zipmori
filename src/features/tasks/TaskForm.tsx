@@ -27,6 +27,8 @@ type Props = {
   initialRepeat?: boolean;
   /** Create mode: the due date to start from (CAL001_BTN_Add on a chosen day); today otherwise. */
   initialDueDate?: string;
+  /** Create mode: the name to start from (S23-F, an idea for a birthday). */
+  initialTitle?: string;
   /** `REPEAT`: create mode with `저장 후 반복 설정` chosen, so TSK-005 comes next. */
   onSaved: (occurrenceId: string, next?: 'REPEAT') => void;
   onCancel: () => void;
@@ -38,11 +40,14 @@ const notifyChoices = [{ value: 'ON', label: '받기' }, { value: 'OFF', label: 
 const repeatChoices = [{ value: 'ONCE', label: '한 번만' }, { value: 'REPEAT', label: '저장 후 반복 설정' }] as const;
 
 /** TSK-002: a title and at least one assignee; due date (today by default), time, priority, item and notify are optional. */
-export function TaskForm({ householdId, task, initialItem = null, deadline, initialRepeat = false, initialDueDate, onSaved, onCancel, onReload }: Props) {
+export function TaskForm({ householdId, task, initialItem = null, deadline, initialRepeat = false, initialDueDate, initialTitle = '', onSaved, onCancel, onReload }: Props) {
   const { session } = useAuth();
   const me = session?.user.id;
   const names = useMemberNames();
-  const [baseline] = useState<TaskDraft>(() => (task ? draftOfTask(task) : { ...newTaskDraft(initialDueDate ?? householdToday(), me ?? null), item: initialItem }));
+  // What a prep task is for, in its own word.
+  const what = deadline?.birthday ? '생일' : '만료일';
+  const [baseline] = useState<TaskDraft>(() => (task ? draftOfTask(task)
+    : { ...newTaskDraft(initialDueDate ?? householdToday(), me ?? null), item: initialItem, title: initialTitle }));
   const [draft, setDraft] = useState(baseline);
   const [pickingItem, setPickingItem] = useState(false);
   const [errors, setErrors] = useState<TaskFieldErrors>({});
@@ -66,13 +71,13 @@ export function TaskForm({ householdId, task, initialItem = null, deadline, init
   const stillHere = (id: string) => members.members.some((member) => member.user_id === id);
   const assigneeChoices = [
     ...active.map((member) => ({ value: member.user_id, label: memberLabel(member.user_id, me, names) })),
-    ...departed.map((id) => ({ value: id, label: `${memberLabel(id, me, names)} (${deadline && stillHere(id) ? '이 만료일을 볼 수 없음' : '가족 공간에서 나감'})` })),
+    ...departed.map((id) => ({ value: id, label: `${memberLabel(id, me, names)} (${deadline && stillHere(id) ? `이 ${what}을 볼 수 없음` : '가족 공간에서 나감'})` })),
   ];
 
   const save = () => run(async () => {
     const fieldErrors = validateTaskDraft(draft);
     if (deadline && !fieldErrors.assignees && draft.assignees.some((id) => !deadline.allowedAssignees.includes(id))) {
-      fieldErrors.assignees = '이 만료일을 볼 수 있는 가족만 담당할 수 있어요. 볼 수 없는 담당자를 빼 주세요.';
+      fieldErrors.assignees = `이 ${what}을 볼 수 있는 가족만 담당할 수 있어요. 볼 수 없는 담당자를 빼 주세요.`;
     }
     if (!task && repeatAfter && !fieldErrors.dueDate && !draft.dueDate.trim()) fieldErrors.dueDate = '반복하려면 기한 날짜를 정해 주세요. 그날부터 반복해요.';
     setErrors(fieldErrors);
@@ -99,9 +104,10 @@ export function TaskForm({ householdId, task, initialItem = null, deadline, init
       if (repeatAfter) onSaved(receipt.occurrence_id, 'REPEAT');
       else onSaved(receipt.occurrence_id);
     } catch (nextError) {
-      setError(deadline && errorCode(nextError) === 'PT404'
-        ? '연결할 만료일을 찾을 수 없어요. 삭제됐거나 볼 수 있는 범위가 바뀌었어요.' : taskErrorMessage(nextError));
       const reason = errorText(nextError);
+      setError(deadline && errorCode(nextError) === 'PT404' ? `연결할 ${what}을 찾을 수 없어요. 삭제됐거나 볼 수 있는 범위가 바뀌었어요.`
+        : deadline && reason === 'ASSIGNEE_NOT_ALLOWED' ? `${what} 준비 할 일은 그 ${what}을 볼 수 있는 가족만 담당할 수 있어요. 담당자를 다시 골라 주세요.`
+          : taskErrorMessage(nextError));
       if (reason === 'ASSIGNEE_NOT_MEMBER') members.retry();
       if (reason === 'ASSIGNEE_NOT_ALLOWED') deadline?.refresh?.();
       if (reason === 'ITEM_NOT_FOUND') setDraft((current) => ({ ...current, item: null }));
@@ -118,7 +124,7 @@ export function TaskForm({ householdId, task, initialItem = null, deadline, init
   }
 
   return <Card>
-    {deadline && <Body>{`준비할 만료일: ${deadline.title}. 이 만료일을 볼 수 있는 가족에게만 보이고, 그 가족만 담당할 수 있어요.`}</Body>}
+    {deadline && <Body>{`준비할 ${what}: ${deadline.title}. 이 ${what}을 볼 수 있는 가족에게만 보이고, 그 가족만 담당할 수 있어요.`}</Body>}
     {task?.repeat && <Body>반복 할 일의 한 회차예요. 기한·시간·담당 변경은 이 회차에만, 이름·설명·우선순위·관련 물건·알림은 반복 전체에 적용돼요. 앞으로의 담당·시간은 반복 설정에서 바꿔 주세요.</Body>}
     <Field label="할 일 이름" value={draft.title} onChangeText={(title) => edit({ title })} error={errors.title} maxLength={100} />
     {members.status === 'ready' && <MultiChoiceGroup label="담당자 (1명 이상)" options={assigneeChoices} values={draft.assignees}

@@ -83,7 +83,8 @@ test('EXP-001 shows the due count and what the caller reads, filters by category
   await show(<DeadlineList householdId="home" onOpen={onOpen} onAdd={onAdd} />);
 
   expect(await screen.findByText('만료 임박·만료됨 2개')).toBeTruthy();
-  expect(screen.getByText('만료일 3개')).toBeTruthy();
+  // S23-F: the whole list holds the family birthdays too.
+  expect(screen.getByText('만료일·생일 3개')).toBeTruthy();
   const passportRow = screen.getByRole('button', {
     name: `여권, 문서 · 만료 ${formatDay(addDays(today, -3), today)} · D+3 · 만료됨 · 대상 구성원 other-ac · 나만 보기`,
   });
@@ -98,7 +99,7 @@ test('EXP-001 shows the due count and what the caller reads, filters by category
   expect(await screen.findByText('보험 · 만료일 1개')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: '검색·필터 초기화' }));
   await fireEvent.press(await screen.findByRole('radio', { name: '구성원 other-ac' }));
-  expect(await screen.findByText('대상 구성원 other-ac · 만료일 1개')).toBeTruthy();
+  expect(await screen.findByText('대상 구성원 other-ac · 만료일·생일 1개')).toBeTruthy();
   expect(listDeadlines).toHaveBeenLastCalledWith(expect.objectContaining({ filters: expect.objectContaining({ target: other }) }));
   await fireEvent.press(group('대상 가족').getByRole('radio', { name: '전체' }));
   expect(listDeadlines).toHaveBeenLastCalledWith(expect.objectContaining({ filters: expect.objectContaining({ target: null }) }));
@@ -107,7 +108,7 @@ test('EXP-001 shows the due count and what the caller reads, filters by category
   await waitFor(() => expect(listDeadlines).toHaveBeenLastCalledWith(expect.objectContaining({ filters: expect.objectContaining({ sort: 'NAME' }) })));
   await fireEvent.changeText(screen.getByLabelText('만료일 검색 (이름·메모)'), ' 여권 ');
   await fireEvent.press(screen.getByRole('button', { name: '검색' }));
-  expect(await screen.findByText("'여권' 검색 · 만료일 1개")).toBeTruthy();
+  expect(await screen.findByText("'여권' 검색 · 만료일·생일 1개")).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: '검색·필터 초기화' }));
   expect(listDeadlines).toHaveBeenLastCalledWith(expect.objectContaining({ filters: expect.objectContaining({ query: '', sort: 'NAME' }) }));
   expect(screen.getByLabelText('만료일 검색 (이름·메모)').props.value).toBe('');

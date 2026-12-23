@@ -13,7 +13,7 @@
 
 | RPC | 보안 | 동작 |
 | --- | --- | --- |
-| `get_home_summary(household)` | INVOKER | HOM001_TodayTaskCount·ReplaceCount·ExpiryCount. `today_task_count`(오늘 기한인 열린 회차), `overdue_task_count`(오늘 전 기한인 열린 회차), `replace_count`(교체 7일 안·지남), `expiry_count`(만료 30일 안·만료됨) |
+| `get_home_summary(household)` | INVOKER | HOM001_TodayTaskCount·ReplaceCount·ExpiryCount. `today_task_count`(오늘 기한인 열린 회차), `overdue_task_count`(오늘 전 기한인 열린 회차), `replace_count`(교체 7일 안·지남), `expiry_count`(만료 30일 안·만료됨. S23-F부터 가족 생일은 세지 않는다) |
 | `list_home_tasks(household, view MY·SHARED, limit 1~20 기본 5)` | INVOKER | HOM001_MyTasks(`MY`: 내가 담당)·FamilyTasks(`SHARED`: 담당 2명 이상). 할 일마다 1행(반복은 가장 이른 열린 회차), 기한순, 기한 없는 것은 끝. 담당자·단계 수·완료 단계 수·반복 여부·`overdue`와 이 보기의 전체 할 일 수 `total_count` |
 | `list_calendar_events(household, from, to, types text[] 기본 전체, assignee uuid 기본 전체)` | INVOKER | CAL001_EventList·MonthSummary. `kind`(`TASK`·`CONSUMABLE`·`DEADLINE`), 원본 ID, 제목, 날짜·시간, 상태, `late`, 담당자, 물건 이름(교체), 카테고리·공개 범위(만료), 반복 여부 |
 

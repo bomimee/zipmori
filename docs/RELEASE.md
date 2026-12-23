@@ -82,9 +82,10 @@ S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 
 | 33 | `20261221000300_app_notices.sql` | [앱 안 공지](APP_NOTICE_DB.md) | [`s18n_app_notices_check.sql`](../supabase/verification/s18n_app_notices_check.sql) | `s18n_catalog_ok=true` | 적용(2026-12-22) |
 | 34 | `20261223000100_task_thanks.sql` | [고마워요](THANKS_DB.md) | [`s23d_task_thanks_check.sql`](../supabase/verification/s23d_task_thanks_check.sql) | `s23d_catalog_ok=true` | 미적용(승인 필요) |
 | 35 | `20261223000200_family_wish.sql` | [가족 소원](WISH_DB.md) | [`s23e_family_wish_check.sql`](../supabase/verification/s23e_family_wish_check.sql) | `s23e_catalog_ok=true` | 미적용(승인 필요) |
+| 36 | `20261224000100_family_birthday.sql` | [만료일](DEADLINE_DB.md)의 '가족 생일' 절 | [`s23f_family_birthday_check.sql`](../supabase/verification/s23f_family_birthday_check.sql) | `s23f_catalog_ok=true` | 미적용(승인 필요) |
 
-- 새 베타·운영 프로젝트는 1부터 차례로 적용한다. 지금 프로젝트는 33까지 적용했다(아래 적용 기록). 34는 적용 **전에** `notification-worker`를 다시 배포한다(3절): 이전 worker는 `THANKS` 문구를 몰라 고마워요 푸시가 글 없이 나간다. 35는 34 다음에 적용하고 함수 재배포가 필요 없다. 31과 32는 함께 적용한다: 31만 있으면 앱의 나이 확인 화면이 알리는 '7일 뒤 삭제'가 일어나지 않는다. 32는 함수 재배포가 필요 없다.
-- 앞 단계의 점검 SQL은 뒤 단계를 적용한 뒤에도 true여야 한다. 로컬에서는 `scripts/release-db.test.mjs`가 마이그레이션 35개를 모두 적용한 PGlite에서 점검 SQL 31개 전부가 true인지 확인한다(이력은 LF 원문). 서버에서도 전부 적용한 뒤 모든 점검을 한 번 더 실행한다.
+- 새 베타·운영 프로젝트는 1부터 차례로 적용한다. 지금 프로젝트는 33까지 적용했다(아래 적용 기록). 34는 적용 **전에** `notification-worker`를 다시 배포한다(3절): 이전 worker는 `THANKS` 문구를 몰라 고마워요 푸시가 글 없이 나간다. 35는 34 다음에 적용하고 함수 재배포가 필요 없다. 36은 35 다음에 적용한다: 34 전에 다시 배포하는 `notification-worker`에 36이 쓰는 일반 푸시 문구(`일정 알림`)가 들어 있어 따로 배포할 것은 없다. 31과 32는 함께 적용한다: 31만 있으면 앱의 나이 확인 화면이 알리는 '7일 뒤 삭제'가 일어나지 않는다. 32는 함수 재배포가 필요 없다.
+- 앞 단계의 점검 SQL은 뒤 단계를 적용한 뒤에도 true여야 한다. 로컬에서는 `scripts/release-db.test.mjs`가 마이그레이션 36개를 모두 적용한 PGlite에서 점검 SQL 32개 전부가 true인지 확인한다(이력은 LF 원문). 서버에서도 전부 적용한 뒤 모든 점검을 한 번 더 실행한다.
 - 점검 SQL은 객체·권한·이력만 본다. 실제 JWT·PostgREST 경로, 두 계정 격리, 별도 세션 경쟁은 앱과 [QA seed](QA_SEED.md)의 확인 SQL·실기기 표로 확인한다.
 - 이 표가 저장소와 어긋나지 않게 `scripts/release-doc.test.mjs`(하네스)가 마이그레이션 순서·점검 SQL 연결·함수·비밀·환경 변수가 모두 이 문서에 있는지 검사한다.
 
@@ -399,7 +400,7 @@ S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 
 | `naver-oauth` | `NAVER_CLIENT_ID`·`NAVER_CLIENT_SECRET`(네이버 앱), `NAVER_BRIDGE_KEY`(32바이트 base64) | 없음(네이버 로그인 때 브라우저·Auth 서버가 부름) | [소셜 로그인](SOCIAL_AUTH.md)의 변환 함수 절 |
 | `account-purge` | `ACCOUNT_PURGE_SECRET`(헤더 `x-purge-secret`) | 하루 1회(pg_cron+pg_net, Vault `account_purge_secret`). 운영: 매일 03:30 KST | [탈퇴 계약](ACCOUNT_DELETION.md)의 정리 함수 절 |
 
-- `notification-worker`는 S23-D에서 고마워요 푸시 문구(`THANKS`)가 더해졌다. 34번 마이그레이션보다 **먼저** 다시 배포한다(승인 필요, 미배포). 새 worker는 34번이 없는 서버에서 지금과 똑같이 돈다([고마워요 계약](THANKS_DB.md)의 서버 적용 전 조건).
+- `notification-worker`는 S23-D에서 고마워요 푸시 문구(`THANKS`)가 더해졌고, S23-F에서 이름을 숨긴 만료일의 문구가 `일정 알림`·`확인할 일정이 있어요.`로 바뀌었다(가족 생일일 수 있어서). 34번 마이그레이션보다 **먼저** 다시 배포한다(승인 필요, 미배포). 새 worker는 34번이 없는 서버에서 지금과 똑같이 돈다([고마워요 계약](THANKS_DB.md)의 서버 적용 전 조건).
 - 네 함수 모두 `supabase/config.toml`에서 `verify_jwt=false`다.
   - `photo-cleanup`·`notification-worker`·`account-purge`는 자기 비밀 헤더를 직접 확인한다. `POST`가 아니거나 헤더가 틀리면 403을 돌려준다.
   - `naver-oauth`는 경로마다 Supabase Auth 콜백·네이버 클라이언트 비밀·봉인 값을 확인한다.

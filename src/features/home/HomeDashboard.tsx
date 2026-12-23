@@ -179,7 +179,7 @@ export function HomeDashboard({
       {upcoming.status === 'loading' && <Body>일정을 불러오고 있어요.</Body>}
       {upcoming.status === 'error' && <Failure error={upcoming.error} retry={upcoming.retry} label="다가오는 일정 다시 불러오기" />}
       {upcoming.status === 'ready' && !upcoming.entries.length && !upcoming.failed.length
-        && <EmptyState emoji="📭">다가오는 교체·만료 일정이 없어요.</EmptyState>}
+        && <EmptyState emoji="📭">다가오는 교체·만료·생일 일정이 없어요.</EmptyState>}
       {upcoming.entries.map((entry) => <ListRow key={`${entry.kind}:${entry.kind === 'CONSUMABLE' ? entry.consumable.consumable_id : entry.deadline.deadline_id}`}
         title={upcomingTitle(entry)} detail={upcomingDetail(entry, me, today, names)} onPress={() => onOpenUpcoming(entry)}
         leading={entry.kind === 'CONSUMABLE' ? <AssigneeFaces ids={[entry.consumable.assignee_id]} me={me} /> : undefined} />)}
