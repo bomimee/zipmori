@@ -720,7 +720,7 @@ test('the worker sends each due notification once in Korean, keeps sensitive tit
   assert.deepEqual(first.reminders, { processed: 3, expired: 0, cancelled: 0, notified: 3 });
   assert.deepEqual(first.pushes, { claimed: 3, sent: 3, retried: 0, failed: 0, lease_lost: 0, tokens_disabled: 1 });
   assert.deepEqual(expo.sent.map((message) => [message.to, message.title, message.body]), [
-    ['ExponentPushToken[o1]', '만료 알림', '확인할 만료 일정이 있어요.'],
+    ['ExponentPushToken[o1]', '일정 알림', '확인할 일정이 있어요.'],
     ['ExponentPushToken[o1]', '만료 알림', '자동차 보험 만료일이 7일 남았어요.'],
     ['ExponentPushToken[m1]', '할 일 알림', '오늘 10:00까지 할 일: 빨래'],
     ['ExponentPushToken[m2]', '할 일 알림', '오늘 10:00까지 할 일: 빨래'],
@@ -778,8 +778,10 @@ test('push words, ticket judgement and the Expo client', async () => {
   assert.deepEqual(words({ kind: 'CONSUMABLE', days_before: 0 }), { title: '교체 알림', body: '오늘 필터 교체일이에요.' });
   assert.deepEqual(words({ kind: 'DEADLINE', title: '보험' }), { title: '만료 알림', body: '보험 만료일이 3일 남았어요.' });
   assert.deepEqual(words({ kind: 'DEADLINE', title: '보험', days_before: 0 }), { title: '만료 알림', body: '오늘 보험 만료일이에요.' });
-  assert.deepEqual(words({ kind: 'DEADLINE', title: null, sensitive: true }), { title: '만료 알림', body: '확인할 만료 일정이 있어요.' });
-  assert.deepEqual(words({ kind: 'DEADLINE', title: '보험', sensitive: true }), { title: '만료 알림', body: '확인할 만료 일정이 있어요.' },
+  assert.deepEqual(words({ kind: 'DEADLINE', title: null, sensitive: true }), { title: '일정 알림', body: '확인할 일정이 있어요.' });
+  assert.deepEqual(words({ kind: 'DEADLINE', title: '엄마 생일', sensitive: true, days_before: 0 }), { title: '일정 알림', body: '확인할 일정이 있어요.' },
+    'what is withheld may be a birthday, so it is not called an expiry');
+  assert.deepEqual(words({ kind: 'DEADLINE', title: '보험', sensitive: true }), { title: '일정 알림', body: '확인할 일정이 있어요.' },
     'a title that reaches the worker by mistake still stays out');
   assert.deepEqual(words({ kind: 'TASK', title: '청소' }), { title: '할 일 알림', body: '3일 뒤 할 일: 청소' });
   assert.deepEqual(words({ kind: 'TASK', title: '청소', days_before: 0 }), { title: '할 일 알림', body: '오늘 할 일: 청소' });

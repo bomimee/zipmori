@@ -131,7 +131,7 @@ export function NotificationSettingsView({ refreshSignal = 0, openSystemSettings
     </Card>
     <Card>
       {confirmReset ? <>
-        <Body>모든 알림 설정을 처음 값으로 되돌릴까요? 푸시·할 일·교체·만료 알림은 켜지고 가족 활동·방해금지는 꺼져요.</Body>
+        <Body>모든 알림 설정을 처음 값으로 되돌릴까요? 푸시·할 일·교체·만료·생일 알림은 켜지고 가족 활동·방해금지는 꺼져요.</Body>
         <Button variant="danger" label="기본값으로 되돌리기" disabled={busy}
           onPress={() => { setConfirmReset(false); save(defaultNotificationSettings, '알림 설정을 기본값으로 되돌렸어요.'); }} />
         <Button variant="outline" label="취소" onPress={() => setConfirmReset(false)} />

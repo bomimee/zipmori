@@ -468,7 +468,13 @@ test('the commands are for signed-in members only; the replaced functions keep w
   const before = await flags(replaced);
   assert.equal(before.length, replaced.length);
   await applyRest();
-  assert.deepEqual(await flags(replaced), before, 'same settings, results and grants as before');
+  // S23-F made list_notifications again with one more column at the end (the category of a deadline); the rest of it,
+  // and its callers under the same default grants, are as they were.
+  const withoutCategory = (rows) => rows.map((row) => (row.fn.startsWith('list_notifications(')
+    ? { ...row, result: row.result.replace(', category text)', ')') } : row));
+  const after = await flags(replaced);
+  assert.match(after.find((row) => row.fn.startsWith('list_notifications(')).result, /, actor_id uuid, category text\)$/);
+  assert.deepEqual(withoutCategory(after), before, 'same settings, results and grants as before');
 
   const own = { definer: true, config: ['search_path=""'], anon: false, signed_in: true, service: false };
   assert.deepEqual(await flags(['send_task_thanks', 'list_thankable_tasks', 'list_task_thanks', 'thanks_sender']), [

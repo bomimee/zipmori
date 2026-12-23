@@ -28,10 +28,12 @@ type BusyAction = 'create' | 'join' | 'manage' | 'transfer' | 'photo';
 
 // `onOpenActivity`: FAM-003, offered while managing the selected household. `onOpenProfile` (FAM001_BTN_Profile → SET-001)
 // and `onOpenSettings` (SET-003) open the account screens. `onOpenMemberActivity`: FAM001_EVT_SelectMember, that member's activity.
-// `choosePhoto`: the album or camera for COM002_GroupImage (replaced in tests).
+// `choosePhoto`: the album or camera for COM002_GroupImage (replaced in tests). `onOpenBirthdays` (S23-F): the family
+// birthdays, which are kept with the deadlines.
 type FamilyScreenProps = {
   mode?: 'manage' | 'entry'; onContinue?: () => void; onOpenActivity?: () => void; onOpenProfile?: () => void; onOpenSettings?: () => void;
   onOpenMemberActivity?: (userId: string) => void; choosePhoto?: (source: PhotoSource) => Promise<PickResult>;
+  onOpenBirthdays?: () => void;
 };
 
 export function FamilyScreen(props: FamilyScreenProps = {}) {
@@ -40,7 +42,7 @@ export function FamilyScreen(props: FamilyScreenProps = {}) {
 }
 
 function FamilyContent({
-  mode = 'manage', onContinue, onOpenActivity, onOpenProfile, onOpenSettings, onOpenMemberActivity, choosePhoto = pickPhoto,
+  mode = 'manage', onContinue, onOpenActivity, onOpenProfile, onOpenSettings, onOpenMemberActivity, choosePhoto = pickPhoto, onOpenBirthdays,
 }: FamilyScreenProps) {
   const { configured, session } = useAuth();
   const actorId = session?.user.id ?? '';
@@ -251,6 +253,7 @@ function FamilyContent({
         {!!selected.photo_path && <Button variant="outline" label="대표 사진 지우기" disabled={managementDisabled} onPress={() => void removeCover(selected.id)} />}
       </>}
       {onOpenActivity && <Button variant="outline" label="가족 활동 보기" onPress={onOpenActivity} />}
+      {onOpenBirthdays && <Button variant="outline" label="🎂 가족 생일 보기" accessibilityLabel="가족 생일 보기" onPress={onOpenBirthdays} />}
       <Field label="가족 공간 이름" value={selectedName} onChangeText={(name) => setEditName({ householdId: selected.id, name })} />
       <Button label="이름 저장" disabled={managementDisabled} onPress={() => void manage(async () => {
         const value = selectedName.trim();

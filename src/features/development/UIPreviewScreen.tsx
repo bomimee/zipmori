@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { Avatar } from '../avatar/Avatar';
 import { AssigneeFaces } from '../avatar/AssigneeFaces';
+import type { CalendarMark } from '../calendar/calendar';
 import { DayCell } from '../calendar/CalendarView';
 import { defaultAvatarStyle } from '../avatar/avatars';
 import { heartNotice } from '../stickers/heartNotice';
@@ -23,8 +24,8 @@ const previewPeople = ['preview-a', 'preview-b', 'preview-c', 'preview-d'];
 const previewHearts = heartNotice(parseStickerBook({ hearts: 7, today: 3, daily_limit: 10, stickers: [] }), 'TASK');
 // S21-I: a made-up week for the calendar cells; the dates are fixed so the cells look the same on every day.
 const previewWeek = ['2026-12-13', '2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19'];
-const previewCounts: Record<string, { TASK: number; CONSUMABLE: number; DEADLINE: number }> = {
-  '2026-12-15': { TASK: 2, CONSUMABLE: 0, DEADLINE: 0 }, '2026-12-17': { TASK: 1, CONSUMABLE: 1, DEADLINE: 1 },
+const previewCounts: Record<string, Record<CalendarMark, number>> = {
+  '2026-12-15': { TASK: 2, CONSUMABLE: 0, DEADLINE: 0, BIRTHDAY: 0 }, '2026-12-17': { TASK: 1, CONSUMABLE: 1, DEADLINE: 1, BIRTHDAY: 1 },
 };
 const sizeChoices = [{ value: 'S', label: '작게' }, { value: 'M', label: '보통' }, { value: 'L', label: '크게' }] as const;
 // S22-I: a made-up place three levels down, to see the path chips and the "inside" card without signing in.

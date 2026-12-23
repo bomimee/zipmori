@@ -32,6 +32,10 @@ export function formatDay(day: string, today = householdToday()) {
   return `${year}${date.getUTCMonth() + 1}월 ${date.getUTCDate()}일 (${weekdays[date.getUTCDay()]})`;
 }
 
+/** Whole days from `from` to `to` (negative when `to` is the earlier day). */
+export const daysBetween = (from: string, to: string) =>
+  Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+
 /** Days left as a D-day: "D-3", "D-day", "D+2" (past). */
 export const dDay = (daysLeft: number) => (daysLeft === 0 ? 'D-day' : daysLeft > 0 ? `D-${daysLeft}` : `D+${-daysLeft}`);
 

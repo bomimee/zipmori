@@ -71,7 +71,7 @@ test('S23-D a thanks names who sent it, then the task it is for; it opens that t
   expect(notificationKinds).toEqual(['TASK', 'CONSUMABLE', 'DEADLINE', 'FAMILY', 'THANKS']);
   expect(notificationFilterChoices).toEqual([
     { value: 'ALL', label: '전체' }, { value: 'TASK', label: '할 일' }, { value: 'CONSUMABLE', label: '교체' },
-    { value: 'DEADLINE', label: '만료' }, { value: 'FAMILY', label: '가족 활동' }, { value: 'THANKS', label: '고마워요' },
+    { value: 'DEADLINE', label: '만료·생일' }, { value: 'FAMILY', label: '가족 활동' }, { value: 'THANKS', label: '고마워요' },
   ]);
 });
 
@@ -147,4 +147,30 @@ test('SET-002: quiet window checks, labels, and whole saves against the version 
   expect(settingsErrorMessage({ code: 'PT409', message: 'SETTINGS_CHANGED' })).toBe('다른 기기에서 설정이 바뀌어 최신 설정을 다시 불러왔어요. 다시 확인해 주세요.');
   expect(settingsErrorMessage({ code: '22023', message: 'QUIET_WINDOW' })).toBe('방해금지 시작과 종료 시각을 확인해 주세요.');
   expect(settingsErrorMessage(new Error('boom'))).toBe('알림 설정을 저장하지 못했어요. 잠시 후 다시 시도해 주세요.');
+});
+
+test('S23-F the reminder of a birthday is worded as one: its day, that it has passed, that it was deleted, and where it opens', () => {
+  const birthday = row({ kind: 'DEADLINE', subject_id: 'b1', title: '엄마 생일', due_on: '2026-12-18', due_time: null, days_before: 7, category: 'BIRTHDAY' });
+  expect([notificationTitle(birthday, 'me'), notificationDetail(birthday, today)]).toEqual(['엄마 생일', '생일 12월 18일 (금) · 안 읽음 · 12월 11일 09:30']);
+  expect(notificationDetail(row({ ...birthday, due_on: today }), today)).toBe('생일 오늘 · 안 읽음 · 12월 11일 09:30');
+  // A yearly birthday that moved on to its next year was not "renewed".
+  expect(notificationDetail(row({ ...birthday, source_state: 'DONE', read_at: today }), today)).toBe('생일 12월 18일 (금) · 지난 생일 · 읽음 · 12월 11일 09:30');
+  expect([notificationTitle(row({ ...birthday, source_state: 'DELETED', title: null }), 'me'), notificationDetail(row({ ...birthday, source_state: 'DELETED', title: null }), today)])
+    .toEqual(['삭제된 생일', '생일 12월 18일 (금) · 삭제되어 열 수 없음 · 안 읽음 · 12월 11일 09:30']);
+  expect(notificationTitle(row({ ...birthday, title: null }), 'me')).toBe('삭제된 생일');
+  expect(notificationPath(birthday)).toBe('/deadlines/b1?category=BIRTHDAY');
+  expect(notificationPath(row({ ...birthday, source_state: 'DELETED' }))).toBeNull();
+  // Its new day is set on its detail (or by itself), so it only opens or snoozes, like any deadline.
+  expect([canComplete(birthday), canSnooze(birthday)]).toEqual([false, true]);
+
+  // An expiry, a row of an older server (no category) and another kind keep their words.
+  const expiry = row({ ...birthday, title: '여권', category: 'DOCUMENT' });
+  expect([notificationDetail(expiry, today), notificationPath(expiry)]).toEqual(['만료일 12월 18일 (금) · 안 읽음 · 12월 11일 09:30', '/deadlines/b1']);
+  const older = row({ kind: 'DEADLINE', subject_id: 'd1', title: '여권', due_on: '2026-12-18', due_time: null });
+  expect([notificationDetail(older, today), notificationPath(older), notificationTitle(row({ ...older, title: null }), 'me')])
+    .toEqual(['만료일 12월 18일 (금) · 안 읽음 · 12월 11일 09:30', '/deadlines/d1', '삭제된 만료일']);
+  expect(notificationDetail(row({ ...older, category: null, source_state: 'DONE' }), today)).toContain('갱신됨');
+  const task = row({ category: 'BIRTHDAY' as never });
+  expect([notificationDetail(task, today), notificationPath(task), notificationTitle(row({ ...task, title: null }), 'me')])
+    .toEqual(['할 일 · 오늘 18:30까지 · 안 읽음 · 12월 11일 09:30', '/tasks/o1', '삭제된 할 일']);
 });

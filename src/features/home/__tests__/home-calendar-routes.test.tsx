@@ -188,3 +188,40 @@ test('a date link that is not a real day is ignored, and EXP-001 links to the ca
   await waitFor(() => expect(screen).toHavePathname('/calendar'));
   expect(await screen.findByRole('button', { name: /^세탁소, / })).toBeTruthy();
 });
+
+test('S23-F a birthday opens from the home and the calendar already called one, and the chosen day starts its form', async () => {
+  jest.mocked(listUpcoming).mockResolvedValue({ entries: [{
+    kind: 'DEADLINE', date: addDays(today, 7), deadline: {
+      deadline_id: 'b1', category: 'BIRTHDAY', title: '엄마 생일', expires_on: addDays(today, 7), status: 'DUE_SOON', days_left: 7,
+      target_member_id: 'other-synthetic-account', assignee_id: null, visibility: 'SELECTED', owner_id: 'synthetic-account', can_edit: true,
+      reminder_to: null, round: 1, version: 1, updated_at: '2026-12-11T00:00:00Z', sort_key: addDays(today, 7), total_count: 1, due_count: 0,
+    },
+  }], failed: [] });
+  jest.mocked(listCalendarEvents).mockResolvedValue([
+    { ...event('DEADLINE', 'b1', '엄마 생일'), category: 'BIRTHDAY', visibility: 'SELECTED' }, event('DEADLINE', 'd1', '자동차 보험'),
+  ]);
+  await renderRouter(routes, { initialUrl: '/', wrapper: Providers });
+  await fireEvent.press(await screen.findByRole('button', { name: /^엄마 생일, 생일 · .* · D-7 · 곧 생일 · 선택한 가족만$/ }));
+  await waitFor(() => expect(screen).toHavePathname('/deadlines/b1'));
+  expect(screen).toHaveSearchParams({ id: 'b1', category: 'BIRTHDAY' });
+  await backTo('/');
+
+  await act(async () => { router.replace('/calendar'); });
+  await fireEvent.press(await screen.findByRole('button', { name: '엄마 생일, 생일 · 오늘 생일 · 선택한 가족만' }));
+  await waitFor(() => expect(screen).toHavePathname('/deadlines/b1'));
+  expect(screen).toHaveSearchParams({ id: 'b1', category: 'BIRTHDAY' });
+  await backTo('/calendar');
+  // An expiry opens without the hint.
+  await fireEvent.press(await screen.findByRole('button', { name: /^자동차 보험, 만료 · / }));
+  await waitFor(() => expect(screen).toHavePathname('/deadlines/d1'));
+  expect(screen).toHaveSearchParams({ id: 'd1' });
+  await backTo('/calendar');
+
+  await fireEvent.press(await screen.findByRole('button', { name: dayCellLabel(picked, today, undefined) }));
+  await fireEvent.press(screen.getByRole('button', { name: '이 날 생일 등록' }));
+  await waitFor(() => expect(screen).toHavePathname('/deadlines/new'));
+  expect(screen).toHaveSearchParams({ category: 'BIRTHDAY', expires: picked });
+  expect(await screen.findByRole('header', { name: '가족 생일 등록' })).toBeTruthy();
+  expect((await screen.findByLabelText('생일 날짜 (예: 2027-05-03)')).props.value).toBe(picked);
+  expect(screen.queryByLabelText('만료일 (예: 2027-03-01)')).toBeNull();
+});

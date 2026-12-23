@@ -97,7 +97,7 @@ test('S23-D a thanks is a row that names its sender and the task; it opens the t
   await fireEvent.press(screen.getByRole('radio', { name: '고마워요' }));
   await waitFor(() => expect(listNotifications).toHaveBeenLastCalledWith({ householdId: 'home', filters: { kind: 'THANKS', read: 'ALL' }, after: null }));
   expect(screen.getAllByRole('radio').map((chip) => chip.props.accessibilityLabel))
-    .toEqual(['전체', '할 일', '교체', '만료', '가족 활동', '고마워요', '전체', '안 읽음']);
+    .toEqual(['전체', '할 일', '교체', '만료·생일', '가족 활동', '고마워요', '전체', '안 읽음']);
 });
 
 test('read all, quick complete and snooze each end in a fresh list; a newer state is explained', async () => {
@@ -147,4 +147,25 @@ test('filters by kind and read state, pages on, and says when nothing matches or
   jest.mocked(listNotifications).mockResolvedValue({ rows: [], next: null });
   await fireEvent.press(screen.getByRole('button', { name: '다시 시도' }));
   expect(await screen.findByText('아직 받은 알림이 없어요.')).toBeTruthy();
+});
+
+test('S23-F the reminder of a birthday reads as one and opens the birthday under its own title', async () => {
+  const birthday = note(3, { kind: 'DEADLINE', subject_id: 'b3', title: '엄마 생일', days_before: 7, category: 'BIRTHDAY' });
+  const moved = note(2, { kind: 'DEADLINE', subject_id: 'b2', title: '하준 생일', source_state: 'DONE', category: 'BIRTHDAY', read_at: '2026-12-11T01:00:00Z' });
+  jest.mocked(listNotifications).mockResolvedValue({ rows: [birthday, moved, passport], next: null });
+  const on = handlers();
+  await show(<NotificationInbox householdId="home" {...on} />);
+  const row = await screen.findByRole('button', { name: label('엄마 생일', birthday) });
+  expect(notificationDetail(birthday, today)).toMatch(/^생일 오늘 · 안 읽음 · /);
+  expect(notificationDetail(moved, today)).toMatch(/^생일 오늘 · 지난 생일 · 읽음 · /);
+  expect(screen.getByRole('button', { name: label('하준 생일', moved) })).toBeTruthy();
+  // Like any deadline it can be put off, not completed here; one that has passed offers nothing.
+  expect(screen.getAllByRole('button', { name: /알림 내일로 미루기$/ }).map((button) => button.props.accessibilityLabel))
+    .toEqual(['엄마 생일 알림 내일로 미루기', '여권 알림 내일로 미루기']);
+  expect(screen.queryByRole('button', { name: /바로 완료$|교체 완료$/ })).toBeNull();
+
+  await fireEvent.press(row);
+  await waitFor(() => expect(on.onOpen).toHaveBeenCalledWith(birthday, '/deadlines/b3?category=BIRTHDAY'));
+  await fireEvent.press(await screen.findByRole('button', { name: label('여권', passport) }));
+  await waitFor(() => expect(on.onOpen).toHaveBeenLastCalledWith(passport, '/deadlines/d7'));
 });

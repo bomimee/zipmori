@@ -1,6 +1,6 @@
 import { consumableStatusLabels, defaultConsumableFilters, listConsumables, type ConsumableSummary } from '@/features/consumables/consumables';
 import {
-  defaultDeadlineFilters, deadlineCategoryLabels, deadlineStatusLabels, listDeadlines, visibilityBadge, type DeadlineSummary,
+  defaultDeadlineFilters, deadlineCategoryLabels, deadlineStatusLabels, deadlineStatusText, listDeadlines, visibilityBadge, type DeadlineSummary,
 } from '@/features/deadlines/deadlines';
 import { memberLabel } from '@/features/household/members';
 import { fillTaskOccurrences } from '@/features/tasks/repeat';
@@ -42,6 +42,11 @@ export function upcomingDetail(entry: UpcomingEntry, actorId: string | undefined
       row.assignee_id && `담당 ${memberLabel(row.assignee_id, actorId, names)}`].filter(Boolean).join(' · ');
   }
   const row = entry.deadline;
+  // S23-F: a birthday is not an expiry.
+  if (row.category === 'BIRTHDAY') {
+    return ['생일', formatDay(row.expires_on, today), dDay(row.days_left), deadlineStatusText(row.category, row.status, row.days_left),
+      visibilityBadge(row.visibility)].filter(Boolean).join(' · ');
+  }
   return ['만료', deadlineCategoryLabels[row.category], formatDay(row.expires_on, today), dDay(row.days_left), deadlineStatusLabels[row.status],
     visibilityBadge(row.visibility)].filter(Boolean).join(' · ');
 }

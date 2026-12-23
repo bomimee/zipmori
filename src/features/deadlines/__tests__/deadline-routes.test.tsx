@@ -1,11 +1,12 @@
 import type { PropsWithChildren } from 'react';
 import { Text } from 'react-native';
-import { Stack } from 'expo-router';
-import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import { router, Stack } from 'expo-router';
+import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import TabLayout from '../../../../app/(tabs)/_layout';
 import Home from '../../../../app/(tabs)';
 import Calendar from '../../../../app/(tabs)/calendar';
+import Family from '../../../../app/(tabs)/family';
 import DeadlinesRoute from '../../../../app/deadlines';
 import NewDeadlineRoute from '../../../../app/deadlines/new';
 import EditDeadlineRoute from '../../../../app/deadlines/edit';
@@ -38,9 +39,10 @@ let stored: Deadline[] = [];
 beforeEach(() => {
   stored = [];
   jest.mocked(getInitialSession).mockResolvedValue({ user: { id: 'synthetic-account' } } as never);
-  jest.mocked(listDeadlines).mockImplementation(async () => ({
-    rows: stored.map((row) => ({ ...row, sort_key: row.expires_on, total_count: stored.length, due_count: 0 })), next: null,
-  }));
+  jest.mocked(listDeadlines).mockImplementation(async ({ filters }) => {
+    const shown = stored.filter((row) => filters.category === 'ALL' || row.category === filters.category);
+    return { rows: shown.map((row) => ({ ...row, sort_key: row.expires_on, total_count: shown.length, due_count: 0 })), next: null };
+  });
   jest.mocked(getDeadline).mockImplementation(async (_household, id) => {
     const row = stored.find((entry) => entry.deadline_id === id);
     if (!row) throw { code: 'PT404', message: 'NOT_FOUND' };
@@ -49,7 +51,8 @@ beforeEach(() => {
   jest.mocked(createDeadline).mockImplementation(async (input) => {
     stored.push({
       deadline_id: 'd-1', category: input.category!, title: input.title.trim(), expires_on: input.expiresOn, status: 'NORMAL', days_left: 400,
-      target_member_id: input.target, assignee_id: input.assignee, repeat_value: null, repeat_unit: null, reminders: input.reminders,
+      target_member_id: input.target, assignee_id: input.assignee, repeat_value: input.repeatEnabled ? 1 : null,
+      repeat_unit: input.repeatEnabled ? 'YEAR' : null, reminders: input.reminders,
       description: null, visibility: input.visibility, members: input.members, owner_id: 'synthetic-account', can_edit: true, can_share: true,
       reminder_to: input.assignee ?? 'synthetic-account', allowed_assignees: ['synthetic-account'], round: 1, version: 1,
       created_at: '2026-12-11T01:00:00Z', updated_at: '2026-12-11T01:00:00Z',
@@ -73,7 +76,7 @@ function Providers({ children }: PropsWithChildren) {
 }
 const routes = {
   _layout: () => <Stack screenOptions={{ headerShown: false }} />,
-  '(tabs)/_layout': TabLayout, '(tabs)/index': Home, '(tabs)/calendar': Calendar,
+  '(tabs)/_layout': TabLayout, '(tabs)/index': Home, '(tabs)/calendar': Calendar, '(tabs)/family': Family,
   'deadlines/index': DeadlinesRoute, 'deadlines/new': NewDeadlineRoute, 'deadlines/edit': EditDeadlineRoute, 'deadlines/[id]': DeadlineDetailRoute,
   'tasks/new': NewTaskRoute, 'consumables/index': () => <Text>소모품 목록</Text>,
   start: () => <Text>시작 화면</Text>, households: () => <Text>가족 공간 선택</Text>,
@@ -142,4 +145,159 @@ test('a missing deadline leaves for the list', async () => {
   expect(await screen.findByText('만료일을 찾을 수 없어요. 삭제됐거나 볼 수 있는 범위가 바뀌었어요.')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: '만료일 목록으로' }));
   await waitFor(() => expect(screen).toHavePathname('/deadlines'));
+});
+
+const birthdayOf = (extra: Partial<Deadline> = {}): Deadline => ({
+  deadline_id: 'b-1', category: 'BIRTHDAY', title: '외할머니 생신', expires_on: '2028-03-01', status: 'NORMAL', days_left: 400, target_member_id: null,
+  assignee_id: null, repeat_value: 1, repeat_unit: 'YEAR', reminders: [0, 7], description: null, visibility: 'HOUSEHOLD', members: [],
+  owner_id: 'synthetic-account', can_edit: true, can_share: true, reminder_to: null, allowed_assignees: ['synthetic-account'], round: 1, version: 1,
+  created_at: '2026-12-11T01:00:00Z', updated_at: '2026-12-11T01:00:00Z', ...extra,
+});
+async function backTo(pathname: string) {
+  await act(async () => { router.back(); });
+  await waitFor(() => expect(screen).toHavePathname(pathname));
+}
+
+test('S23-F a family birthday: its own form and titles from EXP-001, an idea opens TSK-002 by name, and it is edited as a birthday', async () => {
+  const day = '2028-03-01';
+  await renderRouter(routes, { initialUrl: '/deadlines', wrapper: Providers });
+  expect(await screen.findByRole('header', { name: '만료일 관리' })).toBeTruthy();
+  await fireEvent.press(await screen.findByRole('button', { name: '가족 생일 등록' }));
+  await waitFor(() => expect(screen).toHavePathname('/deadlines/new'));
+  expect(screen).toHaveSearchParams({ category: 'BIRTHDAY' });
+  expect(await screen.findByRole('header', { name: '가족 생일 등록' })).toBeTruthy();
+  // Alone in the household, there is only someone outside it to register.
+  await fireEvent.press(await screen.findByRole('radio', { name: '가족 공간에 없는 사람' }));
+  await fireEvent.changeText(screen.getByLabelText('생일 이름 (예: 엄마 생일)'), '외할머니 생신');
+  await fireEvent.press(screen.getByRole('radio', { name: '아니요 (음력 등)' }));
+  await fireEvent.changeText(screen.getByLabelText('생일 날짜 (예: 2027-05-03)'), day);
+  await fireEvent.press(screen.getByRole('button', { name: '저장' }));
+  await waitFor(() => expect(screen).toHavePathname('/deadlines/d-1'));
+  expect(screen).toHaveSearchParams({ id: 'd-1', category: 'BIRTHDAY' });
+  expect(createDeadline).toHaveBeenCalledWith(expect.objectContaining({
+    householdId: 'synthetic-home', category: 'BIRTHDAY', title: '외할머니 생신', expiresOn: day, target: null, assignee: null, visibility: 'HOUSEHOLD',
+    repeatEnabled: false,
+  }), 'request');
+  expect(await screen.findByRole('header', { name: '가족 생일' })).toBeTruthy();
+  expect(await screen.findByRole('header', { name: '외할머니 생신' })).toBeTruthy();
+  expect(screen.queryByRole('header', { name: '만료일 상세' })).toBeNull();
+
+  // An idea starts the prep task with its name, to be ready by the birthday.
+  await fireEvent.press(await screen.findByRole('button', { name: '케이크 예약 할 일 만들기' }));
+  await waitFor(() => expect(screen).toHavePathname('/tasks/new'));
+  expect(screen).toHaveSearchParams({ deadline: 'd-1', title: '케이크 예약' });
+  expect(await screen.findByText('준비할 생일: 외할머니 생신. 이 생일을 볼 수 있는 가족에게만 보이고, 그 가족만 담당할 수 있어요.')).toBeTruthy();
+  expect(screen.getByLabelText('할 일 이름').props.value).toBe('케이크 예약');
+  expect(screen.getByLabelText('기한 (선택, 예: 2026-03-01)').props.value).toBe(day);
+  await backTo('/deadlines/d-1');
+  // The plain button starts with no name.
+  await fireEvent.press(await screen.findByRole('button', { name: '준비 할 일 만들기' }));
+  await waitFor(() => expect(screen).toHavePathname('/tasks/new'));
+  expect(screen).toHaveSearchParams({ deadline: 'd-1' });
+  await backTo('/deadlines/d-1');
+
+  await fireEvent.press(await screen.findByRole('button', { name: '수정' }));
+  await waitFor(() => expect(screen).toHavePathname('/deadlines/edit'));
+  expect(screen).toHaveSearchParams({ id: 'd-1', category: 'BIRTHDAY' });
+  expect(await screen.findByRole('header', { name: '가족 생일 수정' })).toBeTruthy();
+  const name = await screen.findByLabelText('생일 이름 (예: 엄마 생일)');
+  expect(name.props.value).toBe('외할머니 생신');
+  expect(screen.queryByLabelText('기한 이름 (예: 자동차 보험)')).toBeNull();
+  await fireEvent.changeText(name, '외할머니 팔순');
+  await fireEvent.press(screen.getByRole('button', { name: '저장' }));
+  await waitFor(() => expect(screen).toHavePathname('/deadlines/d-1'));
+  expect(updateDeadline).toHaveBeenCalledWith(expect.objectContaining({ deadlineId: 'd-1', expectedVersion: 1, category: 'BIRTHDAY', title: '외할머니 팔순' }), 'request');
+  expect(await screen.findByRole('header', { name: '외할머니 팔순' })).toBeTruthy();
+});
+
+test('S23-F the family tab opens the birthdays: the same list under their title, and a row opens under the birthday\'s', async () => {
+  stored = [birthdayOf(), birthdayOf({ deadline_id: 'car', category: 'CAR', title: '자동차 검사', assignee_id: 'synthetic-account', reminder_to: 'synthetic-account' })];
+  await renderRouter(routes, { initialUrl: '/family', wrapper: Providers });
+  await fireEvent.press(await screen.findByRole('button', { name: '가족 생일 보기' }));
+  await waitFor(() => expect(screen).toHavePathname('/deadlines'));
+  expect(screen).toHaveSearchParams({ category: 'BIRTHDAY' });
+  expect(await screen.findByRole('header', { name: '가족 생일' })).toBeTruthy();
+  expect(await screen.findByRole('radio', { name: '생일', checked: true })).toBeTruthy();
+  expect(await screen.findByText('생일 1개')).toBeTruthy();
+  expect(jest.mocked(listDeadlines).mock.lastCall?.[0].filters.category).toBe('BIRTHDAY');
+  expect(screen.queryByRole('button', { name: /^자동차 검사, / })).toBeNull();
+  await fireEvent.press(await screen.findByRole('button', { name: /^외할머니 생신, 생일 / }));
+  await waitFor(() => expect(screen).toHavePathname('/deadlines/b-1'));
+  expect(screen).toHaveSearchParams({ id: 'b-1', category: 'BIRTHDAY' });
+  expect(await screen.findByRole('header', { name: '가족 생일' })).toBeTruthy();
+  await backTo('/deadlines');
+
+  // From the list its form is the birthday's, and saving comes back under the birthday's title.
+  await fireEvent.press(await screen.findByRole('button', { name: '가족 생일 등록' }));
+  await waitFor(() => expect(screen).toHavePathname('/deadlines/new'));
+  expect(screen).toHaveSearchParams({ category: 'BIRTHDAY' });
+  await backTo('/deadlines');
+
+  // The whole list opens an expiry without the hint, and a birthday with it.
+  await act(async () => { router.replace('/deadlines'); });
+  expect(await screen.findByRole('header', { name: '만료일 관리' })).toBeTruthy();
+  await fireEvent.press(await screen.findByRole('button', { name: /^자동차 검사, / }));
+  await waitFor(() => expect(screen).toHavePathname('/deadlines/car'));
+  expect(screen).toHaveSearchParams({ id: 'car' });
+  expect(await screen.findByRole('header', { name: '만료일 상세' })).toBeTruthy();
+  await fireEvent.press(await screen.findByRole('button', { name: '수정' }));
+  await waitFor(() => expect(screen).toHavePathname('/deadlines/edit'));
+  expect(screen).toHaveSearchParams({ id: 'car' });
+  expect(await screen.findByRole('header', { name: '만료일 수정' })).toBeTruthy();
+});
+
+test('S23-F EXP-003 names itself by what it reads: a push or an old link carries no hint, and a wrong hint is corrected', async () => {
+  stored = [birthdayOf(), birthdayOf({ deadline_id: 'car', category: 'CAR', title: '자동차 검사', assignee_id: 'synthetic-account', reminder_to: 'synthetic-account' })];
+  await renderRouter(routes, { initialUrl: '/deadlines/b-1', wrapper: Providers });
+  expect(await screen.findByRole('header', { name: '외할머니 생신' })).toBeTruthy();
+  expect(await screen.findByRole('header', { name: '가족 생일' })).toBeTruthy();
+  expect(screen.queryByRole('header', { name: '만료일 상세' })).toBeNull();
+
+  // What was learned belongs to that deadline: the same screen given another id starts from that one's own hint.
+  const gate = () => {
+    let open: () => void = () => undefined;
+    const closed = new Promise<void>((resolve) => { open = resolve; });
+    return { closed, open: () => open() };
+  };
+  const read = jest.mocked(getDeadline).getMockImplementation()!;
+  let held = gate();
+  jest.mocked(getDeadline).mockImplementation(async (...found) => { await held.closed; return read(...found); });
+  await act(async () => { router.setParams({ id: 'car' }); });
+  await waitFor(() => expect(screen).toHavePathname('/deadlines/car'));
+  expect(await screen.findByRole('header', { name: '만료일 상세' })).toBeTruthy();
+  expect(screen.queryByRole('header', { name: '가족 생일' })).toBeNull();
+  expect(screen.queryByRole('header', { name: '자동차 검사' })).toBeNull();
+  await act(async () => { held.open(); });
+  expect(await screen.findByRole('header', { name: '자동차 검사' })).toBeTruthy();
+  expect(screen.getByRole('header', { name: '만료일 상세' })).toBeTruthy();
+
+  await act(async () => { router.replace('/deadlines/car?category=BIRTHDAY'); });
+  expect(await screen.findByRole('header', { name: '자동차 검사' })).toBeTruthy();
+  expect(await screen.findByRole('header', { name: '만료일 상세' })).toBeTruthy();
+  expect(screen.queryByRole('header', { name: '가족 생일' })).toBeNull();
+
+  // What cannot be read keeps the words of an expiry: it does not say that it was a birthday.
+  await act(async () => { router.replace('/deadlines/hidden'); });
+  expect(await screen.findByText('만료일을 찾을 수 없어요. 삭제됐거나 볼 수 있는 범위가 바뀌었어요.')).toBeTruthy();
+  expect(screen.getByRole('header', { name: '만료일 상세' })).toBeTruthy();
+
+  // Until it is read, the hint in the link names it: the lists open a birthday with the hint.
+  held = gate();
+  await act(async () => { router.replace('/deadlines/b-1?category=BIRTHDAY'); });
+  expect(await screen.findByRole('header', { name: '가족 생일' })).toBeTruthy();
+  expect(screen.queryByRole('header', { name: '외할머니 생신' })).toBeNull();
+  await act(async () => { held.open(); });
+  expect(await screen.findByRole('header', { name: '외할머니 생신' })).toBeTruthy();
+  expect(screen.getByRole('header', { name: '가족 생일' })).toBeTruthy();
+});
+
+test('S23-F TSK-002 takes a name to start from, trimmed and cut to what the form allows', async () => {
+  await renderRouter(routes, { initialUrl: `/tasks/new?title=${encodeURIComponent(`  ${'가'.repeat(120)}  `)}`, wrapper: Providers });
+  expect((await screen.findByLabelText('할 일 이름')).props.value).toBe('가'.repeat(100));
+  await act(async () => { router.replace('/tasks/new?title=%20%20'); });
+  await waitFor(() => expect(screen.getByLabelText('할 일 이름').props.value).toBe(''));
+  await act(async () => { router.replace(`/tasks/new?title=${encodeURIComponent('편지 쓰기')}`); });
+  await waitFor(() => expect(screen.getByLabelText('할 일 이름').props.value).toBe('편지 쓰기'));
+  // Not a prep task: it keeps the usual day.
+  expect(screen.getByLabelText('기한 (선택, 예: 2026-03-01)').props.value).toBe(today);
 });

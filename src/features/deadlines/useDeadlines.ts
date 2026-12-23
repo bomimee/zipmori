@@ -2,7 +2,7 @@ import type { RefObject } from 'react';
 import { requestFor as requestWith, type PendingRequest } from '@/shared/commands';
 import { useLoaded, usePagedList } from '@/shared/data';
 import {
-  createDeadlineRequestId, deadlineErrorMessage, getDeadline, listDeadlineRenewals, listDeadlineTasks, listDeadlines,
+  createDeadlineRequestId, deadlineErrorMessage, deadlineListErrorMessage, getDeadline, listDeadlineRenewals, listDeadlineTasks, listDeadlines,
   type DeadlineCursor, type DeadlineFilters,
 } from './deadlines';
 
@@ -15,7 +15,7 @@ const fetchTasks = ({ householdId, deadlineId }: OneParams) => listDeadlineTasks
 
 /** EXP-001: one filtered, sorted, paged list of what the caller may read; stale responses are never shown. */
 export function useDeadlineList({ householdId, filters, signal = 0 }: { householdId: string; filters: DeadlineFilters; signal?: number }) {
-  const list = usePagedList(fetchDeadlines, { householdId, filters }, deadlineErrorMessage, signal);
+  const list = usePagedList(fetchDeadlines, { householdId, filters }, deadlineListErrorMessage, signal);
   return { ...list, total: list.rows[0]?.total_count ?? 0, dueCount: list.rows[0]?.due_count ?? 0 } as const;
 }
 

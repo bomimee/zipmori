@@ -60,6 +60,8 @@ export type TaskItemLink = { id: string; name: string };
 /** TSK-002 DeadlineId (EXP003_BTN_CreateTask): only readers of the deadline may be assigned (D-10). */
 export type TaskDeadlineLink = {
   id: string; title: string; allowedAssignees: string[];
+  /** S23-F: a family birthday, which is called one and not an expiry. */
+  birthday?: boolean;
   /** Reads the deadline again (ASSIGNEE_NOT_ALLOWED: who can read it changed while the form was open). */
   refresh?: () => void;
 };

@@ -86,7 +86,8 @@ export function composePush(job: ClaimedJob): { title: string; body: string } {
       if (!name) return { title: '교체 알림', body: '교체할 소모품이 있어요.' };
       return { title: '교체 알림', body: days > 0 ? `${name} 교체일이 ${days}일 남았어요.` : `오늘 ${name} 교체일이에요.` };
     case 'DEADLINE':
-      if (job.sensitive || !name) return { title: '만료 알림', body: '확인할 만료 일정이 있어요.' };
+      // A withheld one may be a family birthday (S23-F), so it is not called an expiry.
+      if (job.sensitive || !name) return { title: '일정 알림', body: '확인할 일정이 있어요.' };
       return { title: '만료 알림', body: days > 0 ? `${name} 만료일이 ${days}일 남았어요.` : `오늘 ${name} 만료일이에요.` };
     case 'FAMILY': {
       const actor = job.actor_name?.trim() || null;

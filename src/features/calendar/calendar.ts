@@ -1,5 +1,5 @@
 import { consumableStatusLabels, type ConsumableStatus } from '@/features/consumables/consumables';
-import { deadlineCategoryLabels, deadlineStatusLabels, visibilityBadge, type DeadlineCategory, type DeadlineStatus, type Visibility } from '@/features/deadlines/deadlines';
+import { deadlineCategoryLabels, deadlineStatusText, visibilityBadge, type DeadlineCategory, type DeadlineStatus, type Visibility } from '@/features/deadlines/deadlines';
 import { memberLabel } from '@/features/household/members';
 import { assigneeSummary, statusText, type TaskStatus } from '@/features/tasks/tasks';
 import { fillTaskOccurrences } from '@/features/tasks/repeat';
@@ -9,7 +9,14 @@ import { supabase } from '@/lib/supabase';
 
 export const calendarKinds = ['TASK', 'CONSUMABLE', 'DEADLINE'] as const;
 export type CalendarKind = (typeof calendarKinds)[number];
-export const calendarKindLabels: Record<CalendarKind, string> = { TASK: '할 일', CONSUMABLE: '교체', DEADLINE: '만료' };
+/** The kinds as the filter offers them: the server reads a birthday as a deadline (S23-F). */
+export const calendarKindLabels: Record<CalendarKind, string> = { TASK: '할 일', CONSUMABLE: '교체', DEADLINE: '만료·생일' };
+/** What a day shows and counts: a birthday is its own mark, apart from the expiries. */
+export const calendarMarks = ['TASK', 'CONSUMABLE', 'DEADLINE', 'BIRTHDAY'] as const;
+export type CalendarMark = (typeof calendarMarks)[number];
+export const calendarMarkLabels: Record<CalendarMark, string> = { TASK: '할 일', CONSUMABLE: '교체', DEADLINE: '만료', BIRTHDAY: '생일' };
+export const markOf = (event: Pick<CalendarEvent, 'kind' | 'category'>): CalendarMark =>
+  (event.kind === 'DEADLINE' && event.category === 'BIRTHDAY' ? 'BIRTHDAY' : event.kind);
 export const calendarModes = ['MONTH', 'WEEK'] as const;
 export type CalendarMode = (typeof calendarModes)[number];
 export const calendarModeLabels: Record<CalendarMode, string> = { MONTH: '월', WEEK: '주' };
@@ -49,37 +56,38 @@ export const periodTitle = (mode: CalendarMode, day: string) => {
   return `${label(from)} ~ ${label(to)}`;
 };
 
-/** CAL001_MonthSummary: how many of each kind fall on each day. */
+/** CAL001_MonthSummary: how many of each mark fall on each day. */
 export function dayCounts(events: readonly CalendarEvent[]) {
-  const counts = new Map<string, Record<CalendarKind, number>>();
+  const counts = new Map<string, Record<CalendarMark, number>>();
   for (const event of events) {
-    const entry = counts.get(event.event_date) ?? { TASK: 0, CONSUMABLE: 0, DEADLINE: 0 };
-    entry[event.kind] += 1;
+    const entry = counts.get(event.event_date) ?? { TASK: 0, CONSUMABLE: 0, DEADLINE: 0, BIRTHDAY: 0 };
+    entry[markOf(event)] += 1;
     counts.set(event.event_date, entry);
   }
   return counts;
 }
-/** A day cell read aloud: "12월 11일 목요일, 오늘, 할 일 2개, 만료 1개" or "…, 일정 없음". */
-export function dayCellLabel(day: string, today: string, counts: Record<CalendarKind, number> | undefined) {
+/** A day cell read aloud: "12월 11일 목요일, 오늘, 할 일 2개, 만료 1개, 생일 1개" or "…, 일정 없음". */
+export function dayCellLabel(day: string, today: string, counts: Record<CalendarMark, number> | undefined) {
   const date = new Date(`${day}T00:00:00Z`);
   const weekday = ['일', '월', '화', '수', '목', '금', '토'][date.getUTCDay()];
-  const parts = calendarKinds.filter((kind) => counts?.[kind]).map((kind) => `${calendarKindLabels[kind]} ${counts?.[kind]}개`);
+  const parts = calendarMarks.filter((mark) => counts?.[mark]).map((mark) => `${calendarMarkLabels[mark]} ${counts?.[mark]}개`);
   return [`${date.getUTCMonth() + 1}월 ${date.getUTCDate()}일 ${weekday}요일`, day === today && '오늘', ...(parts.length ? parts : ['일정 없음'])]
     .filter(Boolean).join(', ');
 }
 
-const statusLabel = (event: CalendarEvent) => {
+const statusLabel = (event: CalendarEvent, today?: string) => {
   if (event.kind === 'TASK') return statusText({ status: event.status as TaskStatus, overdue: event.late });
   if (event.kind === 'CONSUMABLE') return consumableStatusLabels[event.status as ConsumableStatus];
-  return deadlineStatusLabels[event.status as DeadlineStatus];
+  return deadlineStatusText(event.category, event.status as DeadlineStatus, event.event_date === today ? 0 : undefined);
 };
-/** A selected-day row: kind, time, status, who and what it is about. */
-export function eventDetail(event: CalendarEvent, actorId: string | undefined, names?: ReadonlyMap<string, string>) {
+/** A selected-day row: kind, time, status, who and what it is about. `today` lets a birthday say that it is today. */
+export function eventDetail(event: CalendarEvent, actorId: string | undefined, names?: ReadonlyMap<string, string>, today?: string) {
   const who = event.kind === 'TASK' ? assigneeSummary(event.assignees, actorId, names)
     : event.assignees[0] ? `담당 ${memberLabel(event.assignees[0], actorId, names)}` : null;
+  const mark = markOf(event);
   return [
-    calendarKindLabels[event.kind], event.event_time?.slice(0, 5), statusLabel(event), who,
-    event.item_name && `물건 ${event.item_name}`, event.category && deadlineCategoryLabels[event.category],
+    calendarMarkLabels[mark], event.event_time?.slice(0, 5), statusLabel(event, today), who,
+    event.item_name && `물건 ${event.item_name}`, mark !== 'BIRTHDAY' && event.category && deadlineCategoryLabels[event.category],
     event.visibility && visibilityBadge(event.visibility), event.repeating && '반복',
   ].filter(Boolean).join(' · ');
 }

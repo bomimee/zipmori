@@ -43,12 +43,13 @@ test('S21-H: the design pieces show made-up people and hearts; faces stay decora
 test('S21-I: the example week, choices and password field; a day cell selects, and chips keep the 48 touch size', async () => {
   await render(<UIPreviewScreen />);
   expect(screen.getByRole('header', { name: '버튼 안 배치' })).toBeTruthy();
-  const busy = screen.getByRole('button', { name: '12월 17일 목요일, 할 일 1개, 교체 1개, 만료 1개' });
+  // S23-F: the fullest cell holds all four marks.
+  const busy = screen.getByRole('button', { name: '12월 17일 목요일, 할 일 1개, 교체 1개, 만료 1개, 생일 1개' });
   expect(busy.props.accessibilityState.selected).toBe(true);
   const today = screen.getByRole('button', { name: '12월 16일 수요일, 오늘, 일정 없음' });
   await fireEvent.press(today);
   expect(screen.getByRole('button', { name: '12월 16일 수요일, 오늘, 일정 없음' }).props.accessibilityState.selected).toBe(true);
-  expect(screen.getByRole('button', { name: '12월 17일 목요일, 할 일 1개, 교체 1개, 만료 1개' }).props.accessibilityState.selected).toBe(false);
+  expect(screen.getByRole('button', { name: '12월 17일 목요일, 할 일 1개, 교체 1개, 만료 1개, 생일 1개' }).props.accessibilityState.selected).toBe(false);
   for (const chip of [...screen.getAllByRole('radio'), ...screen.getAllByRole('checkbox')]) {
     expect(StyleSheet.flatten(chip.props.style)).toEqual(expect.objectContaining({ minHeight: 48, minWidth: 48 }));
   }

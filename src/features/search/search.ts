@@ -1,4 +1,4 @@
-import { deadlineCategoryLabels, deadlineStatusLabels, visibilityBadge, type DeadlineCategory, type DeadlineStatus, type Visibility } from '@/features/deadlines/deadlines';
+import { deadlineCategoryLabels, deadlineStatusText, visibilityBadge, type DeadlineCategory, type DeadlineStatus, type Visibility } from '@/features/deadlines/deadlines';
 import { formatItemPlace, itemCategoryLabels, type ItemCategory } from '@/features/items/items';
 import { locationKindLabels, type LocationKind, type LocationPathEntry } from '@/features/locations/locations';
 import { statusText, type TaskStatus } from '@/features/tasks/tasks';
@@ -51,13 +51,16 @@ export function resultDetail(row: SearchResult, today: string) {
   if (row.kind === 'TASK') {
     return [row.event_date ? formatDay(row.event_date, today) : '기한 없음', statusText({ status: row.status as TaskStatus, overdue: row.late })].join(' · ');
   }
-  return [deadlineCategoryLabels[row.category as DeadlineCategory], row.event_date && formatDay(row.event_date, today),
-    deadlineStatusLabels[row.status as DeadlineStatus], row.visibility && visibilityBadge(row.visibility)].filter(Boolean).join(' · ');
+  const category = row.category as DeadlineCategory;
+  return [deadlineCategoryLabels[category], row.event_date && formatDay(row.event_date, today),
+    deadlineStatusText(category, row.status as DeadlineStatus, row.event_date === today ? 0 : undefined),
+    row.visibility && visibilityBadge(row.visibility)].filter(Boolean).join(' · ');
 }
 
 const detailRoots: Record<SearchKind, string> = { ITEM: '/items', LOCATION: '/locations', TASK: '/tasks', DEADLINE: '/deadlines' };
-/** COM003_EVT_SelectResult: the result's own detail screen. */
-export const resultPath = (result: Pick<SearchResult, 'kind' | 'id'>) => `${detailRoots[result.kind]}/${result.id}`;
+/** COM003_EVT_SelectResult: the result's own detail screen. A birthday is opened already called one (S23-F). */
+export const resultPath = (result: Pick<SearchResult, 'kind' | 'id'> & Partial<Pick<SearchResult, 'category'>>) =>
+  `${detailRoots[result.kind]}/${result.id}${result.kind === 'DEADLINE' && result.category === 'BIRTHDAY' ? '?category=BIRTHDAY' : ''}`;
 
 export function searchErrorMessage(error: unknown) {
   if (errorCode(error) === '22023') return '검색어를 확인해 주세요.';
