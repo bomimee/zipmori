@@ -17,6 +17,7 @@ export function ItemsScreen() {
       onLocations: () => router.push('/locations'),
       onAddBatch: () => router.push('/items/batch'),
       onConsumables: () => router.push('/consumables'),
+      onShopping: () => router.push('/shopping'),
     }} />}
   </Screen>;
 }

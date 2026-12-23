@@ -1,0 +1,137 @@
+import type { PropsWithChildren } from 'react';
+import { AppState, Text, type AppStateStatus } from 'react-native';
+import { router, Stack } from 'expo-router';
+import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import TabLayout from '../../../../app/(tabs)/_layout';
+import Items from '../../../../app/(tabs)/items';
+import ShoppingRoute from '../../../../app/shopping';
+import { getInitialSession } from '@/features/auth/auth';
+import { AuthProvider } from '@/features/auth/AuthProvider';
+import { listHouseholds } from '@/features/household/household';
+import { HouseholdProvider } from '@/features/household/HouseholdProvider';
+import { readHouseholdSelection } from '@/features/household/selectionStorage';
+import { listItems } from '@/features/items/items';
+import { buyShoppingItem, createShoppingRequestId, getShoppingList, type ShoppingList } from '../shopping';
+
+// The real routes and screens; only the Supabase API boundary is replaced.
+jest.setTimeout(30_000);
+jest.mock('@/features/auth/auth', () => ({ getInitialSession: jest.fn() }));
+jest.mock('@/lib/supabase', () => ({ supabase: { auth: { onAuthStateChange: jest.fn(() => ({ data: { subscription: { unsubscribe: jest.fn() } } })) } } }));
+jest.mock('@/features/household/household', () => ({
+  ...jest.requireActual('@/features/household/household'),
+  listHouseholds: jest.fn().mockResolvedValue([{ id: 'synthetic-home', name: '우리 가족', version: 1 }]),
+  listHouseholdMembers: jest.fn().mockResolvedValue([{ household_id: 'synthetic-home', user_id: 'synthetic-account', role: 'ADMIN', joined_at: '2026-01-01T00:00:00Z' }]),
+}));
+jest.mock('@/features/household/selectionStorage', () => ({ readHouseholdSelection: jest.fn().mockResolvedValue(null), writeHouseholdSelection: jest.fn().mockResolvedValue(undefined) }));
+jest.mock('@/features/items/items', () => ({ ...jest.requireActual('@/features/items/items'), listItems: jest.fn() }));
+jest.mock('../shopping', () => ({
+  ...jest.requireActual('../shopping'), getShoppingList: jest.fn(), buyShoppingItem: jest.fn(), createShoppingRequestId: jest.fn(),
+}));
+
+const home = { id: 'synthetic-home', name: '우리 가족', version: 1 };
+const other = { id: 'other-home', name: '다른 가족', version: 1 };
+/** The app comes back to the front: every listener hears it, as with AppState. */
+let foreground: (state: AppStateStatus) => void;
+// A minimal stand-in for the server: what was bought is what the next read says.
+let stored: ShoppingList;
+beforeEach(() => {
+  const listeners = new Set<(state: AppStateStatus) => void>();
+  foreground = (state) => { listeners.forEach((listener) => listener(state)); };
+  jest.spyOn(AppState, 'addEventListener').mockImplementation((_event, callback) => {
+    listeners.add(callback);
+    return { remove: jest.fn(() => { listeners.delete(callback); }) };
+  });
+  jest.mocked(listHouseholds).mockResolvedValue([home]);
+  jest.mocked(readHouseholdSelection).mockResolvedValue(null);
+  stored = {
+    supplies: [{ consumable_id: 'c1', round: 2, title: '정수기 필터', item_name: '거실 정수기', days_left: 3, status: 'DUE_SOON', model_number: null, purchase_url: null }],
+    items: [{ id: 's1', title: '우유', created_by: 'other-synthetic-account' }],
+    bought: [],
+  };
+  jest.mocked(getInitialSession).mockResolvedValue({ user: { id: 'synthetic-account' } } as never);
+  jest.mocked(listItems).mockResolvedValue({ rows: [], next: null });
+  jest.mocked(createShoppingRequestId).mockReturnValue('request');
+  jest.mocked(getShoppingList).mockImplementation(async () => JSON.parse(JSON.stringify(stored)) as ShoppingList);
+  jest.mocked(buyShoppingItem).mockImplementation(async ({ itemId }) => {
+    const line = stored.items.find((entry) => entry.id === itemId)!;
+    stored.items = stored.items.filter((entry) => entry !== line);
+    stored.bought.unshift({ id: line.id, title: line.title, consumable_id: null, bought_by: 'synthetic-account', bought_at: new Date().toISOString() });
+  });
+});
+
+function Providers({ children }: PropsWithChildren) {
+  return <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, right: 0, bottom: 0, left: 0 } }}>
+    <AuthProvider><HouseholdProvider>{children}</HouseholdProvider></AuthProvider>
+  </SafeAreaProvider>;
+}
+const stub = (text: string) => function Stub() { return <Text>{text}</Text>; };
+const routes = {
+  _layout: () => <Stack screenOptions={{ headerShown: false }} />,
+  '(tabs)/_layout': TabLayout, '(tabs)/index': stub('홈'), '(tabs)/items': Items, '(tabs)/tasks': stub('할 일'), '(tabs)/calendar': stub('일정'),
+  '(tabs)/family': stub('가족'), shopping: ShoppingRoute,
+  'consumables/index': stub('소모품 목록'), 'consumables/[id]': stub('소모품 상세'), start: stub('시작 화면'), households: stub('가족 공간 선택'),
+};
+
+test('S23-G the items tab leads to the list of the household in use; a part leads to its consumable, and coming back reads the list again', async () => {
+  await renderRouter(routes, { initialUrl: '/items', wrapper: Providers });
+  expect(getShoppingList).not.toHaveBeenCalled();
+  await fireEvent.press(await screen.findByRole('button', { name: '장보기 목록' }));
+  await waitFor(() => expect(screen).toHavePathname('/shopping'));
+  // Under the stack's back header, with the screen's own title.
+  expect(await screen.findByRole('header', { name: '살 것 2개' })).toBeTruthy();
+  expect(screen.getByText('장보기 목록')).toBeTruthy();
+  expect(jest.mocked(getShoppingList).mock.calls).toEqual([['synthetic-home']]);
+  // Without nicknames a member is named by the start of the account id.
+  expect(screen.getByRole('checkbox', { name: '우유 샀어요, 적은 사람: 구성원 other-sy', checked: false })).toBeTruthy();
+
+  await fireEvent.press(screen.getByRole('button', { name: '소모품 보기: 정수기 필터' }));
+  await waitFor(() => expect(screen).toHavePathname('/consumables/c1'));
+  expect(screen.getByText('소모품 상세')).toBeTruthy();
+  // Replaced there meanwhile: back on the list it is read again and the part is gone.
+  stored.supplies = [];
+  await act(async () => { router.back(); });
+  await waitFor(() => expect(screen).toHavePathname('/shopping'));
+  await waitFor(() => expect(screen.queryByRole('checkbox', { name: /^정수기 필터 샀어요/ })).toBeNull());
+  expect(screen.getByRole('header', { name: '살 것 1개' })).toBeTruthy();
+  expect(jest.mocked(getShoppingList).mock.calls).toEqual([['synthetic-home'], ['synthetic-home']]);
+
+  // Bought by the account of the session: sent for this household, and shown as mine.
+  await fireEvent.press(screen.getByRole('checkbox', { name: '우유 샀어요, 적은 사람: 구성원 other-sy', checked: false }));
+  expect(await screen.findByRole('checkbox', { name: '우유 샀어요, 산 사람: 나 · 오늘', checked: true })).toBeTruthy();
+  expect(jest.mocked(buyShoppingItem).mock.calls).toEqual([[{ householdId: 'synthetic-home', itemId: 's1' }, 'request']]);
+  expect(screen.getByText('샀어요: 우유')).toBeTruthy();
+  await waitFor(() => expect(jest.mocked(getShoppingList).mock.calls).toHaveLength(3));
+  expect(screen.getByText('살 것이 없어요. 필요한 것이 생기면 위에 적어 주세요.')).toBeTruthy();
+});
+
+test('S23-G the list opened by its address needs a signed-in account with a household', async () => {
+  jest.mocked(getInitialSession).mockResolvedValue(null as never);
+  await renderRouter(routes, { initialUrl: '/shopping', wrapper: Providers });
+  await waitFor(() => expect(screen).toHavePathname('/start'));
+  expect(screen.getByText('시작 화면')).toBeTruthy();
+  expect(getShoppingList).not.toHaveBeenCalled();
+});
+
+test('S23-G when the household in use changes under the open list, the list starts over for the other one', async () => {
+  const theirs: ShoppingList = { supplies: [], items: [{ id: 's9', title: '달걀', created_by: 'synthetic-account' }], bought: [] };
+  jest.mocked(getShoppingList).mockImplementation(async (householdId) => JSON.parse(JSON.stringify(householdId === other.id ? theirs : stored)) as ShoppingList);
+  jest.mocked(listHouseholds).mockResolvedValue([home, other]);
+  jest.mocked(readHouseholdSelection).mockResolvedValue(home.id);
+  await renderRouter(routes, { initialUrl: '/shopping', wrapper: Providers });
+  expect(await screen.findByRole('header', { name: '살 것 2개' })).toBeTruthy();
+  await fireEvent.press(screen.getByRole('checkbox', { name: /^우유 샀어요/, checked: false }));
+  expect(await screen.findByText('샀어요: 우유')).toBeTruthy();
+  await fireEvent.changeText(screen.getByLabelText('살 것 적기'), '휴지');
+  expect(screen.getByLabelText('살 것 적기').props.value).toBe('휴지');
+
+  // Taken out of the first household meanwhile: back in the app, the one that is left is the one in use.
+  jest.mocked(listHouseholds).mockResolvedValue([other]);
+  await act(async () => { foreground('active'); });
+  expect(await screen.findByRole('checkbox', { name: '달걀 샀어요, 적은 사람: 나', checked: false })).toBeTruthy();
+  expect(jest.mocked(getShoppingList).mock.calls.at(-1)).toEqual([other.id]);
+  expect(screen.queryByRole('checkbox', { name: /^우유 샀어요/ })).toBeNull();
+  // Nothing of the first one's visit is carried over: neither the line being typed for its list nor what its command answered.
+  expect(screen.getByLabelText('살 것 적기').props.value).toBe('');
+  expect(screen.queryByText('샀어요: 우유')).toBeNull();
+});

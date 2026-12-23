@@ -34,6 +34,8 @@
 
 화면(S12-B): `ConsumableList`(CNS-001 `/consumables`, 교체 임박·지남 수, 상태 필터·검색, 임박·지남 행의 `오늘 교체 완료`), `ConsumableForm`·`ConsumableFormScreens`(CNS-002 `/consumables/new?item=`·`/consumables/edit?id=`, 물건 선택·그 자리 새 물건 등록, 자동 계산/직접 정하기, 담당·알림 시점·규격·재구매 링크·메모), `ConsumableDetail`(CNS-003 `/consumables/[id]`, 일정·보관 위치·규격·구매 링크·교체 이력, 실제 교체일 기록, 설정 변경, 관련 물건, 교체 할 일 만들기, 관리 삭제), `ItemConsumables`(ITM-003 연결 소모품). 물건 탭의 `소모품 교체 관리`(ITM001_BTN_Consumables), 물건 저장 후 `이 물건의 소모품 등록`(ITM002_BTN_AddConsumable), 물건 상세의 `이 물건의 소모품 등록`(ITM003_BTN_AddConsumable)이 진입점이다. 교체 확인은 화면이 본 회차로 보내고, 충돌이면 최신 일정을 다시 읽는다. 실제 알림 발송은 S16 전까지 준비 중으로 안내한다.
 
+장보기 목록(S23-G): 교체 임박·지남인 소모품은 지금 회차의 부품을 샀다는 표시가 없는 동안 가족의 장보기 목록에 올라온다. 위의 상태 규칙을 그대로 쓰고, 소모품의 행과 명령은 바꾸지 않는다. 목록에서 '샀어요'를 눌러도 교체로 기록되지 않는다([장보기 목록 계약](SHOPPING_DB.md)).
+
 ## 검증과 서버 적용 전 조건
 
 로컬: `scripts/consumable-db.test.mjs`(PGlite)와 `src/features/consumables/__tests__/`. 결과는 [상태 파일](../PROJECT_STATE.md)을 따른다. PGlite는 단일 세션이라 **별도 세션 두 개가 같은 회차를 동시에 완료하는 경쟁은 순차 실행과 유일 제약으로만 확인했다.** 알림 시각은 실제 시계(`now()`)와 비교하므로 테스트도 실제 날짜 기준으로 만든다.
