@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { UIPreviewScreen } from '../UIPreviewScreen';
 
 test('validation preserves invalid input and recovers after correction', async () => {
@@ -58,6 +58,25 @@ test('S21-I: the example week, choices and password field; a day cell selects, a
   expect(example().props.accessibilityState).toMatchObject({ checked: true });
   await fireEvent.press(example());
   expect(example().props.accessibilityState).toMatchObject({ checked: false });
+});
+
+test('S23-D: the example row sits beside the narrow thanks chip; the chip is pressed on its own and sends nothing', async () => {
+  await render(<UIPreviewScreen />);
+  const row = screen.getByRole('button', { name: '예시로 길게 쓴 할 일 이름이 줄바꿈되는지 보기, 예시 사람 · 어제 완료' });
+  const chip = screen.getByRole('button', { name: '예시 고마워요 보내기' });
+  // Side by side: the row takes the room that is left, the chip keeps its word and its 48 touch size.
+  const pair = screen.getByTestId('preview-thanks-row');
+  expect(StyleSheet.flatten(pair.props.style)).toEqual(expect.objectContaining({ flexDirection: 'row', alignItems: 'center' }));
+  expect(within(pair).getAllByRole('button')).toEqual([row, chip]);
+  expect(within(chip).getByText('고마워요')).toBeTruthy();
+  expect(StyleSheet.flatten(chip.props.style)).toEqual(expect.objectContaining({ minHeight: 48, minWidth: 48, paddingHorizontal: 8 }));
+  expect(screen.queryByText(/예시 고마워요를/)).toBeNull();
+  await fireEvent.press(chip);
+  expect(screen.getByText('예시 고마워요를 1번 눌렀어요. 보내지지 않아요.')).toBeTruthy();
+  expect(screen.queryByText(/예시 할 일 줄을/)).toBeNull();
+  await fireEvent.press(row);
+  expect(screen.getByText('예시 할 일 줄을 1번 눌렀어요.')).toBeTruthy();
+  expect(screen.getByText('예시 고마워요를 1번 눌렀어요. 보내지지 않아요.')).toBeTruthy();
 });
 
 test('S23-B: the example quick line adds what was typed, says so and is empty for the next; nothing is saved', async () => {

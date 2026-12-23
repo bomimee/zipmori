@@ -6,6 +6,7 @@ import { listHouseholdMembers, type HouseholdMember } from '@/features/household
 import { useMemberNames } from '@/features/household/MemberNames';
 import { listItems, type ItemSummary } from '@/features/items/items';
 import { getStickerBook, parseStickerBook } from '@/features/stickers/stickers';
+import { createThanksRequestId, listTaskThanks, sendTaskThanks, type TaskThanks } from '@/features/thanks/thanks';
 import { addDays, householdToday } from '@/shared/dates';
 import { TaskDetail } from '../TaskDetail';
 import { TaskForm } from '../TaskForm';
@@ -29,6 +30,9 @@ jest.mock('@/features/household/household', () => ({ ...jest.requireActual('@/fe
 jest.mock('@/features/household/MemberNames', () => ({ ...jest.requireActual('@/features/household/MemberNames'), useMemberNames: jest.fn() }));
 jest.mock('@/features/items/items', () => ({ ...jest.requireActual('@/features/items/items'), listItems: jest.fn() }));
 jest.mock('@/features/stickers/stickers', () => ({ ...jest.requireActual('@/features/stickers/stickers'), getStickerBook: jest.fn() }));
+jest.mock('@/features/thanks/thanks', () => ({
+  ...jest.requireActual('@/features/thanks/thanks'), listTaskThanks: jest.fn(), sendTaskThanks: jest.fn(), createThanksRequestId: jest.fn(),
+}));
 
 const today = householdToday();
 const member = (user_id: string, role: HouseholdMember['role'], joined_at: string): HouseholdMember => ({ household_id: 'home', user_id, role, joined_at });
@@ -43,9 +47,13 @@ const task = (extra: Partial<Task> = {}): Task => ({
   item_name: null, started_at: null, started_by: null, completed_at: null, completed_by: null, created_by: 'me-account',
   created_at: '2026-12-11T00:00:00Z', step_count: 0, done_step_count: 0, repeating: false, repeat: null, ...extra,
 });
-const show = (element: ReactElement) => render(<SafeAreaProvider initialMetrics={{
+const wrap = (element: ReactElement) => <SafeAreaProvider initialMetrics={{
   frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, bottom: 0, left: 0, right: 0 },
-}}>{element}</SafeAreaProvider>);
+}}>{element}</SafeAreaProvider>;
+const show = (element: ReactElement) => render(wrap(element));
+// TSK-003 as its route shows it: `refreshSignal` grows each time the screen is shown again.
+const detail = (refreshSignal: number) => wrap(<TaskDetail householdId="home" occurrenceId="occ" refreshSignal={refreshSignal}
+  onEdit={jest.fn()} onSteps={jest.fn()} onOpenItem={jest.fn()} onRepeat={jest.fn()} onClose={jest.fn()} />);
 
 beforeEach(() => {
   jest.resetAllMocks();
@@ -59,6 +67,9 @@ beforeEach(() => {
   jest.mocked(fillTaskOccurrences).mockResolvedValue({ household_id: 'home', through: '2027-03-11', generated: 0 });
   // No hearts to read unless a test sets them: completion messages stay as they were before S21-C.
   jest.mocked(getStickerBook).mockRejectedValue(new Error('offline'));
+  // No thanks to read unless a test sets them: a finished task looks as it did before S23-D.
+  jest.mocked(listTaskThanks).mockRejectedValue(new Error('offline'));
+  jest.mocked(createThanksRequestId).mockReturnValue('thanks-request');
 });
 // Synthetic hearts after one completion: 3 of today's 10.
 const hearts = parseStickerBook({ hearts: 7, today: 3, daily_limit: 10, stickers: [] });
@@ -320,6 +331,88 @@ test('TSK-003 reports a completion made elsewhere, re-reads it, and leaves a tas
   expect(await screen.findByText('할 일을 찾을 수 없어요. 삭제됐거나 더 이상 접근할 수 없어요.')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: '할 일 목록으로' }));
   expect(onClose).toHaveBeenCalled();
+});
+
+test('S23-D TSK-003 a task someone else finished can be thanked from its detail; before it is finished nothing is asked, and 완료 취소 takes the thanks away', async () => {
+  const doer = 'other-account-id';
+  let current = task({ assignees: ['me-account', doer] });
+  jest.mocked(getTask).mockImplementation(async () => current);
+  let thanks: TaskThanks[] = [{ sender_id: 'mom-account-id', created_at: '2026-12-11T01:10:00Z' }];
+  jest.mocked(listTaskThanks).mockImplementation(async () => thanks);
+  const view = await render(detail(0));
+  expect(await screen.findByText('상태: 예정')).toBeTruthy();
+  // Not finished: there is nobody to thank, so the thanks are not read at all.
+  expect(screen.queryByRole('header', { name: '고마워요' })).toBeNull();
+  expect(listTaskThanks).not.toHaveBeenCalled();
+
+  // Someone else finished it meanwhile, and the screen is shown again.
+  current = { ...current, status: 'DONE', version: 2, completed_at: '2026-12-11T01:00:00Z', completed_by: doer };
+  await view.rerender(detail(1));
+  expect(await screen.findByText('고마워요를 보낸 가족: 구성원 mom-acco')).toBeTruthy();
+  expect(screen.getByRole('header', { name: '고마워요' })).toBeTruthy();
+  expect(jest.mocked(listTaskThanks).mock.calls).toEqual([['home', 'occ']]);
+  jest.mocked(sendTaskThanks).mockImplementationOnce(async () => {
+    thanks = [...thanks, { sender_id: 'me-account', created_at: '2026-12-11T01:20:00Z' }];
+    return { household_id: 'home', occurrence_id: 'occ', recipient_id: doer, sent: true };
+  });
+  await fireEvent.press(screen.getByRole('button', { name: '구성원 other-ac님에게 고마워요 보내기' }));
+  expect(await screen.findByText('구성원 other-ac님에게 고마워요를 보냈어요.')).toBeTruthy();
+  expect(jest.mocked(sendTaskThanks).mock.calls).toEqual([[{ householdId: 'home', occurrenceId: 'occ' }, 'thanks-request']]);
+  expect(await screen.findByText('고마워요를 보낸 가족: 나, 구성원 mom-acco')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /고마워요 보내기$/ })).toBeNull();
+  // A thanks changes nothing about the task: it is not read again.
+  expect(getTask).toHaveBeenCalledTimes(2);
+
+  jest.mocked(changeTaskStatus).mockImplementationOnce(async () => {
+    current = { ...current, status: 'IN_PROGRESS', version: 3, completed_at: null, completed_by: null };
+    return { household_id: 'home', occurrence_id: 'occ', status: 'IN_PROGRESS', version: 3 };
+  });
+  await fireEvent.press(screen.getByRole('button', { name: '완료 취소' }));
+  expect(await screen.findByText('상태: 진행 중')).toBeTruthy();
+  expect(screen.queryByRole('header', { name: '고마워요' })).toBeNull();
+  expect(screen.queryByText(/^고마워요를 보낸 가족/)).toBeNull();
+});
+
+test('S23-D TSK-003 a thanks the task outran is explained in the task\'s own card, and the task is read again', async () => {
+  const doer = 'other-account-id';
+  let current = task({ assignees: ['me-account', doer] });
+  jest.mocked(getTask).mockImplementation(async () => current);
+  jest.mocked(listTaskThanks).mockResolvedValue([]);
+  jest.mocked(changeTaskStatus).mockImplementationOnce(async () => {
+    current = { ...current, status: 'IN_PROGRESS', version: 2, started_at: '2026-12-11T00:40:00Z', started_by: 'me-account' };
+    return { household_id: 'home', occurrence_id: 'occ', status: 'IN_PROGRESS', version: 2 };
+  });
+  const view = await render(detail(0));
+  await fireEvent.press(await screen.findByRole('button', { name: '시작' }));
+  expect(await screen.findByText("'분리수거'을(를) 시작했어요.")).toBeTruthy();
+
+  // Someone else finished it; the screen is shown again and offers the thanks.
+  current = { ...current, status: 'DONE', version: 3, completed_at: '2026-12-11T01:00:00Z', completed_by: doer };
+  await view.rerender(detail(1));
+  const thank = () => screen.getByRole('button', { name: '구성원 other-ac님에게 고마워요 보내기' });
+  await waitFor(() => expect(thank()).toBeTruthy());
+  expect(screen.getByText("'분리수거'을(를) 시작했어요.")).toBeTruthy();
+  expect(listTaskThanks).toHaveBeenCalledTimes(1);
+
+  // The doer has left the household: the task is as it was, so its thanks are read again along with it.
+  jest.mocked(sendTaskThanks).mockRejectedValueOnce({ code: 'PT409', message: 'DOER_GONE' });
+  await fireEvent.press(thank());
+  const gone = '이 일을 끝낸 가족이 지금 가족 공간에 없어서 고마워요를 보낼 수 없어요.';
+  expect(await screen.findByText(gone)).toBeTruthy();
+  expect(screen.queryByText("'분리수거'을(를) 시작했어요.")).toBeNull();
+  await waitFor(() => expect(listTaskThanks).toHaveBeenCalledTimes(2));
+  expect(screen.getByText('상태: 완료')).toBeTruthy();
+
+  // The completion was taken back before the next thanks arrived: the detail shows the task as it is now.
+  jest.mocked(sendTaskThanks).mockImplementationOnce(async () => {
+    current = { ...current, status: 'IN_PROGRESS', version: 4, completed_at: null, completed_by: null };
+    throw { code: 'PT409', message: 'NOT_DONE' };
+  });
+  await fireEvent.press(thank());
+  expect(await screen.findByText('완료가 취소된 할 일이에요. 다시 끝나면 고마워요를 보낼 수 있어요.')).toBeTruthy();
+  expect(await screen.findByText('상태: 진행 중')).toBeTruthy();
+  expect(screen.queryByText(gone)).toBeNull();
+  expect(screen.queryByRole('header', { name: '고마워요' })).toBeNull();
 });
 
 test('TSK003_BTN_Assignee changes only the assignees with the stored version; delete asks first', async () => {

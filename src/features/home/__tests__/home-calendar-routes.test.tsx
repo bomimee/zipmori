@@ -18,6 +18,7 @@ import { listDeadlines } from '@/features/deadlines/deadlines';
 import { HouseholdProvider } from '@/features/household/HouseholdProvider';
 import { listRoomStickers } from '@/features/stickers/room';
 import { getStickerBook, parseStickerBook } from '@/features/stickers/stickers';
+import { listThankableTasks } from '@/features/thanks/thanks';
 import { addDays, householdToday } from '@/shared/dates';
 import { getHomeSummary, listHomeTasks, listUpcoming, type HomeTask } from '../home';
 
@@ -35,6 +36,7 @@ jest.mock('@/features/calendar/calendar', () => ({ ...jest.requireActual('@/feat
 jest.mock('@/features/deadlines/deadlines', () => ({ ...jest.requireActual('@/features/deadlines/deadlines'), listDeadlines: jest.fn() }));
 jest.mock('@/features/stickers/stickers', () => ({ ...jest.requireActual('@/features/stickers/stickers'), getStickerBook: jest.fn() }));
 jest.mock('@/features/stickers/room', () => ({ ...jest.requireActual('@/features/stickers/room'), listRoomStickers: jest.fn() }));
+jest.mock('@/features/thanks/thanks', () => ({ ...jest.requireActual('@/features/thanks/thanks'), listThankableTasks: jest.fn() }));
 
 const today = householdToday();
 // A day of this month other than today, so a prefilled date cannot be mistaken for the form's default.
@@ -72,6 +74,7 @@ beforeEach(() => {
     { id: 'plant', hearts_needed: 0, unlocked: true, unlocked_at: null }, { id: 'frame', hearts_needed: 5, unlocked: false, unlocked_at: null },
   ] }));
   jest.mocked(listRoomStickers).mockResolvedValue([]);
+  jest.mocked(listThankableTasks).mockResolvedValue([]);
 });
 
 function Providers({ children }: PropsWithChildren) {
@@ -118,6 +121,19 @@ test('S23-C HOM-001 with nothing of mine to do leads to the starter kit', async 
   await fireEvent.press(await screen.findByRole('button', { name: '생활 묶음: 자주 하는 일 고르기' }));
   await waitFor(() => expect(screen).toHavePathname('/starter'));
   expect(screen.getByText('생활 묶음')).toBeTruthy();
+});
+
+test('S23-D HOM-001 a task the family finished opens at its detail, and the home asks again what is left to thank for on return', async () => {
+  jest.mocked(listThankableTasks).mockResolvedValue([{ occurrence_id: 'o-done', title: '설거지', completed_by: 'other-synthetic-account', completed_at: `${today}T03:00:00Z` }]);
+  await renderRouter(routes, { initialUrl: '/', wrapper: Providers });
+  await fireEvent.press(await screen.findByRole('button', { name: '설거지, 구성원 other-sy · 오늘 완료' }));
+  await waitFor(() => expect(screen).toHavePathname('/tasks/o-done'));
+  expect(jest.mocked(listThankableTasks).mock.calls).toEqual([['synthetic-home']]);
+  // The thanks may have been sent from the detail: back on the home the list is read again.
+  jest.mocked(listThankableTasks).mockResolvedValue([]);
+  await backTo('/');
+  await waitFor(() => expect(screen.queryByRole('header', { name: '가족이 끝낸 일' })).toBeNull());
+  expect(jest.mocked(listThankableTasks).mock.calls).toEqual([['synthetic-home'], ['synthetic-home']]);
 });
 
 test('CAL-001 opens each kind of event at its own detail and adds on the chosen day', async () => {

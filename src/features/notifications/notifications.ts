@@ -6,19 +6,25 @@ import type { Page } from '@/shared/data';
 import { formatDay, householdMoment, householdToday, isClockTime } from '@/shared/dates';
 import { commonErrorMessage, errorCode, errorText } from '@/shared/errors';
 
-export const notificationKinds = ['TASK', 'CONSUMABLE', 'DEADLINE', 'FAMILY'] as const;
+export const notificationKinds = ['TASK', 'CONSUMABLE', 'DEADLINE', 'FAMILY', 'THANKS'] as const;
 export type NotificationKind = (typeof notificationKinds)[number];
 export type NotificationFilter = 'ALL' | NotificationKind;
 export type ReadFilter = 'ALL' | 'UNREAD';
 export type SourceState = 'OPEN' | 'DONE' | 'DELETED';
-export const notificationKindLabels: Record<NotificationKind, string> = { TASK: '할 일', CONSUMABLE: '교체', DEADLINE: '만료', FAMILY: '가족 활동' };
+export const notificationKindLabels: Record<NotificationKind, string> = {
+  TASK: '할 일', CONSUMABLE: '교체', DEADLINE: '만료', FAMILY: '가족 활동', THANKS: '고마워요',
+};
 export const notificationFilterChoices: readonly { value: NotificationFilter; label: string }[] = [
   { value: 'ALL', label: '전체' }, ...notificationKinds.map((kind) => ({ value: kind, label: notificationKindLabels[kind] })),
 ];
 export const readFilterChoices: readonly { value: ReadFilter; label: string }[] = [{ value: 'ALL', label: '전체' }, { value: 'UNREAD', label: '안 읽음' }];
 export const notificationPageSize = 20;
 
-/** One COM-004 row: the source is read as it is now, so a title is null once it is deleted or no longer readable. */
+/**
+ * One COM-004 row: the source is read as it is now, so a title is null once it is deleted or no longer readable.
+ * S23-D: a THANKS row is about a finished task (`subject_id`, `title`) and names who thanked in `actor_id`; it has
+ * no due day, and its `source_state` is null unless the task is deleted.
+ */
 export type InboxNotification = {
   id: number; kind: NotificationKind; subject_id: string | null; due_on: string | null; days_before: number | null;
   shown_at: string; read_at: string | null; snoozed: boolean; title: string | null; source_state: SourceState | null;
@@ -27,10 +33,10 @@ export type InboxNotification = {
 export type InboxFilters = { kind: NotificationFilter; read: ReadFilter };
 export type InboxCursor = { at: string; id: number };
 
-const deletedTitles: Record<Exclude<NotificationKind, 'FAMILY'>, string> = {
-  TASK: '삭제된 할 일', CONSUMABLE: '삭제된 소모품', DEADLINE: '삭제된 만료일',
-};
-const doneLabels: Record<Exclude<NotificationKind, 'FAMILY'>, string> = { TASK: '완료됨', CONSUMABLE: '교체됨', DEADLINE: '갱신됨' };
+/** The kinds that remind of something due. */
+type DueKind = Exclude<NotificationKind, 'FAMILY' | 'THANKS'>;
+const deletedTitles: Record<DueKind, string> = { TASK: '삭제된 할 일', CONSUMABLE: '삭제된 소모품', DEADLINE: '삭제된 만료일' };
+const doneLabels: Record<DueKind, string> = { TASK: '완료됨', CONSUMABLE: '교체됨', DEADLINE: '갱신됨' };
 
 /** The row's first line: the source's current title, or what happened in the family. */
 export function notificationTitle(row: InboxNotification, actorId: string | undefined, names?: ReadonlyMap<string, string>) {
@@ -38,27 +44,34 @@ export function notificationTitle(row: InboxNotification, actorId: string | unde
     return row.activity_kind === 'ADMIN_TRANSFERRED' ? '가족 관리자가 바뀌었어요'
       : `${memberLabel(row.actor_id, actorId, names)}님이 가족에 참여했어요`;
   }
+  if (row.kind === 'THANKS') return `${memberLabel(row.actor_id, actorId, names)}님이 고마워요를 보냈어요`;
   return row.source_state === 'DELETED' || !row.title ? deletedTitles[row.kind] : row.title;
 }
 
 /** When it is due, in the words of each kind, e.g. "할 일 · 오늘 18:30까지". */
 function dueWords(row: InboxNotification, today: string) {
-  if (row.kind === 'FAMILY' || !row.due_on) return notificationKindLabels[row.kind];
+  if (row.kind === 'FAMILY' || row.kind === 'THANKS' || !row.due_on) return notificationKindLabels[row.kind];
   const day = formatDay(row.due_on, today);
   if (row.kind === 'TASK') return `할 일 · ${day}${row.due_time ? ` ${row.due_time.slice(0, 5)}` : ''}까지`;
   return row.kind === 'CONSUMABLE' ? `교체일 ${day}` : `만료일 ${day}`;
 }
 
-/** The row's second line: kind and due day, the source's state now (TC-019), read state and when it arrived. */
+/**
+ * The row's second line: kind and due day, the source's state now (TC-019), read state and when it arrived. A thanks
+ * names the task it is for there, since its first line says who sent it.
+ */
 export function notificationDetail(row: InboxNotification, today = householdToday()) {
-  const state = row.kind === 'FAMILY' ? null : row.source_state === 'DONE' ? doneLabels[row.kind]
-    : row.source_state === 'DELETED' ? '삭제되어 열 수 없음' : null;
+  const state = row.kind === 'FAMILY' ? null
+    : row.kind === 'THANKS' ? (row.source_state === 'DELETED' || !row.title ? deletedTitles.TASK : row.title)
+      : row.source_state === 'DONE' ? doneLabels[row.kind] : row.source_state === 'DELETED' ? '삭제되어 열 수 없음' : null;
   return [dueWords(row, today), state, row.snoozed && '미룬 알림', row.read_at ? '읽음' : '안 읽음', householdMoment(row.shown_at)]
     .filter(Boolean).join(' · ');
 }
 
-const detailRoots: Record<Exclude<NotificationKind, 'FAMILY'>, string> = { TASK: '/tasks', CONSUMABLE: '/consumables', DEADLINE: '/deadlines' };
-/** COM004_EVT_Open: the source's detail (family activity opens FAM-003); none once the source is gone. */
+const detailRoots: Record<Exclude<NotificationKind, 'FAMILY'>, string> = {
+  TASK: '/tasks', CONSUMABLE: '/consumables', DEADLINE: '/deadlines', THANKS: '/tasks',
+};
+/** COM004_EVT_Open: the source's detail (family activity opens FAM-003, a thanks its task); none once the source is gone. */
 export function notificationPath(row: Pick<InboxNotification, 'kind' | 'subject_id' | 'source_state'>) {
   if (row.kind === 'FAMILY') return '/activity';
   if (row.source_state === 'DELETED' || !row.subject_id) return null;
@@ -68,7 +81,7 @@ export function notificationPath(row: Pick<InboxNotification, 'kind' | 'subject_
 /** COM004_BTN_Complete: an open task or replacement; a deadline needs its new date, so it opens instead. */
 export const canComplete = (row: Pick<InboxNotification, 'kind' | 'source_state'>) =>
   row.source_state === 'OPEN' && (row.kind === 'TASK' || row.kind === 'CONSUMABLE');
-/** COM004_BTN_Snooze: anything still open (D-12); family activity has nothing to come back to. */
+/** COM004_BTN_Snooze: anything still open (D-12); family activity and a thanks have nothing to come back to. */
 export const canSnooze = (row: Pick<InboxNotification, 'kind' | 'source_state'>) => row.kind !== 'FAMILY' && row.source_state === 'OPEN';
 
 export function notificationErrorMessage(error: unknown) {

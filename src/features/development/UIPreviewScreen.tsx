@@ -59,6 +59,7 @@ export function UIPreviewScreen() {
   const [dueTime, setDueTime] = useState('');
   const [line, setLine] = useState('');
   const [lineAdded, setLineAdded] = useState('');
+  const [thanked, setThanked] = useState(0);
   return <Screen title="UI 상태 확인"><Body>개발용 공통 컴포넌트 확인</Body>
     <Button label="로딩 보기" onPress={() => setState('loading')} />
     <Button label="빈 상태 보기" onPress={() => setState('empty')} />
@@ -118,6 +119,14 @@ export function UIPreviewScreen() {
       <PasswordField label="예시 비밀번호" autoComplete="new-password" value={secret} onChangeText={setSecret} />
       {/* Flips from the previous state, so one press that called onChange twice would show as no change. */}
       <ToggleRow label="예시 스위치" detail="줄 어디를 눌러도 바뀌어요" value={switched} onChange={() => setSwitched((on) => !on)} />
+      {/* S23-D: a row whose words wrap, beside the narrow stacked chip, as on the home's thanks card. Nothing is sent. */}
+      <View testID="preview-thanks-row" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <View style={{ flex: 1 }}>
+          <ListRow title="예시로 길게 쓴 할 일 이름이 줄바꿈되는지 보기" detail="예시 사람 · 어제 완료" onPress={() => setOpened((count) => count + 1)} />
+        </View>
+        <ChipButton stacked emoji="💛" label="고마워요" accessibilityLabel="예시 고마워요 보내기" onPress={() => setThanked((count) => count + 1)} />
+      </View>
+      {thanked > 0 && <Body>{`예시 고마워요를 ${thanked}번 눌렀어요. 보내지지 않아요.`}</Body>}
     </Card>
     <Card>
       <Heading>장소 경로와 안에 든 것</Heading>

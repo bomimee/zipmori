@@ -52,6 +52,8 @@
 
 구성원 제거: `household_memberships.removed_at`이 채워지면 트리거가 그 사람을 **완료되지 않은** 회차의 담당자에서 한 번에 빼고, 회차 버전을 올리며 `UNASSIGNED` 이력(`reason: MEMBER_REMOVED`)을 남긴다. 완료 회차의 담당 기록은 이력으로 남긴다. 담당자가 0명이 된 할 일은 목록에 남고, 수정하려면 담당자를 다시 골라야 한다.
 
+고마워요(S23-D): 끝낸 할 일에 다른 가족이 보내는 고마워요는 할 일과 별개의 기록이다([고마워요 계약](THANKS_DB.md)). 회차의 버전·상태·이력은 바뀌지 않고, 완료 취소도 고마워요를 지우지 않는다. 회차를 지우면 그 고마워요는 보이지 않는다.
+
 ## 앱
 
 - API·검증: `src/features/tasks/tasks.ts`. 가구 날짜 계산은 `src/shared/dates.ts`(`householdToday`·`addDays`·`isCalendarDate`·`isClockTime`)를 물건과 함께 쓴다.

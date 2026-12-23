@@ -114,7 +114,7 @@ export function NotificationSettingsView({ refreshSignal = 0, openSystemSettings
     </Card>
     <Card>
       <Heading>알림 종류</Heading>
-      <Body>끈 종류는 알림함에도 새로 쌓이지 않아요.</Body>
+      <Body>끈 종류는 알림함에도 새로 쌓이지 않아요. 가족이 보낸 고마워요는 종류와 상관없이 항상 알림함에 와요.</Body>
       {typeToggles.map((toggle) => <ToggleRow key={toggle.key} label={toggle.label} detail={toggle.detail} value={current[toggle.key]} disabled={busy}
         onChange={(on) => save({ ...current, [toggle.key]: on }, `${toggle.label}을 ${on ? '켰어요' : '껐어요'}.`)} />)}
     </Card>

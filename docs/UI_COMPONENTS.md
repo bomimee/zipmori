@@ -63,6 +63,7 @@ Lucide 1.77.0의 React Native export는 `.mjs`이므로 Jest의 `moduleNameMappe
 - **상태 전하기**(S21-L): react-native-web은 `accessibilityState`를 읽지 않는다. 체크·선택·불러오는 중 상태는 `accessibilityState` 대신 `{...a11yState({ checked })}`(`@/shared/ui/a11y`)로 준다. 웹에는 `aria-checked`·`aria-pressed`(선택)·`aria-busy`가 더해진다. 끈 상태는 `disabled` 속성만 주면 웹에서도 전해진다.
 - **꾸밈 숨기기**: `accessibilityElementsHidden`(iOS)과 `importantForAccessibility`(Android)는 웹에서 아무 일도 하지 않는다. 꾸밈 그림에는 `aria-hidden`도 준다(`AssigneeFaces`, 이름 없는 `Avatar`, `StickerArt`).
 - **배치 클래스 덮어쓰기**(S21-I): 버튼 안 배치를 바꿔야 하면 `style`과 함께 같은 배치를 `className`으로도 준다. Reusables 버튼은 `cn`(tailwind-merge)으로 기본 클래스와 합치므로 뒤에 준 클래스가 이긴다. 달력 칸은 `h-auto sm:h-auto flex-col gap-0 px-0 py-1 whitespace-normal`이다. `sm:` 접두사가 붙은 기본 클래스(`sm:h-9`)도 따로 덮어야 한다.
+- **글에 맞춰 자라는 높이**(S23-D): 기본 크기 클래스 `h-10`·`sm:h-9`가 `height: 'auto'`를 이긴다. 글이 여러 줄이 될 수 있는 버튼에는 `h-auto sm:h-auto`도 준다(`ListRow`, 세로 칩 `ChipButton stacked`). 주지 않으면 웹에서 높이가 `minHeight`에 묶이고 글이 아래 요소 위로 흘러넘친다. 여백도 같다: 세로 칩은 스타일과 같은 값을 `px-2 py-1.5`로도 준다. `/ui-preview`의 '버튼 안 배치' 카드에 긴 예시 줄과 세로 칩이 있다.
 - **아이콘 크기**: lucide `Icon`을 버튼 안에 넣을 때는 `size` 값과 같은 `size-[Npx]` 클래스를 준다(`PasswordField`). 클래스 이름에 `size-`가 있으면 16px 규칙이 빠진다.
 - **터치 높이**: 버튼·칩·글 링크(`Pressable`)는 모두 최소 48px이다. 글만 있는 `Pressable`은 글자 높이만큼만 눌리므로 `minHeight: 48`을 준다(글 링크, 동의 체크 `Agreement`).
 - **작은 컨트롤**(S21-J): 웹은 `hitSlop`을 무시한다. 스위치처럼 48px보다 작은 컨트롤은 감싼 줄을 누르는 영역으로 만든다(`ToggleRow`). 그 줄에는 `accessible={false}`와 `tabIndex={-1}`을 줘 역할 없는 두 번째 탭 정지가 생기지 않게 한다.

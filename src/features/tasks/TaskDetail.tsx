@@ -6,6 +6,7 @@ import { useMemberNames } from '@/features/household/MemberNames';
 import { memberLabel, orderMembers } from '@/features/household/members';
 import { useHouseholdMembers } from '@/features/household/useMembers';
 import { addHeartNotice } from '@/features/stickers/heartNotice';
+import { TaskThanksCard } from '@/features/thanks/TaskThanksCard';
 import { useCommand, type PendingRequest } from '@/shared/commands';
 import { householdMoment, householdToday } from '@/shared/dates';
 import { Body, Button, Card, Feedback, Heading, MultiChoiceGroup, StatusMessage } from '@/shared/ui/components';
@@ -122,6 +123,8 @@ export function TaskDetail({ householdId, occurrenceId, refreshSignal = 0, onEdi
       {!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{error}</Text>}
       {!!message && <StatusMessage>{message}</StatusMessage>}
     </Card>
+    {task.status === 'DONE' && <TaskThanksCard householdId={householdId} occurrenceId={task.occurrence_id} doerId={task.completed_by}
+      refreshSignal={signal} onStale={(text) => { start(); setError(text); refresh(); }} />}
     {reassigning
       ? <Reassign key={`reassign-${task.version}`} householdId={householdId} task={task} onDone={(text) => { setReassigning(false); start(); setMessage(text); refresh(); }}
         onStale={(text) => { setReassigning(false); start(); setError(text); refresh(); }} onCancel={() => setReassigning(false)} />

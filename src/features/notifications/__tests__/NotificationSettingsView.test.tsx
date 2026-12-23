@@ -32,6 +32,9 @@ test('SET-002 shows the defaults and saves each toggle at once with the version 
   expect(toggle('푸시 알림 받기, 꺼도 알림함에는 남아요').props.accessibilityState).toMatchObject({ checked: true });
   expect(toggle('가족 활동, 구성원 참여와 관리자 변경').props.accessibilityState).toMatchObject({ checked: false });
   expect(toggle('방해금지 사용, 22:00 ~ 다음 날 08:00').props.accessibilityState).toMatchObject({ checked: false });
+  // S23-D: a thanks has no switch of its own, and the screen says so.
+  expect(screen.getByText('끈 종류는 알림함에도 새로 쌓이지 않아요. 가족이 보낸 고마워요는 종류와 상관없이 항상 알림함에 와요.')).toBeTruthy();
+  expect(screen.getAllByRole('switch').map((entry) => entry.props.accessibilityLabel).filter((name: string) => name.includes('고마워요'))).toEqual([]);
 
   await fireEvent.press(toggle('할 일 알림, 기한이 다가온 내 할 일'));
   expect(await screen.findByText('할 일 알림을 껐어요.')).toBeTruthy();

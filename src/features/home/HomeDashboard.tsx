@@ -11,6 +11,7 @@ import { useCommand, type PendingRequest } from '@/shared/commands';
 import { useLoaded } from '@/shared/data';
 import { householdToday } from '@/shared/dates';
 import { HeartsCard } from '@/features/stickers/HeartsCard';
+import { ThanksCard } from '@/features/thanks/ThanksCard';
 import { Body, Button, Card, Emoji, EmptyState, Heading, ListRow } from '@/shared/ui/components';
 import { QuickAddField } from '@/shared/ui/QuickAddField';
 import { colors, fonts } from '@/shared/ui/theme';
@@ -22,7 +23,7 @@ type Props = {
   householdName: string;
   refreshSignal?: number;
   /** HOM001_EVT_SelectCard: the detail of the chosen task (TSK-003), replacement (CNS-003) or deadline (EXP-003). */
-  onOpenTask: (task: HomeTask) => void;
+  onOpenTask: (task: Pick<HomeTask, 'occurrence_id'>) => void;
   onOpenUpcoming: (entry: UpcomingEntry) => void;
   /** HOM001_BTN_AddTask / AddItem / AddDeadline. */
   onAddTask: () => void;
@@ -169,6 +170,7 @@ export function HomeDashboard({
       <Button variant="outline" label="🧺 자주 하는 일 고르기" accessibilityLabel="생활 묶음: 자주 하는 일 고르기" onPress={onOpenStarter} />)}
     {taskCard('SHARED', shared)}
     <Button variant="outline" label="전체 할 일" onPress={onViewTasks} />
+    <ThanksCard householdId={householdId} refreshSignal={refreshSignal} onOpen={(occurrenceId) => onOpenTask({ occurrence_id: occurrenceId })} />
     <Card>
       <Heading>다가오는 일정</Heading>
       {upcoming.status === 'loading' && <Body>일정을 불러오고 있어요.</Body>}

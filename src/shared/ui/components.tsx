@@ -31,14 +31,19 @@ export function Emoji({ children, size = 22 }: { children: string; size?: number
 }
 /**
  * S22-I: a small pressable picture and name, such as a place in a trail or an item kept in a place. 48 high like every
- * button; the label may say more than the chip shows.
+ * button; the label may say more than the chip shows. S23-D `stacked`: the picture above a short word, so the chip is
+ * narrow enough to sit beside a row on a phone.
  */
-export function ChipButton({ emoji, label, accessibilityLabel, onPress, disabled = false }: {
-  emoji: string; label: string; accessibilityLabel?: string; onPress: () => void; disabled?: boolean;
+export function ChipButton({ emoji, label, accessibilityLabel, onPress, disabled = false, stacked = false }: {
+  emoji: string; label: string; accessibilityLabel?: string; onPress: () => void; disabled?: boolean; stacked?: boolean;
 }) {
-  return <ReusableButton variant="outline" accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? label} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
-    style={[styles.choice, styles.outlineButton, styles.chip, disabled && { opacity: 0.45 }]}>
-    <View style={styles.chipContent}><Emoji size={16}>{emoji}</Emoji><ReusableText numberOfLines={1} style={styles.chipText}>{label}</ReusableText></View>
+  // As in ListRow, on the web the size classes (h-10, px-4, py-2) would otherwise beat the height and padding of the style.
+  return <ReusableButton variant="outline" className={stacked ? 'h-auto px-2 py-1.5 sm:h-auto' : undefined} accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? label} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
+    style={[styles.choice, styles.outlineButton, styles.chip, stacked && styles.chipStacked, disabled && { opacity: 0.45 }]}>
+    <View style={stacked ? styles.chipStack : styles.chipContent}>
+      <Emoji size={stacked ? 20 : 16}>{emoji}</Emoji>
+      <ReusableText numberOfLines={1} style={stacked ? styles.chipStackText : styles.chipText}>{label}</ReusableText>
+    </View>
   </ReusableButton>;
 }
 /** S22-I: a pressable picture tile with its name and short badges, two to a row (e.g. the places inside a place). */
@@ -78,7 +83,9 @@ export function Button({ label, onPress, disabled = false, variant = 'primary', 
 export function ListRow({ title, detail, onPress, disabled = false, leading }: {
   title: string; detail?: string; onPress: () => void; disabled?: boolean; leading?: ReactNode;
 }) {
-  return <ReusableButton variant="outline" accessibilityRole="button" accessibilityLabel={detail ? `${title}, ${detail}` : title} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={[styles.row, disabled && { opacity: 0.45 }]}>
+  // h-auto: on the web the Reusables size classes (h-10, sm:h-9) come after React Native Web's own and beat the
+  // `height: 'auto'` of the row style, so a row whose text wraps past its 56px spilled over its neighbours (S23-D).
+  return <ReusableButton variant="outline" className="h-auto sm:h-auto" accessibilityRole="button" accessibilityLabel={detail ? `${title}, ${detail}` : title} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={[styles.row, disabled && { opacity: 0.45 }]}>
     <View style={styles.rowContent}>
       {leading}
       <View style={styles.rowText}><ReusableText style={styles.rowTitle}>{title}</ReusableText>{!!detail && <ReusableText style={styles.rowDetail}>{detail}</ReusableText>}</View>
@@ -184,6 +191,9 @@ const styles = StyleSheet.create({
   chip: { paddingHorizontal: 12, maxWidth: '100%' },
   chipContent: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
   chipText: { fontSize: 15, fontWeight: '600', color: colors.text, flexShrink: 1 },
+  chipStacked: { height: 'auto', paddingHorizontal: 8, paddingVertical: 6, borderRadius: 16 },
+  chipStack: { alignItems: 'center' },
+  chipStackText: { fontSize: 13, fontWeight: '600', color: colors.text },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.small },
   // Two to a row: 47% twice plus the 8px gap fits from a 200px wide card up.
   tile: { flexBasis: '47%', flexGrow: 0, height: 'auto', minHeight: 104, paddingVertical: 12, paddingHorizontal: 12, borderRadius: 14, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },

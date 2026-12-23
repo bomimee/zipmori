@@ -117,6 +117,8 @@ select started_at, finished_at, stats, error from zipmori_private.notification_r
 - 점검 SQL은 [S17-D 점검](../supabase/verification/s17d_notification_policy_check.sql)이다. 두 정책의 조건 전체와 역할을 비교하고, public·storage 정책의 감싸지 않은 호출을 정책 이름과 함께 센다.
 - **서버 적용(2026-12-16)**: 사용자 승인 뒤 [배포 절차](RELEASE.md) 2절 24번으로 적용했다. 점검 20개는 모두 true이고, 다시 실행한 Performance Advisor의 경고는 0이다.
 
+**고마워요(S23-D, `20261223000100_task_thanks.sql`)**: 알림 종류 `THANKS`와 `notifications.thanks_id`가 더해졌다. 예약 없이 `send_task_thanks`가 같은 트랜잭션에서 받는 사람의 알림함 행과 푸시 작업을 만든다. 유형 스위치가 없어 늘 알림함에 쌓이고, 푸시는 푸시 스위치·방해금지·보내기 전 재확인을 그대로 따른다. `list_notifications`는 종류 `THANKS`를 받고 보낸 사람을 `actor_id`로 돌려주며, `snooze_notification`은 `NOT_SNOOZABLE`로 거절한다. worker 문구는 `고마워요` / `이름님이 고마워요를 보냈어요: 제목`(민감하면 제목 없음)이다. 이전 종류의 동작은 그대로다. 자세한 내용과 적용 순서(worker 먼저)는 [고마워요 계약](THANKS_DB.md)에 있다.
+
 ## 앱 연결 (S17-B·C)
 
 - COM-004(`/notifications`)은 위 명령만 쓴다. 바로 완료는 원본의 기존 명령(`change_task_status`, 소모품은 지금 회차·다음 교체일을 다시 읽어 `replace_consumable`)을 부르고 성공하면 읽음 처리한다. 홈의 알림 버튼은 안 읽은 수를 보여 준다. SET-002(`/notifications/settings`)는 설정 전체를 읽은 버전과 함께 저장한다.

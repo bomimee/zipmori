@@ -3,7 +3,8 @@ import { changeTaskStatus } from '@/features/tasks/tasks';
 import { supabase } from '@/lib/supabase';
 import {
   canComplete, canSnooze, completeFromNotification, getNotificationSettings, listNotifications, markNotificationsRead,
-  notificationDetail, notificationErrorMessage, notificationPageSize, notificationPath, notificationTitle, quietWindowLabel,
+  notificationDetail, notificationErrorMessage, notificationFilterChoices, notificationKinds, notificationPageSize, notificationPath,
+  notificationTitle, quietWindowLabel,
   saveNotificationSettings, settingsErrorMessage, snoozeNotification, validateQuietWindow, defaultNotificationSettings,
   type InboxNotification,
 } from '../notifications';
@@ -48,6 +49,30 @@ test('open, complete and snooze follow the source state; a gone source opens not
     .toEqual([true, true, false, false]);
   expect([canSnooze(row({})), canSnooze(row({ kind: 'DEADLINE' })), canSnooze(row({ kind: 'FAMILY', source_state: null })), canSnooze(row({ source_state: 'DELETED' }))])
     .toEqual([true, true, false, false]);
+});
+
+test('S23-D a thanks names who sent it, then the task it is for; it opens that task and has nothing to complete or snooze', () => {
+  const thanks = row({ kind: 'THANKS', subject_id: 'o1', due_on: null, days_before: null, title: '설거지', source_state: null, due_time: null, actor_id: 'mom-account-id' });
+  expect([notificationTitle(thanks, 'me'), notificationDetail(thanks, today)])
+    .toEqual(['구성원 mom-acco님이 고마워요를 보냈어요', '고마워요 · 설거지 · 안 읽음 · 12월 11일 09:30']);
+  expect(notificationTitle(thanks, 'me', new Map([['mom-account-id', '엄마']]))).toBe('엄마님이 고마워요를 보냈어요');
+  // The task was deleted afterwards: the thanks stays, and says so instead of opening.
+  const gone = row({ ...thanks, title: null, source_state: 'DELETED', read_at: today });
+  expect([notificationTitle(gone, 'me', new Map([['mom-account-id', '엄마']])), notificationDetail(gone, today)])
+    .toEqual(['엄마님이 고마워요를 보냈어요', '고마워요 · 삭제된 할 일 · 읽음 · 12월 11일 09:30']);
+  expect(notificationDetail(row({ ...thanks, title: null }), today)).toBe('고마워요 · 삭제된 할 일 · 안 읽음 · 12월 11일 09:30');
+  // Deleted wins over a title that still came with the row.
+  expect(notificationDetail(row({ ...thanks, source_state: 'DELETED' }), today)).toBe('고마워요 · 삭제된 할 일 · 안 읽음 · 12월 11일 09:30');
+  // A thanks has no due day: one that came with it would not turn it into a reminder.
+  expect(notificationDetail(row({ ...thanks, due_on: today, due_time: '18:30:00' }), today)).toBe('고마워요 · 설거지 · 안 읽음 · 12월 11일 09:30');
+  expect([notificationPath(thanks), notificationPath(gone), notificationPath(row({ ...thanks, subject_id: null }))]).toEqual(['/tasks/o1', null, null]);
+  expect([canComplete(thanks), canSnooze(thanks), canComplete(gone), canSnooze(gone)]).toEqual([false, false, false, false]);
+  // COM-004 filters: every kind has its chip, the thanks last.
+  expect(notificationKinds).toEqual(['TASK', 'CONSUMABLE', 'DEADLINE', 'FAMILY', 'THANKS']);
+  expect(notificationFilterChoices).toEqual([
+    { value: 'ALL', label: '전체' }, { value: 'TASK', label: '할 일' }, { value: 'CONSUMABLE', label: '교체' },
+    { value: 'DEADLINE', label: '만료' }, { value: 'FAMILY', label: '가족 활동' }, { value: 'THANKS', label: '고마워요' },
+  ]);
 });
 
 test('the list pages by the last row\'s time and id; reads, snoozes and errors pass through', async () => {
