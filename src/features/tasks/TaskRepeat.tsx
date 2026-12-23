@@ -5,6 +5,7 @@ import { useMemberNames } from '@/features/household/MemberNames';
 import { useCommand, type PendingRequest } from '@/shared/commands';
 import { householdToday } from '@/shared/dates';
 import { Body, Button, Card, ChoiceGroup, Feedback, Field, Heading, MultiChoiceGroup } from '@/shared/ui/components';
+import { DateField, laterDays } from '@/shared/ui/DateField';
 import {
   describeRepeatDraft, isoWeekdayLabels, isoWeekdays, previewTaskRepeat, repeatDraftOf, repeatFrequencies, repeatFrequencyLabels,
   setTaskRepeat, validateRepeatDraft, type RepeatDraft, type RepeatFieldErrors,
@@ -135,7 +136,8 @@ function RepeatForm({ householdId, task, start, notice, startEnabled, onSaved, o
       </>}
       <ChoiceGroup label="종료 조건" options={endChoices} value={draft.endType} disabled={busy} onChange={(endType) => edit({ endType })} />
       {draft.endType === 'ON_DATE' && <>
-        <Field label="종료일 (예: 2027-12-31)" value={draft.endDate} maxLength={10} error={errors.endDate} onChangeText={(endDate) => edit({ endDate })} />
+        <DateField label="종료일 (예: 2027-12-31)" value={draft.endDate} error={errors.endDate} onChangeText={(endDate) => edit({ endDate })}
+          presets={laterDays(today, [3, 6, 12])} today={today} min={today} disabled={busy} />
       </>}
       <Body>{`배정 방식: 고정 · 담당 ${assigneeSummary(task.assignees, me, names)}${task.due_time ? ` · ${task.due_time.slice(0, 5)}` : ''}`}</Body>
       <Body>이 회차의 담당·시각·세부 단계가 앞으로 만들 회차에 그대로 들어가요. 나중에 바꾸면 반복을 다시 저장해 주세요.</Body>

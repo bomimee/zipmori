@@ -2,7 +2,7 @@ import type { ReactElement } from 'react';
 import { AppState } from 'react-native';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { addDays, householdToday } from '@/shared/dates';
+import { addDays, addMonths, dayInWords, householdToday, monthStart } from '@/shared/dates';
 import { TaskRepeat } from '../TaskRepeat';
 import { previewTaskRepeat, setTaskRepeat, type RepeatDraft, type TaskRepeat as Rule } from '../repeat';
 import { createTaskRequestId, formatDue, getTask, type Task } from '../tasks';
@@ -78,6 +78,13 @@ test('TSK-005 starts off from the occurrence date and shows only the fields of t
   expect(screen.queryByLabelText('반복할 날짜 (1~31일)')).toBeNull();
   await fireEvent.changeText(screen.getByLabelText('반복 간격 (일마다, 1~365)'), '3');
   await fireEvent.press(screen.getByRole('radio', { name: '종료일 지정' }));
+  // S23-A: an end some months away is one press; the calendar offers no day before today.
+  await fireEvent.press(screen.getByRole('button', { name: '종료일 달력 열기' }));
+  await fireEvent.press(screen.getByRole('button', { name: '종료일 달력: 이전 달' }));
+  const lastMonth = addMonths(monthStart(householdToday()), -1);
+  expect(screen.getByRole('button', { name: dayInWords(lastMonth, householdToday()) }).props.accessibilityState.disabled).toBe(true);
+  await fireEvent.press(screen.getByRole('button', { name: '종료일: 6개월 뒤' }));
+  expect(screen.getByLabelText('종료일 (예: 2027-12-31)').props.value).toBe(addMonths(householdToday(), 6));
   await fireEvent.changeText(screen.getByLabelText('종료일 (예: 2027-12-31)'), '2027-03-31');
   expect(screen.getByText('규칙: 3일마다 · 2027년 3월 31일까지')).toBeTruthy();
 });

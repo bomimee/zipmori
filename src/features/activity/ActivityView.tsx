@@ -6,7 +6,8 @@ import { memberLabel, orderMembers } from '@/features/household/members';
 import { useHouseholdMembers } from '@/features/household/useMembers';
 import { usePagedList } from '@/shared/data';
 import { formatDay, householdToday } from '@/shared/dates';
-import { Body, Button, Card, ChoiceGroup, EmptyState, Field, Heading, ListRow } from '@/shared/ui/components';
+import { Body, Button, Card, ChoiceGroup, EmptyState, Heading, ListRow } from '@/shared/ui/components';
+import { DateField, pastDays } from '@/shared/ui/DateField';
 import {
   activityDetail, activityErrorMessage, activityPath, activityTypeChoices, defaultActivityFilters,
   listFamilyActivity, validateActivityRange, type Activity, type ActivityCursor, type ActivityFilters,
@@ -56,9 +57,9 @@ export function ActivityView({ householdId, refreshSignal = 0, onOpen, member = 
       <ChoiceGroup label="유형" options={activityTypeChoices} value={draft.type} onChange={(type) => setDraft((current) => ({ ...current, type }))} />
       {members.status === 'ready' && <ChoiceGroup label="구성원" options={memberChoices} value={draft.member ?? everyone}
         onChange={(value) => setDraft((current) => ({ ...current, member: value === everyone ? null : value }))} />}
-      <Field label="시작 날짜 (예: 2026-03-01)" value={draft.from} maxLength={10} error={errors.from}
+      <DateField label="시작 날짜 (예: 2026-03-01)" value={draft.from} error={errors.from} presets={pastDays(today)} today={today} max={today}
         onChangeText={(from) => setDraft((current) => ({ ...current, from }))} />
-      <Field label="종료 날짜 (예: 2026-03-31)" value={draft.to} maxLength={10} error={errors.to}
+      <DateField label="종료 날짜 (예: 2026-03-31)" value={draft.to} error={errors.to} presets={pastDays(today).slice(0, 2)} today={today} max={today}
         onChangeText={(to) => setDraft((current) => ({ ...current, to }))} />
       <Button label="조건 적용" onPress={() => apply(draft)} />
       <Button variant="outline" label="초기화" onPress={reset} />

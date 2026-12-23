@@ -6,7 +6,7 @@ import { listHouseholdMembers, type HouseholdMember } from '@/features/household
 import { useMemberNames } from '@/features/household/MemberNames';
 import { listItems, type ItemSummary } from '@/features/items/items';
 import { getStickerBook, parseStickerBook } from '@/features/stickers/stickers';
-import { householdToday } from '@/shared/dates';
+import { addDays, householdToday } from '@/shared/dates';
 import { TaskDetail } from '../TaskDetail';
 import { TaskForm } from '../TaskForm';
 import { TaskList } from '../TaskList';
@@ -161,6 +161,12 @@ test('TSK-002 starts due today with me assigned, requires a title and an assigne
   await fireEvent.changeText(screen.getByLabelText('할 일 이름'), '분리수거');
   await fireEvent.press(screen.getByRole('checkbox', { name: '나' }));
   await fireEvent.press(screen.getByRole('checkbox', { name: '구성원 other-ac' }));
+  // S23-A: quick days and times fill the fields; the day goes back to today for the save below.
+  await fireEvent.press(screen.getByRole('button', { name: '기한: 내일' }));
+  expect(screen.getByLabelText('기한 (선택, 예: 2026-03-01)').props.value).toBe(addDays(today, 1));
+  await fireEvent.press(screen.getByRole('button', { name: '기한: 오늘' }));
+  await fireEvent.press(screen.getByRole('button', { name: '시간: 오후 6시' }));
+  expect(screen.getByLabelText('시간 (선택, 예: 09:30)').props.value).toBe('18:00');
   await fireEvent.changeText(screen.getByLabelText('시간 (선택, 예: 09:30)'), '7:30');
   await fireEvent.press(screen.getByRole('button', { name: '저장' }));
   expect(screen.getByText('시간은 09:30처럼 00:00~23:59로 입력해 주세요.')).toBeTruthy();

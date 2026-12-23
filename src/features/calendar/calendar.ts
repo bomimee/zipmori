@@ -4,7 +4,7 @@ import { memberLabel } from '@/features/household/members';
 import { assigneeSummary, statusText, type TaskStatus } from '@/features/tasks/tasks';
 import { fillTaskOccurrences } from '@/features/tasks/repeat';
 import { commonErrorMessage } from '@/shared/errors';
-import { addDays, addMonths } from '@/shared/dates';
+import { addDays, addMonths, monthStart, weekStart } from '@/shared/dates';
 import { supabase } from '@/lib/supabase';
 
 export const calendarKinds = ['TASK', 'CONSUMABLE', 'DEADLINE'] as const;
@@ -26,10 +26,8 @@ export type CalendarEvent = {
 export type CalendarFilters = { kinds: CalendarKind[]; assignee: string | null };
 export const defaultCalendarFilters: CalendarFilters = { kinds: [...calendarKinds], assignee: null };
 
-const isoWeekday = (day: string) => new Date(`${day}T00:00:00Z`).getUTCDay() || 7;
-/** Weeks run Monday to Sunday, as repeat rules count them (S11). */
-export const weekStart = (day: string) => addDays(day, 1 - isoWeekday(day));
-export const monthStart = (day: string) => `${day.slice(0, 8)}01`;
+// The month grid itself lives with the shared date helpers (S23-A: the date picker draws the same grid).
+export { monthStart, monthWeeks, weekdayLabels, weekStart } from '@/shared/dates';
 
 /** The days a view reads: the whole month, or the Monday-to-Sunday week holding `day`. */
 export function calendarRange(mode: CalendarMode, day: string) {
@@ -41,16 +39,7 @@ export function calendarRange(mode: CalendarMode, day: string) {
 /** CAL001_BTN_Prev/Next: the same weekday a week away, or the same date a month away (clamped to the month's end). */
 export const shiftDay = (mode: CalendarMode, day: string, step: -1 | 1) => (mode === 'WEEK' ? addDays(day, 7 * step) : addMonths(day, step));
 
-/** The month as Monday-first weeks; days outside the month are null so the grid keeps its columns. */
-export function monthWeeks(day: string): (string | null)[][] {
-  const { from, to } = calendarRange('MONTH', day);
-  const cells: (string | null)[] = Array.from({ length: isoWeekday(from) - 1 }, () => null);
-  for (let current = from; current <= to; current = addDays(current, 1)) cells.push(current);
-  while (cells.length % 7) cells.push(null);
-  return Array.from({ length: cells.length / 7 }, (_, week) => cells.slice(week * 7, week * 7 + 7));
-}
 export const weekDays = (day: string) => Array.from({ length: 7 }, (_, offset) => addDays(weekStart(day), offset));
-export const weekdayLabels = ['월', '화', '수', '목', '금', '토', '일'] as const;
 
 export const periodTitle = (mode: CalendarMode, day: string) => {
   const [year, month] = day.split('-').map(Number);

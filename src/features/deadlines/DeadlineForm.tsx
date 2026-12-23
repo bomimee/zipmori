@@ -9,6 +9,7 @@ import { formatDay, householdToday, isCalendarDate } from '@/shared/dates';
 import { errorText } from '@/shared/errors';
 import { reminderLabel } from '@/shared/reminders';
 import { Body, Button, Card, ChoiceGroup, Field, Heading, MultiChoiceGroup } from '@/shared/ui/components';
+import { DateField, laterDays } from '@/shared/ui/DateField';
 import {
   allowedAssignees, createDeadline, deadlineCategories, deadlineCategoryLabels, deadlineErrorMessage, deadlineReminderChoices, deleteDeadline,
   draftOfDeadline, isStaleDeadlineError, maxDeadlineReminders, maxRepeatValue, newDeadlineDraft, repeatUnitLabels, repeatUnits,
@@ -134,7 +135,8 @@ export function DeadlineForm({ householdId, deadline, onSaved, onCancel, onDelet
       <ChoiceGroup label="카테고리" options={categoryChoices} value={draft.category ?? ''} error={errors.category} disabled={busy}
         onChange={(category: DeadlineCategory) => edit({ category })} />
       <Field label="기한 이름 (예: 자동차 보험)" value={draft.title} onChangeText={(title) => edit({ title })} error={errors.title} maxLength={100} />
-      <Field label="만료일 (예: 2027-03-01)" value={draft.expiresOn} onChangeText={(expiresOn) => edit({ expiresOn })} error={errors.expiresOn} maxLength={10} />
+      <DateField label="만료일 (예: 2027-03-01)" value={draft.expiresOn} onChangeText={(expiresOn) => edit({ expiresOn })} error={errors.expiresOn}
+        presets={laterDays(today)} today={today} disabled={busy} />
       {isCalendarDate(expires) && <Body>{expires < today
         ? `${formatDay(expires, today)}은 지난 날짜예요. 만료됨으로 저장되고, 이미 지난 알림은 보내지 않아요.`
         : `만료일: ${formatDay(expires, today)}`}</Body>}

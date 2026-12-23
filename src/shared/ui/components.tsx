@@ -85,14 +85,24 @@ export function ListRow({ title, detail, onPress, disabled = false, leading }: {
     </View>
   </ReusableButton>;
 }
+/** S23-A: a short pressable choice that shows whether it is the one in effect, such as a quick date. */
+export function PillButton({ label, accessibilityLabel, selected = false, disabled = false, onPress }: {
+  label: string; accessibilityLabel?: string; selected?: boolean; disabled?: boolean; onPress: () => void;
+}) {
+  return <ReusableButton variant={selected ? 'default' : 'outline'} accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? label} {...a11yState({ selected, disabled })}
+    disabled={disabled} onPress={onPress} style={[styles.choice, selected ? undefined : styles.outlineButton, disabled && { opacity: 0.45 }]}>
+    <ReusableText style={[styles.buttonText, !selected && { color: colors.primary }]}>{label}</ReusableText>
+  </ReusableButton>;
+}
 export type Choice<T extends string> = { value: T; label: string };
 // Single choice from a short fixed list, exposed as a radio group.
-export function ChoiceGroup<T extends string>({ label, options, value, onChange, error, disabled = false }: {
-  label: string; options: readonly Choice<T>[]; value: T | ''; onChange: (value: T) => void; error?: string; disabled?: boolean;
+/** `accessibilityLabel` names the group in full when the visible label is short, e.g. "시" read as "기한 시간: 시". */
+export function ChoiceGroup<T extends string>({ label, accessibilityLabel = label, options, value, onChange, error, disabled = false }: {
+  label: string; accessibilityLabel?: string; options: readonly Choice<T>[]; value: T | ''; onChange: (value: T) => void; error?: string; disabled?: boolean;
 }) {
   return <View style={styles.field}>
     <Text style={styles.label}>{label}</Text>
-    <View role="radiogroup" accessibilityLabel={label} style={styles.choices}>
+    <View role="radiogroup" accessibilityLabel={accessibilityLabel} style={styles.choices}>
       {options.map((option) => {
         const checked = option.value === value;
         // The Reusables Button defaults to role="button", which outranks accessibilityRole.

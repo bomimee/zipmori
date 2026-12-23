@@ -47,6 +47,35 @@ export function isCalendarDate(value: string) {
 /** A wall-clock time written as HH:MM (00:00~23:59). */
 export const isClockTime = (value: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 
+const isoWeekday = (day: string) => new Date(`${day}T00:00:00Z`).getUTCDay() || 7;
+/** Weeks run Monday to Sunday, as repeat rules count them (S11). */
+export const weekStart = (day: string) => addDays(day, 1 - isoWeekday(day));
+export const monthStart = (day: string) => `${day.slice(0, 8)}01`;
+export const weekdayLabels = ['월', '화', '수', '목', '금', '토', '일'] as const;
+/** The month as Monday-first weeks; days outside the month are null so the grid keeps its columns. */
+export function monthWeeks(day: string): (string | null)[][] {
+  const from = monthStart(day);
+  const to = addDays(addMonths(from, 1), -1);
+  const cells: (string | null)[] = Array.from({ length: isoWeekday(from) - 1 }, () => null);
+  for (let current = from; current <= to; current = addDays(current, 1)) cells.push(current);
+  while (cells.length % 7) cells.push(null);
+  return Array.from({ length: cells.length / 7 }, (_, week) => cells.slice(week * 7, week * 7 + 7));
+}
+/** A day read aloud in full: "12월 25일 금요일", with the year when it is not `today`'s ("2027년 1월 5일 화요일"). */
+export function dayInWords(day: string, today = householdToday()) {
+  const date = new Date(`${day}T00:00:00Z`);
+  const year = day.slice(0, 4) === today.slice(0, 4) ? '' : `${date.getUTCFullYear()}년 `;
+  return `${year}${date.getUTCMonth() + 1}월 ${date.getUTCDate()}일 ${weekdays[date.getUTCDay()]}요일`;
+}
+/** S23-A: the Saturday on or after `day`, and the Monday of the week after it. */
+export const comingSaturday = (day: string) => addDays(day, (13 - new Date(`${day}T00:00:00Z`).getUTCDay()) % 7);
+export const nextMonday = (day: string) => addDays(weekStart(day), 7);
+/** S23-A: a clock time in words: "오전 9시", "오후 6시 30분"; midnight is 오전 12시 and noon 오후 12시. */
+export function timeInWords(time: string) {
+  const [hour, minute] = time.split(':').map(Number);
+  return `${hour < 12 ? '오전' : '오후'} ${hour % 12 || 12}시${minute ? ` ${minute}분` : ''}`;
+}
+
 /** A moment in the household time zone, such as "12월 11일 09:30". */
 export function householdMoment(iso: string) {
   const local = new Date(new Date(iso).getTime() + householdOffsetMs);

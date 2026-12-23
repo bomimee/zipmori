@@ -1,7 +1,9 @@
 import { useRef, useState } from 'react';
 import { Text } from 'react-native';
 import { Body, Button, Card, ChoiceGroup, Field, Heading, StatusMessage } from '@/shared/ui/components';
+import { DateField, pastDays } from '@/shared/ui/DateField';
 import { useCommand, type PendingRequest } from '@/shared/commands';
+import { householdToday } from '@/shared/dates';
 import { LocationBrowser } from '@/features/locations/LocationBrowser';
 import { LocationForm } from '@/features/locations/LocationForm';
 import { getLocation, locationErrorMessage, trailOf, type LocationTarget } from '@/features/locations/locations';
@@ -161,7 +163,8 @@ export function ItemForm({ householdId, item, initialPlace, onSaved, onOpen, onA
       <Field label="수량" value={draft.quantity} onChangeText={(quantity) => edit({ quantity })} error={errors.quantity} keyboardType="number-pad" maxLength={6} />
       <Field label="브랜드 (선택)" value={draft.brand} onChangeText={(brand) => edit({ brand })} error={errors.brand} maxLength={100} />
       <Field label="모델명 (선택)" value={draft.modelName} onChangeText={(modelName) => edit({ modelName })} error={errors.modelName} maxLength={100} />
-      <Field label="구매일 (선택, 예: 2026-03-01)" value={draft.purchaseDate} onChangeText={(purchaseDate) => edit({ purchaseDate })} error={errors.purchaseDate} maxLength={10} />
+      <DateField label="구매일 (선택, 예: 2026-03-01)" value={draft.purchaseDate} onChangeText={(purchaseDate) => edit({ purchaseDate })} error={errors.purchaseDate}
+        presets={pastDays(householdToday())} disabled={busy} clearable />
       <Field label={`태그 (선택, 쉼표로 구분·${maxItemTags}개까지)`} value={draft.tags} onChangeText={(tags) => edit({ tags })} error={errors.tags} />
       <Field label="메모 (선택)" value={draft.description} onChangeText={(description) => edit({ description })} error={errors.description}
         multiline numberOfLines={4} maxLength={1000} textAlignVertical="top" style={{ height: 'auto', minHeight: 96 }} />

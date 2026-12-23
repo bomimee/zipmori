@@ -10,6 +10,7 @@ import { useCommand, type PendingRequest } from '@/shared/commands';
 import { formatDay, householdToday } from '@/shared/dates';
 import { errorText } from '@/shared/errors';
 import { Body, Button, Card, ChoiceGroup, Field, Heading, MultiChoiceGroup } from '@/shared/ui/components';
+import { DateField, laterDays, pastDays } from '@/shared/ui/DateField';
 import {
   consumableErrorMessage, createConsumable, cycleUnitLabels, cycleUnits, draftNextDate, draftOfConsumable, isPlainHttp,
   isStaleConsumableError, maxCycleValue, maxReminders, newConsumableDraft, reminderChoices, reminderLabel, updateConsumable,
@@ -129,8 +130,8 @@ export function ConsumableForm({ householdId, consumable, initialItem = null, on
     <Button variant="outline" label={draft.item ? '관련 물건 바꾸기' : '물건 선택'} disabled={busy} onPress={() => setStep('picking')} />
     {!draft.item && <Button variant="outline" label="새 물건 등록" disabled={busy} onPress={() => setStep('creating')} />}
     <Field label="소모품 이름 (예: 정수기 필터)" value={draft.name} onChangeText={(name) => edit({ name })} error={errors.name} maxLength={100} />
-    <Field label="최근 교체일 (예: 2026-12-01)" value={draft.lastReplacedOn} onChangeText={(lastReplacedOn) => edit({ lastReplacedOn })}
-      error={errors.lastReplacedOn} maxLength={10} />
+    <DateField label="최근 교체일 (예: 2026-12-01)" value={draft.lastReplacedOn} onChangeText={(lastReplacedOn) => edit({ lastReplacedOn })}
+      error={errors.lastReplacedOn} presets={pastDays(today)} today={today} max={today} disabled={busy} />
     <Field label={`교체 주기 (1~${maxCycleValue})`} value={draft.cycleValue} onChangeText={(cycleValue) => edit({ cycleValue })} error={errors.cycleValue}
       keyboardType="number-pad" maxLength={3} />
     <ChoiceGroup label="주기 단위" options={unitChoices} value={draft.cycleUnit} onChange={(cycleUnit: CycleUnit) => edit({ cycleUnit })} disabled={busy} />
@@ -140,8 +141,8 @@ export function ConsumableForm({ householdId, consumable, initialItem = null, on
       edit({ nextReplaceOn: manual ? computed ?? '' : '' });
     }} />
     {manualNext
-      ? <Field label="다음 교체일 (예: 2027-03-01)" value={draft.nextReplaceOn} onChangeText={(nextReplaceOn) => edit({ nextReplaceOn })}
-        error={errors.nextReplaceOn} maxLength={10} />
+      ? <DateField label="다음 교체일 (예: 2027-03-01)" value={draft.nextReplaceOn} onChangeText={(nextReplaceOn) => edit({ nextReplaceOn })}
+        error={errors.nextReplaceOn} presets={laterDays(today, [1, 3, 6, 12])} today={today} disabled={busy} />
       : <Body>{computed ? `다음 교체일: ${formatDay(computed, today)} (최근 교체일 + 주기, 없는 날짜는 그달 말일)` : '최근 교체일과 주기를 입력하면 다음 교체일을 계산해요.'}</Body>}
     {manualNext && !!next && !!computed && next !== computed && <Body>{`자동 계산이라면 ${formatDay(computed, today)}이에요. 교체를 기록하면 다시 주기대로 계산해요.`}</Body>}
     {members.status === 'ready' && <ChoiceGroup label="담당자 (선택)" options={assigneeChoices} value={draft.assignee ?? noAssignee} disabled={busy}

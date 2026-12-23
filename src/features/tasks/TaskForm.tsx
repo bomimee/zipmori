@@ -9,6 +9,7 @@ import { useCommand, type PendingRequest } from '@/shared/commands';
 import { householdToday } from '@/shared/dates';
 import { errorCode, errorText } from '@/shared/errors';
 import { Body, Button, Card, ChoiceGroup, Field, Heading, MultiChoiceGroup } from '@/shared/ui/components';
+import { DateField, TimeField, soonDays } from '@/shared/ui/DateField';
 import {
   createDeadlineTask, createTask, draftOfTask, isStaleTaskError, newTaskDraft, taskErrorMessage, taskPriorityChoices, updateTask, validateTaskDraft,
   type Task, type TaskDeadlineLink, type TaskDraft, type TaskFieldErrors, type TaskItemLink,
@@ -127,9 +128,10 @@ export function TaskForm({ householdId, task, initialItem = null, deadline, init
       <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{members.error}</Text>
       <Button variant="outline" label="가족 목록 다시 불러오기" onPress={members.retry} />
     </>}
-    <Field label="기한 (선택, 예: 2026-03-01)" value={draft.dueDate} onChangeText={(dueDate) => edit({ dueDate })} error={errors.dueDate} maxLength={10} />
+    <DateField label="기한 (선택, 예: 2026-03-01)" value={draft.dueDate} onChangeText={(dueDate) => edit({ dueDate })} error={errors.dueDate}
+      presets={soonDays(householdToday())} disabled={busy} clearable />
     <Body>기한을 비우면 기한 없는 할 일이 돼요.</Body>
-    <Field label="시간 (선택, 예: 09:30)" value={draft.dueTime} onChangeText={(dueTime) => edit({ dueTime })} error={errors.dueTime} maxLength={5} />
+    <TimeField label="시간 (선택, 예: 09:30)" value={draft.dueTime} onChangeText={(dueTime) => edit({ dueTime })} error={errors.dueTime} disabled={busy} clearable />
     <ChoiceGroup label="우선순위" options={taskPriorityChoices} value={draft.priority} onChange={(priority) => edit({ priority })} disabled={busy} />
     {!deadline && <>
       <Body>{draft.item ? `관련 물건: ${draft.item.name}` : '관련 물건 없음'}</Body>

@@ -7,7 +7,8 @@ import { formatItemPlace } from '@/features/items/items';
 import { addHeartNotice } from '@/features/stickers/heartNotice';
 import { useCommand, type PendingRequest } from '@/shared/commands';
 import { formatDay, householdMoment, householdToday, isCalendarDate } from '@/shared/dates';
-import { Body, Button, Card, Feedback, Field, Heading, StatusMessage } from '@/shared/ui/components';
+import { Body, Button, Card, Feedback, Heading, StatusMessage } from '@/shared/ui/components';
+import { DateField, pastDays } from '@/shared/ui/DateField';
 import {
   consumableErrorMessage, consumableStatusLabels, coupangSearchUrl, dDay, deleteConsumable, describeCycle, describeReminders, describeReminderTo, isPlainHttp,
   isStaleConsumableError, nextReplaceDate, replaceConsumable, shopSearchWords, type Consumable,
@@ -141,7 +142,8 @@ function Replace({ householdId, consumable, today, onDone, onStale }: {
   });
   return <Card>
     <Heading>교체 완료</Heading>
-    <Field label="실제 교체일 (예: 2026-12-01)" value={day} maxLength={10} onChangeText={(text) => { setDay(text); setError(''); }} />
+    <DateField label="실제 교체일 (예: 2026-12-01)" value={day} onChangeText={(text) => { setDay(text); setError(''); }}
+      presets={pastDays(today).slice(0, 3)} today={today} min={consumable.last_replaced_on} max={today} disabled={busy} />
     {valid && <Body>{`기록하면 다음 교체일은 ${formatDay(nextReplaceDate(value, consumable.cycle_value, consumable.cycle_unit), today)}이 돼요.`}</Body>}
     <Button label={busy ? '기록하는 중…' : '교체 완료'} disabled={busy} onPress={() => void replace()} />
     {!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{error}</Text>}

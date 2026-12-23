@@ -44,8 +44,11 @@ test('SET-002 shows the defaults and saves each toggle at once with the version 
 
 test('quiet hours are checked before saving and may cross midnight; another device saving first reloads', async () => {
   await show(<NotificationSettingsView />);
-  const start = await screen.findByLabelText('시작 시각 (예: 22:00)');
-  await fireEvent.changeText(start, '23:00');
+  // S23-A: the start is picked from the evening choices; the end is typed as before.
+  await screen.findByLabelText('시작 시각 (예: 22:00)');
+  await fireEvent.press(screen.getByRole('button', { name: '시작 시각: 오후 11시' }));
+  expect(screen.getByLabelText('시작 시각 (예: 22:00)').props.value).toBe('23:00');
+  expect(screen.getByRole('button', { name: '종료 시각: 오전 7시' })).toBeTruthy();
   await fireEvent.changeText(screen.getByLabelText('종료 시각 (예: 08:00)'), '23:00');
   await fireEvent.press(screen.getByRole('button', { name: '방해금지 시간 저장' }));
   expect(await screen.findByText('시작과 종료 시각이 같을 수 없어요.')).toBeTruthy();

@@ -12,6 +12,7 @@ import { locationKindEmoji, type Location } from '../locations/locations';
 import {
   Body, Button, Card, ChipButton, ChoiceGroup, Feedback, Field, Heading, ListRow, MultiChoiceGroup, Screen, StatusMessage, TileButton, Tiles, ToggleRow,
 } from '../../shared/ui/components';
+import { DateField, TimeField, soonDays } from '../../shared/ui/DateField';
 import { PasswordField } from '../../shared/ui/PasswordField';
 import { TabIcon, type TabIconName } from '../../shared/ui/TabIcon';
 import { colors } from '../../shared/ui/theme';
@@ -53,6 +54,8 @@ export function UIPreviewScreen() {
   const [many, setMany] = useState<('S' | 'M' | 'L')[]>(['S']);
   const [secret, setSecret] = useState('');
   const [switched, setSwitched] = useState(false);
+  const [due, setDue] = useState('2026-12-30');
+  const [dueTime, setDueTime] = useState('');
   return <Screen title="UI 상태 확인"><Body>개발용 공통 컴포넌트 확인</Body>
     <Button label="로딩 보기" onPress={() => setState('loading')} />
     <Button label="빈 상태 보기" onPress={() => setState('empty')} />
@@ -88,6 +91,12 @@ export function UIPreviewScreen() {
         <StickerArt id="sofa" />
         <StickerArt id="bookshelf" locked />
       </View>
+    </Card>
+    <Card>
+      <Heading>날짜·시간 고르기</Heading>
+      <Body>예시 날짜예요(오늘은 2026-12-23으로 고정). 빠른 선택, 달력, 시간 고르기를 확인해요.</Body>
+      <DateField label="기한 (선택, 예: 2026-03-01)" value={due} onChangeText={setDue} presets={soonDays('2026-12-23')} today="2026-12-23" clearable />
+      <TimeField label="시간 (선택, 예: 09:30)" value={dueTime} onChangeText={setDueTime} clearable />
     </Card>
     <Card>
       <Heading>버튼 안 배치</Heading>
