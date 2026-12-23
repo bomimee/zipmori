@@ -200,6 +200,23 @@ test('CNS-003 shows the schedule, place, product details and history, opens the 
   expect(listConsumableReplacements).toHaveBeenCalledTimes(2);
 });
 
+test('S22-K CNS-003 searches Coupang by name and size, lowest price first, with no saved link, and says when it cannot open', async () => {
+  jest.mocked(getConsumable).mockResolvedValue(stored({ purchase_url: null }));
+  const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('no handler'));
+  await show(<ConsumableDetail householdId="home" consumableId="filter" onEdit={jest.fn()} onOpenItem={jest.fn()} onAddTask={jest.fn()} onClose={jest.fn()} />);
+
+  expect(await screen.findByRole('header', { name: '공기청정기 필터' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: '구매 링크 열기' })).toBeNull();
+  const search = screen.getByRole('button', { name: '쿠팡에서 최저가 검색: 공기청정기 필터 HF-200' });
+  expect(screen.getByText('쿠팡에서 최저가 검색')).toBeTruthy();
+  await fireEvent.press(search);
+  expect(openURL).toHaveBeenCalledWith(`https://www.coupang.com/np/search?q=${encodeURIComponent('공기청정기 필터 HF-200')}&sorter=salePriceAsc`);
+  expect(screen.queryByRole('alert')).toBeNull();
+  await fireEvent.press(search);
+  expect(await screen.findByText('쿠팡을 열지 못했어요. 잠시 뒤 다시 시도해 주세요.')).toBeTruthy();
+  expect(openURL).toHaveBeenCalledTimes(2);
+});
+
 test('CNS-003 re-reads after a round closed elsewhere, deletes after confirmation, and leaves one that is gone', async () => {
   const onClose = jest.fn();
   const quiet = { purchase_url: 'https://shop.example/filter', model_number: null, description: null, assignee_id: null, reminder_to: 'me-account', reminders: [] };
@@ -215,6 +232,8 @@ test('CNS-003 re-reads after a round closed elsewhere, deletes after confirmatio
   expect(screen.queryByText(/알림을 보낼 사람이 없어요/)).toBeNull();
   expect(screen.getByText('알림: 없음')).toBeTruthy();
   expect(screen.getByRole('button', { name: '구매 링크 열기' })).toBeTruthy();
+  // S22-K: the search stays beside a saved link; with no size it looks for the name alone.
+  expect(screen.getByRole('button', { name: '쿠팡에서 최저가 검색: 공기청정기 필터' })).toBeTruthy();
   expect(screen.queryByText('보안 연결(https)이 아닌 주소예요. 열기 전에 주소를 확인해 주세요.')).toBeNull();
   expect(await screen.findByText('아직 교체 기록이 없어요.')).toBeTruthy();
 
@@ -287,7 +306,11 @@ test('TC-008 on CNS-002: the next date follows the last day and cycle until set 
   expect(screen.getByText(`자동 계산이라면 ${formatDay(addDays(last, 14), today)}이에요. 교체를 기록하면 다시 주기대로 계산해요.`)).toBeTruthy();
 
   for (const name of ['1일 전', '7일 전', '14일 전', '30일 전']) await fireEvent.press(screen.getByRole('checkbox', { name }));
+  // S22-K: a link is optional, so the form says the detail screen can search for one.
+  const searchNote = '비워 둬도 상세 화면에서 이름·규격으로 쿠팡 최저가를 찾을 수 있어요.';
+  expect(screen.getByText(searchNote)).toBeTruthy();
   await fireEvent.changeText(screen.getByLabelText('재구매 링크 (선택, https://…)'), 'ftp://shop.example');
+  expect(screen.queryByText(searchNote)).toBeNull();
   await save();
   expect(screen.getByText('알림 시점은 5개까지 고를 수 있어요.')).toBeTruthy();
   expect(screen.getByText('구매 링크는 https://로 시작하는 주소로 입력해 주세요.')).toBeTruthy();

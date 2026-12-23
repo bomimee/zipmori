@@ -2,9 +2,9 @@ import { supabase } from '@/lib/supabase';
 import { addMonths } from '@/shared/dates';
 import { itemErrorMessage } from '@/features/items/items';
 import {
-  consumableErrorMessage, consumableRowDetail, createConsumable, dDay, defaultConsumableFilters, deleteConsumable, describeCycle, describeReminders, describeReminderTo,
+  consumableErrorMessage, consumableRowDetail, coupangSearchUrl, createConsumable, dDay, defaultConsumableFilters, deleteConsumable, describeCycle, describeReminders, describeReminderTo,
   draftNextDate, draftOfConsumable, getConsumable, isPlainHttp, isStaleConsumableError, listConsumableReplacements, listConsumables,
-  newConsumableDraft, nextReplaceDate, replaceConsumable, updateConsumable, validateConsumableDraft, type Consumable, type ConsumableDraft,
+  newConsumableDraft, nextReplaceDate, replaceConsumable, shopSearchWords, updateConsumable, validateConsumableDraft, type Consumable, type ConsumableDraft,
   type ConsumableSummary,
 } from '../consumables';
 
@@ -77,6 +77,16 @@ test('CNS-002 validation: item, name, past replacement, cycle 1~999, next after 
   expect(validateConsumableDraft(draft({ name: 'ㄱ'.repeat(101), modelNumber: 'x'.repeat(101), description: 'x'.repeat(1001) }), today)).toEqual({
     name: '소모품 이름은 1~100자로 입력해 주세요.', modelNumber: '규격은 100자까지 입력할 수 있어요.', description: '메모는 1000자까지 입력할 수 있어요.',
   });
+});
+
+test('S22-K shop search: the name with its size once, spaces folded, on Coupang with the lowest price first', () => {
+  expect(shopSearchWords({ name: ' 공기청정기   필터 ', model_number: ' HF-200 ' })).toBe('공기청정기 필터 HF-200');
+  expect(shopSearchWords({ name: '필터 hf-200', model_number: 'HF-200' })).toBe('필터 hf-200');
+  expect(shopSearchWords({ name: '건전지', model_number: null })).toBe('건전지');
+  expect(shopSearchWords({ name: '건전지', model_number: '  ' })).toBe('건전지');
+  // Words that mean something in an address stay inside the search.
+  expect(coupangSearchUrl(' 정수기  필터 & 세트#1 ')).toBe(
+    'https://www.coupang.com/np/search?q=%EC%A0%95%EC%88%98%EA%B8%B0%20%ED%95%84%ED%84%B0%20%26%20%EC%84%B8%ED%8A%B8%231&sorter=salePriceAsc');
 });
 
 test('CNS-001/003 wording: cycle, reminders in arrival order and D-day', () => {

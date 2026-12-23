@@ -161,6 +161,7 @@ export function ConsumableForm({ householdId, consumable, initialItem = null, on
     <Field label="재구매 링크 (선택, https://…)" value={draft.purchaseUrl} onChangeText={(purchaseUrl) => edit({ purchaseUrl })} error={errors.purchaseUrl}
       maxLength={2000} autoCapitalize="none" keyboardType="url" />
     {isPlainHttp(draft.purchaseUrl) && !errors.purchaseUrl && <Body>보안 연결(https)이 아닌 주소예요. 가능하면 https 주소를 넣어 주세요.</Body>}
+    {!draft.purchaseUrl.trim() && <Body>비워 둬도 상세 화면에서 이름·규격으로 쿠팡 최저가를 찾을 수 있어요.</Body>}
     <Field label="메모 (선택)" value={draft.description} onChangeText={(description) => edit({ description })} error={errors.description}
       multiline numberOfLines={4} maxLength={1000} textAlignVertical="top" style={{ height: 'auto', minHeight: 96 }} />
     <Button label={busy ? '저장하는 중…' : '저장'} disabled={busy || stale} onPress={() => void save()} />
