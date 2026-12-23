@@ -1,13 +1,18 @@
+import { useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { AssigneeFaces } from '@/features/avatar/AssigneeFaces';
 import { FamilyFaces } from '@/features/avatar/FamilyFaces';
 import { useMemberNames } from '@/features/household/MemberNames';
 import { countUnreadNotifications, notificationErrorMessage } from '@/features/notifications/notifications';
+import { createTask, newTaskDraft, taskErrorMessage } from '@/features/tasks/tasks';
+import { requestFor } from '@/features/tasks/useTasks';
+import { useCommand, type PendingRequest } from '@/shared/commands';
 import { useLoaded } from '@/shared/data';
 import { householdToday } from '@/shared/dates';
 import { HeartsCard } from '@/features/stickers/HeartsCard';
 import { Body, Button, Card, Emoji, EmptyState, Heading, ListRow } from '@/shared/ui/components';
+import { QuickAddField } from '@/shared/ui/QuickAddField';
 import { colors, fonts } from '@/shared/ui/theme';
 import { homeTaskRowDetail, upcomingDetail, upcomingTitle, type HomeTask, type HomeTaskView, type UpcomingEntry } from './home';
 import { useHomeSummary, useHomeTasks, useUpcoming } from './useHome';
@@ -63,6 +68,43 @@ function Failure({ error, retry, label }: { error: string; retry: () => void; la
   </>;
 }
 
+/**
+ * S23-B: a name is enough. It is saved as my task for today with the form's other defaults (TSK-002); a time, other
+ * assignees or a repeat are set from its detail afterwards. The field adds nothing from an empty line and stops at
+ * 100 characters, so the name is always one the form would take.
+ */
+function QuickTask({ householdId, me, onAdded }: { householdId: string; me: string; onAdded: () => void }) {
+  const [title, setTitle] = useState('');
+  const [error, setError] = useState('');
+  const [added, setAdded] = useState('');
+  const [busy, run] = useCommand();
+  const pending = useRef<PendingRequest>(null);
+  const edit = (text: string) => {
+    setTitle(text);
+    setError('');
+    setAdded('');
+  };
+  const add = () => void run(async () => {
+    const name = title.trim();
+    // Today is read at the press: a home left open past midnight still means the new day.
+    const values = { householdId, ...newTaskDraft(householdToday(), me), title: name };
+    setError('');
+    try {
+      await createTask(values, requestFor(pending, values));
+      // The next add is a new task, even under the same name.
+      pending.current = null;
+      // A name typed while this one was being saved stays.
+      setTitle((current) => (current.trim() === name ? '' : current));
+      setAdded(name);
+      onAdded();
+    } catch (nextError) {
+      setError(taskErrorMessage(nextError));
+    }
+  });
+  return <QuickAddField label="오늘 내 할 일 빠르게 추가" placeholder="예: 분리수거 내놓기" value={title} onChangeText={edit} onAdd={add}
+    addLabel="오늘 내 할 일로 추가" error={error} notice={added && `오늘 내 할 일에 추가했어요: ${added}`} busy={busy} maxLength={100} />;
+}
+
 /** HOM-001: today's work and what comes next for the selected household. Each card loads and fails on its own. */
 export function HomeDashboard({
   householdId, householdName, refreshSignal = 0, onOpenTask, onOpenUpcoming, onAddTask, onAddItem, onAddDeadline, onViewTasks, onViewCalendar,
@@ -72,8 +114,10 @@ export function HomeDashboard({
   const me = session?.user.id;
   const names = useMemberNames();
   const today = householdToday();
-  const summary = useHomeSummary(householdId, refreshSignal);
-  const mine = useHomeTasks(householdId, 'MY', refreshSignal);
+  // S23-B: a quick add changes today's count and my list, so those two read again; the other cards are not touched.
+  const [added, setAdded] = useState(0);
+  const summary = useHomeSummary(householdId, refreshSignal + added);
+  const mine = useHomeTasks(householdId, 'MY', refreshSignal + added);
   const shared = useHomeTasks(householdId, 'SHARED', refreshSignal);
   const upcoming = useUpcoming(householdId, refreshSignal);
   // The badge is a hint: when it cannot load, the button still opens the inbox without a number.
@@ -81,8 +125,9 @@ export function HomeDashboard({
   const unreadCount = unread.status === 'ready' ? unread.value ?? 0 : null;
   const counts = summary.summary;
 
-  const taskCard = (view: HomeTaskView, state: typeof mine) => <Card>
+  const taskCard = (view: HomeTaskView, state: typeof mine, top?: ReactNode) => <Card>
     <Heading>{taskCards[view].title}</Heading>
+    {top}
     {state.status === 'loading' && <Body>할 일을 불러오고 있어요.</Body>}
     {state.status === 'error' && <Failure error={state.error} retry={state.retry} label={`${taskCards[view].title} 다시 불러오기`} />}
     {state.status === 'ready' && !state.tasks.length && <EmptyState emoji={taskCards[view].emoji}>{taskCards[view].empty}</EmptyState>}
@@ -115,7 +160,7 @@ export function HomeDashboard({
       <View style={styles.grow}><Button variant="outline" label="📦 물건" accessibilityLabel="물건 추가" onPress={onAddItem} /></View>
       <View style={styles.grow}><Button variant="outline" label="📅 만료" accessibilityLabel="만료 추가" onPress={onAddDeadline} /></View>
     </View>
-    {taskCard('MY', mine)}
+    {taskCard('MY', mine, me ? <QuickTask householdId={householdId} me={me} onAdded={() => setAdded((count) => count + 1)} /> : null)}
     {taskCard('SHARED', shared)}
     <Button variant="outline" label="전체 할 일" onPress={onViewTasks} />
     <Card>

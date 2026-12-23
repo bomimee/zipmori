@@ -1,12 +1,13 @@
 import type { ReactElement } from 'react';
 import { AppState } from 'react-native';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { listConsumables, type ConsumableSummary } from '@/features/consumables/consumables';
 import { listDeadlines, type DeadlineSummary } from '@/features/deadlines/deadlines';
 import { countUnreadNotifications } from '@/features/notifications/notifications';
 import { listRoomStickers } from '@/features/stickers/room';
 import { getStickerBook, parseStickerBook } from '@/features/stickers/stickers';
+import { createTask, createTaskRequestId } from '@/features/tasks/tasks';
 import { addDays, formatDay, householdToday } from '@/shared/dates';
 import { HomeDashboard } from '../HomeDashboard';
 import { getHomeSummary, listHomeTasks, mergeUpcoming, type HomeTask } from '../home';
@@ -22,6 +23,9 @@ jest.mock('@/features/notifications/notifications', () => ({
 }));
 jest.mock('@/features/stickers/stickers', () => ({ ...jest.requireActual('@/features/stickers/stickers'), getStickerBook: jest.fn() }));
 jest.mock('@/features/stickers/room', () => ({ ...jest.requireActual('@/features/stickers/room'), listRoomStickers: jest.fn() }));
+jest.mock('@/features/tasks/tasks', () => ({
+  ...jest.requireActual('@/features/tasks/tasks'), createTask: jest.fn(), createTaskRequestId: jest.fn(),
+}));
 
 const today = householdToday();
 const other = 'other-account-id';
@@ -54,6 +58,13 @@ const book = parseStickerBook({ hearts: 7, today: 3, daily_limit: 10, stickers: 
   { id: 'lamp', hearts_needed: 10, unlocked: false, unlocked_at: null },
 ] });
 
+// S23-B: the quick line in the "내 할 일" card.
+const quick = () => screen.getByLabelText('오늘 내 할 일 빠르게 추가');
+const quickAdd = () => screen.getByRole('button', { name: '오늘 내 할 일로 추가' });
+const receipt = { household_id: 'home', task_id: 't-new', occurrence_id: 'o-new', version: 1 };
+const requestIds = () => jest.mocked(createTask).mock.calls.map(([, requestId]) => requestId);
+const failedText = '할 일 요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.';
+
 const filter = consumable('c1', '공기청정기 필터', addDays(today, 2));
 const passport = deadline('d1', '여권', addDays(today, -3), { category: 'DOCUMENT', status: 'EXPIRED', days_left: -3, visibility: 'PRIVATE' });
 const car = deadline('d2', '자동차 보험', addDays(today, 2), { category: 'CAR' });
@@ -72,6 +83,9 @@ beforeEach(() => {
   jest.mocked(getStickerBook).mockResolvedValue(book);
   jest.mocked(listRoomStickers).mockResolvedValue([{ sticker_id: 'plant', x: 20, y: 70, flipped: false, placed_by: other,
     placed_at: '2026-12-16T00:00:00Z', updated_by: other, updated_at: '2026-12-16T00:00:00Z', version: 1 }]);
+  let requests = 0;
+  jest.mocked(createTaskRequestId).mockImplementation(() => `request-${++requests}`);
+  jest.mocked(createTask).mockResolvedValue(receipt);
 });
 afterEach(() => { jest.restoreAllMocks(); });
 
@@ -192,6 +206,114 @@ test('HOM-001 reads again when the tab is shown, so a completion or renewal show
   expect(await screen.findByRole('button', { name: '알림함, 안 읽은 알림 0개' })).toBeTruthy();
   await waitFor(() => expect(listHomeTasks).toHaveBeenCalledTimes(4));
   expect(listConsumables).toHaveBeenCalledTimes(2);
+});
+
+test('S23-B a name typed on the home is saved as my task for today; the count and my list read again, and the same name again is a new task', async () => {
+  await show(<HomeDashboard householdId="home" householdName="우리 가족" {...callbacks()} />);
+  expect(await screen.findByRole('button', { name: /^분리수거, / })).toBeTruthy();
+  expect(await screen.findByLabelText('함께 모은 하트 7개, 오늘 3개')).toBeTruthy();
+  expect(quickAdd()).toBeDisabled();
+
+  jest.mocked(getHomeSummary).mockResolvedValue({ today_task_count: 3, overdue_task_count: 1, replace_count: 3, expiry_count: 1 });
+  jest.mocked(listHomeTasks).mockImplementation(async (_household, view) => (view === 'MY' ? [task('o9', '우유 사기')] : []));
+  await fireEvent.changeText(quick(), '  우유 사기 ');
+  await fireEvent.press(quickAdd());
+  expect(await screen.findByText('오늘 내 할 일에 추가했어요: 우유 사기')).toBeTruthy();
+  // The form's defaults (TSK-002): today, me alone, normal priority, reminders on.
+  expect(jest.mocked(createTask).mock.calls).toEqual([[{
+    householdId: 'home', title: '우유 사기', description: '', priority: 'NORMAL', dueDate: today, dueTime: '', assignees: ['me-account'],
+    item: null, notify: true,
+  }, 'request-1']]);
+  expect(quick().props.value).toBe('');
+  // The new row and today's count show without leaving the tab; cards the task is not part of are left alone.
+  expect(await screen.findByRole('button', { name: '우유 사기, 오늘 · 예정 · 나' })).toBeTruthy();
+  expect(await screen.findByLabelText('오늘 할 일 3개 · 기한 지난 할 일 1개')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /^분리수거, / })).toBeNull();
+  expect(jest.mocked(listHomeTasks).mock.calls.map(([, view]) => view).sort()).toEqual(['MY', 'MY', 'SHARED']);
+  expect(listConsumables).toHaveBeenCalledTimes(1);
+  expect(getStickerBook).toHaveBeenCalledTimes(1);
+
+  // Typing the next one clears what was said about the last; the done key adds as well.
+  await fireEvent.changeText(quick(), '우유 사기');
+  expect(screen.queryByText('오늘 내 할 일에 추가했어요: 우유 사기')).toBeNull();
+  await fireEvent(quick(), 'submitEditing');
+  expect(await screen.findByText('오늘 내 할 일에 추가했어요: 우유 사기')).toBeTruthy();
+  expect(requestIds()).toEqual(['request-1', 'request-2']);
+  await waitFor(() => expect(getHomeSummary).toHaveBeenCalledTimes(3));
+});
+
+test('S23-B a failed quick add keeps the name and says why; trying again is the same request, a changed name a new one', async () => {
+  jest.mocked(createTask).mockRejectedValueOnce(new Error('offline'));
+  await show(<HomeDashboard householdId="home" householdName="우리 가족" {...callbacks()} />);
+  expect(await screen.findByRole('button', { name: /^분리수거, / })).toBeTruthy();
+  await fireEvent.changeText(quick(), '우유 사기');
+  await fireEvent.press(quickAdd());
+  expect(await screen.findByText(failedText)).toBeTruthy();
+  expect(quick().props.value).toBe('우유 사기');
+  expect(screen.queryByText(/추가했어요/)).toBeNull();
+  // Nothing was saved, so nothing reads again.
+  expect(getHomeSummary).toHaveBeenCalledTimes(1);
+  expect(listHomeTasks).toHaveBeenCalledTimes(2);
+
+  await fireEvent.press(quickAdd());
+  expect(await screen.findByText('오늘 내 할 일에 추가했어요: 우유 사기')).toBeTruthy();
+  expect(screen.queryByText(failedText)).toBeNull();
+  expect(requestIds()).toEqual(['request-1', 'request-1']);
+  expect(quick().props.value).toBe('');
+  await waitFor(() => expect(getHomeSummary).toHaveBeenCalledTimes(2));
+
+  jest.mocked(createTask).mockRejectedValueOnce({ message: 'TypeError: Network request failed' });
+  await fireEvent.changeText(quick(), '빵 사기');
+  await fireEvent.press(quickAdd());
+  expect(await screen.findByText('네트워크를 확인하고 다시 시도해 주세요.')).toBeTruthy();
+  await fireEvent.changeText(quick(), '빵 사기 2개');
+  expect(screen.queryByText('네트워크를 확인하고 다시 시도해 주세요.')).toBeNull();
+  await fireEvent.press(quickAdd());
+  expect(await screen.findByText('오늘 내 할 일에 추가했어요: 빵 사기 2개')).toBeTruthy();
+  expect(requestIds()).toEqual(['request-1', 'request-1', 'request-2', 'request-3']);
+});
+
+test('S23-B while a quick add is being saved a second press is ignored, and a name typed meanwhile stays', async () => {
+  let finish: (saved: typeof receipt) => void = () => {};
+  jest.mocked(createTask).mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+  await show(<HomeDashboard householdId="home" householdName="우리 가족" {...callbacks()} />);
+  expect(await screen.findByRole('button', { name: /^분리수거, / })).toBeTruthy();
+  await fireEvent.changeText(quick(), '우유 사기');
+  await fireEvent.press(quickAdd());
+  expect(quickAdd()).toBeDisabled();
+  await fireEvent(quick(), 'submitEditing');
+  expect(createTask).toHaveBeenCalledTimes(1);
+
+  await fireEvent.changeText(quick(), '빵 사기');
+  await act(async () => { finish(receipt); });
+  expect(await screen.findByText('오늘 내 할 일에 추가했어요: 우유 사기')).toBeTruthy();
+  expect(quick().props.value).toBe('빵 사기');
+  expect(quickAdd()).toBeEnabled();
+  await fireEvent.press(quickAdd());
+  expect(await screen.findByText('오늘 내 할 일에 추가했어요: 빵 사기')).toBeTruthy();
+  expect(requestIds()).toEqual(['request-1', 'request-2']);
+});
+
+test('S23-B a home left open past midnight saves a quick task under the new day', async () => {
+  // Only the clock is replaced; timers and promises run as usual.
+  jest.useFakeTimers({
+    now: new Date('2026-12-23T14:59:00Z'),
+    doNotFake: ['hrtime', 'nextTick', 'performance', 'queueMicrotask', 'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback',
+      'cancelIdleCallback', 'setImmediate', 'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'],
+  });
+  try {
+    // 23:59 in Seoul on the 23rd.
+    expect(householdToday()).toBe('2026-12-23');
+    await show(<HomeDashboard householdId="home" householdName="우리 가족" {...callbacks()} />);
+    expect(await screen.findByRole('button', { name: /^분리수거, / })).toBeTruthy();
+    await fireEvent.changeText(quick(), '우유 사기');
+    jest.setSystemTime(new Date('2026-12-23T15:00:30Z'));
+    await fireEvent.press(quickAdd());
+    expect(await screen.findByText('오늘 내 할 일에 추가했어요: 우유 사기')).toBeTruthy();
+    expect(jest.mocked(createTask).mock.calls[0][0]).toMatchObject({ title: '우유 사기', dueDate: '2026-12-24' });
+  } finally {
+    jest.useRealTimers();
+  }
 });
 
 test('upcoming entries merge by date, deadline before replacement on a day, then by name, up to five', () => {
