@@ -1,12 +1,21 @@
 # 집모리 현재 작업 상태
 
-기준일: 2026-12-23 KST
+기준일: 2026-12-24 KST
 
 Git 반영 요청(2026-12-04): 사용자가 기존 원격 `bomimee/zipmori`의 `main`에 현재 프로젝트를 올리도록 요청했다. 앱·테스트·마이그레이션·설계/검증 문서·원본 기획 자료를 반영 대상으로 정리했고, `.env`·의존성·개발 캐시·검사 로그·빌드 결과물은 기존 ignore 규칙으로 제외한다. 텍스트 후보 99개 파일의 비밀키/토큰 패턴 검사에서 발견 사항은 없었다. README 말미의 혼합 인코딩 조각도 정리해 UTF-8 텍스트로 읽히도록 했다. 이번에는 앱 코드를 추가 변경하지 않아 직전 16:39 KST 전체 check와 전 플랫폼 export 통과 결과를 재사용한다. 아래 과거 기록의 ‘커밋 없음’은 해당 작업 당시의 상태다. 앱 외부 배포·DB 반영은 이번 요청 범위에 없다.
 
 ## 다음 작업
 
-- **최신 작업(2026-12-23): S23-D 고마워요 보내기**. S23의 네 번째 하위 작업이다([개발 계획](DEVELOPMENT_PLAN.md) S23-D, [결정 기록](docs/DECISIONS.md) S23-D, [고마워요 계약](docs/THANKS_DB.md)). 브랜치 `feat/s23d-thanks`(S23-C의 PR #80 위에 쌓음, #78 → #79 → #80이 먼저 병합돼야 한다). **34번 마이그레이션과 `notification-worker` 재배포가 필요하고, 둘 다 서버에 적용하지 않았다(건마다 승인 대기).**
+- **최신 작업(2026-12-23~24): S23-E 가족 소원**. S23의 다섯 번째 하위 작업이다([개발 계획](DEVELOPMENT_PLAN.md) S23-E, [결정 기록](docs/DECISIONS.md) S23-E, [가족 소원 계약](docs/WISH_DB.md)). 브랜치 `feat/s23e-family-wish`(S23-D의 PR #81 위에 쌓음, #78 → #79 → #80 → #81이 먼저 병합돼야 한다). **35번 마이그레이션이 필요하고 서버에 적용하지 않았다(승인 대기, 34번 다음).**
+  - **한 일**: 가족이 함께 이루고 싶은 일 하나와 필요한 하트 수를 정한다(이름 한 줄 40자, 하트 10~1000개, 앱은 30·50·100·200·300개 중에서 고름). 소원을 정한 뒤에 모은 하트만 세고, 다 모으면 누구든 '소원을 이뤘어요'를 눌러 이룬 소원(최근 20개)으로 남긴 뒤 다음 소원을 정한다. 하트는 쓰이지 않아 스티커북은 그대로다. 구성원 누구나 정하고 고치고 지우며, 본 것과 달라졌으면 거절하고 지금 소원을 다시 보인다. 홈 '우리집' 카드의 하트 아래에 소원 줄(진행 문장과 막대)이 생겼고 누르면 `/wish`가 열린다. 개인별 개수·순위·알림은 없다. 규칙은 제안값이다.
+  - **함께 고친 것**: 눈으로 확인하다가 진행 막대가 웹에서 화면 읽기에 숨겨지지 않는 것을 찾았다(쓰던 속성 둘이 웹에서 아무 일도 하지 않음). 새 막대 둘과 스티커북의 하트 막대(S21-C)를 `aria-hidden`으로 숨겼다. 폰은 달라지지 않는다.
+  - **변경 파일**: 새 `supabase/migrations/20261223000200_family_wish.sql`, `supabase/verification/s23e_family_wish_check.sql`, `scripts/wish-db.test.mjs`, `docs/WISH_DB.md`, `app/wish.tsx`, `src/features/wish/{wish.ts,WishView.tsx,WishRow.tsx}`와 테스트 3개. 고친 것: `HeartsCard.tsx`(하트 아래 자리), `HomeDashboard.tsx`·`HomeScreen.tsx`(소원 줄과 `/wish`), `StickerBook.tsx`(막대 숨김), `package.json`(`test:db`), 테스트 3개 파일(`HomeDashboard`, `home-calendar-routes`, `StickerBook`), 문서(계획, 결정, 하네스, 배포 절차 35번 행, 하트 계약, 탈퇴 문서, 처리방침 초안: 항목 표와 탈퇴 뒤 남는 기록에 '가족 소원').
+  - **테스트**: 위 하네스 기록. DB 변이 169/169, 점검 SQL 망가뜨림 75/75, 앱 변이 236/236(첫 실행에서 살아남은 5가지는 확인을 더해 다시 돌림). `check` **2026-12-24 00:00:31~00:08:25 KST 종료 코드 0(타입·린트, 앱 105 suites/630 tests, 하네스 54, DB 177)**. `export:all` **00:08:25~00:10:47 KST 종료 코드 0(웹·iOS·Android)**. 문서를 고친 뒤 `test:harness`를 다시 돌렸다(00:12 KST 54/54). 웹 390px 폭에서 내 PC의 대역 서버(지어낸 데이터)로 소원 화면과 홈 카드를 보고 눌러 봤다(결정 기록 '눈으로 확인'). 임시 미리보기 경로와 대역 서버는 지웠고 커밋하지 않았다.
+  - **서버**: 미적용. 순서는 **`notification-worker` 재배포 → 34번 → 35번 → 점검 SQL**이다([배포 절차](docs/RELEASE.md) 2절). 35번은 함수 재배포가 필요 없다. 35번이 없는 서버에서 새 앱은 홈의 소원 줄이 안 보이고 `/wish`가 안내 문장을 보일 뿐이다.
+  - **알려진 것(이번 범위 밖)**: `consumable-routes.test.tsx`의 React '같은 key `1`' 경고는 그대로다(테스트는 통과).
+  - **실기기**: 미검증. 실제 서버에서 정하기·이루기도 미검증이다.
+  - **남은 일**: 사용자 승인 뒤 35번 적용(34번 다음), 폰에서 홈 카드의 막대 둘(다음 스티커, 소원)과 빨간 '소원 지우기' 버튼의 모양 확인. 다음은 S23-F(생일 몰래 준비).
+- **이전 작업(2026-12-23): S23-D 고마워요 보내기**. S23의 네 번째 하위 작업이다([개발 계획](DEVELOPMENT_PLAN.md) S23-D, [결정 기록](docs/DECISIONS.md) S23-D, [고마워요 계약](docs/THANKS_DB.md)). 브랜치 `feat/s23d-thanks`(S23-C의 PR #80 위에 쌓음, #78 → #79 → #80이 먼저 병합돼야 한다). **34번 마이그레이션과 `notification-worker` 재배포가 필요하고, 둘 다 서버에 적용하지 않았다(건마다 승인 대기).**
   - **한 일**: 다른 가족이 끝낸 할 일에 '고마워요'를 한 번 눌러 보낸다. 끝낸 사람의 알림함에 '○○님이 고마워요를 보냈어요'가 쌓이고 푸시가 간다. 홈의 '가족이 끝낸 일' 카드(최근 7일, 내가 볼 수 있고 아직 안 보낸 일 3개까지, 줄 옆의 세로 버튼)와 끝난 할 일 상세의 '고마워요' 카드에서 보낸다. 한 사람이 한 일의 한 사람에게 한 번이고 취소는 없다. 내가 끝낸 일·끝나지 않은 일·끝낸 사람이 떠난 일에는 보낼 수 없다. 완료를 취소해도 남고, 다른 사람이 다시 끝내면 새로 보낼 수 있다. 하트는 주지 않는다. 알림 종류 스위치는 없고 푸시는 푸시 스위치와 방해금지를 따른다. 규칙은 제안값이다.
   - **함께 고친 것**: 눈으로 확인하다가 웹에서 글이 두 줄을 넘는 목록 줄이 56px에 묶여 아래 줄 위로 흘러넘치는 것을 찾았다. 공통 `ListRow`에 `h-auto sm:h-auto`를 더했다(웹의 모든 목록 줄이 글에 맞춰 자란다. 폰은 원래 자랐다). 공통 `ChipButton`에 세로 모양 `stacked`를 더했다.
   - **변경 파일**: 새 `supabase/migrations/20261223000100_task_thanks.sql`, `supabase/verification/s23d_task_thanks_check.sql`, `scripts/thanks-db.test.mjs`, `docs/THANKS_DB.md`, `src/features/thanks/{thanks.ts,ThanksCard.tsx,TaskThanksCard.tsx}`와 테스트 3개. 고친 것: `supabase/functions/notification-worker/worker.mts`(푸시 문구), `notifications.ts`·`NotificationSettingsView.tsx`(알림함 종류와 안내), `TaskDetail.tsx`, `HomeDashboard.tsx`, `src/shared/ui/components.tsx`, `UIPreviewScreen.tsx`, `package.json`(`test:db`), 테스트 9개 파일, 문서(계획, 결정, 하네스, 배포 절차 34번 행, 알림·할 일 계약, UI 안내, 처리방침 초안: 항목 표·알림 목적·탈퇴 뒤 삭제에 '고마워요 기록').
@@ -14,7 +23,7 @@ Git 반영 요청(2026-12-04): 사용자가 기존 원격 `bomimee/zipmori`의 `
   - **서버**: 미적용. 순서는 **`notification-worker` 재배포 → 34번 적용 → 점검 SQL**이다([배포 절차](docs/RELEASE.md) 2절). 반대면 그사이 고마워요 푸시가 글 없이 나간다. 34번이 없는 서버에서 새 앱은 카드 두 개가 안 보일 뿐이다.
   - **알려진 것(이번 범위 밖)**: `consumable-routes.test.tsx`의 React '같은 key `1`' 경고는 그대로다(테스트는 통과). 옆으로 긴 칩은 웹에서 좌우 여백이 12px가 아니라 16px로 보인다(크기 클래스가 스타일을 이김, 이전부터).
   - **실기기**: 미검증. 실제 서버에서 보내기, 실제 푸시(S20-C), 폰 화면도 미검증이다.
-  - **남은 일**: 사용자 승인 뒤 worker 재배포와 34번 적용, 폰에서 세로 버튼의 글 크기(13px)와 여백 확인. 다음은 S23-E(가족 소원, 마이그레이션 필요).
+  - **남은 일**: 사용자 승인 뒤 worker 재배포와 34번 적용, 폰에서 세로 버튼의 글 크기(13px)와 여백 확인. PR #81(열림, 병합은 사용자).
 - **이전 작업(2026-12-23): S23-C 생활 묶음으로 시작하기**. S23의 세 번째 하위 작업이다([개발 계획](DEVELOPMENT_PLAN.md) S23-C, [결정 기록](docs/DECISIONS.md) S23-C). 브랜치 `feat/s23c-starter-kit`(S23-B의 PR #79 위에 쌓음, #78 → #79가 먼저 병합돼야 한다). 데이터·서버 변경 없음.
   - **한 일**: 자주 하는 집안일 10개를 골라 한 번에 반복 할 일로 등록하는 화면 `/starter`를 더했다. 할 일 탭의 '🧺 생활 묶음'과, 내 할 일이 비었을 때 홈의 '🧺 자주 하는 일 고르기'로 연다. 일마다 할 일을 만들고 그 회차부터 반복을 건다(등록 화면의 '저장 후 반복 설정'과 같은 명령 둘). 분리수거는 요일을 고르게 하고, 이미 반복 중인 이름은 잠근다. 하나가 실패해도 나머지는 등록하고, 다시 누르면 남은 것만 같은 요청으로 보낸다. 만료일 6개·소모품 4개는 이름(과 카테고리·교체 주기)을 채운 등록 화면을 여는 바로가기다(`/deadlines/new?title=&category=`, `/consumables/new?name=&cycle=&unit=`).
   - **변경 파일**: 새 `src/features/starter/{starter.ts,StarterKit.tsx}`, `app/starter.tsx`. `app/deadlines/new.tsx`·`app/consumables/new.tsx`(주소의 시작값), `DeadlineForm.tsx`·`DeadlineFormScreens.tsx`·`ConsumableForm.tsx`·`ConsumableFormScreens.tsx`(시작값을 받는 속성), `TaskList.tsx`·`TasksScreen.tsx`·`HomeDashboard.tsx`·`HomeScreen.tsx`(들어가는 버튼), 테스트(새 3개 파일, `consumable-routes`·`home-calendar-routes`·`HomeDashboard`·`TaskScreens`), 계획·결정·하네스 문서.

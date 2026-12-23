@@ -17,7 +17,8 @@ export function HomeScreen() {
       onAddTask={() => router.push('/tasks/new')} onAddItem={() => router.push('/items/new')} onAddDeadline={() => router.push('/deadlines/new')}
       onViewTasks={() => router.push('/tasks')} onViewCalendar={() => router.push('/calendar')}
       onSearch={() => router.push('/search')} onNotifications={() => router.push('/notifications')}
-      onOpenStickers={() => router.push('/stickers')} onOpenRoom={() => router.push('/room')} onOpenStarter={() => router.push('/starter')} />
+      onOpenStickers={() => router.push('/stickers')} onOpenRoom={() => router.push('/room')} onOpenStarter={() => router.push('/starter')}
+      onOpenWish={() => router.push('/wish')} />
       : <Card>
         <Heading>함께 관리할 가족 공간</Heading>
         <Body>가족 탭에서 공간을 선택하고 함께할 가족을 초대할 수 있어요.</Body>

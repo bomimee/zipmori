@@ -12,6 +12,7 @@ import { useLoaded } from '@/shared/data';
 import { householdToday } from '@/shared/dates';
 import { HeartsCard } from '@/features/stickers/HeartsCard';
 import { ThanksCard } from '@/features/thanks/ThanksCard';
+import { WishRow } from '@/features/wish/WishRow';
 import { Body, Button, Card, Emoji, EmptyState, Heading, ListRow } from '@/shared/ui/components';
 import { QuickAddField } from '@/shared/ui/QuickAddField';
 import { colors, fonts } from '@/shared/ui/theme';
@@ -42,6 +43,8 @@ type Props = {
   onOpenRoom: () => void;
   /** S23-C: common chores to pick and register in one go, offered while I have nothing left to do. */
   onOpenStarter: () => void;
+  /** S23-E: the wish the household gathers hearts for. */
+  onOpenWish: () => void;
 };
 
 const taskCards: Record<HomeTaskView, { title: string; empty: string; emoji: string }> = {
@@ -111,7 +114,7 @@ function QuickTask({ householdId, me, onAdded }: { householdId: string; me: stri
 /** HOM-001: today's work and what comes next for the selected household. Each card loads and fails on its own. */
 export function HomeDashboard({
   householdId, householdName, refreshSignal = 0, onOpenTask, onOpenUpcoming, onAddTask, onAddItem, onAddDeadline, onViewTasks, onViewCalendar,
-  onSearch, onNotifications, onOpenStickers, onOpenRoom, onOpenStarter,
+  onSearch, onNotifications, onOpenStickers, onOpenRoom, onOpenStarter, onOpenWish,
 }: Props) {
   const { session } = useAuth();
   const me = session?.user.id;
@@ -183,7 +186,9 @@ export function HomeDashboard({
       {upcoming.failed.map((kind) => <Failure key={kind} error={failedTexts[kind]} retry={upcoming.retry} label="다시 불러오기" />)}
       <Button variant="outline" label="일정 보기" onPress={onViewCalendar} />
     </Card>
-    <HeartsCard householdId={householdId} refreshSignal={refreshSignal} onOpen={onOpenStickers} onDecorate={onOpenRoom} />
+    <HeartsCard householdId={householdId} refreshSignal={refreshSignal} onOpen={onOpenStickers} onDecorate={onOpenRoom}>
+      <WishRow householdId={householdId} refreshSignal={refreshSignal} onOpen={onOpenWish} />
+    </HeartsCard>
   </>;
 }
 

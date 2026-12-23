@@ -38,7 +38,8 @@ export function HeartProgress({ book }: { book: StickerBook }) {
       <HeartIcon size={22} />
       <Text style={styles.nextCount}>{next.remaining}</Text>
     </View>
-    <View accessible={false} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+    {/* aria-hidden is what hides it on the web, where the two props before it do nothing. */}
+    <View testID="heart-bar" accessible={false} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden aria-hidden>
       <Progress value={progressToNext(book)} className="h-3 bg-secondary" indicatorClassName="bg-primary" />
     </View>
   </View>;
