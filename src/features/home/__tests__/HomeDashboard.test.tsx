@@ -49,7 +49,7 @@ const show = (element: ReactElement) => render(<SafeAreaProvider initialMetrics=
 const callbacks = () => ({
   onOpenTask: jest.fn(), onOpenUpcoming: jest.fn(), onAddTask: jest.fn(), onAddItem: jest.fn(), onAddDeadline: jest.fn(),
   onViewTasks: jest.fn(), onViewCalendar: jest.fn(), onSearch: jest.fn(), onNotifications: jest.fn(), onOpenStickers: jest.fn(),
-  onOpenRoom: jest.fn(),
+  onOpenRoom: jest.fn(), onOpenStarter: jest.fn(),
 });
 // Synthetic hearts: 7 in all, the third sticker (10 hearts) next.
 const book = parseStickerBook({ hearts: 7, today: 3, daily_limit: 10, stickers: [
@@ -105,6 +105,8 @@ test('HOM-001 shows the counts, my and shared open work, and what comes next; ev
   expect(screen.getByRole('button', { name: '화분 물주기, 오늘 · 예정 · 나 외 1명 · 단계 1/3 · 반복' })).toBeTruthy();
   expect(screen.getByText('+4개 더')).toBeTruthy();
   expect(screen.getByText('함께 맡은 남은 할 일이 없어요.')).toBeTruthy();
+  // S23-C: the starter kit is offered only while I have nothing left to do.
+  expect(screen.queryByRole('button', { name: '생활 묶음: 자주 하는 일 고르기' })).toBeNull();
   await fireEvent.press(laundry);
   expect(on.onOpenTask).toHaveBeenCalledWith(expect.objectContaining({ occurrence_id: 'o1' }));
 
@@ -157,6 +159,8 @@ test('HOM-001 cards fail on their own: a failed count, a failed list and a half-
 
   expect(await screen.findByRole('button', { name: '오늘 현황 다시 불러오기' })).toBeTruthy();
   expect(await screen.findByText('남은 할 일이 없어요!')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: '생활 묶음: 자주 하는 일 고르기' }));
+  expect(on.onOpenStarter).toHaveBeenCalledTimes(1);
   expect(await screen.findByRole('button', { name: '공동 작업 다시 불러오기' })).toBeTruthy();
   expect(await screen.findByText('소모품 교체 일정을 불러오지 못했어요.')).toBeTruthy();
   expect(screen.getByRole('button', { name: /^여권, / })).toBeTruthy();

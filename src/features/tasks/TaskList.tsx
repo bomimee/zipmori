@@ -19,6 +19,8 @@ type Props = {
   householdId: string; refreshSignal?: number; onOpen: (task: TaskSummary) => void; onAdd: () => void;
   /** TSK001_BTN_Repeat: TSK-002 with `저장 후 반복 설정` chosen, then TSK-005. */
   onAddRepeating: () => void;
+  /** S23-C: common chores to pick and register in one go. */
+  onOpenStarter: () => void;
 };
 
 const viewChoices = taskViews.map((value) => ({ value, label: taskViewLabels[value] }));
@@ -32,7 +34,7 @@ const emptyTexts = {
 } as const;
 
 /** TSK-001: my, shared or all tasks by period, status, assignee and keyword, in due order. */
-export function TaskList({ householdId, refreshSignal = 0, onOpen, onAdd, onAddRepeating }: Props) {
+export function TaskList({ householdId, refreshSignal = 0, onOpen, onAdd, onAddRepeating, onOpenStarter }: Props) {
   const { session } = useAuth();
   const me = session?.user.id;
   const names = useMemberNames();
@@ -88,7 +90,10 @@ export function TaskList({ householdId, refreshSignal = 0, onOpen, onAdd, onAddR
 
   return <>
     <Button label="할 일 추가" onPress={onAdd} />
-    <Button variant="outline" label="반복 할 일 추가" onPress={onAddRepeating} />
+    <View style={{ flexDirection: 'row', gap: 8 }}>
+      <View style={{ flex: 1 }}><Button variant="outline" label="반복 할 일 추가" onPress={onAddRepeating} /></View>
+      <View style={{ flex: 1 }}><Button variant="outline" label="🧺 생활 묶음" accessibilityLabel="생활 묶음: 자주 하는 일 고르기" onPress={onOpenStarter} /></View>
+    </View>
     <ChoiceGroup label="목록 구분" options={viewChoices} value={filters.view} onChange={(view) => change({ view })} />
     <Field label="할 일 검색" value={searchInput} onChangeText={setSearchInput} maxLength={100} returnKeyType="search" onSubmitEditing={search} />
     <View style={{ flexDirection: 'row', gap: 8 }}>

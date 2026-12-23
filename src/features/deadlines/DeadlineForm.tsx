@@ -31,6 +31,9 @@ type Props = {
   onReload?: () => void;
   /** Create mode: the expiry date to start from (CAL001_BTN_Add on a chosen day). */
   initialExpiresOn?: string;
+  /** Create mode: the name and category to start from (S23-C, a starter shortcut). */
+  initialTitle?: string;
+  initialCategory?: DeadlineCategory;
 };
 
 const categoryChoices = deadlineCategories.map((value) => ({ value, label: deadlineCategoryLabels[value] }));
@@ -40,7 +43,7 @@ const repeatChoices = [{ value: 'OFF', label: '반복 안 함' }, { value: 'ON',
 const nobody = 'NONE';
 
 /** EXP-002: what expires and when, who it is about, who renews it, when to remind, and who can see it (P-05). */
-export function DeadlineForm({ householdId, deadline, onSaved, onCancel, onDeleted, onReload, initialExpiresOn = '' }: Props) {
+export function DeadlineForm({ householdId, deadline, onSaved, onCancel, onDeleted, onReload, initialExpiresOn = '', initialTitle = '', initialCategory }: Props) {
   const { session } = useAuth();
   const me = session?.user.id ?? null;
   const names = useMemberNames();
@@ -48,7 +51,8 @@ export function DeadlineForm({ householdId, deadline, onSaved, onCancel, onDelet
   const ownerId = deadline ? deadline.owner_id : me;
   // D-11: the ACL is the owner's; a member editing a shared deadline sees it but cannot change it.
   const canShare = deadline ? deadline.can_share : true;
-  const [baseline] = useState<DeadlineDraft>(() => (deadline ? draftOfDeadline(deadline) : { ...newDeadlineDraft(me), expiresOn: initialExpiresOn }));
+  const [baseline] = useState<DeadlineDraft>(() => (deadline ? draftOfDeadline(deadline)
+    : { ...newDeadlineDraft(me), expiresOn: initialExpiresOn, title: initialTitle, category: initialCategory ?? null }));
   const [draft, setDraft] = useState(baseline);
   const [errors, setErrors] = useState<DeadlineFieldErrors>({});
   const [error, setError] = useState('');

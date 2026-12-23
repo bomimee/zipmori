@@ -71,7 +71,7 @@ test('TSK-001 lists in due order with status and assignees, and filters by view,
     summary('a', '분리수거', { due_time: '09:30:00', assignees: ['me-account', 'other-account-id'] }),
     summary('b', '화분 물 주기', { status: 'DONE', due_date: null, assignees: ['other-account-id'] }),
   ], next: null });
-  await show(<TaskList householdId="home" onOpen={onOpen} onAdd={onAdd} onAddRepeating={jest.fn()} />);
+  await show(<TaskList householdId="home" onOpen={onOpen} onAdd={onAdd} onAddRepeating={jest.fn()} onOpenStarter={jest.fn()} />);
   expect(await screen.findByRole('button', { name: '분리수거, 오늘 09:30 · 예정 · 담당 나 외 1명' })).toBeTruthy();
   expect(screen.getByRole('button', { name: '화분 물 주기, 기한 없음 · 완료 · 담당 구성원 other-ac' })).toBeTruthy();
   expect(screen.getByText('전체 · 할 일 2개')).toBeTruthy();
@@ -111,7 +111,7 @@ test('TSK-001 explains empty views and pages on', async () => {
       ? { rows: [summary('b', '다음 장', { total_count: 51 })], next: null }
       : { rows: [summary('a', '첫 장', { total_count: 51 })], next: { dueDate: today, dueTime: '24:00', id: 'a' } };
   });
-  await show(<TaskList householdId="home" onOpen={jest.fn()} onAdd={jest.fn()} onAddRepeating={jest.fn()} />);
+  await show(<TaskList householdId="home" onOpen={jest.fn()} onAdd={jest.fn()} onAddRepeating={jest.fn()} onOpenStarter={jest.fn()} />);
   await fireEvent.press(await screen.findByRole('button', { name: '더 보기' }));
   expect(await screen.findByRole('button', { name: /^다음 장, / })).toBeTruthy();
   expect(listTasks).toHaveBeenLastCalledWith({ householdId: 'home', filters: defaultTaskFilters, after: { dueDate: today, dueTime: '24:00', id: 'a' } });
@@ -126,7 +126,7 @@ test('TSK001_BTN_Complete completes from the list once, and a task completed els
   jest.mocked(changeTaskStatus)
     .mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }))
     .mockRejectedValueOnce({ code: 'PT409', message: 'ALREADY_DONE' });
-  await show(<TaskList householdId="home" onOpen={jest.fn()} onAdd={jest.fn()} onAddRepeating={jest.fn()} />);
+  await show(<TaskList householdId="home" onOpen={jest.fn()} onAdd={jest.fn()} onAddRepeating={jest.fn()} onOpenStarter={jest.fn()} />);
   const complete = await screen.findByRole('button', { name: '분리수거 바로 완료' });
   await fireEvent.press(complete);
   await fireEvent.press(complete);
@@ -376,7 +376,7 @@ test('TC-012 the list shows step progress and leaves a task with steps to its de
     summary('a', '대청소', { status: 'IN_PROGRESS', step_count: 3, done_step_count: 1 }),
     summary('b', '분리수거'),
   ], next: null });
-  await show(<TaskList householdId="home" onOpen={jest.fn()} onAdd={jest.fn()} onAddRepeating={jest.fn()} />);
+  await show(<TaskList householdId="home" onOpen={jest.fn()} onAdd={jest.fn()} onAddRepeating={jest.fn()} onOpenStarter={jest.fn()} />);
   expect(await screen.findByRole('button', { name: '대청소, 오늘 · 진행 중 · 단계 1/3 · 담당 나' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: '대청소 바로 완료' })).toBeNull();
   expect(screen.getByRole('button', { name: '분리수거 바로 완료' })).toBeTruthy();
@@ -399,7 +399,7 @@ test('D-06 the list fills due repeat occurrences before its first page only, and
   jest.mocked(listTasks).mockImplementation(async ({ after }) => (after
     ? { rows: [summary('b', '다음 장', { total_count: 51 })], next: null }
     : { rows: [summary('a', '분리수거', { repeating: true, total_count: 51 })], next: { dueDate: today, dueTime: '24:00', id: 'a' } }));
-  await show(<TaskList householdId="home" onOpen={jest.fn()} onAdd={jest.fn()} onAddRepeating={jest.fn()} />);
+  await show(<TaskList householdId="home" onOpen={jest.fn()} onAdd={jest.fn()} onAddRepeating={jest.fn()} onOpenStarter={jest.fn()} />);
   expect(await screen.findByRole('button', { name: '분리수거, 오늘 · 예정 · 반복 · 담당 나' })).toBeTruthy();
   expect(fillTaskOccurrences).toHaveBeenCalledWith('home');
   expect(jest.mocked(fillTaskOccurrences).mock.invocationCallOrder[0]).toBeLessThan(jest.mocked(listTasks).mock.invocationCallOrder[0]);
@@ -460,11 +460,15 @@ test('TSK-002 can go on to TSK-005 after saving, which needs a due date', async 
 
 test('TSK001_BTN_Repeat opens a new task with 저장 후 반복 설정 already chosen', async () => {
   const onAddRepeating = jest.fn();
+  const onOpenStarter = jest.fn();
   const onCancel = jest.fn();
   jest.mocked(listTasks).mockResolvedValue({ rows: [], next: null });
-  const list = await show(<TaskList householdId="home" onOpen={jest.fn()} onAdd={jest.fn()} onAddRepeating={onAddRepeating} />);
+  const list = await show(<TaskList householdId="home" onOpen={jest.fn()} onAdd={jest.fn()} onAddRepeating={onAddRepeating} onOpenStarter={onOpenStarter} />);
   await fireEvent.press(await screen.findByRole('button', { name: '반복 할 일 추가' }));
   expect(onAddRepeating).toHaveBeenCalled();
+  // S23-C: the starter kit is one press from the list.
+  await fireEvent.press(screen.getByRole('button', { name: '생활 묶음: 자주 하는 일 고르기' }));
+  expect(onOpenStarter).toHaveBeenCalledTimes(1);
   await list.unmount();
   await show(<TaskForm householdId="home" initialRepeat onSaved={jest.fn()} onCancel={onCancel} />);
   expect(await screen.findByRole('radio', { name: '저장 후 반복 설정', checked: true })).toBeTruthy();

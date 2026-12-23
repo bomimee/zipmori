@@ -23,6 +23,9 @@ type Props = {
   /** Edit mode when present (CNS-002 EDIT); otherwise a new consumable, optionally for `initialItem` (ItemId). */
   consumable?: Consumable;
   initialItem?: ConsumableItemLink | null;
+  /** Create mode: the name and cycle to start from (S23-C, a starter shortcut). */
+  initialName?: string;
+  initialCycle?: { value: number; unit: CycleUnit };
   /** CNS002_BTN_Save: CNS-003 of the saved consumable. */
   onSaved: (consumableId: string) => void;
   onCancel: () => void;
@@ -36,12 +39,15 @@ const nextChoices = [{ value: 'AUTO', label: '자동 계산' }, { value: 'MANUAL
 const noAssignee = 'NONE';
 
 /** CNS-002: an item, a name, the last replacement and a cycle; the next date follows them unless set by hand. */
-export function ConsumableForm({ householdId, consumable, initialItem = null, onSaved, onCancel, onReload }: Props) {
+export function ConsumableForm({ householdId, consumable, initialItem = null, initialName = '', initialCycle, onSaved, onCancel, onReload }: Props) {
   const { session } = useAuth();
   const me = session?.user.id;
   const names = useMemberNames();
   const today = householdToday();
-  const [baseline] = useState<ConsumableDraft>(() => (consumable ? draftOfConsumable(consumable) : newConsumableDraft(today, initialItem)));
+  const [baseline] = useState<ConsumableDraft>(() => (consumable ? draftOfConsumable(consumable) : {
+    ...newConsumableDraft(today, initialItem), name: initialName,
+    ...(initialCycle ? { cycleValue: String(initialCycle.value), cycleUnit: initialCycle.unit } : {}),
+  }));
   const [draft, setDraft] = useState(baseline);
   const [manualNext, setManualNext] = useState(!!baseline.nextReplaceOn);
   const [step, setStep] = useState<Step>('form');
