@@ -8,7 +8,7 @@ import {
 import { addDays, householdToday } from '@/shared/dates';
 import { ItemDetail } from '../ItemDetail';
 import { ItemForm } from '../ItemForm';
-import { ItemList } from '../ItemList';
+import { ItemList, type ItemListMode } from '../ItemList';
 import {
   createItem, createItemRequestId, deleteItem, getItem, listItems, moveItem, updateItem, verifyItemLocation,
   type Item, type ItemPage, type ItemSummary,
@@ -125,6 +125,37 @@ test('ITM-001 explains an empty household and returns a chosen item in select mo
   expect(screen.queryByRole('button', { name: '물건 등록' })).toBeNull();
   await fireEvent.press(await screen.findByRole('button', { name: '필터, 거실 · 기타' }));
   expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ id: 'filter' }));
+});
+
+test('ITM-001 leads to the consumables and, S23-G, to the shopping list, each only where the screen is given the way', async () => {
+  const browse = { kind: 'browse' as const, onOpen: jest.fn(), onAdd: jest.fn(), onLocations: jest.fn() };
+  const ways = () => ['소모품 교체 관리', '장보기 목록'].filter((name) => screen.queryByRole('button', { name }));
+  const onConsumables = jest.fn();
+  const onShopping = jest.fn();
+  let view = await show(<ItemList householdId={household} mode={{ ...browse, onConsumables, onShopping }} />);
+  await screen.findByText('아직 물건이 없어요. 이름과 보관 장소만 넣어 등록해 보세요.');
+  expect(ways()).toEqual(['소모품 교체 관리', '장보기 목록']);
+  // Side by side, the consumables first.
+  const buttons = screen.getAllByRole('button');
+  expect(buttons.indexOf(screen.getByRole('button', { name: '장보기 목록' })) - buttons.indexOf(screen.getByRole('button', { name: '소모품 교체 관리' }))).toBe(1);
+  await fireEvent.press(screen.getByRole('button', { name: '장보기 목록' }));
+  expect(onShopping).toHaveBeenCalledTimes(1);
+  expect(onConsumables).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByRole('button', { name: '소모품 교체 관리' }));
+  expect(onConsumables).toHaveBeenCalledTimes(1);
+  expect(onShopping).toHaveBeenCalledTimes(1);
+
+  const cases: [ItemListMode, string[]][] = [
+    [{ ...browse, onShopping }, ['장보기 목록']], [{ ...browse, onConsumables }, ['소모품 교체 관리']], [browse, []],
+    // Picking an item for another screen leads nowhere else.
+    [{ kind: 'select', onSelect: jest.fn(), onCancel: jest.fn() }, []],
+  ];
+  for (const [mode, expected] of cases) {
+    await view.unmount();
+    view = await show(<ItemList householdId={household} mode={mode} />);
+    await screen.findByText(/^아직 (물건이 없어요|등록된 물건이 없어요)/);
+    expect(ways()).toEqual(expected);
+  }
 });
 
 test('TC-003/TC-004: saves with a name and a location only, then continues with the next item in the same place', async () => {

@@ -10,6 +10,7 @@ import { requestFor } from '@/features/tasks/useTasks';
 import { useCommand, type PendingRequest } from '@/shared/commands';
 import { useLoaded } from '@/shared/data';
 import { householdToday } from '@/shared/dates';
+import { ShoppingRow } from '@/features/shopping/ShoppingRow';
 import { HeartsCard } from '@/features/stickers/HeartsCard';
 import { ThanksCard } from '@/features/thanks/ThanksCard';
 import { WishRow } from '@/features/wish/WishRow';
@@ -45,6 +46,8 @@ type Props = {
   onOpenStarter: () => void;
   /** S23-E: the wish the household gathers hearts for. */
   onOpenWish: () => void;
+  /** S23-G: what the household has to buy. */
+  onOpenShopping: () => void;
 };
 
 const taskCards: Record<HomeTaskView, { title: string; empty: string; emoji: string }> = {
@@ -114,7 +117,7 @@ function QuickTask({ householdId, me, onAdded }: { householdId: string; me: stri
 /** HOM-001: today's work and what comes next for the selected household. Each card loads and fails on its own. */
 export function HomeDashboard({
   householdId, householdName, refreshSignal = 0, onOpenTask, onOpenUpcoming, onAddTask, onAddItem, onAddDeadline, onViewTasks, onViewCalendar,
-  onSearch, onNotifications, onOpenStickers, onOpenRoom, onOpenStarter, onOpenWish,
+  onSearch, onNotifications, onOpenStickers, onOpenRoom, onOpenStarter, onOpenWish, onOpenShopping,
 }: Props) {
   const { session } = useAuth();
   const me = session?.user.id;
@@ -174,6 +177,8 @@ export function HomeDashboard({
     {taskCard('SHARED', shared)}
     <Button variant="outline" label="전체 할 일" onPress={onViewTasks} />
     <ThanksCard householdId={householdId} refreshSignal={refreshSignal} onOpen={(occurrenceId) => onOpenTask({ occurrence_id: occurrenceId })} />
+    {/* Above the replacements that are coming up: a part that is due is on this list. */}
+    <ShoppingRow householdId={householdId} refreshSignal={refreshSignal} onOpen={onOpenShopping} />
     <Card>
       <Heading>다가오는 일정</Heading>
       {upcoming.status === 'loading' && <Body>일정을 불러오고 있어요.</Body>}

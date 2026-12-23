@@ -74,6 +74,10 @@ type LoadedState<Value> = {
  * read again (focus, a foreground return, a retry), the last good copy stays visible: a screen that waited for it then
  * stays mounted, so work it started keeps going. S22-J: picking a photo puts the app in the background, and the
  * returning reload used to swap the place screen for a spinner, so the upload finished in a section nobody saw.
+ *
+ * S23-G `change`: what a command just did, applied to the copy on screen so it shows before the record is read again.
+ * Give `signal` a new value in the same step: the read that starts replaces the changed copy, and a read that began
+ * before the command, which may not have what it did, is no longer shown. Without a copy on screen it does nothing.
  */
 export function useLoaded<Params, Value>(
   fetchOne: (params: Params) => Promise<Value>, params: Params, describe: (error: unknown) => string, signal = 0,
@@ -94,8 +98,10 @@ export function useLoaded<Params, Value>(
   }, [describe, fetchOne, key]);
   // Other params, or an error being retried, show loading as before.
   const visible = state?.key === key || (state?.query === query && state.status === 'ready') ? state : null;
+  const change = useCallback((update: (value: Value) => Value) => setState((current) =>
+    (current && current.value !== null ? { ...current, value: update(current.value) } : current)), []);
   return {
     status: visible?.status ?? 'loading', value: visible?.value ?? null,
-    error: visible?.error ?? '', missing: visible?.missing ?? false, retry,
+    error: visible?.error ?? '', missing: visible?.missing ?? false, retry, change,
   } as const;
 }
