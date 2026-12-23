@@ -9,7 +9,7 @@ type Result<T> = { data: T | null; error: { message: string } | null };
 
 export type WorkerClient = { rpc(name: string, args?: Record<string, unknown>): PromiseLike<Result<unknown>> };
 
-export type NotificationKind = 'TASK' | 'CONSUMABLE' | 'DEADLINE' | 'FAMILY';
+export type NotificationKind = 'TASK' | 'CONSUMABLE' | 'DEADLINE' | 'FAMILY' | 'THANKS';
 
 export type ClaimedJob = {
   job_id: number;
@@ -92,6 +92,12 @@ export function composePush(job: ClaimedJob): { title: string; body: string } {
       const actor = job.actor_name?.trim() || null;
       if (job.activity_kind === 'ADMIN_TRANSFERRED') return { title: '가족 활동', body: '가족 관리자가 바뀌었어요.' };
       return { title: '가족 활동', body: actor ? `${actor}님이 가족에 참여했어요.` : '새 구성원이 가족에 참여했어요.' };
+    }
+    // S23-D: who thanked, and for which task unless its title is withheld.
+    case 'THANKS': {
+      const actor = job.actor_name?.trim() || null;
+      const words = `${actor ? `${actor}님이` : '가족이'} 고마워요를 보냈어요`;
+      return { title: '고마워요', body: job.sensitive || !name ? `${words}.` : `${words}: ${name}` };
     }
   }
 }

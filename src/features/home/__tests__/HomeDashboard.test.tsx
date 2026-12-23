@@ -8,6 +8,7 @@ import { countUnreadNotifications } from '@/features/notifications/notifications
 import { listRoomStickers } from '@/features/stickers/room';
 import { getStickerBook, parseStickerBook } from '@/features/stickers/stickers';
 import { createTask, createTaskRequestId } from '@/features/tasks/tasks';
+import { createThanksRequestId, listThankableTasks, sendTaskThanks, type ThankableTask } from '@/features/thanks/thanks';
 import { addDays, formatDay, householdToday } from '@/shared/dates';
 import { HomeDashboard } from '../HomeDashboard';
 import { getHomeSummary, listHomeTasks, mergeUpcoming, type HomeTask } from '../home';
@@ -26,6 +27,9 @@ jest.mock('@/features/stickers/room', () => ({ ...jest.requireActual('@/features
 jest.mock('@/features/tasks/tasks', () => ({
   ...jest.requireActual('@/features/tasks/tasks'), createTask: jest.fn(), createTaskRequestId: jest.fn(),
 }));
+jest.mock('@/features/thanks/thanks', () => ({
+  ...jest.requireActual('@/features/thanks/thanks'), listThankableTasks: jest.fn(), sendTaskThanks: jest.fn(), createThanksRequestId: jest.fn(),
+}));
 
 const today = householdToday();
 const other = 'other-account-id';
@@ -43,9 +47,10 @@ const deadline = (id: string, title: string, expires: string, extra: Partial<Dea
   assignee_id: null, visibility: 'HOUSEHOLD', owner_id: 'me-account', can_edit: true, reminder_to: 'me-account', round: 1, version: 1,
   updated_at: '2026-12-11T00:00:00Z', sort_key: expires, total_count: 2, due_count: 2, ...extra,
 });
-const show = (element: ReactElement) => render(<SafeAreaProvider initialMetrics={{
+const wrap = (element: ReactElement) => <SafeAreaProvider initialMetrics={{
   frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, bottom: 0, left: 0, right: 0 },
-}}>{element}</SafeAreaProvider>);
+}}>{element}</SafeAreaProvider>;
+const show = (element: ReactElement) => render(wrap(element));
 const callbacks = () => ({
   onOpenTask: jest.fn(), onOpenUpcoming: jest.fn(), onAddTask: jest.fn(), onAddItem: jest.fn(), onAddDeadline: jest.fn(),
   onViewTasks: jest.fn(), onViewCalendar: jest.fn(), onSearch: jest.fn(), onNotifications: jest.fn(), onOpenStickers: jest.fn(),
@@ -86,6 +91,9 @@ beforeEach(() => {
   let requests = 0;
   jest.mocked(createTaskRequestId).mockImplementation(() => `request-${++requests}`);
   jest.mocked(createTask).mockResolvedValue(receipt);
+  // S23-D: nothing the family finished lately unless a test says so.
+  jest.mocked(listThankableTasks).mockResolvedValue([]);
+  jest.mocked(createThanksRequestId).mockReturnValue('thanks-request');
 });
 afterEach(() => { jest.restoreAllMocks(); });
 
@@ -107,6 +115,9 @@ test('HOM-001 shows the counts, my and shared open work, and what comes next; ev
   expect(screen.getByText('함께 맡은 남은 할 일이 없어요.')).toBeTruthy();
   // S23-C: the starter kit is offered only while I have nothing left to do.
   expect(screen.queryByRole('button', { name: '생활 묶음: 자주 하는 일 고르기' })).toBeNull();
+  // S23-D: nothing the family finished lately, so there is no card for it.
+  expect(listThankableTasks).toHaveBeenCalledWith('home');
+  expect(screen.queryByRole('header', { name: '가족이 끝낸 일' })).toBeNull();
   await fireEvent.press(laundry);
   expect(on.onOpenTask).toHaveBeenCalledWith(expect.objectContaining({ occurrence_id: 'o1' }));
 
@@ -210,6 +221,7 @@ test('HOM-001 reads again when the tab is shown, so a completion or renewal show
   expect(await screen.findByRole('button', { name: '알림함, 안 읽은 알림 0개' })).toBeTruthy();
   await waitFor(() => expect(listHomeTasks).toHaveBeenCalledTimes(4));
   expect(listConsumables).toHaveBeenCalledTimes(2);
+  expect(listThankableTasks).toHaveBeenCalledTimes(2);
 });
 
 test('S23-B a name typed on the home is saved as my task for today; the count and my list read again, and the same name again is a new task', async () => {
@@ -318,6 +330,38 @@ test('S23-B a home left open past midnight saves a quick task under the new day'
   } finally {
     jest.useRealTimers();
   }
+});
+
+test('S23-D what the family finished sits after the work and before the schedule: one tap thanks its doer, the row opens that task, and the answer lasts for this visit', async () => {
+  const dishes: ThankableTask = { occurrence_id: 'o-dishes', title: '설거지', completed_by: other, completed_at: `${today}T03:00:00Z` };
+  jest.mocked(listThankableTasks).mockResolvedValueOnce([dishes]).mockResolvedValue([]);
+  jest.mocked(sendTaskThanks).mockResolvedValue({ household_id: 'home', occurrence_id: 'o-dishes', recipient_id: other, sent: true });
+  const on = callbacks();
+  const view = await show(<HomeDashboard householdId="home" householdName="우리 가족" {...on} />);
+  const row = await screen.findByRole('button', { name: '설거지, 구성원 other-ac · 오늘 완료' });
+  expect(listThankableTasks).toHaveBeenCalledWith('home');
+  expect(screen.getByRole('header', { name: '가족이 끝낸 일' })).toBeTruthy();
+  // Below the task cards and their 전체 할 일, above the schedule: the two plain buttons have no label of their own.
+  await screen.findByRole('button', { name: /^여권, / });
+  expect(screen.getAllByRole('button', { name: /^(전체 할 일|설거지, 구성원 other-ac · 오늘 완료|일정 보기)$/ }).map((button) => button.props.accessibilityLabel))
+    .toEqual([undefined, '설거지, 구성원 other-ac · 오늘 완료', undefined]);
+  await fireEvent.press(row);
+  expect(on.onOpenTask.mock.calls).toEqual([[{ occurrence_id: 'o-dishes' }]]);
+
+  await fireEvent.press(screen.getByRole('button', { name: '구성원 other-ac님에게 고마워요 보내기: 설거지' }));
+  expect(await screen.findByText('구성원 other-ac님에게 고마워요를 보냈어요. (설거지)')).toBeTruthy();
+  expect(jest.mocked(sendTaskThanks).mock.calls).toEqual([[{ householdId: 'home', occurrenceId: 'o-dishes' }, 'thanks-request']]);
+  await waitFor(() => expect(listThankableTasks).toHaveBeenCalledTimes(2));
+  expect(screen.queryByRole('button', { name: /^설거지, / })).toBeNull();
+  // A thanks changes no count and no list of work: the other cards are not read again.
+  expect(getHomeSummary).toHaveBeenCalledTimes(1);
+  expect(listHomeTasks).toHaveBeenCalledTimes(2);
+
+  // Shown again: the list is read with the rest of the home, and with nothing left to thank the card and its answer go.
+  await view.rerender(wrap(<HomeDashboard householdId="home" householdName="우리 가족" refreshSignal={1} {...on} />));
+  await waitFor(() => expect(screen.queryByRole('header', { name: '가족이 끝낸 일' })).toBeNull());
+  expect(screen.queryByText('구성원 other-ac님에게 고마워요를 보냈어요. (설거지)')).toBeNull();
+  expect(listThankableTasks).toHaveBeenCalledTimes(3);
 });
 
 test('upcoming entries merge by date, deadline before replacement on a day, then by name, up to five', () => {

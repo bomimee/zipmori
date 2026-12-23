@@ -43,10 +43,14 @@ test('push data opens only well-formed IDs, as the source path (TC-019 shows its
   expect(pushTarget({ notificationId: '7', householdId: household, kind: 'CONSUMABLE', subjectId: subject })?.path).toBe(`/consumables/${subject}`);
   expect(pushTarget({ notificationId: '8', householdId: household, kind: 'DEADLINE', subjectId: subject })?.path).toBe(`/deadlines/${subject}`);
   expect(pushTarget({ notificationId: '9', householdId: household, kind: 'FAMILY' })?.path).toBe('/activity');
+  // S23-D: the push of a thanks opens the task it is for.
+  expect(pushTarget({ notificationId: '10', householdId: household, kind: 'THANKS', subjectId: subject }))
+    .toEqual({ notificationId: 10, householdId: household, kind: 'THANKS', path: `/tasks/${subject}` });
   for (const data of [null, 'TASK', {}, { notificationId: '0', householdId: household, kind: 'FAMILY' },
     { notificationId: '1e3', householdId: household, kind: 'FAMILY' }, { notificationId: 3, householdId: household, kind: 'FAMILY' },
     { notificationId: '1', householdId: 'home', kind: 'FAMILY' }, { notificationId: '1', householdId: household, kind: 'ITEM', subjectId: subject },
     { notificationId: '1', householdId: household, kind: 'TASK' }, { notificationId: '1', householdId: household, kind: 'TASK', subjectId: '../settings' },
+    { notificationId: '1', householdId: household, kind: 'THANKS' }, { notificationId: '1', householdId: household, kind: 'THANK', subjectId: subject },
     { notificationId: '1', householdId: household, kind: 'FAMILY', subjectId: 5 }]) {
     expect(pushTarget(data)).toBeNull();
   }

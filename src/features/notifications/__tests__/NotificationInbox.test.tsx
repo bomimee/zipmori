@@ -76,6 +76,30 @@ test('COM-004 lists each source as it is now; opening reads the row first, a gon
   expect(on.onSettings).toHaveBeenCalledTimes(1);
 });
 
+test('S23-D a thanks is a row that names its sender and the task; it opens the task and offers nothing else; its chip filters to them', async () => {
+  const thanks = note(3, { kind: 'THANKS', subject_id: 'o-dishes', due_on: null, days_before: null, title: '설거지', source_state: null, actor_id: 'mom-account-id' });
+  const orphan = note(2, { kind: 'THANKS', subject_id: 'o-gone', due_on: null, days_before: null, title: null, source_state: 'DELETED', actor_id: 'mom-account-id', read_at: '2026-12-11T01:00:00Z' });
+  jest.mocked(listNotifications).mockResolvedValue({ rows: [thanks, orphan], next: null });
+  const on = handlers();
+  await show(<NotificationInbox householdId="home" {...on} />);
+  const sent = await screen.findByRole('button', { name: label('구성원 mom-acco님이 고마워요를 보냈어요', thanks) });
+  expect(notificationDetail(thanks, today)).toContain('고마워요 · 설거지 · 안 읽음');
+  expect(screen.getByRole('button', { name: label('구성원 mom-acco님이 고마워요를 보냈어요', orphan) }).props.accessibilityState).toMatchObject({ disabled: true });
+  expect(notificationDetail(orphan, today)).toContain('고마워요 · 삭제된 할 일 · 읽음');
+  expect(screen.queryByRole('button', { name: /바로 완료$|교체 완료$|알림 내일로 미루기$/ })).toBeNull();
+
+  await fireEvent.press(sent);
+  await waitFor(() => expect(on.onOpen).toHaveBeenCalledWith(thanks, '/tasks/o-dishes'));
+  expect(markNotificationsRead).toHaveBeenCalledWith('home', [3]);
+  expect(completeFromNotification).not.toHaveBeenCalled();
+  expect(snoozeNotification).not.toHaveBeenCalled();
+
+  await fireEvent.press(screen.getByRole('radio', { name: '고마워요' }));
+  await waitFor(() => expect(listNotifications).toHaveBeenLastCalledWith({ householdId: 'home', filters: { kind: 'THANKS', read: 'ALL' }, after: null }));
+  expect(screen.getAllByRole('radio').map((chip) => chip.props.accessibilityLabel))
+    .toEqual(['전체', '할 일', '교체', '만료', '가족 활동', '고마워요', '전체', '안 읽음']);
+});
+
 test('read all, quick complete and snooze each end in a fresh list; a newer state is explained', async () => {
   await show(<NotificationInbox householdId="home" {...handlers()} />);
   await screen.findByRole('button', { name: label('빨래', laundry) });
