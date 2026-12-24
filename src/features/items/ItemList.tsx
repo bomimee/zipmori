@@ -17,17 +17,22 @@ export type ItemListMode =
   /** Other screens pick an item (CNS-002, TSK-002). */
   | { kind: 'select'; onSelect: (item: ItemSummary) => void; onCancel: () => void };
 
-type Props = { householdId: string; mode: ItemListMode; refreshSignal?: number };
+type Props = {
+  householdId: string; mode: ItemListMode; refreshSignal?: number;
+  /** S23-I: what to say beside the items someone has ("하준 쓰는 중"), by item id. */
+  marks?: ReadonlyMap<string, string>;
+};
 
 const categoryFilterChoices = [{ value: 'ALL' as const, label: '전체' }, ...itemCategoryChoices];
 const sortChoices = itemSorts.map((value) => ({ value, label: itemSortLabels[value] }));
 
-export const itemRowDetail = (item: ItemSummary) => [
-  formatItemPlace(item.location_path), itemCategoryLabels[item.category], item.quantity === 1 ? '' : `${item.quantity}개`,
+/** A row's second line; `mark` (who has the item) comes first, where it is seen on a narrow screen. */
+export const itemRowDetail = (item: ItemSummary, mark = '') => [
+  mark, formatItemPlace(item.location_path), itemCategoryLabels[item.category], item.quantity === 1 ? '' : `${item.quantity}개`,
 ].filter(Boolean).join(' · ');
 
 /** ITM-001: search, filter by category or location, sort and page through the household's items. */
-export function ItemList({ householdId, mode, refreshSignal = 0 }: Props) {
+export function ItemList({ householdId, mode, refreshSignal = 0, marks }: Props) {
   const [filters, setFilters] = useState<ItemFilters>(defaultItemFilters);
   const [searchInput, setSearchInput] = useState('');
   const [showFilters, setShowFilters] = useState(false);
@@ -87,7 +92,7 @@ export function ItemList({ householdId, mode, refreshSignal = 0 }: Props) {
       <Button label="다시 시도" onPress={list.retry} />
     </Card>}
     {list.status === 'ready' && list.rows.length === 0 && <Card><EmptyState emoji={empty.emoji}>{empty.text}</EmptyState></Card>}
-    {list.rows.map((item) => <ListRow key={item.id} title={item.name} detail={itemRowDetail(item)}
+    {list.rows.map((item) => <ListRow key={item.id} title={item.name} detail={itemRowDetail(item, marks?.get(item.id))}
       onPress={() => (mode.kind === 'browse' ? mode.onOpen(item) : mode.onSelect(item))} />)}
     {list.hasMore && <Button variant="outline" label={list.loadingMore ? '불러오는 중…' : '더 보기'} disabled={list.loadingMore} onPress={list.loadMore} />}
     {!!list.moreError && <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{list.moreError}</Text>}

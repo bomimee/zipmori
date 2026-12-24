@@ -83,6 +83,20 @@ ITM-004와 TC-006이 대상이다. `create_items_in_box(request, household, loca
 
 앱: `BoxBatchForm`(`/items/batch?location=`)이다. 대상 상자는 상자만 고를 수 있는 장소 선택이나 새 상자 만들기(유형 상자 미리 선택)로 정한다. 이름 목록 → 목록 분석 → 미리보기(행 수정·빼기, 같은 이름 안내) → 공통 분류 → `N개 한꺼번에 저장` 순서다. 저장하면 상자 상세(LOC-003)로 이동한다. 같은 목록의 재시도는 같은 요청 UUID를 쓴다. 상자가 삭제됐거나 상자가 아니면 상자 선택을 비우고 다시 고르게 한다. 진입은 물건 탭의 `상자에 한꺼번에 등록`과 상자 상세의 `이 상자에 한꺼번에 등록`이다. 상자 사진(ITM004_BoxPhoto)은 저장 후 상자 상세의 사진 영역에서 추가한다.
 
+## 내가 쓰는 중 (S23-I, `20261224000400_item_holds.sql`)
+
+물건을 제자리에서 가져가 쓰는 사람을 표시한다. 가족은 찾아다니는 대신 누가 언제부터 쓰는지 본다. 물건 자체(위치, 마지막 확인, 버전)는 바꾸지 않는다. 규칙은 제안값이다([결정 기록](DECISIONS.md) S23-I). **서버에 적용하지 않았다(승인 필요).**
+
+- 표 `zipmori_private.item_holds(household_id, item_id, holder_id, held_at)`. 기본 키가 `item_id`라 한 물건은 한 번에 한 사람이 쓴다. 외래 키는 셋이다: 가구(지우면 함께 지움), `(household_id, item_id)` → `items`(지우면 함께 지움), `(household_id, holder_id)` → `household_memberships`(같은 가구의 구성원만). 인덱스는 `(household_id, held_at desc)`와 `(household_id, holder_id)`다. RLS를 켜고 정책을 두지 않으며 `anon`·`authenticated`·`service_role`의 권한을 모두 회수했다. 읽기와 쓰기는 아래 함수로만 한다.
+- `hold_item(request, household, item, expected_holder)`(DEFINER): 내가 쓴다고 표시한다. `expected_holder`는 화면에서 본 쓰는 사람이고, 아무도 없었으면 null이다. 순서는 입력 검증(가구나 물건이 null이거나 본 사람이 나 자신이면 `22023 VALIDATION_ERROR`) → 가구 잠금(구성원이 아니면 `42501 FORBIDDEN`) → 영수증 재시도 → 지워지지 않은 그 가구의 물건인지(`PT404 NOT_FOUND`) → 지금 쓰는 사람이 본 사람과 같은지(`PT409 HOLDER_CHANGED`) → 아무도 안 쓰던 물건이면 가구의 표시가 100개 미만인지(`PT409 HOLDS_FULL`) → 표시를 넣거나, 쓰는 사람과 시각을 바꿈 → 영수증이다. 응답은 `{household_id, item_id, holder_id, held_at}`다. 넘겨받기는 표시 수를 늘리지 않아 한도에 걸리지 않는다.
+- `release_item(request, household, item, expected_holder)`(DEFINER): 제자리에 뒀다고 표시를 지운다. 가족 누구나 부르고 본 사람의 표시만 지운다. 그사이 다른 사람이 넘겨받았거나 이미 지워졌으면 `PT409 HOLDER_CHANGED`다. 셋 중 하나라도 null이면 `22023`, 지워진 물건은 `PT404 NOT_FOUND`다. 응답은 `{household_id, item_id, holder_id: null}`이다.
+- `list_item_holds(household, item)`(DEFINER, STABLE): 가구의 표시를 최근 것부터 `(item_id, item_name, holder_id, held_at)`로 돌려준다. `item`을 주면 그 물건 것만이다. 구성원이 아니면 `42501 NOT_MEMBER`다.
+- 트리거 둘: 물건을 지우면(`items.deleted_at`이 채워지면) 그 물건의 표시를, 구성원이 나가면(`household_memberships.removed_at`이 채워지면) 그 가구에서 그 사람의 표시를 지운다. 탈퇴 요청은 나가기를 거치므로 계정이 지워지기 전에 표시가 먼저 사라진다. 다시 들어와도 되살리지 않는다. 물건 삭제·구성원 제거 명령(S07·S04)은 고치지 않았다.
+- 같은 요청 UUID·같은 입력은 첫 영수증을 돌려주고, 다른 입력이면 `PT409 CONFLICT`다. 영수증의 응답에는 요청한 사람 자신의 ID만 들어간다.
+- 하트·알림·활동 기록은 없다. 물건을 옮기거나 '이 위치에 있어요'로 확인해도 표시는 그대로이고, 표시를 지워도 위치 확인으로 기록하지 않는다.
+
+앱: `holds.ts`(읽기·명령·문장), `useHolds.ts`(`useItemHold`는 한 물건, `useItemHolds`는 가구 전체와 물건별 문장), `ItemHoldCard`(ITM-003의 '지금 쓰는 사람' 카드), `ItemsInUse`(물건 탭의 '쓰는 중인 물건 N개' 카드. 3개까지 보이고 '모두 보기 (N개)'로 펼친다), `ItemList`의 줄 앞머리 표시, `LocationItems`의 칩(그림이 🙋로 바뀌고 이름 뒤에 '· 하준 쓰는 중'. 긴 이름이 잘려도 이 말은 남는다)이다. 표시는 곁들이는 정보라, 읽는 동안과 읽지 못할 때(39번이 없는 서버 포함)에는 카드와 표시를 보이지 않고 오류도 띄우지 않는다. 물건 화면의 나머지는 그대로 쓴다. 명령이 거절되면 쓰는 사람이 바뀐 경우에는 안내와 함께 다시 읽고, 물건이 지워진 경우에는 상세를 다시 읽어 '물건을 찾을 수 없어요'로 넘어간다. 통합 검색 결과에는 표시가 없다.
+
 ## 검증과 서버 적용 전 조건
 
 로컬: `scripts/item-db.test.mjs`·`scripts/photo-db.test.mjs`·`scripts/batch-db.test.mjs`(PGlite)와 `src/features/items/__tests__/`·`src/features/photos/__tests__/`. 결과는 [상태 파일](../PROJECT_STATE.md)을 따른다. PGlite는 단일 세션이라 **별도 세션 동시 위치 수정 경쟁은 검증하지 않았다.** 같은 버전으로 이동한 두 번째 요청의 거절은 순차 실행으로만 확인했다.
@@ -92,3 +106,5 @@ ITM-004와 TC-006이 대상이다. `create_items_in_box(request, household, loca
 사진 마이그레이션은 물건 마이그레이션 다음에 적용한다(`items` 테이블과 트리거 대상이 필요). 적용 후 [사진 점검 SQL](../supabase/verification/s07c_photo_check.sql)이 `s07c_catalog_ok=true`를 반환해야 한다. 기준은 함수 9/9, 테이블·버킷·Storage 정책 3개·트리거 2개, 이력 1건·로컬 MD5 `009d48846af12792dc545fb2b372c084`·15133바이트 일치다. 실제 Storage API 업로드·서명 URL·실기기 선택기·두 계정 격리는 별도 확인이 필요하다. 적용 전에는 상세 화면의 사진 영역이 "서버에 이 기능이 아직 준비되지 않았어요" 안내와 다시 불러오기를 표시하고, 나머지 상세 기능은 그대로 쓸 수 있다.
 
 일괄 등록 마이그레이션은 물건 마이그레이션 뒤에 적용한다. 적용 후 [일괄 등록 점검 SQL](../supabase/verification/s08_batch_check.sql)이 `s08_catalog_ok=true`(함수 DEFINER·`search_path`·authenticated 실행·anon/PUBLIC 불가, 이력 1건·로컬 MD5 `d311b83889a7236569a2d5704113f6ec`·3280바이트)를 반환해야 한다. 적용 전에는 일괄 저장이 서버 준비 안내로 실패하며 입력한 목록은 화면에 남는다.
+
+'내가 쓰는 중' 마이그레이션(39번)은 38번 다음에 적용한다(순서는 [배포 절차](RELEASE.md) 2절, 승인 필요). 적용 후 [점검 SQL](../supabase/verification/s23i_item_holds_check.sql)이 `s23i_catalog_ok=true`를 반환해야 한다. 기준은 표(RLS, 정책 없음, 권한 없음, 열 넷, 제약 넷과 그 정의, 인덱스 둘, 트리거 둘의 정의), 함수 다섯(DEFINER·`search_path`·인자·반환, 앱이 부르는 셋은 authenticated만 실행, 트리거 함수 둘은 아무도 실행 불가), 본문의 규칙 표지, 이력 1건·로컬 MD5 `b762c8d37943f52e86d2619832c306a3`·7840바이트 일치다. 로컬 검증은 `scripts/item-hold-db.test.mjs`(PGlite) 7개와 `src/features/items/__tests__/`의 `holds`·`ItemHolds`·`item-hold-routes`다. PGlite는 단일 세션이라 **두 사람이 동시에 같은 물건을 가져가는 경쟁은 순차 실행으로만 확인했다**(가구 잠금이 명령을 줄 세운다). 적용 전에는 새 앱이 표시를 읽지 못해 카드와 표시를 숨기고, 물건 화면의 다른 기능은 그대로다.

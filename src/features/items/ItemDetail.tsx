@@ -10,6 +10,7 @@ import {
   deleteItem, formatItemPlace, getItem, isStaleItemError, itemCategoryLabels, itemErrorMessage, moveItem,
   verifyItemLocation, type Item, type ItemPlace,
 } from './items';
+import { ItemHoldCard } from './ItemHoldCard';
 import { requestFor, useItemDetail } from './useItems';
 
 type Props = {
@@ -30,7 +31,7 @@ type Props = {
 
 const formatTime = (value: string) => new Date(value).toLocaleString('ko-KR');
 
-/** ITM-003: where the item is, who last checked it, and edit, move, verify and delete. */
+/** ITM-003: where the item is, who last checked it, who is using it now (S23-I), and edit, move, verify and delete. */
 export function ItemDetail({ householdId, itemId, refreshSignal = 0, onEdit, onOpenLocation, onClose, renderPhotos, renderTasks, renderConsumables }: Props) {
   const { session } = useAuth();
   const names = useMemberNames();
@@ -118,6 +119,7 @@ export function ItemDetail({ householdId, itemId, refreshSignal = 0, onEdit, onO
       {!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{error}</Text>}
       {!!message && <StatusMessage>{message}</StatusMessage>}
     </Card>
+    <ItemHoldCard householdId={householdId} itemId={item.id} signal={signal} onGone={refresh} />
     {renderPhotos?.(item, signal)}
     <Card>
       <Heading>물건 정보</Heading>
