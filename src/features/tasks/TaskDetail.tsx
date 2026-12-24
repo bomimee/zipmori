@@ -14,6 +14,7 @@ import {
   changeTaskStatus, deleteTask, describeTaskEvent, draftOfTask, formatDue, isStaleTaskError, statusText, stepsRemaining, taskErrorMessage,
   taskPriorityLabels, updateTask, validateTaskDraft, type Task, type TaskAction,
 } from './tasks';
+import { TaskPictureTitle } from './TaskPicture';
 import { describeRepeat, describeTurns } from './repeat';
 import { requestFor, useTaskDetail, useTaskEvents } from './useTasks';
 
@@ -109,7 +110,7 @@ export function TaskDetail({ householdId, occurrenceId, refreshSignal = 0, onEdi
 
   return <>
     <Card>
-      <Heading>{task.title}</Heading>
+      <TaskPictureTitle picture={task.picture}><Heading>{task.title}</Heading></TaskPictureTitle>
       {facts.map((fact) => fact === assigneeFact && task.assignees.length
         ? <View key={fact} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <AssigneeFaces ids={task.assignees} me={me} max={5} />

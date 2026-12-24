@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native';
-import { fireEvent, render, screen } from '@testing-library/react-native';
-import { Button, ChipButton, ChoiceGroup, EmptyState, Feedback, ListRow, MultiChoiceGroup, ToggleRow } from '../components';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { Button, ChipButton, ChoiceGroup, EmptyState, Feedback, ListRow, MultiChoiceGroup, PictureChoiceGroup, ToggleRow } from '../components';
 
 test('disabled action cannot be submitted', async () => {
   const onPress = jest.fn();
@@ -137,4 +137,57 @@ test('S23-I a chip keeps its note whole when a long name is cut short', async ()
   expect(screen.getByRole('button', { name: '건전지' })).toBeTruthy();
   await fireEvent.press(long);
   expect(onOpen).toHaveBeenCalledTimes(1);
+});
+// S23-K: a picture for a task, chosen at a glance by whoever does not read yet.
+test('S23-K pictures fold to the choice; open, they are tiles read as radios by their word, none first, one at a time, and none while disabled', async () => {
+  const onChange = jest.fn();
+  const options = [{ value: 'BROOM', emoji: '🧹', word: '청소' }, { value: 'DISHES', emoji: '🍽️', word: '설거지' }] as const;
+  const view = await render(<PictureChoiceGroup label="그림 (선택)" options={options} value="DISHES" onChange={onChange} />);
+  // Folded: the choice, its picture for the eye only, and the button that opens the tiles.
+  expect(screen.getByText('설거지')).toBeTruthy();
+  expect(screen.getByText('🍽️', { includeHiddenElements: true }).props).toMatchObject({ accessible: false, 'aria-hidden': true });
+  expect(screen.queryAllByRole('radio')).toHaveLength(0);
+  await fireEvent.press(screen.getByRole('button', { name: '그림 고르기' }));
+
+  const group = screen.getByLabelText('그림 (선택)');
+  expect(group.props.role).toBe('radiogroup');
+  const tiles = within(group).getAllByRole('radio');
+  expect(tiles.map((tile) => [tile.props.accessibilityLabel, tile.props.accessibilityState.checked])).toEqual([['없음', false], ['청소', false], ['설거지', true]]);
+  // 68 wide and at least 64 high, on the web too: the size classes give way as in the stacked chip.
+  for (const tile of tiles) {
+    expect(sizeClasses(tile)).toEqual(['h-auto', 'px-1', 'py-1.5', 'sm:h-auto']);
+    expect(StyleSheet.flatten(tile.props.style)).toEqual(expect.objectContaining({ width: 68, height: 'auto', minHeight: 64 }));
+  }
+  // The word is on the tile, under its picture; the chosen tile is filled, the others outlined.
+  expect(within(tiles[2]).getByText('설거지')).toBeTruthy();
+  expect(within(tiles[2]).getByText('🍽️', { includeHiddenElements: true }).props).toMatchObject({ accessible: false, 'aria-hidden': true });
+  expect(within(tiles[0]).getByText('없음')).toBeTruthy();
+  expect(StyleSheet.flatten(tiles[1].props.style)).toEqual(expect.objectContaining({ borderWidth: 1 }));
+  expect(StyleSheet.flatten(tiles[2].props.style)).not.toHaveProperty('borderWidth');
+
+  // A choice keeps the tiles open (a screen reader's focus stays on it); 그림 닫기 folds them.
+  await fireEvent.press(tiles[1]);
+  await fireEvent.press(within(group).getByRole('radio', { name: '없음' }));
+  expect(onChange.mock.calls).toEqual([['BROOM'], [null]]);
+  await fireEvent.press(screen.getByRole('button', { name: '그림 닫기' }));
+  expect(screen.queryByLabelText('그림 (선택)')).toBeNull();
+
+  // None and a name this app does not know each say so; while disabled the tiles neither open nor choose.
+  await view.rerender(<PictureChoiceGroup label="그림 (선택)" options={options} value="UNICORN" onChange={onChange} />);
+  expect(screen.getByText('이 앱에 없는 그림')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: '그림 고르기' }));
+  expect(screen.queryAllByRole('radio', { checked: true })).toHaveLength(0);
+  await fireEvent.press(screen.getByRole('button', { name: '그림 닫기' }));
+  await view.rerender(<PictureChoiceGroup label="그림 (선택)" options={options} value={null} noneLabel="그림 없음" onChange={onChange} disabled />);
+  expect(screen.getByText('그림 없음')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: '그림 고르기' }));
+  expect(screen.queryAllByRole('radio')).toHaveLength(0);
+  await view.rerender(<PictureChoiceGroup label="그림 (선택)" options={options} value={null} noneLabel="그림 없음" onChange={onChange} />);
+  await fireEvent.press(screen.getByRole('button', { name: '그림 고르기' }));
+  await view.rerender(<PictureChoiceGroup label="그림 (선택)" options={options} value={null} noneLabel="그림 없음" onChange={onChange} disabled />);
+  const none = screen.getByRole('radio', { name: '그림 없음' });
+  expect(none.props.accessibilityState).toMatchObject({ checked: true, disabled: true });
+  expect(StyleSheet.flatten(none.props.style)).toEqual(expect.objectContaining({ opacity: 0.45 }));
+  await fireEvent.press(screen.getByRole('radio', { name: '청소' }));
+  expect(onChange).toHaveBeenCalledTimes(2);
 });
