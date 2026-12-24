@@ -87,8 +87,9 @@ S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 
 | 38 | `20261224000300_task_rotation.sql` | [할 일](TASK_DB.md)의 '돌아가며 맡기' 절 | [`s23h_task_rotation_check.sql`](../supabase/verification/s23h_task_rotation_check.sql) | `s23h_catalog_ok=true` | 미적용(승인 필요) |
 | 39 | `20261224000400_item_holds.sql` | [물건](ITEM_DB.md)의 '내가 쓰는 중' 절 | [`s23i_item_holds_check.sql`](../supabase/verification/s23i_item_holds_check.sql) | `s23i_catalog_ok=true` | 미적용(승인 필요) |
 | 40 | `20261224000500_family_news.sql` | [주간 가족 소식](NEWS_DB.md) | [`s23j_family_news_check.sql`](../supabase/verification/s23j_family_news_check.sql) | `s23j_catalog_ok=true` | 미적용(승인 필요) |
+| 41 | `20261224000600_family_news_alerts.sql` | [주간 가족 소식](NEWS_DB.md)의 '일요일 저녁 알림' 절 | [`s23jb_family_news_alerts_check.sql`](../supabase/verification/s23jb_family_news_alerts_check.sql) | `s23jb_catalog_ok=true` | 미적용(승인 필요) |
 
-- 새 베타·운영 프로젝트는 1부터 차례로 적용한다. 지금 프로젝트는 33까지 적용했다(아래 적용 기록). 34는 적용 **전에** `notification-worker`를 다시 배포한다(3절): 이전 worker는 `THANKS` 문구를 몰라 고마워요 푸시가 글 없이 나간다. 35는 34 다음에 적용하고 함수 재배포가 필요 없다. 36은 35 다음에 적용한다: 34 전에 다시 배포하는 `notification-worker`에 36이 쓰는 일반 푸시 문구(`일정 알림`)가 들어 있어 따로 배포할 것은 없다. 37은 36 다음에 적용하고 함수 재배포가 필요 없다. 38은 37 다음에 적용하고 함수 재배포가 필요 없다(S11의 반복 함수를 바꾸지만 S11 점검 SQL은 38 뒤에도 true다). 39는 38 다음에 적용하고 함수 재배포가 필요 없다(새 표와 새 함수뿐이고, 물건과 구성원 표에는 트리거만 더한다). 40은 39 다음에 적용하고 함수 재배포가 필요 없다(읽기 함수 둘과 인덱스 하나뿐이고 데이터를 바꾸지 않는다). 31과 32는 함께 적용한다: 31만 있으면 앱의 나이 확인 화면이 알리는 '7일 뒤 삭제'가 일어나지 않는다. 32는 함수 재배포가 필요 없다.
+- 새 베타·운영 프로젝트는 1부터 차례로 적용한다. 지금 프로젝트는 33까지 적용했다(아래 적용 기록). 34는 적용 **전에** `notification-worker`를 다시 배포한다(3절): 이전 worker는 `THANKS` 문구를 몰라 고마워요 푸시가 글 없이 나간다. 35는 34 다음에 적용하고 함수 재배포가 필요 없다. 36은 35 다음에 적용한다: 34 전에 다시 배포하는 `notification-worker`에 36이 쓰는 일반 푸시 문구(`일정 알림`)가 들어 있어 따로 배포할 것은 없다. 37은 36 다음에 적용하고 함수 재배포가 필요 없다. 38은 37 다음에 적용하고 함수 재배포가 필요 없다(S11의 반복 함수를 바꾸지만 S11 점검 SQL은 38 뒤에도 true다). 39는 38 다음에 적용하고 함수 재배포가 필요 없다(새 표와 새 함수뿐이고, 물건과 구성원 표에는 트리거만 더한다). 40은 39 다음에 적용하고 함수 재배포가 필요 없다(읽기 함수 둘과 인덱스 하나뿐이고 데이터를 바꾸지 않는다). 41은 40 다음에 적용한다. 41의 소식 단계는 S23-J-B가 병합된 뒤의 `notification-worker`에 있다. 34 전의 재배포를 그 뒤에 하면 41 때 따로 배포할 것이 없다(이 worker는 41이 없는 서버에서 소식 단계만 건너뛰고(`news.unavailable`) 나머지는 그대로 돈다). 그 전에 배포했다면 41 다음에 한 번 더 배포한다. 31과 32는 함께 적용한다: 31만 있으면 앱의 나이 확인 화면이 알리는 '7일 뒤 삭제'가 일어나지 않는다. 32는 함수 재배포가 필요 없다.
 - 앞 단계의 점검 SQL은 뒤 단계를 적용한 뒤에도 true여야 한다. 로컬에서는 `scripts/release-db.test.mjs`가 마이그레이션 40개를 모두 적용한 PGlite에서 점검 SQL 36개 전부가 true인지 확인한다(이력은 LF 원문). 서버에서도 전부 적용한 뒤 모든 점검을 한 번 더 실행한다.
 - 점검 SQL은 객체·권한·이력만 본다. 실제 JWT·PostgREST 경로, 두 계정 격리, 별도 세션 경쟁은 앱과 [QA seed](QA_SEED.md)의 확인 SQL·실기기 표로 확인한다.
 - 이 표가 저장소와 어긋나지 않게 `scripts/release-doc.test.mjs`(하네스)가 마이그레이션 순서·점검 SQL 연결·함수·비밀·환경 변수가 모두 이 문서에 있는지 검사한다.
@@ -404,7 +405,7 @@ S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 
 | `naver-oauth` | `NAVER_CLIENT_ID`·`NAVER_CLIENT_SECRET`(네이버 앱), `NAVER_BRIDGE_KEY`(32바이트 base64) | 없음(네이버 로그인 때 브라우저·Auth 서버가 부름) | [소셜 로그인](SOCIAL_AUTH.md)의 변환 함수 절 |
 | `account-purge` | `ACCOUNT_PURGE_SECRET`(헤더 `x-purge-secret`) | 하루 1회(pg_cron+pg_net, Vault `account_purge_secret`). 운영: 매일 03:30 KST | [탈퇴 계약](ACCOUNT_DELETION.md)의 정리 함수 절 |
 
-- `notification-worker`는 S23-D에서 고마워요 푸시 문구(`THANKS`)가 더해졌고, S23-F에서 이름을 숨긴 만료일의 문구가 `일정 알림`·`확인할 일정이 있어요.`로 바뀌었다(가족 생일일 수 있어서). 34번 마이그레이션보다 **먼저** 다시 배포한다(승인 필요, 미배포). 새 worker는 34번이 없는 서버에서 지금과 똑같이 돈다([고마워요 계약](THANKS_DB.md)의 서버 적용 전 조건).
+- `notification-worker`는 S23-D에서 고마워요 푸시 문구(`THANKS`)가 더해졌고, S23-F에서 이름을 숨긴 만료일의 문구가 `일정 알림`·`확인할 일정이 있어요.`로 바뀌었다(가족 생일일 수 있어서). S23-J-B에서는 일요일 저녁의 주간 가족 소식 단계(`queue_family_news`)와 그 문구(`주간 가족 소식`)가 더해졌다. 34번 마이그레이션보다 **먼저** 다시 배포한다(승인 필요, 미배포). 새 worker는 34번이 없는 서버에서 지금과 똑같이 돈다([고마워요 계약](THANKS_DB.md)의 서버 적용 전 조건). 41번이 없는 서버에서는 소식 단계를 건너뛴다. S23-J-B가 병합되기 전에 배포했다면 그 판에는 소식 단계가 없으므로 41번 다음에 한 번 더 배포한다.
 - 네 함수 모두 `supabase/config.toml`에서 `verify_jwt=false`다.
   - `photo-cleanup`·`notification-worker`·`account-purge`는 자기 비밀 헤더를 직접 확인한다. `POST`가 아니거나 헤더가 틀리면 403을 돌려준다.
   - `naver-oauth`는 경로마다 Supabase Auth 콜백·네이버 클라이언트 비밀·봉인 값을 확인한다.

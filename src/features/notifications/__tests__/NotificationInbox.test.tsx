@@ -97,7 +97,26 @@ test('S23-D a thanks is a row that names its sender and the task; it opens the t
   await fireEvent.press(screen.getByRole('radio', { name: '고마워요' }));
   await waitFor(() => expect(listNotifications).toHaveBeenLastCalledWith({ householdId: 'home', filters: { kind: 'THANKS', read: 'ALL' }, after: null }));
   expect(screen.getAllByRole('radio').map((chip) => chip.props.accessibilityLabel))
-    .toEqual(['전체', '할 일', '교체', '만료·생일', '가족 활동', '고마워요', '전체', '안 읽음']);
+    .toEqual(['전체', '할 일', '교체', '만료·생일', '가족 활동', '고마워요', '가족 소식', '전체', '안 읽음']);
+});
+
+test('S23-J-B the week\'s news is a row of its own: it names its week, opens the news and offers nothing else; its chip filters to it', async () => {
+  const week = note(3, { kind: 'NEWS', subject_id: null, due_on: '2026-12-21', days_before: null, title: null, source_state: null, shown_at: '2026-12-27T10:00:00Z' });
+  const before = note(2, { ...week, due_on: '2026-12-14', read_at: '2026-12-20T11:00:00Z', shown_at: '2026-12-20T10:00:00Z' });
+  jest.mocked(listNotifications).mockResolvedValue({ rows: [week, before], next: null });
+  const on = handlers();
+  await show(<NotificationInbox householdId="home" {...on} />);
+  const row = await screen.findByRole('button', { name: label('한 주 동안 가족이 함께 한 일을 모아 봤어요', week) });
+  expect(notificationDetail(week, today)).toBe('가족 소식 · 12월 21일 ~ 12월 27일 · 안 읽음 · 12월 27일 19:00');
+  expect(screen.getByRole('button', { name: label('한 주 동안 가족이 함께 한 일을 모아 봤어요', before) })).toBeTruthy();
+  expect(notificationDetail(before, today)).toBe('가족 소식 · 12월 14일 ~ 12월 20일 · 읽음 · 12월 20일 19:00');
+  expect(screen.queryByRole('button', { name: /바로 완료$|교체 완료$|알림 내일로 미루기$/ })).toBeNull();
+
+  await fireEvent.press(row);
+  await waitFor(() => expect(on.onOpen).toHaveBeenCalledWith(week, '/news'));
+  expect(markNotificationsRead).toHaveBeenCalledWith('home', [3]);
+  await fireEvent.press(screen.getByRole('radio', { name: '가족 소식' }));
+  await waitFor(() => expect(listNotifications).toHaveBeenLastCalledWith({ householdId: 'home', filters: { kind: 'NEWS', read: 'ALL' }, after: null }));
 });
 
 test('read all, quick complete and snooze each end in a fresh list; a newer state is explained', async () => {

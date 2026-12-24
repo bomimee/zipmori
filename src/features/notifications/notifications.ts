@@ -2,18 +2,19 @@ import { memberLabel } from '@/features/household/members';
 import { changeTaskStatus } from '@/features/tasks/tasks';
 import { getConsumable, replaceConsumable } from '@/features/consumables/consumables';
 import type { DeadlineCategory } from '@/features/deadlines/deadlines';
+import { weekRange } from '@/features/news/news';
 import { supabase } from '@/lib/supabase';
 import type { Page } from '@/shared/data';
-import { formatDay, householdMoment, householdToday, isClockTime } from '@/shared/dates';
+import { addDays, formatDay, householdMoment, householdToday, isClockTime } from '@/shared/dates';
 import { commonErrorMessage, errorCode, errorText } from '@/shared/errors';
 
-export const notificationKinds = ['TASK', 'CONSUMABLE', 'DEADLINE', 'FAMILY', 'THANKS'] as const;
+export const notificationKinds = ['TASK', 'CONSUMABLE', 'DEADLINE', 'FAMILY', 'THANKS', 'NEWS'] as const;
 export type NotificationKind = (typeof notificationKinds)[number];
 export type NotificationFilter = 'ALL' | NotificationKind;
 export type ReadFilter = 'ALL' | 'UNREAD';
 export type SourceState = 'OPEN' | 'DONE' | 'DELETED';
 export const notificationKindLabels: Record<NotificationKind, string> = {
-  TASK: '할 일', CONSUMABLE: '교체', DEADLINE: '만료·생일', FAMILY: '가족 활동', THANKS: '고마워요',
+  TASK: '할 일', CONSUMABLE: '교체', DEADLINE: '만료·생일', FAMILY: '가족 활동', THANKS: '고마워요', NEWS: '가족 소식',
 };
 export const notificationFilterChoices: readonly { value: NotificationFilter; label: string }[] = [
   { value: 'ALL', label: '전체' }, ...notificationKinds.map((kind) => ({ value: kind, label: notificationKindLabels[kind] })),
@@ -27,6 +28,8 @@ export const notificationPageSize = 20;
  * no due day, and its `source_state` is null unless the task is deleted.
  * S23-F: a DEADLINE row carries its deadline's `category` where the title is readable (absent from an older server),
  * so the reminder of a birthday is worded as one.
+ * S23-J-B: a NEWS row is the household's week, told on its Sunday evening: `due_on` is the week's Monday, and it has
+ * no subject, title, state or actor.
  */
 export type InboxNotification = {
   id: number; kind: NotificationKind; subject_id: string | null; due_on: string | null; days_before: number | null;
@@ -37,7 +40,7 @@ export type InboxFilters = { kind: NotificationFilter; read: ReadFilter };
 export type InboxCursor = { at: string; id: number };
 
 /** The kinds that remind of something due. */
-type DueKind = Exclude<NotificationKind, 'FAMILY' | 'THANKS'>;
+type DueKind = Exclude<NotificationKind, 'FAMILY' | 'THANKS' | 'NEWS'>;
 const deletedTitles: Record<DueKind, string> = { TASK: '삭제된 할 일', CONSUMABLE: '삭제된 소모품', DEADLINE: '삭제된 만료일' };
 const doneLabels: Record<DueKind, string> = { TASK: '완료됨', CONSUMABLE: '교체됨', DEADLINE: '갱신됨' };
 const isBirthday = (row: Pick<InboxNotification, 'kind' | 'category'>) => row.kind === 'DEADLINE' && row.category === 'BIRTHDAY';
@@ -49,11 +52,13 @@ export function notificationTitle(row: InboxNotification, actorId: string | unde
       : `${memberLabel(row.actor_id, actorId, names)}님이 가족에 참여했어요`;
   }
   if (row.kind === 'THANKS') return `${memberLabel(row.actor_id, actorId, names)}님이 고마워요를 보냈어요`;
+  if (row.kind === 'NEWS') return '한 주 동안 가족이 함께 한 일을 모아 봤어요';
   return row.source_state === 'DELETED' || !row.title ? (isBirthday(row) ? '삭제된 생일' : deletedTitles[row.kind]) : row.title;
 }
 
-/** When it is due, in the words of each kind, e.g. "할 일 · 오늘 18:30까지". */
+/** When it is due, in the words of each kind, e.g. "할 일 · 오늘 18:30까지"; the news names its week. */
 function dueWords(row: InboxNotification, today: string) {
+  if (row.kind === 'NEWS' && row.due_on) return `${notificationKindLabels.NEWS} · ${weekRange({ from: row.due_on, to: addDays(row.due_on, 6) })}`;
   if (row.kind === 'FAMILY' || row.kind === 'THANKS' || !row.due_on) return notificationKindLabels[row.kind];
   const day = formatDay(row.due_on, today);
   if (row.kind === 'TASK') return `할 일 · ${day}${row.due_time ? ` ${row.due_time.slice(0, 5)}` : ''}까지`;
@@ -65,7 +70,7 @@ function dueWords(row: InboxNotification, today: string) {
  * names the task it is for there, since its first line says who sent it.
  */
 export function notificationDetail(row: InboxNotification, today = householdToday()) {
-  const state = row.kind === 'FAMILY' ? null
+  const state = row.kind === 'FAMILY' || row.kind === 'NEWS' ? null
     : row.kind === 'THANKS' ? (row.source_state === 'DELETED' || !row.title ? deletedTitles.TASK : row.title)
       // A birthday that has moved on to its next year is one that has passed, not one that was renewed.
       : row.source_state === 'DONE' ? (isBirthday(row) ? '지난 생일' : doneLabels[row.kind])
@@ -74,12 +79,16 @@ export function notificationDetail(row: InboxNotification, today = householdToda
     .filter(Boolean).join(' · ');
 }
 
-const detailRoots: Record<Exclude<NotificationKind, 'FAMILY'>, string> = {
+const detailRoots: Record<Exclude<NotificationKind, 'FAMILY' | 'NEWS'>, string> = {
   TASK: '/tasks', CONSUMABLE: '/consumables', DEADLINE: '/deadlines', THANKS: '/tasks',
 };
-/** COM004_EVT_Open: the source's detail (family activity opens FAM-003, a thanks its task); none once the source is gone. */
+/**
+ * COM004_EVT_Open: the source's detail (family activity opens FAM-003, a thanks its task, the news the household's
+ * weeks); none once the source is gone.
+ */
 export function notificationPath(row: Pick<InboxNotification, 'kind' | 'subject_id' | 'source_state' | 'category'>) {
   if (row.kind === 'FAMILY') return '/activity';
+  if (row.kind === 'NEWS') return '/news';
   if (row.source_state === 'DELETED' || !row.subject_id) return null;
   // A push carries no category, so the screen it opens names itself once the deadline is read.
   return `${detailRoots[row.kind]}/${row.subject_id}${isBirthday(row) ? '?category=BIRTHDAY' : ''}`;
@@ -88,8 +97,9 @@ export function notificationPath(row: Pick<InboxNotification, 'kind' | 'subject_
 /** COM004_BTN_Complete: an open task or replacement; a deadline needs its new date, so it opens instead. */
 export const canComplete = (row: Pick<InboxNotification, 'kind' | 'source_state'>) =>
   row.source_state === 'OPEN' && (row.kind === 'TASK' || row.kind === 'CONSUMABLE');
-/** COM004_BTN_Snooze: anything still open (D-12); family activity and a thanks have nothing to come back to. */
-export const canSnooze = (row: Pick<InboxNotification, 'kind' | 'source_state'>) => row.kind !== 'FAMILY' && row.source_state === 'OPEN';
+/** COM004_BTN_Snooze: anything still open (D-12); family activity, a thanks and the news have nothing to come back to. */
+export const canSnooze = (row: Pick<InboxNotification, 'kind' | 'source_state'>) =>
+  row.kind !== 'FAMILY' && row.kind !== 'THANKS' && row.kind !== 'NEWS' && row.source_state === 'OPEN';
 
 export function notificationErrorMessage(error: unknown) {
   const code = errorCode(error);
@@ -170,17 +180,25 @@ export async function completeFromNotification(householdId: string, row: InboxNo
 export type NotificationSettings = {
   push_enabled: boolean; task_enabled: boolean; consumable_enabled: boolean; deadline_enabled: boolean;
   family_activity_enabled: boolean; quiet_enabled: boolean; quiet_start: string; quiet_end: string; version: number;
+  /** S23-J-B: the week's family news on Sunday evening; absent from a server without the switch. */
+  news_enabled?: boolean;
 };
 export type SettingsValues = Omit<NotificationSettings, 'version'>;
 export const defaultNotificationSettings: SettingsValues = {
   push_enabled: true, task_enabled: true, consumable_enabled: true, deadline_enabled: true, family_activity_enabled: false,
   quiet_enabled: false, quiet_start: '22:00', quiet_end: '08:00',
 };
-export const typeToggles: readonly { key: 'task_enabled' | 'consumable_enabled' | 'deadline_enabled' | 'family_activity_enabled'; label: string; detail: string }[] = [
+/** SET002_BTN_Reset: the first values, the news switch on where the server has it. */
+export const resetSettings = (saved: NotificationSettings): SettingsValues =>
+  (saved.news_enabled === undefined ? defaultNotificationSettings : { ...defaultNotificationSettings, news_enabled: true });
+type TypeKey = 'task_enabled' | 'consumable_enabled' | 'deadline_enabled' | 'family_activity_enabled' | 'news_enabled';
+/** Each kind's switch, shown where the server has it. */
+export const typeToggles: readonly { key: TypeKey; label: string; detail: string }[] = [
   { key: 'task_enabled', label: '할 일 알림', detail: '기한이 다가온 내 할 일' },
   { key: 'consumable_enabled', label: '교체 알림', detail: '교체일이 다가온 소모품' },
   { key: 'deadline_enabled', label: '만료·생일 알림', detail: '만료일이나 가족 생일이 다가올 때' },
   { key: 'family_activity_enabled', label: '가족 활동', detail: '구성원 참여와 관리자 변경' },
+  { key: 'news_enabled', label: '주간 가족 소식', detail: '일요일 저녁 7시, 한 주 동안 가족이 함께 한 일' },
 ];
 
 const clock = (value: string) => value.slice(0, 5);
@@ -212,7 +230,10 @@ export async function getNotificationSettings(): Promise<NotificationSettings> {
   return normalize(((data ?? []) as NotificationSettings[])[0]);
 }
 
-/** SET002_EVT_TogglePush / ToggleType / BTN_SaveQuiet / BTN_Reset: every value at once, against the version read. */
+/**
+ * SET002_EVT_TogglePush / ToggleType / BTN_SaveQuiet / BTN_Reset: every value at once, against the version read. The
+ * news switch goes only to a server that gave it: one without it knows the nine values alone.
+ */
 export async function saveNotificationSettings(expectedVersion: number, values: SettingsValues): Promise<NotificationSettings> {
   const client = requireSupabase();
   const { data, error } = await client.rpc('save_notification_settings', {
@@ -220,6 +241,7 @@ export async function saveNotificationSettings(expectedVersion: number, values: 
     p_consumable_enabled: values.consumable_enabled, p_deadline_enabled: values.deadline_enabled,
     p_family_activity_enabled: values.family_activity_enabled, p_quiet_enabled: values.quiet_enabled,
     p_quiet_start: values.quiet_start, p_quiet_end: values.quiet_end,
+    ...(values.news_enabled === undefined ? {} : { p_news_enabled: values.news_enabled }),
   });
   if (error) throw error;
   return normalize(((data ?? []) as NotificationSettings[])[0]);

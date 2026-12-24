@@ -37,7 +37,7 @@ async function verdicts(db) {
     const [row] = (await db.exec(await read('verification', name))).at(-1).rows;
     result[name] = 's05_service_preflight' in row
       ? row.s05_service_preflight.catalog_prerequisites_met
-      : row[Object.keys(row).find((key) => /^s\d+[a-z]?_catalog_ok$/.test(key))];
+      : row[Object.keys(row).find((key) => /^s\d+[a-z]{0,2}_catalog_ok$/.test(key))];
   }
   return result;
 }

@@ -46,6 +46,9 @@ test('push data opens only well-formed IDs, as the source path (TC-019 shows its
   // S23-D: the push of a thanks opens the task it is for.
   expect(pushTarget({ notificationId: '10', householdId: household, kind: 'THANKS', subjectId: subject }))
     .toEqual({ notificationId: 10, householdId: household, kind: 'THANKS', path: `/tasks/${subject}` });
+  // S23-J-B: the push of the week's news opens the household's weeks.
+  expect(pushTarget({ notificationId: '11', householdId: household, kind: 'NEWS' }))
+    .toEqual({ notificationId: 11, householdId: household, kind: 'NEWS', path: '/news' });
   for (const data of [null, 'TASK', {}, { notificationId: '0', householdId: household, kind: 'FAMILY' },
     { notificationId: '1e3', householdId: household, kind: 'FAMILY' }, { notificationId: 3, householdId: household, kind: 'FAMILY' },
     { notificationId: '1', householdId: 'home', kind: 'FAMILY' }, { notificationId: '1', householdId: household, kind: 'ITEM', subjectId: subject },
