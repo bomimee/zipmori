@@ -195,7 +195,8 @@ test('TC-003/TC-004: saves with a name and a location only, then continues with 
   expect(screen.getByText('보관 장소: 거실 › 수납장')).toBeTruthy();
   await fireEvent.changeText(screen.getByLabelText('물건 이름'), '지갑');
   await fireEvent.press(screen.getByRole('button', { name: '저장' }));
-  await fireEvent.press(await screen.findByRole('button', { name: '등록한 물건 보기' }));
+  expect(await screen.findByText('사진은 등록한 물건 화면에서 더할 수 있어요.')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: '등록한 물건 보기' }));
   expect(onOpen).toHaveBeenCalledWith('wallet');
   expect(createItem).toHaveBeenLastCalledWith({ ...sent, name: '지갑' }, 'request-2');
 });

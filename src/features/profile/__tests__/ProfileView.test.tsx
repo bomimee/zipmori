@@ -62,7 +62,9 @@ afterEach(() => { jest.restoreAllMocks(); });
 test('SET-001 suggests the sign-up name until a nickname is saved and shows the account details read-only', async () => {
   const { onAccountSettings } = await show();
   expect(await screen.findByDisplayValue('엄마')).toBeTruthy();
-  expect(screen.getByText('가족에게 보일 이름을 정해 주세요. 정하기 전에는 계정 앞자리로 보여요.')).toBeTruthy();
+  expect(screen.getByText('정하기 전에는 계정 앞자리로 보여요.')).toBeTruthy();
+  // S22-G-B: who sees an uploaded photo is still said, in one line with the file limits.
+  expect(screen.getByText('JPG·PNG·WEBP, 10MB까지예요. 올린 사진은 내가 속한 모든 가족 공간에 보여요.')).toBeTruthy();
   expect(screen.getByText('이메일: me@example.com')).toBeTruthy();
   expect(screen.getByText(`가입일: ${new Date('2026-11-19T00:00:00Z').toLocaleDateString('ko-KR')}`)).toBeTruthy();
   expect(screen.getByText('역할: 우리 가족 관리자')).toBeTruthy();
@@ -78,7 +80,7 @@ test('SET001_BTN_Save checks 1~30 characters first, then saves and refreshes the
   jest.mocked(updateMyProfile).mockResolvedValue(stored({ display_name: '우리 엄마' }));
   await show();
   expect(await screen.findByDisplayValue('엄마')).toBeTruthy();
-  expect(screen.queryByText(/가족에게 보일 이름을 정해 주세요/)).toBeNull();
+  expect(screen.queryByText('정하기 전에는 계정 앞자리로 보여요.')).toBeNull();
 
   await fireEvent.changeText(nicknameField(), '   ');
   await fireEvent.press(screen.getByRole('button', { name: '저장' }));
@@ -191,7 +193,9 @@ test('S18-K offers the avatar and each social picture; choosing one copies it an
   await waitFor(() => expect(screen.getAllByRole('radio').map((item) => item.props.accessibilityLabel))
     .toEqual(['집모리 아바타', 'Google 프로필 사진', '카카오 프로필 사진']));
   expect(checkedRadios()).toEqual(['집모리 아바타']);
-  expect(screen.getByText(/^Google·카카오 프로필 사진은 고를 때 집모리로 복사해 와요\./)).toBeTruthy();
+  expect(screen.getByText('Google·카카오 프로필 사진은 고를 때 집모리로 복사해 와요. 사진은 한 장이라 올린 사진이 있으면 바뀌어요.')).toBeTruthy();
+  // S22-G-B: where the look shows is not listed any more; that the photo stays mine with the avatar is.
+  expect(screen.getByText('가족에게 이 모습으로 보여요. 아바타를 고르면 프로필 사진은 나만 봐요.')).toBeTruthy();
   expect(screen.queryByRole('button', { name: /다시 가져오기/ })).toBeNull();
 
   jest.mocked(importSocialPhoto).mockImplementationOnce(async () => {

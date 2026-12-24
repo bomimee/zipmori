@@ -35,6 +35,8 @@ export type TaskSummary = {
   step_count: number; done_step_count: number;
   /** The series has an active repeat rule (S11). */
   repeating: boolean;
+  /** S23-K: the task's picture (null: none); absent from a server before migration 42. */
+  picture?: string | null;
 };
 export type Task = Omit<TaskSummary, 'total_count'> & {
   description: string | null; notify: boolean; item_name: string | null;
@@ -69,6 +71,11 @@ export type TaskDeadlineLink = {
 export type TaskDraft = {
   title: string; description: string; priority: TaskPriority; dueDate: string; dueTime: string;
   assignees: string[]; item: TaskItemLink | null; notify: boolean;
+  /**
+   * S23-K: the picture's name (null: none). Absent when the server keeps no pictures yet: an edit then leaves the
+   * picture alone (the command as it was called before).
+   */
+  picture?: string | null;
 };
 export type TaskFieldErrors = Partial<Record<'title' | 'description' | 'dueDate' | 'dueTime' | 'assignees', string>>;
 export type TaskAction = 'START' | 'COMPLETE' | 'REOPEN';
@@ -95,11 +102,13 @@ const codePoints = (value: string) => Array.from(value).length;
 /** TSK002_DueDate defaults to today and the creator is the first assignee (development default). */
 export const newTaskDraft = (today: string, me: string | null): TaskDraft => ({
   title: '', description: '', priority: 'NORMAL', dueDate: today, dueTime: '', assignees: me ? [me] : [], item: null, notify: true,
+  picture: null,
 });
 export const draftOfTask = (task: Task): TaskDraft => ({
   title: task.title, description: task.description ?? '', priority: task.priority, dueDate: task.due_date ?? '',
   dueTime: task.due_time?.slice(0, 5) ?? '', assignees: [...task.assignees],
   item: task.item_id && task.item_name ? { id: task.item_id, name: task.item_name } : null, notify: task.notify,
+  picture: task.picture,
 });
 
 /** TSK-002 exceptions: a title of 1~100 characters and at least one assignee are required. */
@@ -154,6 +163,7 @@ export const taskEventLabels: Record<TaskEventKind, string> = {
 };
 const taskFieldLabels: Record<string, string> = {
   title: '이름', description: '설명', priority: '우선순위', notify: '알림', item: '관련 물건', due: '기한', assignees: '담당자', assignee: '담당',
+  picture: '그림',
 };
 /** TSK003_History line: what happened, by whom and when (household time). */
 export function describeTaskEvent(event: TaskEvent, actorId: string | undefined, names?: ReadonlyMap<string, string>) {
@@ -275,9 +285,16 @@ const fields = (input: TaskValues) => ({
 });
 type Receipt = { household_id: string; task_id: string; occurrence_id: string; version: number };
 
-export async function createTask(input: TaskValues, requestId: string) {
+/**
+ * TSK-002 save. A task without a picture is made by the command as it was called before, so a server before migration
+ * 42 makes it too. `dropUnknownPicture`: where the picture was only suggested (the starter kit), such a server makes
+ * the task without it, with the same request.
+ */
+export async function createTask(input: TaskValues, requestId: string, { dropUnknownPicture = false } = {}) {
   const client = requireSupabase();
-  const { data, error } = await client.rpc('create_task', { p_request_id: requestId, p_household_id: input.householdId, ...fields(input) });
+  const values = { p_request_id: requestId, p_household_id: input.householdId, ...fields(input) };
+  let { data, error } = await client.rpc('create_task', input.picture ? { ...values, p_picture: input.picture } : values);
+  if (error && input.picture && dropUnknownPicture && errorCode(error) === 'PGRST202') ({ data, error } = await client.rpc('create_task', values));
   if (error) throw error;
   return data as Receipt;
 }
@@ -293,11 +310,12 @@ export async function createDeadlineTask(input: TaskValues & { deadlineId: strin
   return data as Receipt & { deadline_id: string };
 }
 
+/** TSK-002 EDIT. Without a picture known (`undefined`), the command as it was called before leaves the picture alone. */
 export async function updateTask(input: TaskValues & { occurrenceId: string; expectedVersion: number }, requestId: string) {
   const client = requireSupabase();
   const { data, error } = await client.rpc('update_task', {
     p_request_id: requestId, p_household_id: input.householdId, p_occurrence_id: input.occurrenceId,
-    p_expected_version: input.expectedVersion, ...fields(input),
+    p_expected_version: input.expectedVersion, ...fields(input), ...(input.picture === undefined ? {} : { p_picture: input.picture }),
   });
   if (error) throw error;
   return data as Receipt;

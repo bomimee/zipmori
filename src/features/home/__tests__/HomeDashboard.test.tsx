@@ -284,7 +284,7 @@ test('S23-B a name typed on the home is saved as my task for today; the count an
   // The form's defaults (TSK-002): today, me alone, normal priority, reminders on.
   expect(jest.mocked(createTask).mock.calls).toEqual([[{
     householdId: 'home', title: '우유 사기', description: '', priority: 'NORMAL', dueDate: today, dueTime: '', assignees: ['me-account'],
-    item: null, notify: true,
+    item: null, notify: true, picture: null,
   }, 'request-1']]);
   expect(quick().props.value).toBe('');
   // The new row and today's count show without leaving the tab; cards the task is not part of are left alone.
@@ -452,6 +452,20 @@ test('S23-G the shopping row sits between what the family finished and the sched
   expect(screen.queryByRole('alert')).toBeNull();
   expect(screen.getByRole('button', { name: '일정 보기' })).toBeTruthy();
   expect(screen.getByRole('button', { name: /^설거지, / })).toBeTruthy();
+});
+
+test('S23-K a task with a picture shows it in its home row before the faces, mine and the family\'s; the row reads as before', async () => {
+  jest.mocked(listHomeTasks).mockImplementation(async (_household, view) => (view === 'MY'
+    ? [task('o1', '설거지', { picture: 'DISHES' }), task('o2', '분리수거', { picture: null }), task('o3', '새 그림', { picture: 'UNICORN' })]
+    : [task('o4', '장보기', { picture: 'SHOPPING', assignees: [other] })]));
+  await show(<HomeDashboard householdId="home" householdName="우리 가족" {...callbacks()} />);
+  const hidden = { includeHiddenElements: true };
+  const dishes = await screen.findByRole('button', { name: '설거지, 오늘 · 예정 · 나' });
+  expect(within(within(dishes).getByTestId('task-picture', hidden)).getByText('🍽️', hidden)).toBeTruthy();
+  expect(within(dishes).getByTestId('assignee-faces', hidden)).toBeTruthy();
+  for (const name of [/^분리수거, /, /^새 그림, /]) expect(within(screen.getByRole('button', { name })).queryByTestId('task-picture', hidden)).toBeNull();
+  expect(within(within(screen.getByRole('button', { name: /^장보기, / })).getByTestId('task-picture', hidden)).getByText('🛒', hidden)).toBeTruthy();
+  expect(screen.getAllByTestId('task-picture', hidden)).toHaveLength(2);
 });
 
 test('upcoming entries merge by date, deadline before replacement on a day, then by name, up to five', () => {

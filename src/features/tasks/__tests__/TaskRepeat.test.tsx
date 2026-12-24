@@ -195,6 +195,7 @@ test('TSK-005 edits an active rule from this occurrence, stops it, and reloads a
   expect(screen.getByRole('checkbox', { name: '목', checked: true })).toBeTruthy();
   expect(screen.getByLabelText('종료일 (예: 2027-12-31)').props.value).toBe('2027-12-31');
   expect(screen.getByLabelText('미리 알림 (며칠 전, 0~30)').props.value).toBe('1');
+  expect(screen.getByText('0은 기한 당일이에요. 시각이 없으면 오전 9시에 알려요.')).toBeTruthy();
   expect(screen.getByText('규칙: 2주마다 월·목 · 2027년 12월 31일까지')).toBeTruthy();
   expect(screen.getByText(/^이 회차부터 바뀌어요\./)).toBeTruthy();
 

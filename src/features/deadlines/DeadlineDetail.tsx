@@ -9,7 +9,7 @@ import { assigneeSummary, formatDue, taskStatusLabels } from '@/features/tasks/t
 import { useCommand, type PendingRequest } from '@/shared/commands';
 import { addDays, dDay, formatDay, householdMoment, householdToday } from '@/shared/dates';
 import { describeReminders } from '@/shared/reminders';
-import { Body, Button, Card, ChipButton, Feedback, Heading, ListRow, StatusMessage } from '@/shared/ui/components';
+import { Body, Button, Card, ChipButton, EmptyState, Feedback, Heading, ListRow, StatusMessage } from '@/shared/ui/components';
 import { DateField, laterDays } from '@/shared/ui/DateField';
 import {
   birthdayErrorMessage, birthdayFacts, birthdayNewcomers, birthdayPrepIdeas, keptFromPerson, validateNextBirthday,
@@ -113,8 +113,7 @@ export function DeadlineDetail({ householdId, deadlineId, refreshSignal = 0, onE
         <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{tasks.error}</Text>
         <Button variant="outline" label="준비할 일 다시 불러오기" onPress={tasks.retry} />
       </>}
-      {tasks.status === 'ready' && !tasks.tasks.length && <Body>{birthday ? '아직 준비할 일이 없어요. 선물이나 케이크처럼 미리 챙길 일을 만들어 보세요.'
-        : '아직 준비할 일이 없어요. 서류 준비처럼 미리 할 일을 만들어 두세요.'}</Body>}
+      {tasks.status === 'ready' && !tasks.tasks.length && <EmptyState emoji={birthday ? '🎈' : '📋'}>아직 준비할 일이 없어요.</EmptyState>}
       {tasks.tasks.map((task) => <ListRow key={task.occurrence_id} title={task.title} onPress={() => onOpenTask(task)}
         detail={[taskStatusLabels[task.status], formatDue(task.due_date, task.due_time, today), assigneeSummary(task.assignees, me, names)].join(' · ')} />)}
       {/* Ideas not made yet: each opens the task form with its name filled in. */}
@@ -123,8 +122,8 @@ export function DeadlineDetail({ householdId, deadlineId, refreshSignal = 0, onE
           emoji={idea.emoji} label={idea.title} accessibilityLabel={`${idea.title} 할 일 만들기`} onPress={() => onAddTask(deadline, idea.title)} />)}
       </View>}
       <Button variant="outline" label="준비 할 일 만들기" onPress={() => onAddTask(deadline)} />
-      <Body>{birthday ? `준비할 일은 이 생일을 볼 수 있는 가족에게만 보이고, 그 가족만 담당할 수 있어요.${unseen ? ` ${unseen}님에게는 보이지 않아요.` : ''}`
-        : '준비할 일은 이 만료일을 볼 수 있는 가족에게만 보이고, 그 가족만 담당할 수 있어요. 할 일을 완료해도 갱신은 따로 기록해요.'}</Body>
+      <Body>{birthday ? `준비할 일은 이 생일을 볼 수 있는 가족만 보고 맡을 수 있어요.${unseen ? ` ${unseen}님에게는 보이지 않아요.` : ''}`
+        : '준비할 일은 이 만료일을 볼 수 있는 가족만 보고 맡을 수 있어요. 할 일을 완료해도 갱신은 따로 기록해요.'}</Body>
     </Card>
     {/* A birthday has a history only when its day was set by hand. */}
     {(!birthday || renewals.status === 'error' || renewals.renewals.length > 0) && <Card>
@@ -185,8 +184,7 @@ function Renew({ householdId, deadline, today, onDone, onStale }: {
   });
   return <Card>
     <Heading>{birthday ? '다음 생일 날짜 정하기' : '갱신 완료'}</Heading>
-    <Body>{birthday ? `지난 생일은 ${formatDay(deadline.expires_on, today)}이었어요. 다음 생일 날짜를 입력해 주세요.`
-      : `지금 만료일은 ${formatDay(deadline.expires_on, today)}이에요. 갱신한 뒤의 새 만료일을 입력해 주세요.`}</Body>
+    <Body>{birthday ? `지난 생일은 ${formatDay(deadline.expires_on, today)}이었어요.` : `지금 만료일은 ${formatDay(deadline.expires_on, today)}이에요.`}</Body>
     <DateField label={birthday ? '다음 생일 (예: 2028-05-03)' : '새 만료일 (예: 2028-03-01)'} value={day} onChangeText={(text) => { setDay(text); setError(''); }}
       presets={birthday ? undefined : laterDays(deadline.expires_on, [12, 24])} min={birthday ? addDays(deadline.expires_on, 1) : undefined}
       today={today} disabled={busy} />

@@ -115,7 +115,7 @@ test('the schedule tab opens EXP-001; a deadline is added, opened, edited, prepa
   await fireEvent.press(screen.getByRole('button', { name: '준비 할 일 만들기' }));
   await waitFor(() => expect(screen).toHavePathname('/tasks/new'));
   expect(screen).toHaveSearchParams({ deadline: 'd-1' });
-  expect(await screen.findByText('준비할 만료일: 자동차 정기 검사. 이 만료일을 볼 수 있는 가족에게만 보이고, 그 가족만 담당할 수 있어요.')).toBeTruthy();
+  expect(await screen.findByText('준비할 만료일: 자동차 정기 검사. 이 만료일을 볼 수 있는 가족만 보고 맡을 수 있어요.')).toBeTruthy();
 });
 
 test('EXP002_BTN_Delete from the edit screen returns to EXP-001', async () => {
@@ -186,7 +186,7 @@ test('S23-F a family birthday: its own form and titles from EXP-001, an idea ope
   await fireEvent.press(await screen.findByRole('button', { name: '케이크 예약 할 일 만들기' }));
   await waitFor(() => expect(screen).toHavePathname('/tasks/new'));
   expect(screen).toHaveSearchParams({ deadline: 'd-1', title: '케이크 예약' });
-  expect(await screen.findByText('준비할 생일: 외할머니 생신. 이 생일을 볼 수 있는 가족에게만 보이고, 그 가족만 담당할 수 있어요.')).toBeTruthy();
+  expect(await screen.findByText('준비할 생일: 외할머니 생신. 이 생일을 볼 수 있는 가족만 보고 맡을 수 있어요.')).toBeTruthy();
   expect(screen.getByLabelText('할 일 이름').props.value).toBe('케이크 예약');
   expect(screen.getByLabelText('기한 (선택, 예: 2026-03-01)').props.value).toBe(day);
   await backTo('/deadlines/d-1');

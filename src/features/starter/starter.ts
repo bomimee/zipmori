@@ -1,5 +1,6 @@
 import type { CycleUnit } from '@/features/consumables/consumables';
 import type { DeadlineCategory } from '@/features/deadlines/deadlines';
+import type { TaskPicture } from '@/features/tasks/pictures';
 import { describeRepeat, fillTaskOccurrences, isoWeekday, type RepeatDraft } from '@/features/tasks/repeat';
 import { defaultTaskFilters, listTasks, type TaskCursor } from '@/features/tasks/tasks';
 import { addDays, addMonths } from '@/shared/dates';
@@ -12,7 +13,8 @@ export type StarterRhythm =
   | { frequency: 'DAILY'; interval: number }
   | { frequency: 'WEEKLY'; interval: number; weekdays: readonly number[] }
   | { frequency: 'MONTHLY'; interval: number; day: number };
-export type StarterChore = { id: string; title: string; rhythm: StarterRhythm };
+/** `picture`: S23-K, what the task shows; a server that keeps no pictures yet makes the task without it. */
+export type StarterChore = { id: string; title: string; picture: TaskPicture; rhythm: StarterRhythm };
 export type StarterGroup = { id: string; emoji: string; title: string; chores: readonly StarterChore[] };
 export type StarterDeadline = { id: string; emoji: string; title: string; category: DeadlineCategory };
 export type StarterConsumable = { id: string; emoji: string; name: string; cycleValue: number; cycleUnit: CycleUnit };
@@ -20,22 +22,22 @@ export type StarterConsumable = { id: string; emoji: string; name: string; cycle
 /** ISO weekdays as in the repeat rule: 1 = 월 … 7 = 일. Collection days differ by building, so recycling asks. */
 export const starterGroups: readonly StarterGroup[] = [
   { id: 'clean', emoji: '🧹', title: '청소', chores: [
-    { id: 'vacuum', title: '청소기 돌리기', rhythm: { frequency: 'WEEKLY', interval: 1, weekdays: [6] } },
-    { id: 'bathroom', title: '화장실 청소', rhythm: { frequency: 'WEEKLY', interval: 1, weekdays: [6] } },
-    { id: 'bedding', title: '이불 빨래', rhythm: { frequency: 'WEEKLY', interval: 2, weekdays: [7] } },
-    { id: 'fridge', title: '냉장고 정리', rhythm: { frequency: 'MONTHLY', interval: 1, day: 1 } },
+    { id: 'vacuum', title: '청소기 돌리기', picture: 'BROOM', rhythm: { frequency: 'WEEKLY', interval: 1, weekdays: [6] } },
+    { id: 'bathroom', title: '화장실 청소', picture: 'TOILET', rhythm: { frequency: 'WEEKLY', interval: 1, weekdays: [6] } },
+    { id: 'bedding', title: '이불 빨래', picture: 'BED', rhythm: { frequency: 'WEEKLY', interval: 2, weekdays: [7] } },
+    { id: 'fridge', title: '냉장고 정리', picture: 'SPONGE', rhythm: { frequency: 'MONTHLY', interval: 1, day: 1 } },
   ] },
   { id: 'trash', emoji: '♻️', title: '버리기', chores: [
-    { id: 'recycling', title: '분리수거 내놓기', rhythm: { frequency: 'WEEKLY', interval: 1, weekdays: [] } },
-    { id: 'food-waste', title: '음식물 쓰레기 버리기', rhythm: { frequency: 'DAILY', interval: 2 } },
+    { id: 'recycling', title: '분리수거 내놓기', picture: 'RECYCLE', rhythm: { frequency: 'WEEKLY', interval: 1, weekdays: [] } },
+    { id: 'food-waste', title: '음식물 쓰레기 버리기', picture: 'TRASH', rhythm: { frequency: 'DAILY', interval: 2 } },
   ] },
   { id: 'care', emoji: '🌱', title: '빨래·돌보기', chores: [
-    { id: 'laundry', title: '빨래 돌리기', rhythm: { frequency: 'WEEKLY', interval: 1, weekdays: [3, 6] } },
-    { id: 'plants', title: '화분 물주기', rhythm: { frequency: 'WEEKLY', interval: 1, weekdays: [7] } },
+    { id: 'laundry', title: '빨래 돌리기', picture: 'LAUNDRY', rhythm: { frequency: 'WEEKLY', interval: 1, weekdays: [3, 6] } },
+    { id: 'plants', title: '화분 물주기', picture: 'PLANT', rhythm: { frequency: 'WEEKLY', interval: 1, weekdays: [7] } },
   ] },
   { id: 'money', emoji: '💳', title: '돈·정리', chores: [
-    { id: 'fee', title: '관리비 내기', rhythm: { frequency: 'MONTHLY', interval: 1, day: 25 } },
-    { id: 'budget', title: '가계부 정리', rhythm: { frequency: 'MONTHLY', interval: 1, day: 31 } },
+    { id: 'fee', title: '관리비 내기', picture: 'MONEY', rhythm: { frequency: 'MONTHLY', interval: 1, day: 25 } },
+    { id: 'budget', title: '가계부 정리', picture: 'MONEY', rhythm: { frequency: 'MONTHLY', interval: 1, day: 31 } },
   ] },
 ];
 export const starterChores: readonly StarterChore[] = starterGroups.flatMap((group) => group.chores);

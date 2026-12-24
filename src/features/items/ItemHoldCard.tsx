@@ -76,7 +76,7 @@ export function ItemHoldCard({ householdId, itemId, signal = 0, onGone }: Props)
   return <Card>
     <Heading>지금 쓰는 사람</Heading>
     {hold ? <EmptyState emoji="🙋">{holdLine(hold, me, householdToday(), names)}</EmptyState>
-      : <Body>쓰는 사람이 없어요. 가져가서 쓰는 동안 표시해 두면 가족이 찾아다니지 않아도 돼요.</Body>}
+      : <Body>쓰는 사람이 없어요.</Body>}
     {!hold && <Button variant="outline" label="내가 쓰는 중이에요" disabled={busy} onPress={() => void take()} />}
     {hold && !mine && <Button variant="outline" label="지금은 내가 써요" disabled={busy} onPress={() => void take()} />}
     {hold && <Button variant="outline" label={mine ? '제자리에 뒀어요' : '제자리에 돌아왔어요'} disabled={busy} onPress={() => void putBack(hold.holder_id)} />}

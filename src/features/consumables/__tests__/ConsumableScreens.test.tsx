@@ -168,6 +168,8 @@ test('CNS-003 shows the schedule, place, product details and history, opens the 
   expect(onEdit).toHaveBeenCalledWith(expect.objectContaining({ consumable_id: 'filter', version: 3 }));
   await fireEvent.press(screen.getByRole('button', { name: '교체 할 일 만들기' }));
   expect(onAddTask).toHaveBeenCalledWith(expect.objectContaining({ item_id: 'purifier' }));
+  // S22-G-B: as on the deadline detail, finishing a task is not a replacement.
+  expect(screen.getByText('할 일을 완료해도 교체는 따로 기록해요.')).toBeTruthy();
 
   // CNS003_BTN_Replace: today by default; a future day or one before the last replacement is refused here.
   const day = screen.getByLabelText('실제 교체일 (예: 2026-12-01)');
@@ -282,10 +284,11 @@ test('TC-008 on CNS-002: the next date follows the last day and cycle until set 
   expect(screen.getByLabelText('교체 주기 (1~999)').props.value).toBe('3');
   expect(screen.getByRole('radio', { name: '개월', checked: true })).toBeTruthy();
   expect(screen.getByRole('radio', { name: '자동 계산', checked: true })).toBeTruthy();
-  expect(screen.getByText(`다음 교체일: ${formatDay(addMonths(today, 3), today)} (최근 교체일 + 주기, 없는 날짜는 그달 말일)`)).toBeTruthy();
+  expect(screen.getByText(`다음 교체일: ${formatDay(addMonths(today, 3), today)} (최근 교체일 + 주기)`)).toBeTruthy();
   expect(screen.getByRole('checkbox', { name: '당일', checked: true })).toBeTruthy();
   expect(screen.getByRole('checkbox', { name: '3일 전', checked: true })).toBeTruthy();
   expect(screen.getByRole('checkbox', { name: '7일 전', checked: false })).toBeTruthy();
+  expect(screen.getByText('고른 날 오전 9시에 알려요.')).toBeTruthy();
   expect(await screen.findByRole('radio', { name: '지정 안 함', checked: true })).toBeTruthy();
   expect(screen.getByText('담당자를 정하지 않으면 등록한 사람에게 알려요.')).toBeTruthy();
 
@@ -310,7 +313,7 @@ test('TC-008 on CNS-002: the next date follows the last day and cycle until set 
   await fireEvent.changeText(screen.getByLabelText('최근 교체일 (예: 2026-12-01)'), last);
   await fireEvent.changeText(screen.getByLabelText('교체 주기 (1~999)'), '2');
   await fireEvent.press(screen.getByRole('radio', { name: '주' }));
-  expect(screen.getByText(`다음 교체일: ${formatDay(addDays(last, 14), today)} (최근 교체일 + 주기, 없는 날짜는 그달 말일)`)).toBeTruthy();
+  expect(screen.getByText(`다음 교체일: ${formatDay(addDays(last, 14), today)} (최근 교체일 + 주기)`)).toBeTruthy();
 
   // CNS002_NextReplaceDate set by hand starts from the computed day and must stay after the last replacement.
   await fireEvent.press(screen.getByRole('radio', { name: '직접 정하기' }));
@@ -410,5 +413,5 @@ test('CNS-002 EDIT keeps a hand-set date and stored choices, sends the version, 
   // Back to the computed date: the field goes away and the server computes it.
   await fireEvent.press(screen.getByRole('radio', { name: '자동 계산' }));
   expect(screen.queryByLabelText('다음 교체일 (예: 2027-03-01)')).toBeNull();
-  expect(screen.getByText(`다음 교체일: ${formatDay(addMonths(addDays(today, -10), 1), today)} (최근 교체일 + 주기, 없는 날짜는 그달 말일)`)).toBeTruthy();
+  expect(screen.getByText(`다음 교체일: ${formatDay(addMonths(addDays(today, -10), 1), today)} (최근 교체일 + 주기)`)).toBeTruthy();
 });

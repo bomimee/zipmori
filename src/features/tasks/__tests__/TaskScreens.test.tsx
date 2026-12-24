@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react';
 import { AppState } from 'react-native';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { listHouseholdMembers, type HouseholdMember } from '@/features/household/household';
 import { useMemberNames } from '@/features/household/MemberNames';
@@ -190,7 +190,7 @@ test('TSK-002 starts due today with me assigned, requires a title and an assigne
   await waitFor(() => expect(onSaved).toHaveBeenCalledWith('occ-new'));
   const sent = {
     householdId: 'home', title: '분리수거', description: '', priority: 'HIGH', dueDate: today, dueTime: '07:30',
-    assignees: ['me-account', 'other-account-id'], item: null, notify: false,
+    assignees: ['me-account', 'other-account-id'], item: null, notify: false, picture: null,
   };
   expect(jest.mocked(createTask).mock.calls).toEqual([[sent, 'request-1'], [sent, 'request-1']]);
 });
@@ -276,6 +276,8 @@ test('TSK-003 shows status, due date, assignees and history, then starts, comple
   await show(<TaskDetail householdId="home" occurrenceId="occ" onEdit={jest.fn()} onSteps={jest.fn()} onOpenItem={onOpenItem} onRepeat={jest.fn()} onClose={jest.fn()} />);
   expect(await screen.findByRole('header', { name: '분리수거' })).toBeTruthy();
   for (const text of ['상태: 예정', '기한: 오늘 09:30', '우선순위: 보통', '진행률: 단계 없음', '담당: 나, 구성원 other-ac', '화요일 밤']) expect(screen.getByText(text)).toBeTruthy();
+  // S22-G-B: the same words as the form's hint.
+  expect(screen.getByText('알림: 받기 (기한 시각, 없으면 오전 9시)')).toBeTruthy();
   // S21-F: the assignee line has their faces beside it, hidden from screen readers.
   expect(screen.getByTestId('assignee-faces', { includeHiddenElements: true })).toBeTruthy();
   expect(screen.queryByTestId('assignee-faces')).toBeNull();
@@ -558,7 +560,10 @@ test('TSK-002 can go on to TSK-005 after saving, which needs a due date', async 
   await fireEvent.changeText(await screen.findByLabelText('할 일 이름'), '분리수거');
   expect(screen.getByRole('radio', { name: '한 번만', checked: true })).toBeTruthy();
   await fireEvent.press(screen.getByRole('radio', { name: '저장 후 반복 설정' }));
-  expect(screen.getByText('저장하면 반복 설정으로 이어져요. 기한 날짜부터 반복하고, 담당·시간은 이 할 일과 같게 만들어요.')).toBeTruthy();
+  expect(screen.getByText('저장하면 반복 설정으로 이어져요.')).toBeTruthy();
+  // S22-G: the hints say what the labels do not, in one line each.
+  expect(screen.getByText('기한 시각(없으면 오전 9시)에 담당자(없으면 등록한 사람)에게 알려요. 기한이 없으면 보내지 않아요.')).toBeTruthy();
+  expect(screen.queryByText(/기한을 비우면/)).toBeNull();
   await fireEvent.changeText(screen.getByLabelText('기한 (선택, 예: 2026-03-01)'), '');
   await fireEvent.press(screen.getByRole('button', { name: '저장' }));
   expect(screen.getByText('반복하려면 기한 날짜를 정해 주세요. 그날부터 반복해요.')).toBeTruthy();
@@ -589,6 +594,142 @@ test('TSK001_BTN_Repeat opens a new task with 저장 후 반복 설정 already c
 
 test('TSK-002 edit of a repeating occurrence explains what changes for this occurrence only', async () => {
   await show(<TaskForm householdId="home" task={task({ repeating: true, repeat: weekly })} onSaved={jest.fn()} onCancel={jest.fn()} />);
-  expect(await screen.findByText(/^반복 할 일의 한 회차예요\. 기한·시간·담당 변경은 이 회차에만/)).toBeTruthy();
+  expect(await screen.findByText(/^반복 할 일의 한 회차예요\. 기한·시간·담당은 이 회차만, 나머지는 반복 전체가 바뀌어요/)).toBeTruthy();
   expect(screen.queryByRole('radio', { name: '저장 후 반복 설정' })).toBeNull();
+});
+
+// S23-K: a picture on a task (TSK002_Picture).
+const hidden = { includeHiddenElements: true };
+const pictureWords = [
+  '없음', '청소', '닦기', '화장실', '설거지', '요리', '빨래', '옷', '이불', '쓰레기', '분리수거', '화분', '반려동물', '장보기', '돈', '씻기',
+  '양치', '약', '공부', '책', '장난감', '신발', '운동', '차', '고치기', '기타',
+];
+const pictureNotReady = "그림은 서버를 업데이트한 뒤에 붙일 수 있어요. 그림을 '없음'으로 두고 저장해 주세요.";
+
+test('S23-K TSK-002 a picture is chosen after the name from tiles read as radios, none first, and saved with the task', async () => {
+  const onSaved = jest.fn();
+  let finish: (receipt: { household_id: string; task_id: string; occurrence_id: string; version: number }) => void = () => undefined;
+  jest.mocked(createTask).mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+  await show(<TaskForm householdId="home" onSaved={onSaved} onCancel={jest.fn()} />);
+  // Folded to the choice until asked for; the group is named for the web's screen readers (a native one reads each tile).
+  expect(await screen.findByText('그림 (선택)')).toBeTruthy();
+  expect(screen.queryByRole('radio', { name: '설거지' })).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: '그림 고르기' }));
+  const group = screen.getByLabelText('그림 (선택)');
+  expect(group.props.role).toBe('radiogroup');
+  expect(within(group).getAllByRole('radio').map((tile) => tile.props.accessibilityLabel)).toEqual(pictureWords);
+  expect(within(group).getByRole('radio', { name: '없음', checked: true })).toBeTruthy();
+  await fireEvent.changeText(screen.getByLabelText('할 일 이름'), '설거지');
+  await fireEvent.press(within(group).getByRole('radio', { name: '빨래' }));
+  await fireEvent.press(within(group).getByRole('radio', { name: '설거지' }));
+  expect(within(group).getAllByRole('radio', { checked: true }).map((tile) => tile.props.accessibilityLabel)).toEqual(['설거지']);
+  await fireEvent.press(screen.getByRole('button', { name: '그림 닫기' }));
+  expect(screen.getByText('🍽️', hidden)).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: '그림 고르기' }));
+  await fireEvent.press(screen.getByRole('button', { name: '저장' }));
+  // While it is saved the picture cannot be changed.
+  expect(within(screen.getByLabelText('그림 (선택)')).getAllByRole('radio').every((tile) => tile.props.accessibilityState.disabled)).toBe(true);
+  await fireEvent.press(screen.getByRole('radio', { name: '빨래' }));
+  expect(screen.getByRole('radio', { name: '설거지', checked: true })).toBeTruthy();
+  await act(async () => finish({ household_id: 'home', task_id: 'task-new', occurrence_id: 'occ-new', version: 1 }));
+  await waitFor(() => expect(onSaved).toHaveBeenCalledWith('occ-new'));
+  expect(jest.mocked(createTask).mock.calls).toEqual([[expect.objectContaining({ title: '설거지', picture: 'DISHES' }), 'request-1']]);
+});
+
+test('S23-K TSK-002 edit starts from the task\'s picture and can take it away; with a server that keeps none there is nothing to choose and the picture is left alone', async () => {
+  jest.mocked(updateTask).mockResolvedValue({ household_id: 'home', task_id: 'task-occ', occurrence_id: 'occ', version: 2 });
+  const onSaved = jest.fn();
+  const view = await show(<TaskForm householdId="home" task={task({ picture: 'BROOM' })} onSaved={onSaved} onCancel={jest.fn()} />);
+  expect(await screen.findByText('청소')).toBeTruthy();
+  expect(screen.getByText('🧹', hidden)).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: '그림 고르기' }));
+  expect(screen.getByRole('radio', { name: '청소', checked: true })).toBeTruthy();
+  await fireEvent.press(screen.getByRole('radio', { name: '없음' }));
+  await fireEvent.press(screen.getByRole('button', { name: '저장' }));
+  await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+  expect(updateTask).toHaveBeenLastCalledWith(expect.objectContaining({ occurrenceId: 'occ', picture: null }), 'request-1');
+  await view.unmount();
+
+  // A server before migration 42 gives no picture with the task: the edit is sent as before, which leaves it alone.
+  await show(<TaskForm householdId="home" task={task()} onSaved={onSaved} onCancel={jest.fn()} />);
+  expect((await screen.findByLabelText('할 일 이름')).props.value).toBe('분리수거');
+  expect(screen.queryByText('그림 (선택)')).toBeNull();
+  expect(screen.queryByRole('button', { name: '그림 고르기' })).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: '저장' }));
+  await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(2));
+  expect(jest.mocked(updateTask).mock.calls[1][0].picture).toBeUndefined();
+});
+
+test('S23-K TSK-002 a server that keeps no pictures yet is explained, and the task saves once the picture is none', async () => {
+  const onSaved = jest.fn();
+  const unknown = { code: 'PGRST202', message: 'Could not find the function public.create_task' };
+  jest.mocked(createTask).mockRejectedValueOnce(unknown).mockResolvedValueOnce({ household_id: 'home', task_id: 'task-new', occurrence_id: 'occ-new', version: 1 });
+  await show(<TaskForm householdId="home" onSaved={onSaved} onCancel={jest.fn()} />);
+  await fireEvent.changeText(await screen.findByLabelText('할 일 이름'), '약 먹기');
+  await fireEvent.press(screen.getByRole('button', { name: '그림 고르기' }));
+  await fireEvent.press(screen.getByRole('radio', { name: '약' }));
+  await fireEvent.press(screen.getByRole('button', { name: '저장' }));
+  expect(await screen.findByText(pictureNotReady)).toBeTruthy();
+  expect(onSaved).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByRole('radio', { name: '없음' }));
+  await fireEvent.press(screen.getByRole('button', { name: '저장' }));
+  await waitFor(() => expect(onSaved).toHaveBeenCalledWith('occ-new'));
+  // A changed form is a new request (TSK-002).
+  expect(jest.mocked(createTask).mock.calls.map(([values, id]) => [values.picture, id])).toEqual([['MEDICINE', 'request-1'], [null, 'request-2']]);
+});
+
+test('S23-K TSK-002 without a picture the server\'s missing command reads as any other, and a deadline\'s task has no picture to choose', async () => {
+  jest.mocked(createTask).mockRejectedValueOnce({ code: 'PGRST202', message: 'Could not find the function public.create_task' });
+  const view = await show(<TaskForm householdId="home" onSaved={jest.fn()} onCancel={jest.fn()} />);
+  await fireEvent.changeText(await screen.findByLabelText('할 일 이름'), '분리수거');
+  await fireEvent.press(screen.getByRole('button', { name: '저장' }));
+  expect(await screen.findByText('서버에 이 기능이 아직 준비되지 않았어요. 서버 업데이트 후 다시 시도해 주세요.')).toBeTruthy();
+  expect(screen.queryByText(pictureNotReady)).toBeNull();
+  await view.unmount();
+
+  await show(<TaskForm householdId="home" deadline={{ id: 'passport', title: '여권', allowedAssignees: ['me-account'] }} onSaved={jest.fn()} onCancel={jest.fn()} />);
+  expect(await screen.findByLabelText('할 일 이름')).toBeTruthy();
+  expect(screen.queryByText('그림 (선택)')).toBeNull();
+  expect(screen.queryByRole('button', { name: '그림 고르기' })).toBeNull();
+});
+
+test('S23-K TSK003_BTN_Assignee sends the picture the task has, so changing who does it keeps it', async () => {
+  jest.mocked(getTask).mockResolvedValue(task({ version: 4, picture: 'BROOM' }));
+  jest.mocked(updateTask).mockResolvedValue({ household_id: 'home', task_id: 'task-occ', occurrence_id: 'occ', version: 5 });
+  await render(detail(0));
+  await fireEvent.press(await screen.findByRole('button', { name: '담당 변경' }));
+  await fireEvent.press(await screen.findByRole('checkbox', { name: '구성원 other-ac' }));
+  await fireEvent.press(screen.getByRole('button', { name: '담당자 저장' }));
+  expect(await screen.findByText('담당자를 바꿨어요.')).toBeTruthy();
+  expect(updateTask).toHaveBeenCalledWith(expect.objectContaining({ expectedVersion: 4, assignees: ['me-account', 'other-account-id'], picture: 'BROOM' }), 'request-1');
+});
+
+test('S23-K TSK-001 shows a known picture before the faces of a row, which reads as before; TSK-003 shows it beside the name and reads its word', async () => {
+  jest.mocked(listTasks).mockResolvedValue({ rows: [
+    summary('a', '설거지', { picture: 'DISHES' }), summary('b', '분리수거', { picture: null }), summary('c', '새 그림', { picture: 'UNICORN' }), summary('d', '예전 서버'),
+  ], next: null });
+  const view = await show(<TaskList householdId="home" onOpen={jest.fn()} onAdd={jest.fn()} onAddRepeating={jest.fn()} onOpenStarter={jest.fn()} />);
+  const dishes = await screen.findByRole('button', { name: '설거지, 오늘 · 예정 · 담당 나' });
+  const picture = within(dishes).getByTestId('task-picture', hidden);
+  expect(within(picture).getByText('🍽️', hidden).props).toMatchObject({ 'aria-hidden': true });
+  // First, then the faces.
+  expect(picture.parent?.children[0]).toBe(picture);
+  expect(within(picture.parent!).getByTestId('assignee-faces', hidden)).toBeTruthy();
+  expect(screen.getAllByTestId('task-picture', hidden)).toHaveLength(1);
+  expect(within(dishes).getByTestId('assignee-faces', hidden)).toBeTruthy();
+  expect(screen.getAllByTestId('assignee-faces', hidden)).toHaveLength(4);
+  await view.unmount();
+
+  jest.mocked(getTask).mockResolvedValue(task({ title: '설거지', picture: 'DISHES' }));
+  const shown = await render(detail(0));
+  expect(await screen.findByRole('header', { name: '설거지' })).toBeTruthy();
+  expect(screen.getByRole('img', { name: '그림: 설거지' })).toBeTruthy();
+  await shown.unmount();
+  for (const picture of [null, 'UNICORN', undefined]) {
+    jest.mocked(getTask).mockResolvedValue(task({ title: '설거지', picture }));
+    const again = await render(detail(0));
+    expect(await screen.findByRole('header', { name: '설거지' })).toBeTruthy();
+    expect(screen.queryByTestId('task-picture', hidden)).toBeNull();
+    await again.unmount();
+  }
 });

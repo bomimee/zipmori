@@ -14,6 +14,7 @@ import {
   changeTaskStatus, deleteTask, describeTaskEvent, draftOfTask, formatDue, isStaleTaskError, statusText, stepsRemaining, taskErrorMessage,
   taskPriorityLabels, updateTask, validateTaskDraft, type Task, type TaskAction,
 } from './tasks';
+import { TaskPictureTitle } from './TaskPicture';
 import { describeRepeat, describeTurns } from './repeat';
 import { requestFor, useTaskDetail, useTaskEvents } from './useTasks';
 
@@ -109,7 +110,7 @@ export function TaskDetail({ householdId, occurrenceId, refreshSignal = 0, onEdi
 
   return <>
     <Card>
-      <Heading>{task.title}</Heading>
+      <TaskPictureTitle picture={task.picture}><Heading>{task.title}</Heading></TaskPictureTitle>
       {facts.map((fact) => fact === assigneeFact && task.assignees.length
         ? <View key={fact} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <AssigneeFaces ids={task.assignees} me={me} max={5} />
@@ -136,7 +137,7 @@ export function TaskDetail({ householdId, occurrenceId, refreshSignal = 0, onEdi
         {task.item_id && (task.item_name
           ? <Button variant="outline" label={`관련 물건: ${task.item_name}`} onPress={() => onOpenItem(task.item_id!)} />
           : <Body>연결했던 물건이 삭제됐어요.</Body>)}
-        <Body>{task.notify ? '알림: 받기 (기한 시각, 시각이 없으면 그날 오전 9시)' : '알림: 받지 않기'}</Body>
+        <Body>{task.notify ? '알림: 받기 (기한 시각, 없으면 오전 9시)' : '알림: 받지 않기'}</Body>
         <Button variant="outline" label="담당 변경" disabled={busy} onPress={() => { start(); setReassigning(true); }} />
         <Button variant="outline" label="수정" disabled={busy} onPress={() => onEdit(task)} />
       </Card>}
