@@ -205,7 +205,7 @@ test('a day that changes each year is saved as entered with no period and must n
   expect(screen.queryByText('지난 날짜예요. 다가오는 생일 날짜를 입력해 주세요.')).toBeNull();
   await fireEvent.press(screen.getByRole('checkbox', { name: '7일 전' }));
   await fireEvent.press(screen.getByRole('checkbox', { name: '당일' }));
-  expect(screen.getByText('알림을 고르지 않으면 목록과 달력에서만 보여요.')).toBeTruthy();
+  expect(screen.getByText('고르지 않으면 목록·달력에서만 보여요.')).toBeTruthy();
 
   // What was typed is not thrown away without asking. Typing on answers the question as well.
   await fireEvent.press(screen.getByRole('button', { name: '취소' }));
@@ -536,7 +536,7 @@ test('EXP-003 for a kept birthday: its facts, ideas that open TSK-002 by name, n
   expect(onAddTask).toHaveBeenLastCalledWith(birthday, '케이크 예약');
   await fireEvent.press(screen.getByRole('button', { name: '준비 할 일 만들기' }));
   expect(onAddTask.mock.lastCall).toEqual([birthday]);
-  expect(screen.getByText('준비할 일은 이 생일을 볼 수 있는 가족에게만 보이고, 그 가족만 담당할 수 있어요. 엄마님에게는 보이지 않아요.')).toBeTruthy();
+  expect(screen.getByText('준비할 일은 이 생일을 볼 수 있는 가족만 보고 맡을 수 있어요. 엄마님에게는 보이지 않아요.')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: '수정' }));
   expect(onEdit).toHaveBeenCalledWith(birthday);
   expect(screen.getByRole('button', { name: '생일 삭제' })).toBeTruthy();
@@ -656,7 +656,7 @@ test('EXP-003 for a reader who did not register it: read only, still preparing; 
   expect(await screen.findByText('보는 사람: 가족 모두')).toBeTruthy();
   expect(screen.getByText('누구의 생일: 가족 공간에 없는 사람')).toBeTruthy();
   expect(screen.getByText('알림: 7일 전, 당일 오전 9시 · 받는 가족 나, 엄마, 하준, 구성원 aunt-acc')).toBeTruthy();
-  expect(await screen.findByText('준비할 일은 이 생일을 볼 수 있는 가족에게만 보이고, 그 가족만 담당할 수 있어요.')).toBeTruthy();
+  expect(await screen.findByText('준비할 일은 이 생일을 볼 수 있는 가족만 보고 맡을 수 있어요.')).toBeTruthy();
   expect(screen.queryByText(/보이지 않아요/)).toBeNull();
   expect(screen.queryByText(/^새로 온 가족/)).toBeNull();
 
@@ -681,7 +681,7 @@ test('TSK-002 for a birthday: it starts from the idea\'s name and the birthday\'
     .mockRejectedValueOnce({ code: '22023', message: 'ASSIGNEE_NOT_ALLOWED' })
     .mockResolvedValue({ household_id: 'home', task_id: 't1', occurrence_id: 'o1', version: 1, deadline_id: 'mom-day' });
   await show(<NewTask householdId="home" deadlineId="mom-day" title="케이크 예약" onSaved={onSaved} onCancel={jest.fn()} />);
-  expect(await screen.findByText('준비할 생일: 엄마 생일. 이 생일을 볼 수 있는 가족에게만 보이고, 그 가족만 담당할 수 있어요.')).toBeTruthy();
+  expect(await screen.findByText('준비할 생일: 엄마 생일. 이 생일을 볼 수 있는 가족만 보고 맡을 수 있어요.')).toBeTruthy();
   expect(screen.getByLabelText('할 일 이름').props.value).toBe('케이크 예약');
   expect(screen.getByLabelText('기한 (선택, 예: 2026-03-01)').props.value).toBe(soon);
   expect((await screen.findAllByRole('checkbox')).map((box) => box.props.accessibilityLabel)).toEqual(['나', '하준']);
@@ -712,7 +712,7 @@ test('TSK-002 for a birthday: it starts from the idea\'s name and the birthday\'
   // An expiry's prep task keeps its words and its own starting day, with or without a name to start from.
   jest.mocked(getDeadline).mockResolvedValue(stored({ category: 'CONTRACT', title: '전세 계약', target_member_id: null }));
   await show(<NewTask householdId="home" deadlineId="mom-day" title="집주인 연락" onSaved={onSaved} onCancel={jest.fn()} />);
-  expect(await screen.findByText('준비할 만료일: 전세 계약. 이 만료일을 볼 수 있는 가족에게만 보이고, 그 가족만 담당할 수 있어요.')).toBeTruthy();
+  expect(await screen.findByText('준비할 만료일: 전세 계약. 이 만료일을 볼 수 있는 가족만 보고 맡을 수 있어요.')).toBeTruthy();
   expect(screen.getByLabelText('할 일 이름').props.value).toBe('집주인 연락');
   expect(screen.getByLabelText('기한 (선택, 예: 2026-03-01)').props.value).toBe(today);
   await screen.unmount();

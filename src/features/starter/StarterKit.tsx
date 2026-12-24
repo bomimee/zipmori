@@ -111,8 +111,9 @@ export function StarterKit({ householdId, onViewTasks, onAddDeadline, onAddConsu
       slots.current[chore.id] = slot;
       try {
         if (!slot.receipt) {
-          const values = { householdId, ...newTaskDraft(firstDay(rhythm, today), null), title: chore.title, assignees: sendTo };
-          slot.receipt = await createTask(values, requestFor(slot.create, values));
+          const values = { householdId, ...newTaskDraft(firstDay(rhythm, today), null), title: chore.title, assignees: sendTo, picture: chore.picture };
+          // S23-K: the picture is only a suggestion, so a server that keeps none yet still makes the task.
+          slot.receipt = await createTask(values, requestFor(slot.create, values), { dropUnknownPicture: true });
         }
         // The repeat starts from the task just made (TSK-005), with its assignees.
         const input = { householdId, occurrenceId: slot.receipt.occurrence_id, expectedVersion: slot.receipt.version, draft: rhythmDraft(rhythm) };
