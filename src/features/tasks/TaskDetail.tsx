@@ -14,7 +14,7 @@ import {
   changeTaskStatus, deleteTask, describeTaskEvent, draftOfTask, formatDue, isStaleTaskError, statusText, stepsRemaining, taskErrorMessage,
   taskPriorityLabels, updateTask, validateTaskDraft, type Task, type TaskAction,
 } from './tasks';
-import { describeRepeat } from './repeat';
+import { describeRepeat, describeTurns } from './repeat';
 import { requestFor, useTaskDetail, useTaskEvents } from './useTasks';
 
 type Props = {
@@ -100,7 +100,9 @@ export function TaskDetail({ householdId, occurrenceId, refreshSignal = 0, onEdi
     `우선순위: ${taskPriorityLabels[task.priority]}`,
     task.step_count ? `진행률: ${task.done_step_count}/${task.step_count} 단계 완료` : '진행률: 단계 없음',
     assigneeFact,
-    task.repeat ? (task.repeat.active ? `반복: ${describeRepeat(task.repeat)}` : '반복: 중지됨') : '반복: 안 함',
+    !task.repeat ? '반복: 안 함' : !task.repeat.active ? '반복: 중지됨'
+      // S23-H: a rule that takes turns says whose they are, in order.
+      : [`반복: ${describeRepeat(task.repeat)}`, task.repeat.rotation && describeTurns(task.repeat.rotation, me, names)].filter(Boolean).join(' · '),
     task.started_at && `시작: ${householdMoment(task.started_at)} · ${memberLabel(task.started_by, me, names)}`,
     task.completed_at && `완료: ${householdMoment(task.completed_at)} · ${memberLabel(task.completed_by, me, names)}`,
   ].filter((fact): fact is string => !!fact);

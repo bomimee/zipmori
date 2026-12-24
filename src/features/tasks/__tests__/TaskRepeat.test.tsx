@@ -1,7 +1,9 @@
 import type { ReactElement } from 'react';
 import { AppState } from 'react-native';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { listHouseholdMembers, type HouseholdMember } from '@/features/household/household';
+import { useMemberNames } from '@/features/household/MemberNames';
 import { addDays, addMonths, dayInWords, householdToday, monthStart } from '@/shared/dates';
 import { TaskRepeat } from '../TaskRepeat';
 import { previewTaskRepeat, setTaskRepeat, type RepeatDraft, type TaskRepeat as Rule } from '../repeat';
@@ -12,6 +14,8 @@ jest.setTimeout(30_000);
 jest.mock('@/features/auth/AuthProvider', () => ({ useAuth: () => ({ session: { user: { id: 'me-account' } }, loading: false }) }));
 jest.mock('../tasks', () => ({ ...jest.requireActual('../tasks'), getTask: jest.fn(), createTaskRequestId: jest.fn() }));
 jest.mock('../repeat', () => ({ ...jest.requireActual('../repeat'), setTaskRepeat: jest.fn(), previewTaskRepeat: jest.fn() }));
+jest.mock('@/features/household/household', () => ({ ...jest.requireActual('@/features/household/household'), listHouseholdMembers: jest.fn() }));
+jest.mock('@/features/household/MemberNames', () => ({ ...jest.requireActual('@/features/household/MemberNames'), useMemberNames: jest.fn() }));
 
 // 2027-03-01 is a Monday.
 const start = '2027-03-01';
@@ -32,15 +36,26 @@ const open = (handlers: { onSaved?: () => void; onCancel?: () => void; onClose?:
   show(<TaskRepeat householdId="home" occurrenceId="occ" startEnabled={startEnabled} onSaved={handlers.onSaved ?? jest.fn()}
     onCancel={handlers.onCancel ?? jest.fn()} onClose={handlers.onClose ?? jest.fn()} />);
 const draft = (extra: Partial<RepeatDraft> = {}): RepeatDraft => ({
-  enabled: true, frequency: 'WEEKLY', interval: '1', weekdays: [1], dayOfMonth: '1', endType: 'NEVER', endDate: '', notifyBefore: '0', ...extra,
+  enabled: true, frequency: 'WEEKLY', interval: '1', weekdays: [1], dayOfMonth: '1', endType: 'NEVER', endDate: '', notifyBefore: '0',
+  assign: 'FIXED', rotation: [], ...extra,
 });
 const save = () => fireEvent.press(screen.getByRole('button', { name: '저장' }));
+// The family in joining order; the choices show me first.
+const member = (user_id: string, joined_at: string): HouseholdMember => ({ household_id: 'home', user_id, role: 'MEMBER', joined_at });
+const family = [member('other-account-id', '2026-01-01T00:00:00Z'), member('me-account', '2026-02-01T00:00:00Z'), member('kid-account-id', '2026-03-01T00:00:00Z')];
+const turns = () => within(screen.getByLabelText('돌아가며 맡을 가족 (2명 이상, 누른 순서대로)'));
+const turnBoxes = () => turns().getAllByRole('checkbox').map((box) => [box.props.accessibilityLabel, box.props.accessibilityState.checked]);
+const pick = (name: string) => fireEvent.press(turns().getByRole('checkbox', { name }));
+const saved = { household_id: 'home', occurrence_id: 'occ', task_id: 'task-occ', rule_id: 'rule-1', version: 4, generated: 13, removed: 0 };
+const goneHint = '가족 공간에서 나간 사람이 순서에 있어요. 눌러서 빼 주세요.';
 
 beforeEach(() => {
   jest.resetAllMocks();
   jest.spyOn(AppState, 'addEventListener').mockReturnValue({ remove: jest.fn() });
   let request = 0;
   jest.mocked(createTaskRequestId).mockImplementation(() => `request-${++request}`);
+  jest.mocked(listHouseholdMembers).mockResolvedValue(family);
+  jest.mocked(useMemberNames).mockReturnValue(new Map([['other-account-id', '아빠'], ['kid-account-id', '하준']]));
 });
 afterEach(() => { jest.restoreAllMocks(); });
 
@@ -63,7 +78,8 @@ test('TSK-005 starts off from the occurrence date and shows only the fields of t
   expect(screen.getByLabelText('반복 간격 (주마다, 1~365)').props.value).toBe('1');
   expect(screen.getByRole('radio', { name: '종료 없음', checked: true })).toBeTruthy();
   expect(screen.queryByLabelText('종료일 (예: 2027-12-31)')).toBeNull();
-  expect(screen.getByText('배정 방식: 고정 · 담당 나 외 1명 · 20:00')).toBeTruthy();
+  expect(screen.getByText('매 회차 담당: 나 외 1명 · 20:00')).toBeTruthy();
+  expect(screen.getByText('이 회차의 담당·시각·세부 단계가 앞으로 만들 회차에 그대로 들어가요. 나중에 바꾸면 반복을 다시 저장해 주세요.')).toBeTruthy();
   expect(screen.getByText('규칙: 매주 월')).toBeTruthy();
 
   await fireEvent.press(screen.getByRole('radio', { name: '매월' }));
@@ -226,6 +242,279 @@ test('TSK-005 without a due date asks for one first, and a missing task leaves t
   await open({ onClose });
   await fireEvent.press(await screen.findByRole('button', { name: '할 일 목록으로' }));
   expect(onClose).toHaveBeenCalled();
+});
+
+test('S23-H TSK005_AssignmentMode offers turns, starts them with whoever has this occurrence and follows the order pressed', async () => {
+  const onSaved = jest.fn();
+  jest.mocked(getTask).mockResolvedValue(task({ assignees: ['me-account'] }));
+  jest.mocked(setTaskRepeat).mockResolvedValue(saved);
+  await open({ onSaved }, true);
+  expect(await screen.findByRole('radio', { name: '매번 같은 담당자', checked: true })).toBeTruthy();
+  expect(screen.getByRole('radio', { name: '돌아가며 한 명씩', checked: false })).toBeTruthy();
+  expect(within(screen.getByLabelText('담당 방식')).getAllByRole('radio')).toHaveLength(2);
+  expect(screen.getByText('매 회차 담당: 나 · 20:00')).toBeTruthy();
+  expect(screen.queryByRole('checkbox', { name: '아빠' })).toBeNull();
+  expect(listHouseholdMembers).toHaveBeenCalledWith('home');
+
+  await fireEvent.press(screen.getByRole('radio', { name: '돌아가며 한 명씩' }));
+  expect(screen.getByRole('radio', { name: '돌아가며 한 명씩', checked: true })).toBeTruthy();
+  // The family, me first; whoever has this occurrence is in already.
+  expect(turnBoxes()).toEqual([['나', true], ['아빠', false], ['하준', false]]);
+  expect(screen.getByText('2명 이상 고르면 누른 순서대로 한 명씩 돌아가며 맡아요.')).toBeTruthy();
+  expect(screen.getByText('순서를 바꾸려면 뺐다가 다시 골라 주세요. 이 회차의 시각·세부 단계는 앞으로 만들 회차에 그대로 들어가요.')).toBeTruthy();
+  expect(screen.queryByText(/^매 회차 담당: /)).toBeNull();
+  expect(screen.queryByText(/^이 회차의 담당·시각·세부 단계가/)).toBeNull();
+  expect(screen.queryByText(/^규칙: /)).toBeNull();
+  await save();
+  expect(screen.getByText('돌아가며 맡을 가족을 2명 이상 골라 주세요.')).toBeTruthy();
+  expect(setTaskRepeat).not.toHaveBeenCalled();
+
+  await pick('하준');
+  await pick('아빠');
+  expect(turnBoxes()).toEqual([['나', true], ['아빠', true], ['하준', true]]);
+  expect(screen.queryByText(goneHint)).toBeNull();
+  // I have this occurrence, so the one pressed after me is next.
+  expect(screen.getByText('이 회차 담당은 그대로예요(나). 다음 회차부터 하준 → 아빠 → 나 순서로 한 명씩 맡아요.')).toBeTruthy();
+  expect(screen.queryByText('2명 이상 고르면 누른 순서대로 한 명씩 돌아가며 맡아요.')).toBeNull();
+  expect(screen.getByText('규칙: 매주 월')).toBeTruthy();
+  // Taken off and chosen again, someone goes to the end of the order.
+  await pick('하준');
+  expect(screen.getByText('이 회차 담당은 그대로예요(나). 다음 회차부터 아빠 → 나 순서로 한 명씩 맡아요.')).toBeTruthy();
+  await pick('하준');
+  expect(screen.getByText('이 회차 담당은 그대로예요(나). 다음 회차부터 아빠 → 하준 → 나 순서로 한 명씩 맡아요.')).toBeTruthy();
+  await save();
+  await waitFor(() => expect(onSaved).toHaveBeenCalled());
+  expect(jest.mocked(setTaskRepeat).mock.calls).toEqual([[{
+    householdId: 'home', occurrenceId: 'occ', expectedVersion: 3,
+    draft: draft({ assign: 'ROTATE', rotation: ['me-account', 'other-account-id', 'kid-account-id'] }),
+  }, 'request-1']]);
+});
+
+test('S23-H the turns start with the first chosen when several of the order have this occurrence, or nobody has', async () => {
+  // The occurrence lists 아빠 before me, and still has someone who has left the family since.
+  jest.mocked(getTask).mockResolvedValueOnce(task({ assignees: ['gone-account-id', 'other-account-id', 'me-account'] }))
+    .mockResolvedValue(task({ assignees: [] }));
+  const first = await open({}, true);
+  await fireEvent.press(await screen.findByRole('radio', { name: '돌아가며 한 명씩' }));
+  // Those of them who are in the family are in, in the order the choices are shown.
+  expect(turnBoxes()).toEqual([['나', true], ['아빠', true], ['하준', false]]);
+  expect(screen.getByText('이 회차 담당은 그대로예요(나 외 2명). 다음 회차부터 나 → 아빠 순서로 한 명씩 맡아요.')).toBeTruthy();
+  await pick('하준');
+  expect(screen.getByText('이 회차 담당은 그대로예요(나 외 2명). 다음 회차부터 나 → 아빠 → 하준 순서로 한 명씩 맡아요.')).toBeTruthy();
+  // Only 아빠 of the order has it now, so 하준 is next.
+  await pick('나');
+  expect(screen.getByText('이 회차 담당은 그대로예요(나 외 2명). 다음 회차부터 하준 → 아빠 순서로 한 명씩 맡아요.')).toBeTruthy();
+  await pick('아빠');
+  expect(screen.getByText('2명 이상 고르면 누른 순서대로 한 명씩 돌아가며 맡아요.')).toBeTruthy();
+  expect(screen.queryByText(/^이 회차 담당은 그대로예요/)).toBeNull();
+
+  // Back to the same people and to turns again: the order chosen is still there.
+  await fireEvent.press(screen.getByRole('radio', { name: '매번 같은 담당자' }));
+  expect(screen.queryByLabelText('돌아가며 맡을 가족 (2명 이상, 누른 순서대로)')).toBeNull();
+  expect(screen.getByText('매 회차 담당: 나 외 2명 · 20:00')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('radio', { name: '돌아가며 한 명씩' }));
+  expect(turnBoxes()).toEqual([['나', false], ['아빠', false], ['하준', true]]);
+  await first.unmount();
+
+  await open({}, true);
+  await fireEvent.press(await screen.findByRole('radio', { name: '돌아가며 한 명씩' }));
+  expect(turnBoxes()).toEqual([['나', false], ['아빠', false], ['하준', false]]);
+  await pick('하준');
+  await pick('나');
+  expect(screen.getByText('이 회차 담당은 그대로예요(담당자 없음). 다음 회차부터 하준 → 나 순서로 한 명씩 맡아요.')).toBeTruthy();
+});
+
+test('S23-H a rule that takes turns opens with its order and keeps it when something else changes', async () => {
+  const onSaved = jest.fn();
+  jest.mocked(getTask).mockResolvedValue(task({ assignees: ['kid-account-id'], due_time: null, repeating: true, repeat: rule({ rotation: ['kid-account-id', 'other-account-id'] }) }));
+  jest.mocked(setTaskRepeat).mockResolvedValue(saved);
+  await open({ onSaved });
+  expect(await screen.findByRole('radio', { name: '돌아가며 한 명씩', checked: true })).toBeTruthy();
+  expect(await screen.findByRole('checkbox', { name: '하준', checked: true })).toBeTruthy();
+  expect(turnBoxes()).toEqual([['나', false], ['아빠', true], ['하준', true]]);
+  // 하준 has this occurrence, so 아빠 is next.
+  expect(screen.getByText('이 회차 담당은 그대로예요(하준). 다음 회차부터 아빠 → 하준 순서로 한 명씩 맡아요.')).toBeTruthy();
+  // The same people every time shows who they are, without a time when the task has none.
+  await fireEvent.press(screen.getByRole('radio', { name: '매번 같은 담당자' }));
+  expect(screen.getByText('매 회차 담당: 하준')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('radio', { name: '돌아가며 한 명씩' }));
+  expect(turnBoxes()).toEqual([['나', false], ['아빠', true], ['하준', true]]);
+  await fireEvent.changeText(screen.getByLabelText('미리 알림 (며칠 전, 0~30)'), '3');
+  await save();
+  await waitFor(() => expect(onSaved).toHaveBeenCalled());
+  expect(jest.mocked(setTaskRepeat).mock.calls).toEqual([[{
+    householdId: 'home', occurrenceId: 'occ', expectedVersion: 3,
+    draft: {
+      enabled: true, frequency: 'WEEKLY', interval: '2', weekdays: [1, 4], dayOfMonth: '1', endType: 'ON_DATE', endDate: '2027-12-31', notifyBefore: '3',
+      assign: 'ROTATE', rotation: ['kid-account-id', 'other-account-id'],
+    },
+  }, 'request-1']]);
+});
+
+test('S23-H a household of one is not asked about turns, but a rule that takes them keeps the choice', async () => {
+  jest.mocked(listHouseholdMembers).mockResolvedValue([family[1]]);
+  jest.mocked(getTask).mockResolvedValueOnce(task({ assignees: ['me-account'] }))
+    .mockResolvedValue(task({ assignees: ['me-account'], repeating: true, repeat: rule({ rotation: ['me-account'] }) }));
+  const first = await open({}, true);
+  expect(await screen.findByText('매 회차 담당: 나 · 20:00')).toBeTruthy();
+  await waitFor(() => expect(listHouseholdMembers).toHaveBeenCalledTimes(1));
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+  expect(screen.queryByRole('radio', { name: '돌아가며 한 명씩' })).toBeNull();
+  expect(screen.queryByRole('radio', { name: '매번 같은 담당자' })).toBeNull();
+  await first.unmount();
+
+  // The others of its order have left: it says so by asking for two, and can be set to the same person every time.
+  await open();
+  expect(await screen.findByRole('checkbox', { name: '나', checked: true })).toBeTruthy();
+  expect(screen.getByRole('radio', { name: '돌아가며 한 명씩', checked: true })).toBeTruthy();
+  expect(turnBoxes()).toEqual([['나', true]]);
+  await save();
+  expect(screen.getByText('돌아가며 맡을 가족을 2명 이상 골라 주세요.')).toBeTruthy();
+  expect(setTaskRepeat).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByRole('radio', { name: '매번 같은 담당자' }));
+  expect(screen.getByText('매 회차 담당: 나 · 20:00')).toBeTruthy();
+  // The choice does not go away with the turns: they can be chosen again.
+  expect(screen.getByRole('radio', { name: '돌아가며 한 명씩', checked: false })).toBeTruthy();
+  jest.mocked(setTaskRepeat).mockResolvedValue(saved);
+  await save();
+  await waitFor(() => expect(setTaskRepeat).toHaveBeenCalledWith(
+    expect.objectContaining({ draft: expect.objectContaining({ assign: 'FIXED', rotation: ['me-account'] }) }), 'request-1'));
+});
+
+test('S23-H someone of the order who has left shows as gone and can be taken off; the server refusing them reads the family again', async () => {
+  const onSaved = jest.fn();
+  // 하준 leaves between the two reads of the family.
+  jest.mocked(listHouseholdMembers).mockResolvedValueOnce(family).mockResolvedValue([family[0], family[1]]);
+  jest.mocked(getTask).mockResolvedValue(task({ repeating: true, repeat: rule({ rotation: ['me-account', 'kid-account-id'] }) }));
+  jest.mocked(setTaskRepeat).mockRejectedValueOnce({ code: '22023', message: 'ASSIGNEE_NOT_MEMBER' }).mockResolvedValueOnce(saved);
+  await open({ onSaved });
+  expect(await screen.findByRole('checkbox', { name: '하준', checked: true })).toBeTruthy();
+  expect(screen.queryByText(goneHint)).toBeNull();
+  await save();
+  expect(await screen.findByText('선택한 담당자 중 지금 가족 구성원이 아닌 사람이 있어요. 담당자를 다시 골라 주세요.')).toBeTruthy();
+  expect(await screen.findByRole('checkbox', { name: '하준 (가족 공간에서 나감)', checked: true })).toBeTruthy();
+  expect(listHouseholdMembers).toHaveBeenCalledTimes(2);
+  expect(turnBoxes()).toEqual([['나', true], ['아빠', false], ['하준 (가족 공간에서 나감)', true]]);
+  // Under the list it says what to do about them, in place of turns that cannot be saved.
+  expect(screen.getByText(goneHint)).toBeTruthy();
+  expect(screen.queryByText(/^이 회차 담당은 그대로예요/)).toBeNull();
+  expect(screen.queryByText('2명 이상 고르면 누른 순서대로 한 명씩 돌아가며 맡아요.')).toBeNull();
+  expect(onSaved).not.toHaveBeenCalled();
+  // Taken off, they are no longer offered.
+  await pick('하준 (가족 공간에서 나감)');
+  expect(turnBoxes()).toEqual([['나', true], ['아빠', false]]);
+  expect(screen.queryByText(goneHint)).toBeNull();
+  expect(screen.getByText('2명 이상 고르면 누른 순서대로 한 명씩 돌아가며 맡아요.')).toBeTruthy();
+  await pick('아빠');
+  await save();
+  await waitFor(() => expect(onSaved).toHaveBeenCalled());
+  expect(setTaskRepeat).toHaveBeenLastCalledWith(
+    expect.objectContaining({ draft: expect.objectContaining({ assign: 'ROTATE', rotation: ['me-account', 'other-account-id'] }) }), 'request-2');
+  // Only the refusal that is about the family reads it again.
+  expect(listHouseholdMembers).toHaveBeenCalledTimes(2);
+});
+
+test('S23-H while the family is not read, turns are not offered; a rule that takes them shows its order by name and waits', async () => {
+  jest.mocked(listHouseholdMembers).mockRejectedValueOnce(new Error('Network request failed')).mockResolvedValue(family);
+  jest.mocked(getTask).mockResolvedValue(task());
+  const first = await open({}, true);
+  expect(await screen.findByText('네트워크를 확인하고 다시 시도해 주세요.')).toBeTruthy();
+  // Said as a failure, for a screen reader too.
+  expect(screen.getByRole('alert').props.children).toBe('네트워크를 확인하고 다시 시도해 주세요.');
+  expect(screen.queryByRole('radio', { name: '돌아가며 한 명씩' })).toBeNull();
+  expect(screen.getByText('매 회차 담당: 나 외 1명 · 20:00')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: '가족 목록 다시 불러오기' }));
+  expect(await screen.findByRole('radio', { name: '돌아가며 한 명씩' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: '가족 목록 다시 불러오기' })).toBeNull();
+  expect(screen.queryByText('네트워크를 확인하고 다시 시도해 주세요.')).toBeNull();
+  await first.unmount();
+
+  let arrive: (members: HouseholdMember[]) => void = () => undefined;
+  jest.mocked(listHouseholdMembers).mockReturnValue(new Promise((resolve) => { arrive = resolve; }));
+  jest.mocked(getTask).mockResolvedValue(task({ repeating: true, repeat: rule({ rotation: ['kid-account-id', 'other-account-id'] }) }));
+  await open();
+  expect(await screen.findByRole('radio', { name: '돌아가며 한 명씩', checked: true })).toBeTruthy();
+  expect(screen.getByText('가족 목록을 불러오고 있어요.')).toBeTruthy();
+  expect(screen.queryByLabelText('돌아가며 맡을 가족 (2명 이상, 누른 순서대로)')).toBeNull();
+  expect(screen.queryByRole('checkbox', { name: /하준/ })).toBeNull();
+  expect(screen.queryByText(goneHint)).toBeNull();
+  // 아빠 is the one of the order who has this occurrence.
+  expect(screen.getByText('이 회차 담당은 그대로예요(나 외 1명). 다음 회차부터 하준 → 아빠 순서로 한 명씩 맡아요.')).toBeTruthy();
+  await act(async () => arrive(family));
+  expect(await screen.findByRole('checkbox', { name: '하준', checked: true })).toBeTruthy();
+  expect(screen.queryByText('가족 목록을 불러오고 있어요.')).toBeNull();
+  expect(turnBoxes()).toEqual([['나', false], ['아빠', true], ['하준', true]]);
+});
+
+test('S23-H one person is not an order to preview; the dates are dropped when the order changes; a server without turns says so', async () => {
+  jest.mocked(getTask).mockResolvedValue(task({ assignees: ['me-account'] }));
+  jest.mocked(previewTaskRepeat).mockResolvedValue(['2027-03-08', '2027-03-15']);
+  let fail: (error: unknown) => void = () => undefined;
+  jest.mocked(setTaskRepeat).mockReturnValueOnce(new Promise((_resolve, reject) => { fail = reject; }));
+  await open({}, true);
+  await fireEvent.press(await screen.findByRole('radio', { name: '돌아가며 한 명씩' }));
+  await fireEvent.press(screen.getByRole('button', { name: '예정일 보기' }));
+  expect(screen.getByText('돌아가며 맡을 가족을 2명 이상 골라 주세요.')).toBeTruthy();
+  expect(previewTaskRepeat).not.toHaveBeenCalled();
+  await pick('아빠');
+  await fireEvent.press(screen.getByRole('button', { name: '예정일 보기' }));
+  expect(await screen.findByRole('header', { name: '다음 예정일 2회' })).toBeTruthy();
+  expect(screen.queryByText('돌아가며 맡을 가족을 2명 이상 골라 주세요.')).toBeNull();
+  await pick('하준');
+  expect(screen.queryByRole('header', { name: '다음 예정일 2회' })).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: '예정일 보기' }));
+  expect(await screen.findByRole('header', { name: '다음 예정일 2회' })).toBeTruthy();
+  await fireEvent.press(screen.getByRole('radio', { name: '매번 같은 담당자' }));
+  expect(screen.queryByRole('header', { name: '다음 예정일 2회' })).toBeNull();
+  await fireEvent.press(screen.getByRole('radio', { name: '돌아가며 한 명씩' }));
+
+  await save();
+  // While it is being saved, nothing of the order can be changed.
+  for (const name of ['나', '아빠', '하준']) expect(turns().getByRole('checkbox', { name })).toBeDisabled();
+  expect(screen.getByRole('radio', { name: '매번 같은 담당자' })).toBeDisabled();
+  expect(screen.getByRole('radio', { name: '돌아가며 한 명씩' })).toBeDisabled();
+  await act(async () => fail({ code: 'PGRST202', message: 'Could not find the function public.set_task_repeat in the schema cache' }));
+  expect(await screen.findByText('서버에 이 기능이 아직 준비되지 않았어요. 서버 업데이트 후 다시 시도해 주세요.')).toBeTruthy();
+  expect(turnBoxes()).toEqual([['나', true], ['아빠', true], ['하준', true]]);
+  for (const name of ['나', '아빠', '하준']) expect(turns().getByRole('checkbox', { name })).not.toBeDisabled();
+  expect(screen.getByRole('radio', { name: '매번 같은 담당자' })).not.toBeDisabled();
+  expect(listHouseholdMembers).toHaveBeenCalledTimes(1);
+});
+
+test('S23-H the same people every time keeps no order that was not chosen', async () => {
+  jest.mocked(getTask).mockResolvedValue(task({ assignees: ['me-account'] }));
+  jest.mocked(setTaskRepeat).mockResolvedValue(saved);
+  await open({}, true);
+  await fireEvent.press(await screen.findByRole('radio', { name: '돌아가며 한 명씩' }));
+  await pick('나');
+  expect(turnBoxes()).toEqual([['나', false], ['아빠', false], ['하준', false]]);
+  await fireEvent.press(screen.getByRole('radio', { name: '매번 같은 담당자' }));
+  await save();
+  await waitFor(() => expect(setTaskRepeat).toHaveBeenCalledTimes(1));
+  expect(jest.mocked(setTaskRepeat).mock.calls[0]).toEqual([{ householdId: 'home', occurrenceId: 'occ', expectedVersion: 3, draft: draft() }, 'request-1']);
+});
+
+test('S23-H a family of two can take turns; when one of them leaves while turns are chosen, the choice stays', async () => {
+  // 하준 leaves between the two reads of the family.
+  jest.mocked(listHouseholdMembers).mockResolvedValueOnce([family[1], family[2]]).mockResolvedValue([family[1]]);
+  jest.mocked(getTask).mockResolvedValue(task({ assignees: ['me-account'] }));
+  jest.mocked(setTaskRepeat).mockRejectedValueOnce({ code: '22023', message: 'ASSIGNEE_NOT_MEMBER' });
+  await open({}, true);
+  await fireEvent.press(await screen.findByRole('radio', { name: '돌아가며 한 명씩' }));
+  expect(turnBoxes()).toEqual([['나', true], ['하준', false]]);
+  await pick('하준');
+  expect(screen.getByText('이 회차 담당은 그대로예요(나). 다음 회차부터 하준 → 나 순서로 한 명씩 맡아요.')).toBeTruthy();
+  await save();
+  expect(await screen.findByRole('checkbox', { name: '하준 (가족 공간에서 나감)', checked: true })).toBeTruthy();
+  expect(turnBoxes()).toEqual([['나', true], ['하준 (가족 공간에서 나감)', true]]);
+  expect(screen.getByText(goneHint)).toBeTruthy();
+  expect(screen.queryByText(/^이 회차 담당은 그대로예요/)).toBeNull();
+  // Alone in the family now, with turns still chosen: there is a way back to the same person every time.
+  expect(screen.getByRole('radio', { name: '돌아가며 한 명씩', checked: true })).toBeTruthy();
+  await fireEvent.press(screen.getByRole('radio', { name: '매번 같은 담당자' }));
+  expect(screen.getByText('매 회차 담당: 나 · 20:00')).toBeTruthy();
+  // And then, as for any household of one, turns are not asked about.
+  expect(screen.queryByLabelText('담당 방식')).toBeNull();
 });
 
 test('TSK005_BTN_Cancel leaves without saving', async () => {

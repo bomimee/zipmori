@@ -35,7 +35,8 @@ const pick = async (...names: string[]) => {
   for (const name of names.slice(1)) await fireEvent.press(chore(name));
 };
 const draft = (extra: Partial<RepeatDraft>): RepeatDraft => ({
-  enabled: true, frequency: 'WEEKLY', interval: '1', weekdays: [], dayOfMonth: '1', endType: 'NEVER', endDate: '', notifyBefore: '0', ...extra,
+  enabled: true, frequency: 'WEEKLY', interval: '1', weekdays: [], dayOfMonth: '1', endType: 'NEVER', endDate: '', notifyBefore: '0',
+  assign: 'FIXED', rotation: [], ...extra,
 });
 const taskValues = (title: string, dueDate: string, assignees = ['me-account']) => ({
   householdId: 'home', title, description: '', priority: 'NORMAL', dueDate, dueTime: '', assignees, item: null, notify: true,

@@ -80,12 +80,12 @@ export function firstDay(rhythm: StarterRhythm, today: string) {
   return thisMonth >= today ? thisMonth : addMonths(wanted, 1);
 }
 
-/** The rhythm as TSK-005's form values: no end date and no early reminder. */
+/** The rhythm as TSK-005's form values: no end date, no early reminder and the same people every time. */
 export const rhythmDraft = (rhythm: StarterRhythm): RepeatDraft => ({
   enabled: true, frequency: rhythm.frequency, interval: String(rhythm.interval),
   weekdays: rhythm.frequency === 'WEEKLY' ? [...rhythm.weekdays] : [],
   dayOfMonth: rhythm.frequency === 'MONTHLY' ? String(rhythm.day) : '1',
-  endType: 'NEVER', endDate: '', notifyBefore: '0',
+  endType: 'NEVER', endDate: '', notifyBefore: '0', assign: 'FIXED', rotation: [],
 });
 
 /** "매주 토", "2주마다 일", "2일마다", "매월 25일" in the words of the repeat rule; "매주 · 요일 고르기" while no day is chosen. */

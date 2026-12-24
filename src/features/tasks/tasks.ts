@@ -165,11 +165,12 @@ export function describeTaskEvent(event: TaskEvent, actorId: string | undefined,
   }
   if (event.kind === 'STARTED' && stepId) what = `${what} (첫 단계 완료)`;
   if (event.kind === 'REPEAT_SET' && typeof event.detail.frequency === 'string') {
-    const { frequency, interval, weekdays: days, day_of_month: day, end_date: end } = event.detail;
+    const { frequency, interval, weekdays: days, day_of_month: day, end_date: end, rotation } = event.detail;
+    // S23-H: the record keeps how many take turns, not who.
     what = `${what} (${describeRepeat({
       frequency: frequency as RepeatFrequency, interval: Number(interval), weekdays: Array.isArray(days) ? days.map(Number) : null,
       day_of_month: typeof day === 'number' ? day : null, end_date: typeof end === 'string' ? end : null,
-    })})`;
+    })}${typeof rotation === 'number' ? ` · ${rotation}명이 돌아가며` : ''})`;
   }
   if (event.kind === 'REPEAT_STOPPED' && typeof event.detail.after === 'string') {
     const after = event.detail.after;
