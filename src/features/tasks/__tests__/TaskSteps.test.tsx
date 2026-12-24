@@ -92,7 +92,7 @@ test('TSK-004 shows no progress until a step exists, adds steps for the parent a
   store.task = task({ assignees: ['me-account', 'other-account-id'] });
   const onBack = jest.fn();
   await open(onBack);
-  expect(await screen.findByText('아직 단계가 없어요. 단계를 추가하면 진행률이 보여요.')).toBeTruthy();
+  expect(await screen.findByText('아직 단계가 없어요.')).toBeTruthy();
   expect(await screen.findByRole('radio', { name: '상위 담당과 같음 (나 외 1명)', checked: true })).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: '단계 추가' }));
   expect(screen.getByText('단계 이름은 1~100자로 입력해 주세요.')).toBeTruthy();

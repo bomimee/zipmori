@@ -276,6 +276,8 @@ test('TSK-003 shows status, due date, assignees and history, then starts, comple
   await show(<TaskDetail householdId="home" occurrenceId="occ" onEdit={jest.fn()} onSteps={jest.fn()} onOpenItem={onOpenItem} onRepeat={jest.fn()} onClose={jest.fn()} />);
   expect(await screen.findByRole('header', { name: '분리수거' })).toBeTruthy();
   for (const text of ['상태: 예정', '기한: 오늘 09:30', '우선순위: 보통', '진행률: 단계 없음', '담당: 나, 구성원 other-ac', '화요일 밤']) expect(screen.getByText(text)).toBeTruthy();
+  // S22-G-B: the same words as the form's hint.
+  expect(screen.getByText('알림: 받기 (기한 시각, 없으면 오전 9시)')).toBeTruthy();
   // S21-F: the assignee line has their faces beside it, hidden from screen readers.
   expect(screen.getByTestId('assignee-faces', { includeHiddenElements: true })).toBeTruthy();
   expect(screen.queryByTestId('assignee-faces')).toBeNull();

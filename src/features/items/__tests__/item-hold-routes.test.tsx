@@ -132,7 +132,7 @@ test('who has a thing is seen on the items tab, on its own screen and in its pla
   await waitFor(() => expect(screen).toHavePathname('/items/scissors'));
   await fireEvent.press(await screen.findByRole('button', { name: '제자리에 뒀어요' }));
   expect(releaseItem).toHaveBeenLastCalledWith({ householdId: 'synthetic-home', itemId: 'scissors', expectedHolderId: 'synthetic-account' }, 'request');
-  expect(await screen.findByText('쓰는 사람이 없어요. 가져가서 쓰는 동안 표시해 두면 가족이 찾아다니지 않아도 돼요.')).toBeTruthy();
+  expect(await screen.findByText('쓰는 사람이 없어요.')).toBeTruthy();
   await back();
   await waitFor(() => expect(screen).toHavePathname('/items'));
   expect(await screen.findByRole('button', { name: '가위, 집 · 기타' })).toBeTruthy();

@@ -530,7 +530,10 @@ test('EXP-003 for a kept birthday: its facts, ideas that open TSK-002 by name, n
   for (const name of ['갱신 이력', '날짜를 넘긴 기록', '다음 생일 날짜 정하기']) expect(screen.queryByRole('header', { name })).toBeNull();
   expect(await screen.findByText('새로 온 가족 구성원 aunt-acc님에게는 아직 이 생일이 보이지 않아요. 수정에서 저장하면 함께 볼 수 있어요.')).toBeTruthy();
 
-  expect(await screen.findByText('아직 준비할 일이 없어요. 선물이나 케이크처럼 미리 챙길 일을 만들어 보세요.')).toBeTruthy();
+  expect(await screen.findByText('아직 준비할 일이 없어요.')).toBeTruthy();
+  // S22-G-B: a picture beside it, hidden from screen readers, and not the gift of the idea chips below.
+  expect(screen.getByText('🎈', { includeHiddenElements: true })).toBeTruthy();
+  expect(screen.queryByText('🎈')).toBeNull();
   expect(ideaChips()).toEqual(['선물 준비 할 일 만들기', '케이크 예약 할 일 만들기', '미역국 끓이기 할 일 만들기', '편지 쓰기 할 일 만들기']);
   await fireEvent.press(screen.getByRole('button', { name: '케이크 예약 할 일 만들기' }));
   expect(onAddTask).toHaveBeenLastCalledWith(birthday, '케이크 예약');
@@ -569,7 +572,7 @@ test('EXP-003 for a kept birthday: its facts, ideas that open TSK-002 by name, n
     members: [], allowed_assignees: ['me-account', mom, kid], reminder_to: 'me-account', description: null }));
   jest.mocked(listDeadlineTasks).mockResolvedValue([]);
   await show(detail());
-  expect(await screen.findByText('아직 준비할 일이 없어요. 서류 준비처럼 미리 할 일을 만들어 두세요.')).toBeTruthy();
+  expect(await screen.findByText('아직 준비할 일이 없어요.')).toBeTruthy();
   expect(ideaChips()).toEqual([]);
   expect(screen.getByRole('button', { name: '준비 할 일 만들기' })).toBeTruthy();
 });
@@ -603,7 +606,7 @@ test('EXP-003 once a birthday has passed: a yearly one moves on by itself; a day
       reminders_scheduled: 2 });
   await show(detail());
   expect(await screen.findByRole('header', { name: '다음 생일 날짜 정하기' })).toBeTruthy();
-  expect(screen.getByText(`지난 생일은 ${formatDay(past, today)}이었어요. 다음 생일 날짜를 입력해 주세요.`)).toBeTruthy();
+  expect(screen.getByText(`지난 생일은 ${formatDay(past, today)}이었어요.`)).toBeTruthy();
   expect(screen.queryByText(/생일이 지났어요/)).toBeNull();
   // The day moves each year, so "a year later" is not offered as it is for an expiry.
   expect(screen.queryByRole('button', { name: /^다음 생일: / })).toBeNull();

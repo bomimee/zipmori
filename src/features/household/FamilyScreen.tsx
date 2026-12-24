@@ -229,9 +229,9 @@ function FamilyContent({
   if (status !== 'ready') return <HouseholdStatus />;
 
   return <Screen title={mode === 'entry' ? '가족 공간 시작' : '가족'}>
-    {households.length === 0 ? <Card><Heading>함께할 가족 공간을 준비해요</Heading><Body>새 가족 공간을 만들거나 관리자가 보낸 초대로 참여해 주세요.</Body></Card> : <Card>
+    {households.length === 0 ? <Card><Heading>함께할 가족 공간을 준비해요</Heading><Body>새로 만들거나 받은 초대로 참여해요.</Body></Card> : <Card>
       <Heading>내 가족 공간</Heading>
-      <Body>한 번에 한 가족 공간을 사용해요. 함께 관리할 공간을 선택해 주세요.</Body>
+      <Body>한 번에 한 곳만 써요.</Body>
       {households.map((household) => <Button key={household.id} label={household.id === selectedId ? `선택됨 · ${household.name}` : household.name} disabled={busy !== null || refreshing} onPress={() => selectHousehold(household)} />)}
       {mode === 'entry' && <Button label="가족 공간으로 계속" disabled={!selected || busy !== null || refreshing} onPress={() => onContinue?.()} />}
     </Card>}
@@ -295,12 +295,12 @@ function FamilyContent({
         }} />
       </View>}
       <Button label="초대 발급" disabled={managementDisabled} onPress={() => void manage(async () => {
-        setInvite({ ...await issueHouseholdInvite(selected.id), actorId }); setMessage('새 초대를 발급했어요. 링크를 공유하거나 코드를 알려 주세요.');
+        setInvite({ ...await issueHouseholdInvite(selected.id), actorId }); setMessage('새 초대를 발급했어요.');
       })} />
       {childConsentFor === selected.id ? <ChildInviteConsent disabled={managementDisabled} onCancel={() => setChildConsentFor(null)}
         onAgree={() => void manage(async () => {
           setInvite({ ...await issueChildInvite(selected.id), actorId, child: true }); setChildConsentFor(null);
-          setMessage('아이 초대를 만들었어요. 아이에게 링크를 공유하거나 코드를 알려 주세요.');
+          setMessage('아이 초대를 만들었어요.');
         }, 'manage', guardianErrorMessage)} />
         : <Button variant="outline" label="아이 초대 만들기 (만 14세 미만)" disabled={managementDisabled}
           onPress={() => { setError(''); setMessage(''); setChildConsentFor(selected.id); }} />}
@@ -335,7 +335,7 @@ function FamilyContent({
       {newPhoto && <Button variant="outline" label="고른 사진 빼기" disabled={busy !== null} onPress={() => setNewPhoto(null)} />}
       <Button label={busy === 'create' ? '만드는 중…' : '가족 공간 만들기'} onPress={() => void create()} disabled={!configured || busy !== null || refreshing || confirmation !== null} />
     </Card>
-    <Card><Heading>초대로 참여하기</Heading><Body>관리자가 보낸 초대 링크를 붙여 넣거나 8자리 코드를 입력해 주세요.</Body><Field label="초대 링크 또는 코드" value={token} onChangeText={setToken} /><Button label={busy === 'join' ? '참여하는 중…' : '참여하기'} onPress={() => void join()} disabled={!configured || busy !== null || refreshing || confirmation !== null} /></Card>
+    <Card><Heading>초대로 참여하기</Heading><Body>받은 링크나 8자리 코드를 넣어요.</Body><Field label="초대 링크 또는 코드" value={token} onChangeText={setToken} /><Button label={busy === 'join' ? '참여하는 중…' : '참여하기'} onPress={() => void join()} disabled={!configured || busy !== null || refreshing || confirmation !== null} /></Card>
   </Screen>;
 }
 
