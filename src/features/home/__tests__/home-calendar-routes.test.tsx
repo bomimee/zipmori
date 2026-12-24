@@ -13,11 +13,13 @@ import StickersRoute from '../../../../app/stickers';
 import RoomRoute from '../../../../app/room';
 import WishRoute from '../../../../app/wish';
 import ShoppingRoute from '../../../../app/shopping';
+import NewsRoute from '../../../../app/news';
 import { getInitialSession } from '@/features/auth/auth';
 import { AuthProvider } from '@/features/auth/AuthProvider';
 import { dayCellLabel, listCalendarEvents, monthStart, type CalendarEvent } from '@/features/calendar/calendar';
 import { listDeadlines } from '@/features/deadlines/deadlines';
 import { HouseholdProvider } from '@/features/household/HouseholdProvider';
+import { getFamilyNews, parseFamilyNews } from '@/features/news/news';
 import { getShoppingList } from '@/features/shopping/shopping';
 import { listRoomStickers } from '@/features/stickers/room';
 import { getStickerBook, parseStickerBook } from '@/features/stickers/stickers';
@@ -43,6 +45,7 @@ jest.mock('@/features/stickers/room', () => ({ ...jest.requireActual('@/features
 jest.mock('@/features/thanks/thanks', () => ({ ...jest.requireActual('@/features/thanks/thanks'), listThankableTasks: jest.fn() }));
 jest.mock('@/features/wish/wish', () => ({ ...jest.requireActual('@/features/wish/wish'), getFamilyWish: jest.fn() }));
 jest.mock('@/features/shopping/shopping', () => ({ ...jest.requireActual('@/features/shopping/shopping'), getShoppingList: jest.fn() }));
+jest.mock('@/features/news/news', () => ({ ...jest.requireActual('@/features/news/news'), getFamilyNews: jest.fn() }));
 
 const today = householdToday();
 // A day of this month other than today, so a prefilled date cannot be mistaken for the form's default.
@@ -84,6 +87,7 @@ beforeEach(() => {
   jest.mocked(getFamilyWish).mockResolvedValue(parseWishBoard({ daily_limit: 10, granted: [], wish: {
     id: 'w1', title: '치킨 파티', hearts_needed: 100, hearts: 37, created_by: 'synthetic-account', created_at: `${today}T00:00:00Z`, version: 1 } }));
   jest.mocked(getShoppingList).mockResolvedValue({ supplies: [], items: [{ id: 's1', title: '우유', created_by: 'synthetic-account' }], bought: [] });
+  jest.mocked(getFamilyNews).mockResolvedValue(parseFamilyNews({ today, weeks: [{ tasks_done: 3, thanks: 1, top_tasks: [{ title: '분리수거', count: 2 }] }] }));
 });
 
 function Providers({ children }: PropsWithChildren) {
@@ -98,7 +102,7 @@ const routes = {
   'deadlines/index': DeadlinesRoute, 'deadlines/new': NewDeadlineRoute, 'deadlines/[id]': stub('만료일 상세'),
   'tasks/new': NewTaskRoute, 'tasks/[id]': stub('할 일 상세'), 'consumables/[id]': stub('소모품 상세'), 'items/new': stub('물건 등록'),
   start: stub('시작 화면'), households: stub('가족 공간 선택'), stickers: StickersRoute, room: RoomRoute, starter: stub('생활 묶음'),
-  wish: WishRoute, shopping: ShoppingRoute,
+  wish: WishRoute, shopping: ShoppingRoute, news: NewsRoute,
 };
 async function backTo(pathname: string) {
   await act(async () => { router.back(); });
@@ -112,6 +116,7 @@ test('HOM-001 leads to each next step: a task, an upcoming date, the calendar an
     [/^분리수거, /, '/tasks/o1'], [/^자동차 보험, /, '/deadlines/d1'], [/^공기청정기 필터, /, '/consumables/c1'], ['일정 보기', '/calendar'], ['전체 할 일', '/tasks'],
     ['할 일 추가', '/tasks/new'], ['물건 추가', '/items/new'], ['만료 추가', '/deadlines/new'], ['스티커북 보기', '/stickers'],
     ['우리집 꾸미기', '/room'], ['소원: 치킨 파티, 하트 37/100 · 63개 남았어요', '/wish'], ['장보기 목록, 살 것 1개 · 우유', '/shopping'],
+    ['주간 가족 소식, 이번 주 함께 한 일 3개 · 고마워요 1번', '/news'],
   ];
   for (const [name, pathname] of steps) {
     await fireEvent.press(await screen.findByRole('button', { name }));
@@ -136,6 +141,18 @@ test('HOM-001 leads to each next step: a task, an upcoming date, the calendar an
       expect(screen.getAllByText('장보기 목록').length).toBeGreaterThan(0);
       expect(screen.getByRole('checkbox', { name: '우유 샀어요, 적은 사람: 나', checked: false })).toBeTruthy();
     }
+    // S23-J: the news of the same household, under the stack's back header; shown again, it is read again.
+    if (pathname === '/news') {
+      expect(await screen.findByRole('header', { name: '이번 주' })).toBeTruthy();
+      expect(screen.getByRole('header', { name: '주간 가족 소식' })).toBeTruthy();
+      expect(screen.getByLabelText('할 일 3개를 끝냈어요')).toBeTruthy();
+      expect(screen.getByText('자주 한 일: 분리수거 2번')).toBeTruthy();
+      const reads = jest.mocked(getFamilyNews).mock.calls.length;
+      await act(async () => { router.push('/room'); });
+      await waitFor(() => expect(screen).toHavePathname('/room'));
+      await backTo('/news');
+      await waitFor(() => expect(jest.mocked(getFamilyNews).mock.calls.length).toBe(reads + 1));
+    }
     await backTo('/');
   }
   expect(getStickerBook).toHaveBeenCalledWith('synthetic-home');
@@ -145,6 +162,9 @@ test('HOM-001 leads to each next step: a task, an upcoming date, the calendar an
   // So do the home row and the shopping list.
   expect(jest.mocked(getShoppingList).mock.calls.length).toBeGreaterThan(2);
   expect(jest.mocked(getShoppingList).mock.calls.filter(([household]) => household !== 'synthetic-home')).toEqual([]);
+  // And the home row and the news.
+  expect(jest.mocked(getFamilyNews).mock.calls.length).toBeGreaterThan(2);
+  expect(jest.mocked(getFamilyNews).mock.calls.filter(([household]) => household !== 'synthetic-home')).toEqual([]);
   // With something of mine to do the home does not push the starter kit.
   expect(screen.queryByRole('button', { name: '생활 묶음: 자주 하는 일 고르기' })).toBeNull();
 });
