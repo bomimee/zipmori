@@ -76,6 +76,7 @@ test('S23-C a chore starts on today or the nearest day its rhythm names; a day t
 test('S23-C a rhythm becomes the repeat form\'s values and the repeat rule\'s words; chosen weekdays replace the suggested ones', () => {
   expect(rhythmDraft(chore('bedding').rhythm)).toEqual({
     enabled: true, frequency: 'WEEKLY', interval: '2', weekdays: [7], dayOfMonth: '1', endType: 'NEVER', endDate: '', notifyBefore: '0',
+    assign: 'FIXED', rotation: [],
   });
   expect(rhythmDraft(chore('fee').rhythm)).toMatchObject({ frequency: 'MONTHLY', interval: '1', weekdays: [], dayOfMonth: '25' });
   expect(rhythmDraft(chore('food-waste').rhythm)).toMatchObject({ frequency: 'DAILY', interval: '2', weekdays: [] });

@@ -108,6 +108,7 @@ beforeEach(() => {
       ...row, version: row.version + 1, repeating: draft.enabled, repeat: {
         rule_id: 'rule-1', frequency: draft.frequency, interval: Number(draft.interval), weekdays: draft.weekdays, day_of_month: null,
         starts_on: row.due_date!, end_date: null, notify_before: Number(draft.notifyBefore), active: draft.enabled, scheduled_date: row.due_date,
+        rotation: draft.assign === 'ROTATE' ? draft.rotation : null,
       },
     } : row));
     return { household_id: input.householdId, occurrence_id: input.occurrenceId, task_id: 'task-1', rule_id: 'rule-1', version: 2, generated: 13, removed: 0 };
@@ -223,6 +224,31 @@ test('TSK003_BTN_Repeat saves a rule from the occurrence and the detail shows it
   await waitFor(() => expect(screen).toHavePathname('/tasks/occ-1'));
   expect(await screen.findByText('반복: 매주 월')).toBeTruthy();
   expect(setTaskRepeat).toHaveBeenCalledWith(expect.objectContaining({ householdId: 'synthetic-home', occurrenceId: 'occ-1', expectedVersion: 1 }), 'request');
+});
+
+test('S23-H turns chosen in TSK-005 are saved in the order pressed and the detail names them on return', async () => {
+  stored.push({
+    occurrence_id: 'occ-1', task_id: 'task-1', title: '분리수거', priority: 'NORMAL', due_date: '2027-03-01', due_time: null, status: 'READY', overdue: false,
+    assignees: ['synthetic-account'], item_id: null, item_name: null, version: 1, updated_at: '2026-12-11T01:00:00Z', description: null, notify: true,
+    started_at: null, started_by: null, completed_at: null, completed_by: null, created_by: 'synthetic-account', created_at: '2026-12-11T01:00:00Z',
+    step_count: 0, done_step_count: 0, repeating: false, repeat: null,
+  });
+  await renderRouter(routes, { initialUrl: '/tasks/occ-1', wrapper: Providers });
+  await fireEvent.press(await screen.findByRole('button', { name: '반복 설정' }));
+  await waitFor(() => expect(screen).toHavePathname('/tasks/repeat'));
+  await fireEvent.press(await screen.findByRole('radio', { name: '반복 사용' }));
+  // The family of the household in use: me and one more.
+  await fireEvent.press(await screen.findByRole('radio', { name: '돌아가며 한 명씩' }));
+  expect(screen.getByRole('checkbox', { name: '나', checked: true })).toBeTruthy();
+  await fireEvent.press(screen.getByRole('checkbox', { name: '구성원 partner-' }));
+  expect(screen.getByText('이 회차 담당은 그대로예요(나). 다음 회차부터 구성원 partner- → 나 순서로 한 명씩 맡아요.')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: '저장' }));
+  await waitFor(() => expect(screen).toHavePathname('/tasks/occ-1'));
+  expect(await screen.findByText('반복: 매주 월 · 돌아가며 나 → 구성원 partner-')).toBeTruthy();
+  expect(setTaskRepeat).toHaveBeenCalledWith(expect.objectContaining({
+    householdId: 'synthetic-home', occurrenceId: 'occ-1', expectedVersion: 1,
+    draft: expect.objectContaining({ assign: 'ROTATE', rotation: ['synthetic-account', 'partner-account'] }),
+  }), 'request');
 });
 
 test('TSK001_BTN_Repeat opens the new task form with the repeat step chosen', async () => {

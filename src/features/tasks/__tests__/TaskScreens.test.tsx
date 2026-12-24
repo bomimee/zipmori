@@ -523,6 +523,23 @@ test('TSK-003 shows the repeat rule, opens TSK-005, and deletes only this occurr
   await waitFor(() => expect(onClose).toHaveBeenCalled());
 });
 
+test('S23-H TSK-003 says whose turns a repeating task goes round, in their order', async () => {
+  jest.mocked(useMemberNames).mockReturnValue(new Map([['other-account-id', '아빠']]));
+  jest.mocked(getTask)
+    .mockResolvedValueOnce(task({ repeating: true, repeat: { ...weekly, rotation: ['other-account-id', 'me-account', 'kid-account-id'] } }))
+    // Everyone of the order has left; a rule for the same people; a stopped rule that took turns.
+    .mockResolvedValueOnce(task({ repeating: true, repeat: { ...weekly, rotation: [] } }))
+    .mockResolvedValueOnce(task({ repeating: true, repeat: { ...weekly, rotation: null } }))
+    .mockResolvedValueOnce(task({ repeat: { ...weekly, active: false, rotation: ['other-account-id', 'me-account'] } }));
+  const open = () => show(<TaskDetail householdId="home" occurrenceId="occ" onEdit={jest.fn()} onSteps={jest.fn()} onOpenItem={jest.fn()} onRepeat={jest.fn()} onClose={jest.fn()} />);
+  for (const line of ['반복: 2주마다 월·목 · 돌아가며 아빠 → 나 → 구성원 kid-acco', '반복: 2주마다 월·목 · 돌아가며 맡을 가족 없음', '반복: 2주마다 월·목', '반복: 중지됨']) {
+    const shown = await open();
+    expect(await screen.findByText(line)).toBeTruthy();
+    expect(screen.getAllByText(/^반복: /)).toHaveLength(1);
+    await shown.unmount();
+  }
+});
+
 test('TSK-003 marks a stopped repeat and a single task', async () => {
   jest.mocked(getTask).mockResolvedValueOnce(task({ repeat: { ...weekly, active: false } })).mockResolvedValueOnce(task());
   const first = await show(<TaskDetail householdId="home" occurrenceId="occ" onEdit={jest.fn()} onSteps={jest.fn()} onOpenItem={jest.fn()} onRepeat={jest.fn()} onClose={jest.fn()} />);

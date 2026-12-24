@@ -81,7 +81,7 @@ test('TC-013: a weekly Monday rule shows its next dates and generates exactly th
     const detail = await get(db, home, first);
     assert.deepEqual(detail.repeat, {
       rule_id: saved.rule_id, frequency: 'WEEKLY', interval: 1, weekdays: [1], day_of_month: null, starts_on: '2027-01-04',
-      end_date: null, notify_before: 0, active: true, scheduled_date: '2027-01-04',
+      end_date: null, notify_before: 0, active: true, scheduled_date: '2027-01-04', rotation: null,
     });
     assert.equal((await get(db, home, rows[3].id)).repeat.scheduled_date, '2027-01-25');
   });

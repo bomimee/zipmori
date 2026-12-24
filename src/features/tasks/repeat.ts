@@ -1,3 +1,4 @@
+import { memberLabel } from '@/features/household/members';
 import { supabase } from '@/lib/supabase';
 import { isCalendarDate } from '@/shared/dates';
 
@@ -12,17 +13,27 @@ export const isoWeekdayLabels: Record<number, string> = { 1: '월', 2: '화', 3:
 export const maxRepeatInterval = 365;
 export const maxNotifyBefore = 30;
 export const repeatPreviewCount = 5;
+/** S23-H (TSK005_AssignmentMode): every occurrence goes to the same people, or to one member at a time in turn. */
+export type RepeatAssign = 'FIXED' | 'ROTATE';
+export const minRotation = 2;
 
-/** get_task().repeat: the series' active rule (or the stopped one) and this occurrence's slot. */
+/**
+ * get_task().repeat: the series' active rule (or the stopped one) and this occurrence's slot. S23-H `rotation`: the
+ * members who take turns, in their order; null, or absent on a server without it, when every occurrence goes to the
+ * same people.
+ */
 export type TaskRepeat = {
   rule_id: string; frequency: RepeatFrequency; interval: number; weekdays: number[] | null; day_of_month: number | null;
   starts_on: string; end_date: string | null; notify_before: number; active: boolean; scheduled_date: string | null;
+  rotation?: string[] | null;
 };
 export type RepeatDraft = {
   enabled: boolean; frequency: RepeatFrequency; interval: string; weekdays: number[]; dayOfMonth: string;
   endType: 'NEVER' | 'ON_DATE'; endDate: string; notifyBefore: string;
+  /** With ROTATE, `rotation` is the order of the turns: the members in the order they were chosen. */
+  assign: RepeatAssign; rotation: string[];
 };
-export type RepeatFieldErrors = Partial<Record<'interval' | 'weekdays' | 'dayOfMonth' | 'endDate' | 'notifyBefore', string>>;
+export type RepeatFieldErrors = Partial<Record<'interval' | 'weekdays' | 'dayOfMonth' | 'endDate' | 'rotation' | 'notifyBefore', string>>;
 export type RepeatReceipt = {
   household_id: string; occurrence_id: string; task_id: string; rule_id: string | null; version: number; generated: number; removed: number;
 };
@@ -33,16 +44,21 @@ export const isoWeekday = (date: string) => {
   return day === 0 ? 7 : day;
 };
 
-/** TSK-005 defaults from the occurrence date: off; weekly on its weekday or monthly on its day; no end; no reminder. */
+/**
+ * TSK-005 defaults from the occurrence date: off; weekly on its weekday or monthly on its day; no end; no reminder;
+ * the same people every time.
+ */
 export const newRepeatDraft = (start: string): RepeatDraft => ({
   enabled: false, frequency: 'WEEKLY', interval: '1', weekdays: [isoWeekday(start)], dayOfMonth: String(Number(start.slice(8, 10))),
-  endType: 'NEVER', endDate: '', notifyBefore: '0',
+  endType: 'NEVER', endDate: '', notifyBefore: '0', assign: 'FIXED', rotation: [],
 });
 /** The form for an occurrence: its active rule, or the defaults when it does not repeat (any more). */
 export const repeatDraftOf = (repeat: TaskRepeat | null, start: string): RepeatDraft => (repeat?.active ? {
   enabled: true, frequency: repeat.frequency, interval: String(repeat.interval), weekdays: repeat.weekdays ?? [isoWeekday(start)],
   dayOfMonth: String(repeat.day_of_month ?? Number(start.slice(8, 10))), endType: repeat.end_date ? 'ON_DATE' : 'NEVER',
   endDate: repeat.end_date ?? '', notifyBefore: String(repeat.notify_before),
+  // An order that everyone has left is still an order: the rule rotates, with nobody to take a turn.
+  assign: repeat.rotation ? 'ROTATE' : 'FIXED', rotation: repeat.rotation ?? [],
 } : newRepeatDraft(start));
 
 const whole = (value: string, min: number, max: number) => /^\d{1,3}$/.test(value.trim()) && Number(value) >= min && Number(value) <= max;
@@ -57,6 +73,7 @@ export function validateRepeatDraft(draft: RepeatDraft, start: string): RepeatFi
     if (!isCalendarDate(draft.endDate)) errors.endDate = '종료일을 2026-12-31 형식으로 입력해 주세요.';
     else if (draft.endDate < start) errors.endDate = `종료일은 시작일(${start}) 이후로 골라 주세요.`;
   }
+  if (draft.assign === 'ROTATE' && draft.rotation.length < minRotation) errors.rotation = `돌아가며 맡을 가족을 ${minRotation}명 이상 골라 주세요.`;
   if (!whole(draft.notifyBefore, 0, maxNotifyBefore)) errors.notifyBefore = `미리 알림은 0~${maxNotifyBefore}일 사이로 입력해 주세요.`;
   return errors;
 }
@@ -90,6 +107,21 @@ export const describeRepeatDraft = (draft: RepeatDraft) => describeRepeat({
   end_date: draft.endType === 'ON_DATE' ? draft.endDate : null,
 });
 
+/**
+ * S23-H: the order the turns are taken in from the occurrence the repeat is saved from, as the server gives them. The
+ * member after the one of the order who has that occurrence comes first; when none or several of them have it, the
+ * first of the order does.
+ */
+export function turnsFrom(rotation: readonly string[], holders: readonly string[]) {
+  const mine = rotation.filter((id) => holders.includes(id));
+  // After the last of the order nobody is left to come first, so the order is as it was chosen.
+  const after = mine.length === 1 ? rotation.indexOf(mine[0]) + 1 : 0;
+  return [...rotation.slice(after), ...rotation.slice(0, after)];
+}
+/** "돌아가며 나 → 하준 → 아빠": the order a rotating rule keeps; one name when the others have left. */
+export const describeTurns = (rotation: readonly string[], actorId: string | undefined, names?: ReadonlyMap<string, string>) =>
+  (rotation.length ? `돌아가며 ${rotation.map((id) => memberLabel(id, actorId, names)).join(' → ')}` : '돌아가며 맡을 가족 없음');
+
 function requireSupabase() {
   if (!supabase) throw new Error('Supabase is not configured');
   return supabase;
@@ -99,7 +131,11 @@ function requireSupabase() {
 export async function setTaskRepeat(input: { householdId: string; occurrenceId: string; expectedVersion: number; draft: RepeatDraft }, requestId: string) {
   const client = requireSupabase();
   const rule = input.draft.enabled
-    ? { ...ruleFields(input.draft), p_notify_before: Number(input.draft.notifyBefore) }
+    ? {
+      ...ruleFields(input.draft), p_notify_before: Number(input.draft.notifyBefore),
+      // S23-H: the order goes only with a rule that takes turns, so any other still saves on a server without it.
+      ...(input.draft.assign === 'ROTATE' ? { p_rotation: input.draft.rotation } : {}),
+    }
     : { p_frequency: null, p_interval: null, p_weekdays: null, p_day_of_month: null, p_end_date: null, p_notify_before: null };
   const { data, error } = await client.rpc('set_task_repeat', {
     p_request_id: requestId, p_household_id: input.householdId, p_occurrence_id: input.occurrenceId,

@@ -1,7 +1,7 @@
 import { supabase } from '@/lib/supabase';
 import {
-  describeRepeat, describeRepeatDraft, fillTaskOccurrences, isoWeekday, newRepeatDraft, previewTaskRepeat, repeatDraftOf, setTaskRepeat,
-  validateRepeatDraft, type RepeatDraft, type TaskRepeat,
+  describeRepeat, describeRepeatDraft, describeTurns, fillTaskOccurrences, isoWeekday, newRepeatDraft, previewTaskRepeat, repeatDraftOf,
+  setTaskRepeat, turnsFrom, validateRepeatDraft, type RepeatDraft, type TaskRepeat,
 } from '../repeat';
 import { describeTaskEvent, isStaleTaskError, taskErrorMessage, taskRowDetail, type TaskSummary } from '../tasks';
 
@@ -21,11 +21,70 @@ test('TSK-005 defaults come from the occurrence date: off, weekly on its weekday
   expect([isoWeekday('2027-01-04'), isoWeekday('2027-01-09'), isoWeekday('2027-01-10')]).toEqual([1, 6, 7]);
   expect(newRepeatDraft('2027-01-31')).toEqual({
     enabled: false, frequency: 'WEEKLY', interval: '1', weekdays: [7], dayOfMonth: '31', endType: 'NEVER', endDate: '', notifyBefore: '0',
+    assign: 'FIXED', rotation: [],
   });
   expect(repeatDraftOf(rule({ frequency: 'MONTHLY', weekdays: null, day_of_month: 31, end_date: '2027-12-31', notify_before: 3, interval: 2 }), '2027-01-04'))
-    .toEqual({ enabled: true, frequency: 'MONTHLY', interval: '2', weekdays: [1], dayOfMonth: '31', endType: 'ON_DATE', endDate: '2027-12-31', notifyBefore: '3' });
+    .toEqual({
+      enabled: true, frequency: 'MONTHLY', interval: '2', weekdays: [1], dayOfMonth: '31', endType: 'ON_DATE', endDate: '2027-12-31', notifyBefore: '3',
+      assign: 'FIXED', rotation: [],
+    });
   expect(repeatDraftOf(rule({ active: false }), '2027-01-05')).toEqual(newRepeatDraft('2027-01-05'));
   expect(repeatDraftOf(null, '2027-01-05').enabled).toBe(false);
+});
+
+test('S23-H a rule that takes turns opens with its order; one without, or from a server without turns, with the same people', () => {
+  const turns = (repeat: TaskRepeat | null) => { const { assign, rotation } = repeatDraftOf(repeat, '2027-01-04'); return [assign, rotation]; };
+  expect(turns(rule({ rotation: ['b', 'a', 'c'] }))).toEqual(['ROTATE', ['b', 'a', 'c']]);
+  // Everyone of the order has left: it still takes turns, with nobody to take one.
+  expect(turns(rule({ rotation: [] }))).toEqual(['ROTATE', []]);
+  expect(turns(rule({ rotation: null }))).toEqual(['FIXED', []]);
+  expect(turns(rule())).toEqual(['FIXED', []]);
+  // A stopped rule starts again from the defaults, as its other fields do.
+  expect(turns(rule({ active: false, rotation: ['b', 'a'] }))).toEqual(['FIXED', []]);
+  expect(turns(null)).toEqual(['FIXED', []]);
+});
+
+test('S23-H turns need two or more people; the same people every time need no order', () => {
+  const message = '돌아가며 맡을 가족을 2명 이상 골라 주세요.';
+  expect(validateRepeatDraft(draft({ assign: 'ROTATE' }), '2027-01-04')).toEqual({ rotation: message });
+  expect(validateRepeatDraft(draft({ assign: 'ROTATE', rotation: ['a'] }), '2027-01-04')).toEqual({ rotation: message });
+  expect(validateRepeatDraft(draft({ assign: 'ROTATE', rotation: ['a', 'b'] }), '2027-01-04')).toEqual({});
+  expect(validateRepeatDraft(draft({ assign: 'ROTATE', rotation: ['a', 'b', 'c'] }), '2027-01-04')).toEqual({});
+  expect(validateRepeatDraft(draft({ assign: 'FIXED', rotation: ['a'] }), '2027-01-04')).toEqual({});
+  expect(validateRepeatDraft(draft({ assign: 'ROTATE', enabled: false }), '2027-01-04')).toEqual({});
+  // Beside the other fields, not in place of them.
+  expect(validateRepeatDraft(draft({ assign: 'ROTATE', interval: '0', notifyBefore: '31' }), '2027-01-04')).toEqual({
+    interval: '반복 간격은 1~365 사이의 숫자로 입력해 주세요.', rotation: message, notifyBefore: '미리 알림은 0~30일 사이로 입력해 주세요.',
+  });
+});
+
+test('S23-H the turns go on after the one member of the order who has the occurrence, else from the first', () => {
+  const order = ['a', 'b', 'c'];
+  expect(turnsFrom(order, ['a'])).toEqual(['b', 'c', 'a']);
+  expect(turnsFrom(order, ['b'])).toEqual(['c', 'a', 'b']);
+  // The last of the order has it: round to the first.
+  expect(turnsFrom(order, ['c'])).toEqual(['a', 'b', 'c']);
+  // Someone outside the order, nobody, or two of the order: nobody's turn is told by it.
+  expect(turnsFrom(order, ['x'])).toEqual(['a', 'b', 'c']);
+  expect(turnsFrom(order, [])).toEqual(['a', 'b', 'c']);
+  expect(turnsFrom(order, ['b', 'c'])).toEqual(['a', 'b', 'c']);
+  expect(turnsFrom(order, ['a', 'b', 'c'])).toEqual(['a', 'b', 'c']);
+  // One of the order together with someone outside it: after the one of the order.
+  expect(turnsFrom(order, ['x', 'b'])).toEqual(['c', 'a', 'b']);
+  expect(turnsFrom(['c', 'a'], ['a', 'x'])).toEqual(['c', 'a']);
+  expect(turnsFrom(['c', 'a'], ['x', 'c'])).toEqual(['a', 'c']);
+  expect(turnsFrom([], ['a'])).toEqual([]);
+  // The order given is left as it was.
+  expect(order).toEqual(['a', 'b', 'c']);
+});
+
+test('S23-H an order reads as names with arrows, me as 나', () => {
+  const names = new Map([['dad-account', '아빠'], ['kid-account', '하준']]);
+  expect(describeTurns(['kid-account', 'me', 'dad-account'], 'me', names)).toBe('돌아가며 하준 → 나 → 아빠');
+  expect(describeTurns(['me', 'guest-account-id'], 'me', names)).toBe('돌아가며 나 → 구성원 guest-ac');
+  expect(describeTurns(['dad-account'], 'me', names)).toBe('돌아가며 아빠');
+  expect(describeTurns([], 'me', names)).toBe('돌아가며 맡을 가족 없음');
+  expect(describeTurns(['dad-account', 'me'], undefined)).toBe('돌아가며 구성원 dad-acco → 구성원 me');
 });
 
 test('TSK-005 refuses a zero interval, a weekly rule without a weekday, a bad day and an end before the start', () => {
@@ -78,6 +137,24 @@ test('repeat commands send only the fields of the chosen frequency, and a disabl
     p_frequency: null, p_interval: null, p_weekdays: null, p_day_of_month: null, p_end_date: null, p_notify_before: null,
   });
 
+  // S23-H: the order goes with a rule that takes turns, as it was chosen. Any other save is the command as it was,
+  // so it still works on a server without turns: an order left in the form is not sent, and neither is one with a stop.
+  await setTaskRepeat({ householdId: 'home', occurrenceId: 'occ', expectedVersion: 5, draft: draft({ assign: 'ROTATE', rotation: ['c', 'a', 'b'] }) }, 'r4');
+  expect(rpc()).toHaveBeenLastCalledWith('set_task_repeat', {
+    p_request_id: 'r4', p_household_id: 'home', p_occurrence_id: 'occ', p_expected_version: 5,
+    p_frequency: 'WEEKLY', p_interval: 1, p_weekdays: [1], p_day_of_month: null, p_end_date: null, p_notify_before: 0, p_rotation: ['c', 'a', 'b'],
+  });
+  await setTaskRepeat({ householdId: 'home', occurrenceId: 'occ', expectedVersion: 5, draft: draft({ assign: 'FIXED', rotation: ['c', 'a'] }) }, 'r5');
+  expect(rpc()).toHaveBeenLastCalledWith('set_task_repeat', {
+    p_request_id: 'r5', p_household_id: 'home', p_occurrence_id: 'occ', p_expected_version: 5,
+    p_frequency: 'WEEKLY', p_interval: 1, p_weekdays: [1], p_day_of_month: null, p_end_date: null, p_notify_before: 0,
+  });
+  await setTaskRepeat({ householdId: 'home', occurrenceId: 'occ', expectedVersion: 5, draft: draft({ enabled: false, assign: 'ROTATE', rotation: ['c', 'a'] }) }, 'r6');
+  expect(rpc()).toHaveBeenLastCalledWith('set_task_repeat', {
+    p_request_id: 'r6', p_household_id: 'home', p_occurrence_id: 'occ', p_expected_version: 5,
+    p_frequency: null, p_interval: null, p_weekdays: null, p_day_of_month: null, p_end_date: null, p_notify_before: null,
+  });
+
   rpc().mockResolvedValueOnce({ data: ['2027-01-04', '2027-01-06'], error: null } as never);
   await expect(previewTaskRepeat({ householdId: 'home', start: '2027-01-04', draft: draft({ frequency: 'DAILY', interval: '2' }) }))
     .resolves.toEqual(['2027-01-04', '2027-01-06']);
@@ -104,6 +181,13 @@ test('repeating rows, repeat history and repeat errors read as next steps', () =
     id: 1, actor_id: 'me', kind: 'REPEAT_SET', created_at: at,
     detail: { frequency: 'WEEKLY', interval: 2, weekdays: [1, 4], day_of_month: null, end_date: null, starts_on: '2026-12-14', generated: 7, removed: 0 },
   }, 'me')).toBe('반복 설정 (2주마다 월·목) · 나 · 12월 11일 09:30');
+  // S23-H: the record says how many take turns; anything else there is not read as a count.
+  const set = (rotation: unknown) => describeTaskEvent({
+    id: 3, actor_id: 'me', kind: 'REPEAT_SET', created_at: at, detail: { frequency: 'DAILY', interval: 1, weekdays: null, day_of_month: null, end_date: null, rotation },
+  }, 'me');
+  expect(set(3)).toBe('반복 설정 (매일 · 3명이 돌아가며) · 나 · 12월 11일 09:30');
+  expect(set(['a', 'b'])).toBe('반복 설정 (매일) · 나 · 12월 11일 09:30');
+  expect(set(undefined)).toBe('반복 설정 (매일) · 나 · 12월 11일 09:30');
   expect(describeTaskEvent({ id: 2, actor_id: 'me', kind: 'REPEAT_STOPPED', detail: { after: '2026-12-14', removed: 3 }, created_at: at }, 'me'))
     .toBe('반복 중지 (12월 14일 회차까지) · 나 · 12월 11일 09:30');
   const messages = ['WEEKDAYS_REQUIRED', 'END_BEFORE_START', 'DUE_DATE_REQUIRED'].map((message) => taskErrorMessage({ code: '22023', message }));

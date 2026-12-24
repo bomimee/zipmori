@@ -1,6 +1,6 @@
 # 할 일 데이터 계약 (S09~S11)
 
-기준: `supabase/migrations/20261211000500_tasks.sql`(S09), `20261211000600_task_steps.sql`(S10 세부 단계), `20261211000700_task_repeat.sql`(S11 반복). 화면 TSK-001~005와 TC-011~013이 대상이다. 정책은 [DECISIONS.md](DECISIONS.md)의 P-02·P-03·P-07·P-08·D-04·D-05·D-06·D-10·D-11과 S09~S11 개발 기준을 따른다. **2026-12-15 실제 Supabase 서버에 적용했고 카탈로그 점검을 통과했다. 실제 JWT·별도 세션 서비스 검증은 남아 있다.** 물건 연결이 `public.items`를 참조하므로 S07 물건 마이그레이션 뒤에, S10·S11은 S09 뒤에 순서대로 적용한다.
+기준: `supabase/migrations/20261211000500_tasks.sql`(S09), `20261211000600_task_steps.sql`(S10 세부 단계), `20261211000700_task_repeat.sql`(S11 반복), `20261224000300_task_rotation.sql`(S23-H 돌아가며 맡기, **서버 미적용**). 화면 TSK-001~005와 TC-011~013이 대상이다. 정책은 [DECISIONS.md](DECISIONS.md)의 P-02·P-03·P-07·P-08·D-04·D-05·D-06·D-10·D-11과 S09~S11 개발 기준을 따른다. **2026-12-15 실제 Supabase 서버에 적용했고 카탈로그 점검을 통과했다. 실제 JWT·별도 세션 서비스 검증은 남아 있다.** 물건 연결이 `public.items`를 참조하므로 S07 물건 마이그레이션 뒤에, S10·S11은 S09 뒤에 순서대로 적용한다.
 
 ## 구조
 
@@ -90,7 +90,7 @@ TSK-004와 TC-012의 계약이다. 단계는 **회차**에 속한다(P-07: 완�
 
 TSK-005와 TC-013의 계약이다(S11-A 데이터·명령, S11-B 화면). 반복은 원본(`tasks`)에 붙는 **규칙 버전**(`task_rules`)으로 저장하고, 규칙이 실제 회차를 만든다(P-07). 날짜 계산은 서버 함수 `zipmori_private.rule_dates` 하나뿐이며 미리보기와 생성이 같이 쓴다. 그래서 미리보기와 실제 회차 날짜가 다를 수 없다.
 
-규칙 버전: `frequency`(`DAILY`·`WEEKLY`·`MONTHLY`), `interval_count`(1~365), `weekdays`(ISO 1=월~7=일, 주 반복만, 1개 이상), `day_of_month`(1~31, 월 반복만), `starts_on`(시작일이자 간격의 기준), `end_date`(포함, NULL=종료 없음), `cutoff`(뒤 버전·중지로 끝난 첫 날짜), 고정 배정(FIXED)인 `assignees`·`due_time`, 단계 템플릿 `steps`, `notify_before`(0~30일, S16에서 사용), `generated_through`(생성을 마친 날짜). 할 일마다 활성 버전(`cutoff` 없음)은 하나다.
+규칙 버전: `frequency`(`DAILY`·`WEEKLY`·`MONTHLY`), `interval_count`(1~365), `weekdays`(ISO 1=월~7=일, 주 반복만, 1개 이상), `day_of_month`(1~31, 월 반복만), `starts_on`(시작일이자 간격의 기준), `end_date`(포함, NULL=종료 없음), `cutoff`(뒤 버전·중지로 끝난 첫 날짜), `assignees`·`due_time`(S11은 고정 배정(FIXED)뿐이었고, S23-H가 돌아가며 맡기를 더했다: 아래 '돌아가며 맡기' 절), 단계 템플릿 `steps`, `notify_before`(0~30일, S16에서 사용), `generated_through`(생성을 마친 날짜). 할 일마다 활성 버전(`cutoff` 없음)은 하나다.
 
 - 날짜 규칙: 매일은 시작일부터 n일마다. 매주는 월~일 주 단위로, 시작일이 속한 주부터 n주마다 고른 요일. 매월은 시작 달부터 n개월마다 고른 날짜이며 그 날짜가 없는 달은 말일, 다음 달은 다시 원래 날짜다(D-05: 1/31→2/28·2/29→3/31). 시작일 전·종료일 뒤는 만들지 않는다.
 - 회차 슬롯: 회차는 `(rule_id, scheduled_date)`가 유일하다(삭제된 회차 포함). 같은 날짜를 두 번 만들 수 없고, 지운 회차는 같은 버전이 다시 만들지 않는다. 생성은 규칙 행을 잠그고 `on conflict do nothing`으로 넣어 여러 요청이 겹쳐도 한 번만 생긴다.
@@ -102,13 +102,38 @@ TSK-005와 TC-013의 계약이다(S11-A 데이터·명령, S11-B 화면). 반복
 | `preview_task_repeat(household, frequency, interval, weekdays, day_of_month, starts_on, end_date, count≤10)` | INVOKER | TSK005_BTN_Preview. 시작일부터 규칙 날짜 `count`개(기본 5). 저장과 같은 입력 검사 |
 | `fill_task_occurrences(household, through)` | DEFINER | 활성 구성원만. 가구의 모든 규칙 버전을 `max(오늘+90, through)`까지 채우고 수만 돌려준다. `through`는 오늘+365일까지 |
 
-입력 오류는 `22023`: 간격 0·366, 없는 요일·월 일자, 빈도에 맞지 않는 필드는 `VALIDATION_ERROR`, 주 반복의 빈 요일은 `WEEKDAYS_REQUIRED`, 시작일보다 이른 종료일은 `END_BEFORE_START`. `get_task.repeat`는 활성 규칙(중지됐으면 이 회차의 규칙)을 `{rule_id, frequency, interval, weekdays, day_of_month, starts_on, end_date, notify_before, active, scheduled_date}`로 준다. 구성원이 제거되면 새 트리거가 규칙의 담당자에서도 그 사람을 뺀다(기존 트리거가 미완료 회차·단계 담당을 해제한다).
+입력 오류는 `22023`: 간격 0·366, 없는 요일·월 일자, 빈도에 맞지 않는 필드는 `VALIDATION_ERROR`, 주 반복의 빈 요일은 `WEEKDAYS_REQUIRED`, 시작일보다 이른 종료일은 `END_BEFORE_START`. `get_task.repeat`는 활성 규칙(중지됐으면 이 회차의 규칙)을 `{rule_id, frequency, interval, weekdays, day_of_month, starts_on, end_date, notify_before, active, scheduled_date}`로 준다(S23-H부터 `rotation`도). 구성원이 제거되면 새 트리거가 규칙의 담당자에서도 그 사람을 뺀다(기존 트리거가 미완료 회차·단계 담당을 해제한다).
 
 이 회차만 바꾸기는 기존 `update_task`다. 기한·시각·담당은 그 회차에만 적용되고, 이름·설명·우선순위·관련 물건·알림은 원본(반복 전체)에 속해 다른 회차 표시에도 반영된다. 이 회차를 지우면 그 회차만 사라지고 반복은 계속된다.
 
 앱(S11-A): `src/features/tasks/repeat.ts`(규칙 타입, 회차 날짜 기준 기본값, 입력 검증, 규칙 문장 `매주 월·수`·`매월 31일 (없는 날은 그달 말일)`, 저장·중지·미리보기·보충 래퍼). `tasks.ts`는 목록 행의 `반복` 표시, 반복 이력 문구, 반복 오류 문구를 더한다.
 
-화면(S11-B): TSK-005는 `/tasks/repeat?id=<회차 id>`(`TaskRepeat.tsx`)다. 시작일은 이 회차의 예정일(없으면 기한 날짜)이고, 기한 날짜가 없으면 저장 대신 기한을 먼저 정하라고 안내한다. `반복 사용`·유형(고른 유형의 필드만 표시)·간격·요일·일자(29~31일은 말일 보정 안내)·종료 조건·미리 알림을 입력하고, 배정 방식은 고정(이 회차의 담당·시각·단계)으로 보여 준다. `예정일 보기`는 서버 미리보기 5회를 보여 주며 입력을 바꾸면 지운다. 이 회차가 규칙 날짜가 아니면 이 회차는 그대로 두고 다음 날짜부터 따른다고, 지난 날짜가 섞이면 오늘부터 만든다고 알린다. 저장은 상세의 회차 버전으로 보내고 충돌하면 최신 내용으로 폼을 다시 연다. 활성 규칙에서 `반복 안 함`으로 저장하면 중지다. TSK-003은 `반복: 2주마다 월·목`·`반복: 중지됨`·`반복: 안 함`과 `반복 설정` 버튼을 보여 주고, 반복 회차 삭제는 그 회차만 지운다고 묻는다. TSK-002 등록에는 `저장 후 반복 설정`(기한 필수)이 있어 저장 뒤 TSK-005(`from=new`, 반복 사용 켜짐)로 이어지고, 떠나면 새 할 일 상세로 간다. 할 일 탭의 `반복 할 일 추가`(TSK001_BTN_Repeat)는 이 선택을 켠 등록 화면을 연다. 반복 회차 수정 화면은 이 회차만 바뀌는 필드와 전체에 반영되는 필드를 안내한다. 목록은 첫 쪽을 읽기 전에 `fill_task_occurrences`를 부르고, 실패해도 있는 회차로 목록을 보여 준다.
+화면(S11-B): TSK-005는 `/tasks/repeat?id=<회차 id>`(`TaskRepeat.tsx`)다. 시작일은 이 회차의 예정일(없으면 기한 날짜)이고, 기한 날짜가 없으면 저장 대신 기한을 먼저 정하라고 안내한다. `반복 사용`·유형(고른 유형의 필드만 표시)·간격·요일·일자(29~31일은 말일 보정 안내)·종료 조건·미리 알림을 입력한다. 담당 방식은 S11에서 고정(이 회차의 담당·시각·단계)뿐이라 읽기 전용이었고, S23-H부터 '매번 같은 담당자'와 '돌아가며 한 명씩' 중에서 고른다. `예정일 보기`는 서버 미리보기 5회를 보여 주며 입력을 바꾸면 지운다. 이 회차가 규칙 날짜가 아니면 이 회차는 그대로 두고 다음 날짜부터 따른다고, 지난 날짜가 섞이면 오늘부터 만든다고 알린다. 저장은 상세의 회차 버전으로 보내고 충돌하면 최신 내용으로 폼을 다시 연다. 활성 규칙에서 `반복 안 함`으로 저장하면 중지다. TSK-003은 `반복: 2주마다 월·목`·`반복: 중지됨`·`반복: 안 함`과 `반복 설정` 버튼을 보여 주고, 반복 회차 삭제는 그 회차만 지운다고 묻는다. TSK-002 등록에는 `저장 후 반복 설정`(기한 필수)이 있어 저장 뒤 TSK-005(`from=new`, 반복 사용 켜짐)로 이어지고, 떠나면 새 할 일 상세로 간다. 할 일 탭의 `반복 할 일 추가`(TSK001_BTN_Repeat)는 이 선택을 켠 등록 화면을 연다. 반복 회차 수정 화면은 이 회차만 바뀌는 필드와 전체에 반영되는 필드를 안내한다. 목록은 첫 쪽을 읽기 전에 `fill_task_occurrences`를 부르고, 실패해도 있는 회차로 목록을 보여 준다.
+
+## 돌아가며 맡기 (S23-H)
+
+TSK005_AssignmentMode의 두 번째 방식이다. 38번 마이그레이션 `20261224000300_task_rotation.sql`이 `task_rules`에 `assign_mode`(`FIXED` 기본·`ROTATE`)와 `next_turn`(0 이상)을 더한다. `FIXED`는 S11 그대로 회차마다 규칙의 담당자 모두에게 준다. `ROTATE`는 `assignees`를 **순서**로 읽어 만든 회차마다 한 명에게 주고, `next_turn`은 다음에 만들 회차가 갈 자리(0부터)다. 있던 규칙은 모두 `FIXED`·0이 되어 전과 같이 움직인다. 아래 규칙은 제안값(임시 가정)이다.
+
+- **순서**: 지금 가족 구성원 2명 이상, 한 사람은 한 번만이다. 화면에서 누른 순서 그대로 저장한다. 순서가 있으면 이 회차에 담당자가 없어도 저장된다(고정은 전처럼 `ASSIGNEE_REQUIRED`).
+- **이 회차는 그대로**: 반복을 저장하는 회차의 담당은 바꾸지 않는다. 다음에 만드는 회차는 이 회차를 맡은 사람 가운데 순서에 든 사람이 **한 명이면 그 다음 사람**부터, 없거나 여럿이면 순서의 첫 사람부터 받는다. 순서 밖의 사람이 함께 맡고 있어도 순서에 든 한 명이 기준이다.
+- **차례는 만든 회차만 쓴다**: 오늘보다 지난 날짜(D-06: 소급하지 않음), 이미 있는 회차(다시 저장할 때 남긴 회차 포함), 지운 회차의 날짜는 차례를 쓰지 않는다. 90일 너머의 회차는 나중에 채울 때 이어서 준다.
+- **구성원이 나가면**: S11의 트리거가 그 사람을 규칙의 담당자에서 빼면서 `next_turn`이 다음 차례였던 사람을 그대로 가리키게 고친다(나간 사람의 차례였으면 그 다음 사람). 이미 만들어 둔 그 사람의 회차는 S09 규칙대로 담당이 비어 남고 다시 나누지 않는다. 한 명만 남으면 그 사람이 매번 맡고, 아무도 안 남으면 담당 없는 회차를 만든다. 나갔다가 돌아온 사람은 순서에 다시 넣지 않는다.
+- **이력**: `REPEAT_SET`의 detail에 `rotation`(몇 명인지)만 남긴다. 누구인지는 남기지 않는다. 고정으로 저장한 이력에는 이 키가 없다.
+- **다시 저장·중지**: 다시 저장하면 새 규칙 버전이 그 회차를 맡은 사람 다음부터 다시 돈다. 순서 없이 저장하면 고정으로 돌아간다. 중지된 규칙의 `get_task.repeat.rotation`은 그 규칙의 순서를 그대로 준다.
+
+| 함수 | 보안 | S23-H에서 바뀐 점 |
+| --- | --- | --- |
+| `set_task_repeat(…S11의 10개…, rotation uuid[])` | DEFINER, authenticated만(anon·service_role·PUBLIC 불가) | 새 명령. S11 명령의 본문에 순서 검사·저장을 더했다. `rotation`이 NULL이면 고정이다. 2명 미만·같은 사람 두 번·NULL이 든 순서, 중지와 함께 보낸 순서는 `22023 VALIDATION_ERROR`, 지금 구성원이 아닌 사람이 든 순서는 `22023 ASSIGNEE_NOT_MEMBER`다. 요청 해시에 순서를 넣되 순서가 없으면 S11과 같은 해시라, 38번 전에 기록된 요청도 그대로 재생된다 |
+| `set_task_repeat(…S11의 10개…)` | DEFINER | 위 명령을 순서 없이 부르는 껍데기다(S11 점검 SQL이 이 이름을 DEFINER로 본다). 38번이 없는 서버의 앱, 오래된 앱, '매번 같은 담당자'로 저장하는 새 앱이 부른다 |
+| `zipmori_private.fill_task_rule(rule, through)` | INVOKER, 실행 불가 | 돌아가는 규칙이면 만든 회차마다 한 명. 규칙의 담당자 중 **지금 구성원**만 순서대로 세고, 끝나면 `next_turn`을 적는다 |
+| `zipmori_private.unassign_removed_rule_member()` | DEFINER 트리거 | 순서에서 빼면서 `next_turn`을 맞춘다 |
+| `get_task(household, occurrence)` | INVOKER | `repeat.rotation`: 돌아가는 규칙이면 순서(uuid 배열, 모두 나갔으면 빈 배열), 고정이면 `null` |
+
+알림은 손대지 않았다. 회차의 알림은 보낼 때 그 회차의 담당자를 읽으므로(S16 `task_reminder_to`), 돌아가는 회차의 알림은 그 차례인 한 사람에게만 간다.
+
+앱: `repeat.ts`가 폼 값 `assign`·`rotation`, '2명 이상' 검사, `turnsFrom`(서버와 같은 규칙으로 다음 차례부터 읽은 순서), `describeTurns`(`돌아가며 나 → 하준 → 아빠`)를 더한다. 순서(`p_rotation`)는 돌아가는 규칙을 저장할 때만 보낸다. 그래서 38번이 없는 서버에서도 '매번 같은 담당자' 저장과 중지는 전처럼 되고, 돌아가며 저장만 '서버에 이 기능이 아직 준비되지 않았어요. 서버 업데이트 후 다시 시도해 주세요.'로 끝난다. TSK-005(`TaskRepeat.tsx`)는 가족이 2명 이상일 때 `담당 방식`을 묻고, '돌아가며 한 명씩'을 고르면 가족 목록(나 먼저)에서 누른 순서대로 순서를 만든다. 처음 고를 때는 이 회차를 맡은 가족이 들어가 있다. 2명 이상이면 `이 회차 담당은 그대로예요(나). 다음 회차부터 하준 → 아빠 → 나 순서로 한 명씩 맡아요.`를 보여 준다. 순서에 가족 공간에서 나간 사람이 있으면 그 사람을 `(가족 공간에서 나감)`으로 표시하고 빼 달라고 안내한다(서버는 그런 순서를 거절하고, 거절되면 가족 목록을 다시 읽는다). TSK-003은 `반복: 매주 월 · 돌아가며 나 → 하준`을, 이력은 `반복 설정 (매주 월 · 3명이 돌아가며)`를 보여 준다. 생활 묶음(S23-C)이 만드는 반복은 고정이다.
+
+알고 남긴 것: 지운 회차의 차례는 다시 주지 않는다. 다시 저장할 때 남긴(손댄) 뒤쪽 회차는 담당이 그대로라, 새로 만든 회차와 이어서 보면 같은 사람이 두 번 맡을 수 있다. 중지했다가 다시 켜면 순서는 처음부터 골라야 한다. 순서를 바꾸려면 뺐다가 다시 고른다(끌어 옮기기 없음). 예정일 미리보기는 날짜만 보이고 누구 차례인지는 보이지 않는다. 38번을 적용한 뒤 오래된 앱으로 돌아가는 규칙을 다시 저장하면 고정으로 바뀐다(10개 인자 명령은 순서를 모른다). 기한 준비 할 일(생일 몰래 준비 포함)은 반복할 수 없어 돌아가지 않는다(`DEADLINE_TASK_NO_REPEAT`).
 
 ## 검증과 서버 적용 전 조건
 
@@ -121,3 +146,5 @@ S10은 S09 적용·점검 뒤에 적용한다. 적용 후 [S10 점검 SQL](../su
 S11은 S10 적용·점검 뒤에 적용한다. 적용 후 [S11 점검 SQL](../supabase/verification/s11_repeat_check.sql)이 `s11_catalog_ok=true`를 반환해야 한다. 기준은 함수 12/12(반복 RPC 3개, 다시 만든 `delete_task`·`list_tasks`·`get_task`, 미리보기가 쓰는 계산 함수 2개의 authenticated 실행, 생성·자르기 보조 함수와 트리거 함수의 실행 불가), 바뀐 동작 표지(`list_tasks`의 `repeating`, `get_task`의 `repeat`, `delete_task`의 회차 단위 삭제, 이력 종류의 `REPEAT_STOPPED`, 규칙 담당 해제 트리거, 회차의 규칙 FK·슬롯 유일·슬롯 짝 제약), `task_rules`의 RLS·SELECT 전용·정책·제약 4개·활성 버전 유일 인덱스, 이력 1건·로컬 MD5 `4d568159971fd8bd18e222bf3274cfe8`·32491바이트 일치다. 실제 서버 시계(가구 날짜)와 별도 세션의 동시 보충은 PGlite로 검증하지 않았다. 슬롯 유일 제약은 직접 중복 삽입이 거절되는지로 확인했다. S16 worker는 같은 `zipmori_private.fill_household_rules`를 호출해야 한다.
 
 S19-D는 S07~S18 적용·점검 뒤에 적용한다(새 함수·인덱스만, 기존 객체는 바꾸지 않는다). 적용 후 [S19 점검 SQL](../supabase/verification/s19_item_task_check.sql)이 `s19_catalog_ok=true`를 반환해야 한다. 기준은 `list_item_tasks`가 INVOKER·STABLE·`search_path=''`·authenticated만 실행(anon·service_role·PUBLIC 불가)·반환 열과 한 줄 선택 표지, 이 함수가 기대는 `tasks`·`task_occurrences`의 RLS와 `deleted_at IS NULL`·`task_visible` 정책, `tasks_by_item` 부분 인덱스, 이력 1건·로컬 MD5 `d3df3bcfcdf1d4c0c4cb4985b92e6f1f`·3325바이트(LF) 일치다. 로컬 PGlite에서 점검 SQL이 true이고, anon·service_role·PUBLIC 실행 허용, DEFINER, `search_path` 해제, 인덱스 삭제, RLS 해제, 이력 불일치·없음에서 각각 false가 되는 것을 확인했다. 실제 JWT·PostgREST 경로와 서버 시계 기준 기한 지남은 별도 확인이 필요하다.
+
+S23-H(38번)는 37번 적용·점검 뒤에 적용한다. S11의 `fill_task_rule`·`unassign_removed_rule_member`·`get_task`를 다시 만들고, `set_task_repeat`에 인자 하나를 더한 명령을 둔다(있던 10개 인자 명령은 그것을 부르는 껍데기가 된다). 있던 규칙은 `FIXED`가 되어 전과 같이 움직인다. 적용 후 [S23-H 점검 SQL](../supabase/verification/s23h_task_rotation_check.sql)이 `s23h_catalog_ok=true`를 반환해야 하고, S11 점검도 그대로 true여야 한다. 기준은 `task_rules`의 두 열(형·NOT NULL·기본값·authenticated SELECT만)과 검사 제약 2개, 함수 5/5(새 명령은 DEFINER·`search_path=''`·authenticated만 실행하고 anon·service_role·PUBLIC은 불가, 껍데기 명령의 본문 전체, 채우기·트리거 함수·`get_task`의 보안 설정과 실행 권한), 바뀐 동작 표지(채우기의 차례 계산과 `next_turn` 적기, 트리거의 자리 맞추기와 `household_memberships`의 `AFTER UPDATE OF removed_at` 트리거, 명령의 순서 검사·`ASSIGNEE_NOT_MEMBER`·첫 차례 계산·이력의 `rotation`, `get_task`의 `rotation`), 이력 1건·로컬 MD5 `74f3b4c095bc9452342658acce3cd366`·17074바이트(LF) 일치다. 로컬 PGlite에서 점검 SQL이 true이고, 카탈로그를 182가지로 망가뜨리면 각각 false가 되는 것을 확인했다(anon·service_role·PUBLIC 실행 허용 포함). 로컬 테스트는 `scripts/rotation-db.test.mjs` 12개다. 테스트 DB에는 Supabase의 기본 권한이 없어서, 새 명령의 revoke에서 anon·service_role을 빼도 DB 테스트는 알지 못한다. 서버에서는 이 점검 SQL이 본다. 실제 JWT·PostgREST 경로(인자 10개 호출과 11개 호출이 각각 맞는 함수로 가는지 포함), 서버 시계 기준 가구 날짜, 별도 세션의 동시 채우기는 확인하지 못했다.
