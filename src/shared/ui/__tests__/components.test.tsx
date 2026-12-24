@@ -114,3 +114,27 @@ test('S23-D a stacked chip is narrow: the picture above its word, 48 or more eac
   await fireEvent.press(off);
   expect(onThank).toHaveBeenCalledTimes(1);
 });
+test('S23-I a chip keeps its note whole when a long name is cut short', async () => {
+  const onOpen = jest.fn();
+  await render(<>
+    <ChipButton emoji="🙋" label="캠핑용 접이식 테이블과 의자 4개 세트" note="서아 쓰는 중" onPress={onOpen} />
+    <ChipButton emoji="🙋" label="가위" note="엄마 쓰는 중" accessibilityLabel="가위, 엄마 쓰는 중 · 문구" onPress={onOpen} />
+    <ChipButton emoji="🧺" label="건전지" onPress={onOpen} />
+  </>);
+  // Read after the name, unless the chip is given its own words.
+  const long = screen.getByRole('button', { name: '캠핑용 접이식 테이블과 의자 4개 세트, 서아 쓰는 중' });
+  expect(screen.getByRole('button', { name: '가위, 엄마 쓰는 중 · 문구' })).toBeTruthy();
+  // One line each beside the picture. The name gives way; the note does not, up to the width a long nickname is cut at.
+  const name = screen.getByText('캠핑용 접이식 테이블과 의자 4개 세트');
+  const note = screen.getByText('· 서아 쓰는 중');
+  expect(name.parent?.children.map((child) => (typeof child === 'string' ? child : child.props.children)))
+    .toEqual(['🙋', '캠핑용 접이식 테이블과 의자 4개 세트', '· 서아 쓰는 중']);
+  expect([name.props.numberOfLines, note.props.numberOfLines]).toEqual([1, 1]);
+  expect(StyleSheet.flatten(name.props.style)).toEqual(expect.objectContaining({ flexShrink: 1 }));
+  expect(StyleSheet.flatten(note.props.style)).toEqual(expect.objectContaining({ flexShrink: 0, maxWidth: 140, fontSize: 15, fontWeight: '600' }));
+  // A chip without a note has its picture and its name, and is read by its name alone.
+  expect(screen.getByText('건전지').parent?.children).toHaveLength(2);
+  expect(screen.getByRole('button', { name: '건전지' })).toBeTruthy();
+  await fireEvent.press(long);
+  expect(onOpen).toHaveBeenCalledTimes(1);
+});

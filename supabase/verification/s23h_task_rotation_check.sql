@@ -66,7 +66,7 @@ with rule_table as (
     and exists (select 1 from pg_trigger t where t.tgrelid = to_regclass('public.household_memberships')
       and t.tgname = 'unassign_removed_rule_member' and not t.tgisinternal and t.tgenabled = 'O'
       and t.tgfoid = to_regprocedure('zipmori_private.unassign_removed_rule_member()')
-      and pg_get_triggerdef(t.oid) like '% AFTER UPDATE OF removed_at ON public.household_memberships FOR EACH ROW %')
+      and pg_get_triggerdef(t.oid) like '% AFTER UPDATE OF removed_at ON public.household_memberships FOR EACH ROW EXECUTE FUNCTION %unassign_removed_rule_member()')
     -- The command: an order of two or more members, each once; the request told apart by it; the turns from whoever
     -- of the order has this occurrence; a count in the history.
     and coalesce((select strpos(p.prosrc, 'actor uuid := zipmori_private.command_actor(p_request_id);') > 0
