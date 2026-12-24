@@ -10,6 +10,7 @@ import { requestFor } from '@/features/tasks/useTasks';
 import { useCommand, type PendingRequest } from '@/shared/commands';
 import { useLoaded } from '@/shared/data';
 import { householdToday } from '@/shared/dates';
+import { NewsRow } from '@/features/news/NewsRow';
 import { ShoppingRow } from '@/features/shopping/ShoppingRow';
 import { HeartsCard } from '@/features/stickers/HeartsCard';
 import { ThanksCard } from '@/features/thanks/ThanksCard';
@@ -48,6 +49,8 @@ type Props = {
   onOpenWish: () => void;
   /** S23-G: what the household has to buy. */
   onOpenShopping: () => void;
+  /** S23-J: what the household did together this week and the week before. */
+  onOpenNews: () => void;
 };
 
 const taskCards: Record<HomeTaskView, { title: string; empty: string; emoji: string }> = {
@@ -117,7 +120,7 @@ function QuickTask({ householdId, me, onAdded }: { householdId: string; me: stri
 /** HOM-001: today's work and what comes next for the selected household. Each card loads and fails on its own. */
 export function HomeDashboard({
   householdId, householdName, refreshSignal = 0, onOpenTask, onOpenUpcoming, onAddTask, onAddItem, onAddDeadline, onViewTasks, onViewCalendar,
-  onSearch, onNotifications, onOpenStickers, onOpenRoom, onOpenStarter, onOpenWish, onOpenShopping,
+  onSearch, onNotifications, onOpenStickers, onOpenRoom, onOpenStarter, onOpenWish, onOpenShopping, onOpenNews,
 }: Props) {
   const { session } = useAuth();
   const me = session?.user.id;
@@ -193,6 +196,7 @@ export function HomeDashboard({
     </Card>
     <HeartsCard householdId={householdId} refreshSignal={refreshSignal} onOpen={onOpenStickers} onDecorate={onOpenRoom}>
       <WishRow householdId={householdId} refreshSignal={refreshSignal} onOpen={onOpenWish} />
+      <NewsRow householdId={householdId} refreshSignal={refreshSignal} onOpen={onOpenNews} />
     </HeartsCard>
   </>;
 }

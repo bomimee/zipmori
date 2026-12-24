@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { listConsumables, type ConsumableSummary } from '@/features/consumables/consumables';
 import { listDeadlines, type DeadlineSummary } from '@/features/deadlines/deadlines';
+import { getFamilyNews, parseFamilyNews } from '@/features/news/news';
 import { countUnreadNotifications } from '@/features/notifications/notifications';
 import { getShoppingList, type ShoppingList } from '@/features/shopping/shopping';
 import { listRoomStickers } from '@/features/stickers/room';
@@ -34,6 +35,7 @@ jest.mock('@/features/thanks/thanks', () => ({
 }));
 jest.mock('@/features/wish/wish', () => ({ ...jest.requireActual('@/features/wish/wish'), getFamilyWish: jest.fn() }));
 jest.mock('@/features/shopping/shopping', () => ({ ...jest.requireActual('@/features/shopping/shopping'), getShoppingList: jest.fn() }));
+jest.mock('@/features/news/news', () => ({ ...jest.requireActual('@/features/news/news'), getFamilyNews: jest.fn() }));
 
 const today = householdToday();
 const other = 'other-account-id';
@@ -58,7 +60,7 @@ const show = (element: ReactElement) => render(wrap(element));
 const callbacks = () => ({
   onOpenTask: jest.fn(), onOpenUpcoming: jest.fn(), onAddTask: jest.fn(), onAddItem: jest.fn(), onAddDeadline: jest.fn(),
   onViewTasks: jest.fn(), onViewCalendar: jest.fn(), onSearch: jest.fn(), onNotifications: jest.fn(), onOpenStickers: jest.fn(),
-  onOpenRoom: jest.fn(), onOpenStarter: jest.fn(), onOpenWish: jest.fn(), onOpenShopping: jest.fn(),
+  onOpenRoom: jest.fn(), onOpenStarter: jest.fn(), onOpenWish: jest.fn(), onOpenShopping: jest.fn(), onOpenNews: jest.fn(),
 });
 // Synthetic hearts: 7 in all, the third sticker (10 hearts) next.
 const book = parseStickerBook({ hearts: 7, today: 3, daily_limit: 10, stickers: [
@@ -102,6 +104,8 @@ beforeEach(() => {
   jest.mocked(getFamilyWish).mockResolvedValue(parseWishBoard({ daily_limit: 10, wish: null, granted: [] }));
   // S23-G: nothing to buy unless a test says so.
   jest.mocked(getShoppingList).mockResolvedValue({ supplies: [], items: [], bought: [] });
+  // S23-J: nothing done in either week unless a test says so.
+  jest.mocked(getFamilyNews).mockResolvedValue(parseFamilyNews({ today, weeks: [] }));
 });
 afterEach(() => { jest.restoreAllMocks(); });
 
@@ -156,15 +160,20 @@ test('HOM-001 shows the counts, my and shared open work, and what comes next; ev
   // S23-E: the household's wish is in that card, under the hearts and above the card's own buttons.
   const wishRow = await screen.findByRole('button', { name: '가족 소원 정하기, 함께 이루고 싶은 일을 정하고 하트를 모아요' });
   expect(getFamilyWish).toHaveBeenCalledWith('home');
+  // S23-J: the week's news, under the wish.
+  const newsRow = await screen.findByRole('button', { name: '주간 가족 소식, 한 주 동안 가족이 함께 한 일을 모아 보여요' });
+  expect(getFamilyNews).toHaveBeenCalledWith('home');
   const homeCard = within(screen.getByRole('header', { name: '우리집' }).parent!);
-  expect(homeCard.getAllByRole('button')).toEqual([wishRow, screen.getByRole('button', { name: '우리집 꾸미기' }), screen.getByRole('button', { name: '스티커북 보기' })]);
+  expect(homeCard.getAllByRole('button')).toEqual([wishRow, newsRow, screen.getByRole('button', { name: '우리집 꾸미기' }),
+    screen.getByRole('button', { name: '스티커북 보기' })]);
   const labels = homeCard.getAllByLabelText(/./).map((entry) => entry.props.accessibilityLabel);
   expect(labels.indexOf('가족 소원 정하기, 함께 이루고 싶은 일을 정하고 하트를 모아요')).toBeGreaterThan(labels.indexOf('스탠드까지 하트 3개 남았어요.'));
   for (const [name, handler] of [['할 일 추가', on.onAddTask], ['물건 추가', on.onAddItem], ['만료 추가', on.onAddDeadline],
     ['전체 할 일', on.onViewTasks], ['일정 보기', on.onViewCalendar],
     ['물건·장소·할 일·만료일 검색', on.onSearch], ['알림함, 안 읽은 알림 3개', on.onNotifications], ['스티커북 보기', on.onOpenStickers],
     ['우리집 꾸미기', on.onOpenRoom], ['가족 소원 정하기, 함께 이루고 싶은 일을 정하고 하트를 모아요', on.onOpenWish],
-    ['장보기 목록, 살 것이 없어요. 필요한 것을 적어 두세요', on.onOpenShopping]] as const) {
+    ['장보기 목록, 살 것이 없어요. 필요한 것을 적어 두세요', on.onOpenShopping],
+    ['주간 가족 소식, 한 주 동안 가족이 함께 한 일을 모아 보여요', on.onOpenNews]] as const) {
     await fireEvent.press(screen.getByRole('button', { name }));
     expect(handler).toHaveBeenCalledTimes(1);
   }
@@ -182,6 +191,7 @@ test('HOM-001 cards fail on their own: a failed count, a failed list and a half-
   jest.mocked(getStickerBook).mockRejectedValue({ code: 'PGRST202', message: 'Could not find the function' });
   jest.mocked(listRoomStickers).mockRejectedValue({ code: 'PGRST202', message: 'Could not find the function' });
   jest.mocked(getFamilyWish).mockRejectedValue({ code: 'PGRST202', message: 'Could not find the function' });
+  jest.mocked(getFamilyNews).mockRejectedValue({ code: 'PGRST202', message: 'Could not find the function' });
   const on = callbacks();
   await show(<HomeDashboard householdId="home" householdName="우리 가족" {...on} />);
 
@@ -203,8 +213,11 @@ test('HOM-001 cards fail on their own: a failed count, a failed list and a half-
   expect(on.onOpenRoom).toHaveBeenCalledTimes(1);
   // S23-E: the wish is a hint too. Where it cannot be read the card is simply without it.
   expect(getFamilyWish).toHaveBeenCalledWith('home');
+  // S23-J: so is the week's news.
+  expect(getFamilyNews).toHaveBeenCalledWith('home');
   expect(within(screen.getByRole('header', { name: '우리집' }).parent!).getAllByRole('button')).toHaveLength(2);
   expect(screen.queryByRole('button', { name: /소원/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: /가족 소식/ })).toBeNull();
 
   await fireEvent.press(screen.getByRole('button', { name: '오늘 현황 다시 불러오기' }));
   expect(await screen.findByLabelText('오늘 할 일 0개')).toBeTruthy();
@@ -236,6 +249,7 @@ test('HOM-001 reads again when the tab is shown, so a completion or renewal show
   jest.mocked(countUnreadNotifications).mockResolvedValue(0);
   jest.mocked(getFamilyWish).mockResolvedValue(parseWishBoard({ daily_limit: 10, granted: [], wish: {
     id: 'w1', title: '치킨 파티', hearts_needed: 100, hearts: 37, created_by: other, created_at: '2026-12-20T03:00:00Z', version: 1 } }));
+  jest.mocked(getFamilyNews).mockResolvedValue(parseFamilyNews({ today, weeks: [{ tasks_done: 2 }] }));
   await view.rerender(<SafeAreaProvider initialMetrics={{
     frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, bottom: 0, left: 0, right: 0 },
   }}><HomeDashboard householdId="home" householdName="우리 가족" refreshSignal={1} {...on} /></SafeAreaProvider>);
@@ -251,6 +265,9 @@ test('HOM-001 reads again when the tab is shown, so a completion or renewal show
   expect(getFamilyWish).toHaveBeenCalledTimes(2);
   // S23-G: and what there is to buy.
   expect(getShoppingList).toHaveBeenCalledTimes(2);
+  // S23-J: and the week's news, with the task just finished in it.
+  expect(await screen.findByRole('button', { name: '주간 가족 소식, 이번 주 함께 한 일 2개' })).toBeTruthy();
+  expect(getFamilyNews).toHaveBeenCalledTimes(2);
 });
 
 test('S23-B a name typed on the home is saved as my task for today; the count and my list read again, and the same name again is a new task', async () => {
