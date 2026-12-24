@@ -57,8 +57,11 @@ const weekly = { frequency: 'WEEKLY', interval: 1, weekdays: [1] };
 const leave = (db, household, user) => asUser(db, owner, () =>
   rpc(db, 'select public.remove_household_member($1, $2, $3) as result', [randomUUID(), household, user]));
 
-async function family(t) {
-  const db = await setup(t);
+// `before` runs on the database as it is before this migration: what the migration has to deal with.
+async function family(t, before = null) {
+  const { db, applyRest } = await setupBefore(t, before ? migration : null);
+  if (before) await before(db);
+  await applyRest();
   const { household_id: home } = await asUser(db, owner, () => createHousehold(db, '돌아가는 가족'));
   const { household_id: other } = await asUser(db, outsider, () => createHousehold(db, '다른 가족'));
   await addMember(db, home, member);
@@ -443,7 +446,10 @@ test('a member of the order who deletes their account leaves it as one who left;
 });
 
 test('the command is for signed-in members of the household; a task kept for a deadline does not repeat; only the fill gives the turns', async (t) => {
-  const { db, home, other } = await family(t);
+  // Supabase gives new functions in public to anon, authenticated and service_role by default. The test platform
+  // does not, so that is set up first to see the migration take it back.
+  const { db, home, other } = await family(t, (before) => before.exec(
+    'alter default privileges in schema public grant execute on functions to anon, authenticated, service_role'));
   const { occurrence_id: first, task_id: task } = await asUser(db, owner, () => createTask(db, home, '빨래 개기', [owner], '2027-01-04'));
   await asUser(db, outsider, () => assert.rejects(rotate(db, home, first, 1, weekly, [owner, member]), code('42501')));
   await asUser(db, null, () => assert.rejects(rotate(db, home, first, 1, weekly, [owner, member]), code('42501')));
