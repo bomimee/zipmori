@@ -57,7 +57,7 @@
 
 ## Worker (Edge Function `notification-worker`)
 
-- `worker.mts`(가져오기 없는 순수 모듈): 실행 로그 열기 → 반복 회차 보충 → 예약 처리(100개씩 최대 10번) → 가족 활동 → 푸시 임대·발송(Expo 요청당 100개, 작업 단위로 묶음)·결과 기록 → 영수증 → 로그 닫기. 단계가 실패하면 오류를 로그에 남기고 던진다. 로그에는 건수만 있고 토큰·제목·사람은 없다.
+- `worker.mts`(가져오기 없는 순수 모듈): 실행 로그 열기 → 반복 회차 보충 → 예약 처리(100개씩 최대 10번) → 가족 활동 → 푸시 임대·발송(Expo 요청당 100개, 작업 단위로 묶음)·결과 기록 → 영수증 → 주간 가족 소식(S23-J-B, 가구의 일요일 저녁. 100가구씩 최대 10번) → 로그 닫기. 단계가 실패하면 오류를 로그에 남기고 던진다. 로그에는 건수만 있고 토큰·제목·사람은 없다.
 - 결과 판정: 기기 하나라도 받으면 `SENT`, 모두 거절되면 `FAILED`(속도 제한 `MessageRateExceeded`만 `RETRY`), 요청 자체 실패·티켓 수 불일치는 `RETRY`. `DeviceNotRegistered` 토큰은 끈다. 영수증이 아직 없거나 Expo 영수증 조회가 실패하면 다음 실행에서 다시 읽는다.
 - 문구(`composePush`): 할 일 `오늘 할 일: 제목`·`오늘 07:30까지 할 일: 제목`·`3일 뒤 할 일: 제목`, 교체 `제목 교체일이 3일 남았어요.`·`오늘 제목 교체일이에요.`, 만료 `제목 만료일이 30일 남았어요.`·`오늘 제목 만료일이에요.`, 가족 `이름님이 가족에 참여했어요.`·`가족 관리자가 바뀌었어요.`. 민감 원본은 `확인할 일정이 있어요.`(제목 `일정 알림`. S23-F에서 `만료 알림`·`확인할 만료 일정이 있어요.`를 바꿨다: 이름을 숨긴 것이 생일일 수 있다)·`확인할 할 일이 있어요.`(제목·날짜 없음). 데이터에는 알림·가구 ID, 종류, 원본 ID만 넣는다(S17의 원본 이동용).
 - `index.ts`(Deno): `POST`와 `x-worker-secret` 헤더가 함수 비밀 `NOTIFICATION_WORKER_SECRET`과 같을 때만 실행한다(`config.toml`의 `verify_jwt=false`). `SUPABASE_URL`·`SUPABASE_SERVICE_ROLE_KEY`는 Edge 런타임이 준다. Expo 보안 푸시를 켜면 `EXPO_ACCESS_TOKEN`을 함수 비밀로 둔다.
@@ -120,6 +120,8 @@ select started_at, finished_at, stats, error from zipmori_private.notification_r
 **고마워요(S23-D, `20261223000100_task_thanks.sql`)**: 알림 종류 `THANKS`와 `notifications.thanks_id`가 더해졌다. 예약 없이 `send_task_thanks`가 같은 트랜잭션에서 받는 사람의 알림함 행과 푸시 작업을 만든다. 유형 스위치가 없어 늘 알림함에 쌓이고, 푸시는 푸시 스위치·방해금지·보내기 전 재확인을 그대로 따른다. `list_notifications`는 종류 `THANKS`를 받고 보낸 사람을 `actor_id`로 돌려주며, `snooze_notification`은 `NOT_SNOOZABLE`로 거절한다. worker 문구는 `고마워요` / `이름님이 고마워요를 보냈어요: 제목`(민감하면 제목 없음)이다. 이전 종류의 동작은 그대로다. 자세한 내용과 적용 순서(worker 먼저)는 [고마워요 계약](THANKS_DB.md)에 있다.
 
 **가족 생일(S23-F, `20261224000100_family_birthday.sql`)**: `claim_due_reminders`가 예약을 집기 전에 날짜가 지난 생일을 다음 해로 넘긴다(`roll_birthdays`). `reminder_recipients`는 생일이면 읽는 사람 모두에서 당사자를 뺀 목록을 준다. `notification_subject`는 생일의 제목을 주지 않는다. `list_notifications`에 `category` 열이 붙어 알림함이 '생일 12월 30일 (수)'·'지난 생일'·'삭제된 생일'로 적는다. 유형 스위치는 만료와 같은 `deadline_enabled`이고 화면 이름은 '만료·생일 알림'이다. 자세한 것은 [만료일 계약](DEADLINE_DB.md)의 '가족 생일' 절에 있다.
+
+**주간 가족 소식(S23-J-B, `20261224000600_family_news_alerts.sql`)**: 알림 종류 `NEWS`가 더해졌다. 원본(할 일·예약·가족 활동·고마워요)과 `days_before`가 없고 `due_on`이 그 주의 월요일이며, 가구·받는 사람·주마다 하나다(`notifications_one_news_a_week`). worker의 마지막 단계 `queue_family_news`가 가구의 시간대로 일요일 19:00가 지나면 그 주에 함께 한 일이 있는 가구의 받을 사람마다 알림함 행과 푸시 작업을 같은 트랜잭션에서 만들고, 빈 주였든 아니든 그 주를 다시 보지 않게 표시한다(`zipmori_private.family_news_weeks`). 유형 스위치는 SET-002의 `news_enabled`(기본 켜짐)다. `get_notification_settings`는 이 칸을 맨 끝에 더해 10칸을 주고, 저장은 10개 값 판(`p_news_enabled`)이 더해졌으며 9개 값 판은 스위치를 그대로 두고 남는다. 읽기는 가족 모두(`notification_readable`), `list_notifications`는 `NEWS`로 거르며 제목·상태·보낸 사람이 없고, `snooze_notification`은 `NOT_SNOOZABLE`로 거절한다. worker 문구는 `주간 가족 소식` / `한 주 동안 가족이 함께 한 일을 모아 봤어요.`(이름 없음)이고, 41번이 없는 DB에서는 이 단계를 건너뛰고 `news.unavailable`을 남긴다. 이전 종류의 동작은 그대로다. 자세한 것은 [주간 가족 소식 계약](NEWS_DB.md)의 '일요일 저녁 알림' 절에 있다.
 
 ## 앱 연결 (S17-B·C)
 

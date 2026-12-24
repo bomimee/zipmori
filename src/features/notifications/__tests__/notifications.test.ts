@@ -5,7 +5,7 @@ import {
   canComplete, canSnooze, completeFromNotification, getNotificationSettings, listNotifications, markNotificationsRead,
   notificationDetail, notificationErrorMessage, notificationFilterChoices, notificationKinds, notificationPageSize, notificationPath,
   notificationTitle, quietWindowLabel,
-  saveNotificationSettings, settingsErrorMessage, snoozeNotification, validateQuietWindow, defaultNotificationSettings,
+  resetSettings, saveNotificationSettings, settingsErrorMessage, snoozeNotification, validateQuietWindow, defaultNotificationSettings,
   type InboxNotification,
 } from '../notifications';
 
@@ -67,12 +67,36 @@ test('S23-D a thanks names who sent it, then the task it is for; it opens that t
   expect(notificationDetail(row({ ...thanks, due_on: today, due_time: '18:30:00' }), today)).toBe('고마워요 · 설거지 · 안 읽음 · 12월 11일 09:30');
   expect([notificationPath(thanks), notificationPath(gone), notificationPath(row({ ...thanks, subject_id: null }))]).toEqual(['/tasks/o1', null, null]);
   expect([canComplete(thanks), canSnooze(thanks), canComplete(gone), canSnooze(gone)]).toEqual([false, false, false, false]);
-  // COM-004 filters: every kind has its chip, the thanks last.
-  expect(notificationKinds).toEqual(['TASK', 'CONSUMABLE', 'DEADLINE', 'FAMILY', 'THANKS']);
+  // COM-004 filters: every kind has its chip, the thanks after family activity.
   expect(notificationFilterChoices).toEqual([
     { value: 'ALL', label: '전체' }, { value: 'TASK', label: '할 일' }, { value: 'CONSUMABLE', label: '교체' },
     { value: 'DEADLINE', label: '만료·생일' }, { value: 'FAMILY', label: '가족 활동' }, { value: 'THANKS', label: '고마워요' },
+    { value: 'NEWS', label: '가족 소식' },
   ]);
+});
+
+test('S23-J-B the week\'s news names its week, opens the household\'s weeks and has nothing to complete or snooze', () => {
+  const week = row({ kind: 'NEWS', subject_id: null, due_on: '2026-12-21', days_before: null, title: null, source_state: null, due_time: null,
+    shown_at: '2026-12-27T10:00:00+00:00' });
+  const words = '가족 소식 · 12월 21일 ~ 12월 27일 · 안 읽음 · 12월 27일 19:00';
+  expect([notificationTitle(week, 'me'), notificationDetail(week, today)]).toEqual(['한 주 동안 가족이 함께 한 일을 모아 봤어요', words]);
+  // A week across the new year is named by its Monday and its Sunday.
+  expect(notificationDetail(row({ ...week, due_on: '2026-12-28', read_at: today }), today)).toBe('가족 소식 · 12월 28일 ~ 1월 3일 · 읽음 · 12월 27일 19:00');
+  // A row without its week (none is made so) still says what it is.
+  expect(notificationDetail(row({ ...week, due_on: null }), today)).toBe('가족 소식 · 안 읽음 · 12월 27일 19:00');
+  // A title, state or subject that came with it changes nothing: the news is about no one thing.
+  const odd = row({ ...week, subject_id: 'o1', title: '빨래', source_state: 'OPEN', actor_id: 'mom-account-id' });
+  expect([notificationTitle(odd, 'me'), notificationDetail(odd, today), notificationTitle(row({ ...odd, source_state: 'DELETED' }), 'me')])
+    .toEqual(['한 주 동안 가족이 함께 한 일을 모아 봤어요', words, '한 주 동안 가족이 함께 한 일을 모아 봤어요']);
+  expect([notificationDetail(row({ ...odd, source_state: 'DONE' }), today), notificationDetail(row({ ...odd, source_state: 'DELETED' }), today)])
+    .toEqual([words, words]);
+  expect([notificationPath(week), notificationPath(odd), notificationPath(row({ ...odd, source_state: 'DELETED' }))]).toEqual(['/news', '/news', '/news']);
+  expect([canComplete(week), canSnooze(week), canComplete(odd), canSnooze(odd)]).toEqual([false, false, false, false]);
+  // Nor is a thanks put off, whatever state came with it.
+  expect(canSnooze(row({ kind: 'THANKS', source_state: 'OPEN' }))).toBe(false);
+  // COM-004 filters: the news has the last chip.
+  expect(notificationKinds).toEqual(['TASK', 'CONSUMABLE', 'DEADLINE', 'FAMILY', 'THANKS', 'NEWS']);
+  expect(notificationFilterChoices.at(-1)).toEqual({ value: 'NEWS', label: '가족 소식' });
 });
 
 test('the list pages by the last row\'s time and id; reads, snoozes and errors pass through', async () => {
@@ -144,6 +168,18 @@ test('SET-002: quiet window checks, labels, and whole saves against the version 
     p_expected_version: 0, p_push_enabled: true, p_task_enabled: false, p_consumable_enabled: true, p_deadline_enabled: true,
     p_family_activity_enabled: false, p_quiet_enabled: false, p_quiet_start: '22:00', p_quiet_end: '08:00',
   });
+  // S23-J-B: a server with the news switch gives it and is sent it back; reset turns it on only there.
+  rpc().mockResolvedValueOnce({ data: [{ ...stored, news_enabled: true, version: 1 }], error: null } as never);
+  const withNews = await getNotificationSettings();
+  expect(withNews).toEqual({ ...defaultNotificationSettings, news_enabled: true, version: 1 });
+  rpc().mockResolvedValueOnce({ data: [{ ...stored, news_enabled: false, version: 2 }], error: null } as never);
+  expect((await saveNotificationSettings(1, { ...defaultNotificationSettings, news_enabled: false })).news_enabled).toBe(false);
+  expect(rpc()).toHaveBeenLastCalledWith('save_notification_settings', {
+    p_expected_version: 1, p_push_enabled: true, p_task_enabled: true, p_consumable_enabled: true, p_deadline_enabled: true,
+    p_family_activity_enabled: false, p_quiet_enabled: false, p_quiet_start: '22:00', p_quiet_end: '08:00', p_news_enabled: false,
+  });
+  expect([resetSettings(withNews), resetSettings({ ...defaultNotificationSettings, version: 3 })])
+    .toEqual([{ ...defaultNotificationSettings, news_enabled: true }, defaultNotificationSettings]);
   expect(settingsErrorMessage({ code: 'PT409', message: 'SETTINGS_CHANGED' })).toBe('다른 기기에서 설정이 바뀌어 최신 설정을 다시 불러왔어요. 다시 확인해 주세요.');
   expect(settingsErrorMessage({ code: '22023', message: 'QUIET_WINDOW' })).toBe('방해금지 시작과 종료 시각을 확인해 주세요.');
   expect(settingsErrorMessage(new Error('boom'))).toBe('알림 설정을 저장하지 못했어요. 잠시 후 다시 시도해 주세요.');

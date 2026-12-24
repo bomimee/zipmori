@@ -7,8 +7,8 @@ import { Body, Button, Card, Heading, StatusMessage, ToggleRow } from '@/shared/
 import { TimeField, type TimePreset } from '@/shared/ui/DateField';
 import { devicePushErrorMessage, getDevicePushState, registerDevicePush, type DevicePushState } from './devicePush';
 import {
-  defaultNotificationSettings, getNotificationSettings, quietWindowLabel, saveNotificationSettings, settingsErrorMessage,
-  typeToggles, validateQuietWindow, type NotificationSettings, type SettingsValues,
+  getNotificationSettings, quietWindowLabel, resetSettings, saveNotificationSettings, settingsErrorMessage, typeToggles,
+  validateQuietWindow, type NotificationSettings, type SettingsValues,
 } from './notifications';
 
 type Props = {
@@ -115,7 +115,9 @@ export function NotificationSettingsView({ refreshSignal = 0, openSystemSettings
     <Card>
       <Heading>알림 종류</Heading>
       <Body>끈 종류는 알림함에도 새로 쌓이지 않아요. 가족이 보낸 고마워요는 종류와 상관없이 항상 알림함에 와요.</Body>
-      {typeToggles.map((toggle) => <ToggleRow key={toggle.key} label={toggle.label} detail={toggle.detail} value={current[toggle.key]} disabled={busy}
+      {/* A switch the server does not have yet (the news before migration 41) is not shown. */}
+      {typeToggles.filter((toggle) => current[toggle.key] !== undefined).map((toggle) => <ToggleRow key={toggle.key} label={toggle.label}
+        detail={toggle.detail} value={current[toggle.key] === true} disabled={busy}
         onChange={(on) => save({ ...current, [toggle.key]: on }, `${toggle.label}을 ${on ? '켰어요' : '껐어요'}.`)} />)}
     </Card>
     <Card>
@@ -131,9 +133,9 @@ export function NotificationSettingsView({ refreshSignal = 0, openSystemSettings
     </Card>
     <Card>
       {confirmReset ? <>
-        <Body>모든 알림 설정을 처음 값으로 되돌릴까요? 푸시·할 일·교체·만료·생일 알림은 켜지고 가족 활동·방해금지는 꺼져요.</Body>
+        <Body>{`모든 알림 설정을 처음 값으로 되돌릴까요? 푸시·할 일·교체·만료·생일 알림${current.news_enabled === undefined ? '은' : '과 주간 가족 소식은'} 켜지고 가족 활동·방해금지는 꺼져요.`}</Body>
         <Button variant="danger" label="기본값으로 되돌리기" disabled={busy}
-          onPress={() => { setConfirmReset(false); save(defaultNotificationSettings, '알림 설정을 기본값으로 되돌렸어요.'); }} />
+          onPress={() => { setConfirmReset(false); save(resetSettings(saved), '알림 설정을 기본값으로 되돌렸어요.'); }} />
         <Button variant="outline" label="취소" onPress={() => setConfirmReset(false)} />
       </> : <Button variant="outline" label="기본값으로 되돌리기" disabled={busy} onPress={() => setConfirmReset(true)} />}
     </Card>

@@ -35,6 +35,8 @@ test('SET-002 shows the defaults and saves each toggle at once with the version 
   // S23-D: a thanks has no switch of its own, and the screen says so.
   expect(screen.getByText('끈 종류는 알림함에도 새로 쌓이지 않아요. 가족이 보낸 고마워요는 종류와 상관없이 항상 알림함에 와요.')).toBeTruthy();
   expect(screen.getAllByRole('switch').map((entry) => entry.props.accessibilityLabel).filter((name: string) => name.includes('고마워요'))).toEqual([]);
+  // S23-J-B: a server without the news switch (before migration 41) shows none, and is sent the nine values it knows.
+  expect(screen.queryByRole('switch', { name: /주간 가족 소식/ })).toBeNull();
 
   await fireEvent.press(toggle('할 일 알림, 기한이 다가온 내 할 일'));
   expect(await screen.findByText('할 일 알림을 껐어요.')).toBeTruthy();
@@ -83,7 +85,7 @@ test('reset asks first; the device settings open for an OS refusal (TC-020); a f
   await fireEvent.press(await screen.findByRole('button', { name: '기기 알림 설정 열기' }));
   expect(openSystemSettings).toHaveBeenCalledTimes(1);
   await fireEvent.press(screen.getByRole('button', { name: '기본값으로 되돌리기' }));
-  expect(screen.getByText(/모든 알림 설정을 처음 값으로 되돌릴까요?/)).toBeTruthy();
+  expect(screen.getByText('모든 알림 설정을 처음 값으로 되돌릴까요? 푸시·할 일·교체·만료·생일 알림은 켜지고 가족 활동·방해금지는 꺼져요.')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: '취소' }));
   expect(saveNotificationSettings).not.toHaveBeenCalled();
   await fireEvent.press(screen.getByRole('button', { name: '기본값으로 되돌리기' }));
@@ -100,6 +102,34 @@ test('reset asks first; the device settings open for an OS refusal (TC-020); a f
   await show(<NotificationSettingsView />);
   await fireEvent.press(await screen.findByRole('button', { name: '다시 시도' }));
   expect(await screen.findByRole('switch', { name: '푸시 알림 받기, 꺼도 알림함에는 남아요' })).toBeTruthy();
+});
+
+test('S23-J-B the week\'s news has its own switch where the server has it; it is saved, kept and reset with the rest', async () => {
+  jest.mocked(getNotificationSettings).mockResolvedValue(stored({ news_enabled: true, version: 2 }));
+  await show(<NotificationSettingsView />);
+  const news = '주간 가족 소식, 일요일 저녁 7시, 한 주 동안 가족이 함께 한 일';
+  expect((await screen.findByRole('switch', { name: news })).props.accessibilityState).toMatchObject({ checked: true });
+  // The kinds in their order, the news last.
+  expect(screen.getAllByRole('switch').map((entry) => entry.props.accessibilityLabel)).toEqual([
+    '푸시 알림 받기, 꺼도 알림함에는 남아요', '할 일 알림, 기한이 다가온 내 할 일', '교체 알림, 교체일이 다가온 소모품',
+    '만료·생일 알림, 만료일이나 가족 생일이 다가올 때', '가족 활동, 구성원 참여와 관리자 변경', news, '방해금지 사용, 22:00 ~ 다음 날 08:00',
+  ]);
+  await fireEvent.press(toggle(news));
+  expect(await screen.findByText('주간 가족 소식을 껐어요.')).toBeTruthy();
+  expect(saveNotificationSettings).toHaveBeenLastCalledWith(2, { ...defaultNotificationSettings, news_enabled: false });
+  await waitFor(() => expect(toggle(news).props.accessibilityState).toMatchObject({ checked: false }));
+  // Another switch saves it as it is.
+  await fireEvent.press(toggle('가족 활동, 구성원 참여와 관리자 변경'));
+  expect(await screen.findByText('가족 활동을 켰어요.')).toBeTruthy();
+  expect(saveNotificationSettings).toHaveBeenLastCalledWith(3, { ...defaultNotificationSettings, family_activity_enabled: true, news_enabled: false });
+  // Reset says it turns the news on again, and does.
+  await fireEvent.press(screen.getByRole('button', { name: '기본값으로 되돌리기' }));
+  expect(screen.getByText('모든 알림 설정을 처음 값으로 되돌릴까요? 푸시·할 일·교체·만료·생일 알림과 주간 가족 소식은 켜지고 가족 활동·방해금지는 꺼져요.'))
+    .toBeTruthy();
+  await fireEvent.press(screen.getAllByRole('button', { name: '기본값으로 되돌리기' })[0]);
+  expect(await screen.findByText('알림 설정을 기본값으로 되돌렸어요.')).toBeTruthy();
+  expect(saveNotificationSettings).toHaveBeenLastCalledWith(4, { ...defaultNotificationSettings, news_enabled: true });
+  await waitFor(() => expect(toggle(news).props.accessibilityState).toMatchObject({ checked: true }));
 });
 
 test('S17-C this device: ask the OS only from here; a refusal points to the device settings (TC-020)', async () => {
