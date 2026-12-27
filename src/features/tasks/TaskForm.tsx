@@ -8,12 +8,13 @@ import { useHouseholdMembers } from '@/features/household/useMembers';
 import { useCommand, type PendingRequest } from '@/shared/commands';
 import { householdToday } from '@/shared/dates';
 import { errorCode, errorText } from '@/shared/errors';
-import { Body, Button, Card, ChoiceGroup, Field, Heading, MultiChoiceGroup } from '@/shared/ui/components';
+import { Body, Button, Card, ChoiceGroup, Field, Heading, MultiChoiceGroup, PictureChoiceGroup } from '@/shared/ui/components';
 import { DateField, TimeField, soonDays } from '@/shared/ui/DateField';
 import {
   createDeadlineTask, createTask, draftOfTask, isStaleTaskError, newTaskDraft, taskErrorMessage, taskPriorityChoices, updateTask, validateTaskDraft,
   type Task, type TaskDeadlineLink, type TaskDraft, type TaskFieldErrors, type TaskItemLink,
 } from './tasks';
+import { taskPictureChoices } from './pictures';
 import { requestFor } from './useTasks';
 
 type Props = {
@@ -37,6 +38,7 @@ type Props = {
 };
 
 const notifyChoices = [{ value: 'ON', label: '받기' }, { value: 'OFF', label: '받지 않기' }] as const;
+const pictureNotReady = '그림은 서버를 업데이트한 뒤에 붙일 수 있어요. 그림을 \'없음\'으로 두고 저장해 주세요.';
 const repeatChoices = [{ value: 'ONCE', label: '한 번만' }, { value: 'REPEAT', label: '저장 후 반복 설정' }] as const;
 
 /** TSK-002: a title and at least one assignee; due date (today by default), time, priority, item and notify are optional. */
@@ -105,7 +107,9 @@ export function TaskForm({ householdId, task, initialItem = null, deadline, init
       else onSaved(receipt.occurrence_id);
     } catch (nextError) {
       const reason = errorText(nextError);
-      setError(deadline && errorCode(nextError) === 'PT404' ? `연결할 ${what}을 찾을 수 없어요. 삭제됐거나 볼 수 있는 범위가 바뀌었어요.`
+      // S23-K: a server before migration 42 keeps no pictures (PGRST202 for a command with one).
+      setError(draft.picture && errorCode(nextError) === 'PGRST202' ? pictureNotReady
+        : deadline && errorCode(nextError) === 'PT404' ? `연결할 ${what}을 찾을 수 없어요. 삭제됐거나 볼 수 있는 범위가 바뀌었어요.`
         : deadline && reason === 'ASSIGNEE_NOT_ALLOWED' ? `${what} 준비 할 일은 그 ${what}을 볼 수 있는 가족만 담당할 수 있어요. 담당자를 다시 골라 주세요.`
           : taskErrorMessage(nextError));
       if (reason === 'ASSIGNEE_NOT_MEMBER') members.retry();
@@ -127,6 +131,9 @@ export function TaskForm({ householdId, task, initialItem = null, deadline, init
     {deadline && <Body>{`준비할 ${what}: ${deadline.title}. 이 ${what}을 볼 수 있는 가족에게만 보이고, 그 가족만 담당할 수 있어요.`}</Body>}
     {task?.repeat && <Body>반복 할 일의 한 회차예요. 기한·시간·담당 변경은 이 회차에만, 이름·설명·우선순위·관련 물건·알림은 반복 전체에 적용돼요. 앞으로의 담당·시간은 반복 설정에서 바꿔 주세요.</Body>}
     <Field label="할 일 이름" value={draft.title} onChangeText={(title) => edit({ title })} error={errors.title} maxLength={100} />
+    {/* S23-K: not for a deadline's task (made by its own command), nor where the server keeps no pictures yet. */}
+    {!deadline && draft.picture !== undefined && <PictureChoiceGroup label="그림 (선택)" options={taskPictureChoices} value={draft.picture}
+      onChange={(picture) => edit({ picture })} disabled={busy} />}
     {members.status === 'ready' && <MultiChoiceGroup label="담당자 (1명 이상)" options={assigneeChoices} values={draft.assignees}
       onChange={(assignees) => edit({ assignees })} error={errors.assignees} disabled={busy} />}
     {members.status === 'loading' && <Body>가족 목록을 불러오고 있어요.</Body>}

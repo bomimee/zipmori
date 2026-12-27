@@ -1,5 +1,6 @@
 import { cycleUnits, maxCycleValue } from '@/features/consumables/consumables';
 import { deadlineCategories } from '@/features/deadlines/deadlines';
+import { isTaskPicture } from '@/features/tasks/pictures';
 import { fillTaskOccurrences, maxRepeatInterval, validateRepeatDraft } from '@/features/tasks/repeat';
 import { defaultTaskFilters, listTasks, type TaskSummary } from '@/features/tasks/tasks';
 import {
@@ -38,6 +39,12 @@ test('S23-C the catalogue holds what the forms would take: unique names, real we
   }
   // Collection days differ by building, so only recycling comes without a suggested day.
   expect(starterChores.filter((entry) => needsWeekdays(entry.rhythm)).map((entry) => entry.id)).toEqual(['recycling']);
+  // S23-K: each chore suggests a picture the server keeps.
+  expect(starterChores.every((entry) => isTaskPicture(entry.picture))).toBe(true);
+  expect(Object.fromEntries(starterChores.map((entry) => [entry.id, entry.picture]))).toEqual({
+    vacuum: 'BROOM', bathroom: 'TOILET', bedding: 'BED', fridge: 'SPONGE', recycling: 'RECYCLE', 'food-waste': 'TRASH', laundry: 'LAUNDRY',
+    plants: 'PLANT', fee: 'MONEY', budget: 'MONEY',
+  });
   for (const entry of starterDeadlines) {
     expect(deadlineCategories).toContain(entry.category);
     expect(entry.title.length).toBeLessThanOrEqual(100);

@@ -85,7 +85,8 @@ test('S23-C the tasks tab opens the starter kit; a chore registered there is in 
   await fireEvent.press(await screen.findByRole('switch', { name: '화분 물주기, 매주 일' }));
   await fireEvent.press(screen.getByRole('button', { name: '고른 1개 등록' }));
   expect(await screen.findByText('1개를 반복 할 일로 등록했어요.')).toBeTruthy();
-  expect(createTask).toHaveBeenCalledWith(expect.objectContaining({ householdId: 'synthetic-home', title: '화분 물주기', assignees: ['synthetic-account'] }), 'request');
+  expect(createTask).toHaveBeenCalledWith(expect.objectContaining({ householdId: 'synthetic-home', title: '화분 물주기', assignees: ['synthetic-account'], picture: 'PLANT' }), 'request',
+    { dropUnknownPicture: true });
   expect(setTaskRepeat).toHaveBeenCalledWith(expect.objectContaining({ householdId: 'synthetic-home', occurrenceId: 'occ-1', expectedVersion: 1 }), 'request');
 
   // TSK-001 reads again on return and shows it.

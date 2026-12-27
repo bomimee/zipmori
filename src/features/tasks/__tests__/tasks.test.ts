@@ -2,7 +2,7 @@ import { supabase } from '@/lib/supabase';
 import { householdMoment, householdToday } from '@/shared/dates';
 import {
   addTaskStep, assigneeSummary, changeTaskStatus, changeTaskStep, deleteTaskStep, describeTaskEvent, listTaskSteps, moveStep, progressText,
-  reorderTaskSteps, stepsRemaining, taskRowDetail, updateTaskStep, validateStepDraft, createTask, defaultTaskFilters, deleteTask, draftOfTask, formatDue, getTask, isStaleTaskError, listTaskEvents,
+  reorderTaskSteps, stepsRemaining, taskRowDetail, updateTaskStep, validateStepDraft, createDeadlineTask, createTask, defaultTaskFilters, deleteTask, draftOfTask, formatDue, getTask, isStaleTaskError, listTaskEvents,
   listTasks, newTaskDraft, statusText, taskErrorMessage, updateTask, validateTaskDraft, type Task, type TaskSummary,
 } from '../tasks';
 
@@ -31,7 +31,7 @@ test('the household day is Asia/Seoul: it turns at 15:00 UTC', () => {
 
 test('TSK-002: a title and one assignee are required; due date defaults to today, time needs a date', () => {
   const draft = newTaskDraft('2026-12-11', 'me');
-  expect(draft).toEqual({ title: '', description: '', priority: 'NORMAL', dueDate: '2026-12-11', dueTime: '', assignees: ['me'], item: null, notify: true });
+  expect(draft).toEqual({ title: '', description: '', priority: 'NORMAL', dueDate: '2026-12-11', dueTime: '', assignees: ['me'], item: null, notify: true, picture: null });
   expect(validateTaskDraft(draft)).toEqual({ title: '할 일 이름은 1~100자로 입력해 주세요.' });
   expect(validateTaskDraft({ ...draft, title: '📌'.repeat(100), dueTime: '23:59' })).toEqual({});
   expect(validateTaskDraft({ ...draft, title: '📌'.repeat(101), description: '가'.repeat(1001), dueDate: '2026-02-30', dueTime: '24:00', assignees: [] })).toEqual({
@@ -48,6 +48,8 @@ test('TSK-002: a title and one assignee are required; due date defaults to today
     title: '분리수거', description: '화요일', priority: 'NORMAL', dueDate: '2026-12-11', dueTime: '09:30', assignees: ['a', 'b'],
     item: { id: 'item', name: '공기청정기' }, notify: true,
   });
+  // S23-K: the task's picture, none, or not known (a server before migration 42), which an edit then leaves alone.
+  expect([draftOfTask(task({ picture: 'BED' })).picture, draftOfTask(task({ picture: null })).picture, draftOfTask(task()).picture]).toEqual(['BED', null, undefined]);
 });
 
 test('due dates read relative to today; OVERDUE is shown beside the status', () => {
@@ -111,6 +113,68 @@ test('task commands send trimmed values, sorted assignees and the request id', a
   await expect(changeTaskStatus({ householdId: 'home', occurrenceId: 'o', action: 'COMPLETE' }, 'r')).rejects.toEqual({ code: 'PT409', message: 'ALREADY_DONE' });
 });
 
+test('S23-K a picture goes with the task only when it has one; an edit leaves it alone while the picture is not known', async () => {
+  const receipt = { household_id: 'home', task_id: 't', occurrence_id: 'o', version: 2 };
+  rpc().mockResolvedValue({ data: receipt, error: null } as never);
+  const values = { householdId: 'home', ...newTaskDraft('2026-12-24', 'me'), title: '설거지' };
+  const sent = {
+    p_request_id: 'r', p_household_id: 'home', p_title: '설거지', p_description: null, p_priority: 'NORMAL', p_due_date: '2026-12-24', p_due_time: null,
+    p_assignees: ['me'], p_item_id: null, p_notify: true,
+  };
+  // Without a picture: the command as it was called before, so a server before migration 42 makes the task too.
+  await createTask(values, 'r');
+  await createTask({ ...values, picture: undefined }, 'r');
+  await expect(createTask({ ...values, picture: 'DISHES' }, 'r')).resolves.toEqual(receipt);
+  expect(rpc().mock.calls).toEqual([['create_task', sent], ['create_task', sent], ['create_task', { ...sent, p_picture: 'DISHES' }]]);
+
+  rpc().mockClear();
+  const edit = { ...values, occurrenceId: 'o', expectedVersion: 1 };
+  const edited = { ...sent, p_occurrence_id: 'o', p_expected_version: 1 };
+  await updateTask({ ...edit, picture: 'DISHES' }, 'r');
+  await updateTask({ ...edit, picture: null }, 'r');
+  await updateTask({ ...edit, picture: undefined }, 'r');
+  expect(rpc().mock.calls).toEqual([['update_task', { ...edited, p_picture: 'DISHES' }], ['update_task', { ...edited, p_picture: null }], ['update_task', edited]]);
+
+  // A deadline's task is made by its own command, which keeps no picture.
+  rpc().mockClear();
+  await createDeadlineTask({ ...values, picture: 'DISHES', deadlineId: 'd' }, 'r');
+  const { p_item_id: _noItem, ...deadlineFields } = sent;
+  expect(rpc().mock.calls).toEqual([['create_deadline_task', { ...deadlineFields, p_deadline_id: 'd' }]]);
+});
+
+test('S23-K a server before migration 42 refuses a picture; a suggested one is left out on the same request, a chosen one is not', async () => {
+  const receipt = { household_id: 'home', task_id: 't', occurrence_id: 'o', version: 1 };
+  const unknown = { code: 'PGRST202', message: 'Could not find the function public.create_task(...) in the schema cache' };
+  const values = { householdId: 'home', ...newTaskDraft('2026-12-24', 'me'), title: '화분 물주기', picture: 'PLANT' };
+  const plain = {
+    p_request_id: 'r', p_household_id: 'home', p_title: '화분 물주기', p_description: null, p_priority: 'NORMAL', p_due_date: '2026-12-24',
+    p_due_time: null, p_assignees: ['me'], p_item_id: null, p_notify: true,
+  };
+
+  // Chosen in the form: the refusal is the form's to explain, and nothing is sent again.
+  rpc().mockResolvedValueOnce({ data: null, error: unknown } as never);
+  await expect(createTask(values, 'r')).rejects.toEqual(unknown);
+  expect(rpc()).toHaveBeenCalledTimes(1);
+
+  // Suggested by the starter kit: once more without the picture, with the same request.
+  rpc().mockReset();
+  rpc().mockResolvedValueOnce({ data: null, error: unknown } as never).mockResolvedValueOnce({ data: receipt, error: null } as never);
+  await expect(createTask(values, 'r', { dropUnknownPicture: true })).resolves.toEqual(receipt);
+  expect(rpc().mock.calls).toEqual([['create_task', { ...plain, p_picture: 'PLANT' }], ['create_task', plain]]);
+
+  // Any other refusal stands, and so does one where no picture was sent.
+  for (const [input, error] of [[values, { code: 'PT409', message: 'CONFLICT' }], [{ ...values, picture: null }, unknown]] as const) {
+    rpc().mockReset();
+    rpc().mockResolvedValueOnce({ data: null, error } as never);
+    await expect(createTask(input, 'r', { dropUnknownPicture: true })).rejects.toEqual(error);
+    expect(rpc()).toHaveBeenCalledTimes(1);
+  }
+  // The second try's own refusal is what is told.
+  rpc().mockReset();
+  rpc().mockResolvedValueOnce({ data: null, error: unknown } as never).mockResolvedValueOnce({ data: null, error: { code: 'PT409', message: 'CONFLICT' } } as never);
+  await expect(createTask(values, 'r', { dropUnknownPicture: true })).rejects.toEqual({ code: 'PT409', message: 'CONFLICT' });
+});
+
 test('task errors read as next steps; stale copies are told apart from a missing item', () => {
   expect(taskErrorMessage({ code: '22023', message: 'ASSIGNEE_REQUIRED' })).toBe('담당자를 1명 이상 선택해 주세요.');
   expect(taskErrorMessage({ code: '22023', message: 'ASSIGNEE_NOT_MEMBER' })).toBe('선택한 담당자 중 지금 가족 구성원이 아닌 사람이 있어요. 담당자를 다시 골라 주세요.');
@@ -135,6 +199,9 @@ test('rows and history name me first and read in household time', () => {
   expect(describeTaskEvent({ id: 1, actor_id: 'me', kind: 'CREATED', detail: {}, created_at: at }, 'me')).toBe('등록 · 나 · 12월 11일 09:30');
   expect(describeTaskEvent({ id: 2, actor_id: 'abcdefgh-x', kind: 'UPDATED', detail: { fields: ['title', 'due', 'assignees'] }, created_at: at }, 'me'))
     .toBe('수정 (이름·기한·담당자) · 구성원 abcdefgh · 12월 11일 09:30');
+  // S23-K: a new picture is one of the changes.
+  expect(describeTaskEvent({ id: 9, actor_id: 'me', kind: 'UPDATED', detail: { fields: ['title', 'picture'] }, created_at: at }, 'me'))
+    .toBe('수정 (이름·그림) · 나 · 12월 11일 09:30');
   expect(describeTaskEvent({ id: 3, actor_id: null, kind: 'UPDATED', detail: { fields: [] }, created_at: at }, 'me'))
     .toBe('수정 (바뀐 내용 없음) · 탈퇴한 구성원 · 12월 11일 09:30');
   expect(describeTaskEvent({ id: 4, actor_id: 'admin-123456', kind: 'UNASSIGNED', detail: { user_id: 'leaver-12345', reason: 'MEMBER_REMOVED' }, created_at: at }, 'me'))

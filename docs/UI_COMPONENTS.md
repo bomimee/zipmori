@@ -18,6 +18,7 @@
 - 성공 안내는 공통 `StatusMessage`의 `role="status"`·`accessibilityLiveRegion="polite"`를 사용한다. `accessibilityRole="status"`는 TypeScript에서 허용돼도 Android 네이티브 enum이 거절해 화면이 중단된다.
 - 진행 막대는 공식 Progress를 쓴다(2026-12-16 `add progress --styling-library nativewind`, 기존 파일 덮어쓰기 없음). 네이티브 막대가 Reanimated로 움직여서 Jest는 Reanimated 4의 공식 리졸버(`jest.config.js`의 `resolver: 'react-native-reanimated/jest/resolver'`)로 웹 빌드를 쓴다. 스티커북의 막대는 옆 문장과 같은 내용이라 화면 읽기에서 숨긴다.
 - 켜고 끄는 설정은 공통 `ToggleRow`를 쓴다. 공식 Switch에 라벨·설명 문구, 48px 행, `hitSlop`, "라벨, 설명" 접근성 이름과 `checked`·`disabled` 상태를 붙인다(SET-002). Switch는 2026-12-11 공식 CLI(`add switch --styling-library nativewind`)로 추가했다. 같은 CLI의 `doctor`가 알리는 `Missing Files: Theme`는 Reusables 예제의 React Navigation 테마 파일(`lib/theme.ts`)이 없다는 뜻이다. 이 앱의 테마는 global.css·tailwind.config.js·`src/shared/ui/theme.ts`에 있어 Switch 동작과 무관하다.
+- 그림 하나를 고르는 칸은 공통 `PictureChoiceGroup`을 쓴다(S23-K, TSK002_Picture). 처음에는 고른 그림과 낱말, '그림 고르기' 버튼만 보이고, 누르면 '없음'과 타일(그림 위에 낱말, 68×64 이상)이 라디오 묶음으로 열린다. 고른 뒤에도 열려 있어 화면 읽기의 초점이 사라지지 않고, '그림 닫기'로 접는다. 타일은 Reusables 버튼에 `role="radio"`·`a11yState({ checked })`를 주고, 웹에서 기본 크기 클래스가 스타일을 이기지 않게 `h-auto px-1 py-1.5 sm:h-auto`를 함께 준다. 그림은 꾸밈(`Emoji`, aria-hidden)이라 화면 읽기는 낱말을 읽는다.
 
 ## 새 요소를 추가하는 방법
 

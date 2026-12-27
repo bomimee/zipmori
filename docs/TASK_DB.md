@@ -1,6 +1,6 @@
-# 할 일 데이터 계약 (S09~S11)
+# 할 일 데이터 계약 (S09~S11, S23-H·K)
 
-기준: `supabase/migrations/20261211000500_tasks.sql`(S09), `20261211000600_task_steps.sql`(S10 세부 단계), `20261211000700_task_repeat.sql`(S11 반복), `20261224000300_task_rotation.sql`(S23-H 돌아가며 맡기, **서버 미적용**). 화면 TSK-001~005와 TC-011~013이 대상이다. 정책은 [DECISIONS.md](DECISIONS.md)의 P-02·P-03·P-07·P-08·D-04·D-05·D-06·D-10·D-11과 S09~S11 개발 기준을 따른다. **2026-12-15 실제 Supabase 서버에 적용했고 카탈로그 점검을 통과했다. 실제 JWT·별도 세션 서비스 검증은 남아 있다.** 물건 연결이 `public.items`를 참조하므로 S07 물건 마이그레이션 뒤에, S10·S11은 S09 뒤에 순서대로 적용한다.
+기준: `supabase/migrations/20261211000500_tasks.sql`(S09), `20261211000600_task_steps.sql`(S10 세부 단계), `20261211000700_task_repeat.sql`(S11 반복), `20261224000300_task_rotation.sql`(S23-H 돌아가며 맡기, **서버 미적용**), `20261224000700_task_pictures.sql`(S23-K 그림, **서버 미적용**). 화면 TSK-001~005와 TC-011~013이 대상이다. 정책은 [DECISIONS.md](DECISIONS.md)의 P-02·P-03·P-07·P-08·D-04·D-05·D-06·D-10·D-11과 S09~S11 개발 기준을 따른다. **2026-12-15 실제 Supabase 서버에 적용했고 카탈로그 점검을 통과했다. 실제 JWT·별도 세션 서비스 검증은 남아 있다.** 물건 연결이 `public.items`를 참조하므로 S07 물건 마이그레이션 뒤에, S10·S11은 S09 뒤에 순서대로 적용한다.
 
 ## 구조
 
@@ -8,7 +8,7 @@
 
 | 테이블 | 내용 |
 | --- | --- |
-| `public.tasks` | 원본: `title`(1~100자), `description`(≤1000), `priority`(`LOW`·`NORMAL`·`HIGH`), `notify`(S16에서 사용), `item_id`(같은 가구 물건, 복합 FK), 작성·수정자, `deleted_at` |
+| `public.tasks` | 원본: `title`(1~100자), `description`(≤1000), `priority`(`LOW`·`NORMAL`·`HIGH`), `notify`(S16에서 사용), `item_id`(같은 가구 물건, 복합 FK), `picture`(S23-K 그림 이름, 아래 [그림](#그림-s23-k) 절), 작성·수정자, `deleted_at` |
 | `public.task_occurrences` | 회차: `due_date`(가구 날짜), `due_time`(가구 현지 시각, 날짜 없이 불가), `status`(`READY`·`IN_PROGRESS`·`DONE`), 시작·완료 시각과 사람, `version`, `deleted_at`. `DONE`과 `completed_at`은 항상 함께 있다 |
 | `public.task_assignees` | 회차별 담당자. `(household_id, user_id)` 복합 FK로 같은 가구 구성원만 들어간다 |
 | `public.task_events` | 상태 이력(TSK003_History): `CREATED`·`UPDATED`·`STARTED`·`COMPLETED`·`REOPENED`·`DELETED`·`UNASSIGNED`와 `detail`. S10이 단계 이력 6종을 더한다 |
@@ -135,6 +135,32 @@ TSK005_AssignmentMode의 두 번째 방식이다. 38번 마이그레이션 `2026
 
 알고 남긴 것: 지운 회차의 차례는 다시 주지 않는다. 다시 저장할 때 남긴(손댄) 뒤쪽 회차는 담당이 그대로라, 새로 만든 회차와 이어서 보면 같은 사람이 두 번 맡을 수 있다. 중지했다가 다시 켜면 순서는 처음부터 골라야 한다. 순서를 바꾸려면 뺐다가 다시 고른다(끌어 옮기기 없음). 예정일 미리보기는 날짜만 보이고 누구 차례인지는 보이지 않는다. 38번을 적용한 뒤 오래된 앱으로 돌아가는 규칙을 다시 저장하면 고정으로 바뀐다(10개 인자 명령은 순서를 모른다). 기한 준비 할 일(생일 몰래 준비 포함)은 반복할 수 없어 돌아가지 않는다(`DEADLINE_TASK_NO_REPEAT`).
 
+## 그림 (S23-K)
+
+TSK002_Picture다. 글을 아직 읽지 못하는 아이도 할 일을 그림으로 알아보게 한다. 42번 마이그레이션 `20261224000700_task_pictures.sql`이 `tasks`에 `picture`(text, NULL 허용, 기본값 없음)를 더한다. 값은 없음(NULL)이거나 아래 25개 이름 중 하나다(검사 제약 `tasks_picture_check`). 원본에 붙으므로 반복 할 일의 모든 회차가 같은 그림을 보인다. 있던 할 일은 모두 없음이다. 아래 규칙은 제안값(임시 가정)이다.
+
+- **이름**: 서버는 이름만 저장하고 그림(이모지)과 낱말은 앱이 정한다. `BROOM` 🧹 청소, `SPONGE` 🧽 닦기, `TOILET` 🚽 화장실, `DISHES` 🍽️ 설거지, `COOK` 🍳 요리, `LAUNDRY` 🧺 빨래, `CLOTHES` 👕 옷, `BED` 🛏️ 이불, `TRASH` 🗑️ 쓰레기, `RECYCLE` ♻️ 분리수거, `PLANT` 🪴 화분, `PET` 🐶 반려동물, `SHOPPING` 🛒 장보기, `MONEY` 💰 돈, `BATH` 🛁 씻기, `TOOTH` 🪥 양치, `MEDICINE` 💊 약, `STUDY` 📚 공부, `BOOK` 📖 책, `TOY` 🧸 장난감, `SHOES` 👟 신발, `EXERCISE` ⚽ 운동, `CAR` 🚗 차, `REPAIR` 🔧 고치기, `STAR` ⭐ 기타.
+- **검사**: 대소문자나 앞뒤 공백이 다른 이름, 빈 문자열, 목록 밖 이름은 명령이 `22023 VALIDATION_ERROR`로 거절한다. 테이블도 같은 규칙을 둔다(`23514`).
+- **명령**: 그림 인자를 하나 더한 `create_task`·`update_task`를 새로 두고, 있던 명령은 그것을 부르는 껍데기로 바꾼다(S23-H와 같은 방식). 있던 만들기는 그림 없이 만들고, 있던 수정은 **그림을 그대로 둔다**. 그래서 오래된 앱이나 42번이 없는 서버를 아는 앱이 수정해도 그림이 지워지지 않는다.
+- **요청 해시**: 그림이 없으면(만들기의 NULL, 있던 수정) 전과 같은 해시라 42번 전에 기록된 요청도 그대로 재생된다. 새 수정은 그림 없음(NULL)도 해시에 넣는다. 그래서 있던 수정으로 보낸 요청을 같은 UUID의 새 수정으로 다시 보내면 `PT409 CONFLICT`다. 같은 UUID에 다른 그림도 `CONFLICT`다.
+- **이력**: 그림이 바뀌면 `UPDATED`의 `fields`에 `picture`를 넣는다(`title` 다음). 무엇에서 무엇으로 바뀌었는지는 남기지 않는다.
+- **읽기**: `list_tasks`·`get_task`·`list_home_tasks`는 전과 같은 열 뒤에 `picture`를 준다. 반환 열이 바뀌어 세 함수를 지우고 같은 본문으로 다시 만들었고, 권한도 다시 준다(authenticated만). INVOKER라 볼 수 없는 할 일(남이 못 보는 만료일의 준비 할 일)은 그림도 보이지 않는다.
+- **그림을 주지 않는 곳**: 만료일 준비 할 일(`create_deadline_task`는 있던 10개 인자 만들기를 불러 그림이 없다), 물건 연관 할 일(`list_item_tasks`), 달력, 검색, 고마워요 카드, 알림. 이 함수들은 바꾸지 않았다.
+
+| 함수 | 보안 | S23-K에서 바뀐 점 |
+| --- | --- | --- |
+| `create_task(…S09의 10개…, picture text)` | DEFINER, authenticated만(anon·service_role·PUBLIC 불가) | 새 명령. 그림을 검사해 저장한다. 그림이 NULL이면 S09와 같은 해시 |
+| `create_task(…S09의 10개…)` | DEFINER | 위 명령을 그림 없이 부르는 껍데기(S09 점검 SQL이 이 이름을 DEFINER로 본다) |
+| `update_task(…S09의 12개…, picture text)` | DEFINER, authenticated만 | 새 명령. 그림을 그 값으로 바꾼다(NULL은 없앰) |
+| `update_task(…S09의 12개…)` | DEFINER | 그림을 그대로 두는 껍데기 |
+| `zipmori_private.save_task_edit(…12개…, picture, keep_picture)` | INVOKER, 실행 불가 | 두 수정이 함께 쓰는 본문(S09 수정 본문과 그림) |
+| `zipmori_private.check_task_picture(picture)` | INVOKER·IMMUTABLE, 실행 불가 | 이름 검사(NULL 통과) |
+| `list_tasks`·`get_task`·`list_home_tasks` | INVOKER·STABLE, authenticated만 | 마지막 열 `picture` |
+
+앱: `pictures.ts`가 25개 이름과 그림·낱말(`taskPictureChoices`)을 둔다. 앱이 모르는 이름(더 새 서버의 이름)은 그림 없이 보인다. TSK-002(`TaskForm`)는 이름 아래 `그림 (선택)`에 지금 고른 그림과 `그림 고르기`를 보이고, 누르면 '없음'과 25개 타일(그림 위에 낱말)을 라디오로 연다(`PictureChoiceGroup`). 고른 뒤에도 타일은 열려 있다(화면 읽기의 초점을 빼앗지 않으려고). `그림 닫기`로 접는다. 그림은 고른 때만 보낸다(`p_picture`). 그래서 42번이 없는 서버에서도 그림 없는 만들기는 전처럼 되고, 그림을 고른 만들기만 "그림은 서버를 업데이트한 뒤에 붙일 수 있어요. 그림을 '없음'으로 두고 저장해 주세요."로 끝난다. 수정은 읽어 온 할 일에 `picture`가 있을 때(42번이 있는 서버)만 그림을 보이고 보낸다. 없으면 그림 칸을 숨기고 있던 수정을 부른다. 만료일 준비 할 일의 폼은 그림을 묻지 않는다. 생활 묶음(S23-C)은 일마다 그림을 제안하고(청소기 🧹, 화장실 🚽, 이불 🛏️, 냉장고 🧽, 분리수거 ♻️, 음식물 쓰레기 🗑️, 빨래 🧺, 화분 🪴, 관리비·가계부 💰), 42번이 없는 서버(`PGRST202`)면 같은 요청 UUID로 그림 없이 다시 만든다. 그림은 홈의 내 할 일·공동 작업, 할 일 탭 목록 행(담당 얼굴 앞), TSK-003 제목 옆에 보인다. 행에서는 눈으로만 보는 장식이고(행 이름은 그대로), 상세에서는 화면 읽기가 `그림: 설거지`로 읽는다. 이력은 `수정 (이름·그림)`처럼 보인다.
+
+알고 남긴 것: 그림은 원본에 하나라 회차마다 다르게 할 수 없다. 사진이나 직접 그린 그림은 없다. 그림만 바꾼 수정도 회차 버전을 올린다(S09 수정과 같다). 달력·검색·물건 연관 할 일·알림에는 그림이 없다. 42번을 적용하기 전에는 그림을 고른 할 일이 저장되지 않는다(안내한 뒤 '없음'으로 저장).
+
 ## 검증과 서버 적용 전 조건
 
 로컬: `scripts/{task-db,step-db,repeat-db,item-task-db}.test.mjs`(PGlite)와 `src/features/tasks/__tests__/`. 결과는 [상태 파일](../PROJECT_STATE.md)을 따른다. PGlite는 단일 세션이라 **별도 세션의 동시 완료 경쟁은 검증하지 않았다.** 두 번째 완료 거절(`ALREADY_DONE`)과 오래된 버전 수정 거절은 순차 실행으로 확인했다.
@@ -148,3 +174,5 @@ S11은 S10 적용·점검 뒤에 적용한다. 적용 후 [S11 점검 SQL](../su
 S19-D는 S07~S18 적용·점검 뒤에 적용한다(새 함수·인덱스만, 기존 객체는 바꾸지 않는다). 적용 후 [S19 점검 SQL](../supabase/verification/s19_item_task_check.sql)이 `s19_catalog_ok=true`를 반환해야 한다. 기준은 `list_item_tasks`가 INVOKER·STABLE·`search_path=''`·authenticated만 실행(anon·service_role·PUBLIC 불가)·반환 열과 한 줄 선택 표지, 이 함수가 기대는 `tasks`·`task_occurrences`의 RLS와 `deleted_at IS NULL`·`task_visible` 정책, `tasks_by_item` 부분 인덱스, 이력 1건·로컬 MD5 `d3df3bcfcdf1d4c0c4cb4985b92e6f1f`·3325바이트(LF) 일치다. 로컬 PGlite에서 점검 SQL이 true이고, anon·service_role·PUBLIC 실행 허용, DEFINER, `search_path` 해제, 인덱스 삭제, RLS 해제, 이력 불일치·없음에서 각각 false가 되는 것을 확인했다. 실제 JWT·PostgREST 경로와 서버 시계 기준 기한 지남은 별도 확인이 필요하다.
 
 S23-H(38번)는 37번 적용·점검 뒤에 적용한다. S11의 `fill_task_rule`·`unassign_removed_rule_member`·`get_task`를 다시 만들고, `set_task_repeat`에 인자 하나를 더한 명령을 둔다(있던 10개 인자 명령은 그것을 부르는 껍데기가 된다). 있던 규칙은 `FIXED`가 되어 전과 같이 움직인다. 적용 후 [S23-H 점검 SQL](../supabase/verification/s23h_task_rotation_check.sql)이 `s23h_catalog_ok=true`를 반환해야 하고, S11 점검도 그대로 true여야 한다. 기준은 `task_rules`의 두 열(형·NOT NULL·기본값·authenticated SELECT만)과 검사 제약 2개, 함수 5/5(새 명령은 DEFINER·`search_path=''`·authenticated만 실행하고 anon·service_role·PUBLIC은 불가, 껍데기 명령의 본문 전체, 채우기·트리거 함수·`get_task`의 보안 설정과 실행 권한), 바뀐 동작 표지(채우기의 차례 계산과 `next_turn` 적기, 트리거의 자리 맞추기와 `household_memberships`의 `AFTER UPDATE OF removed_at` 트리거, 명령의 순서 검사·`ASSIGNEE_NOT_MEMBER`·첫 차례 계산·이력의 `rotation`, `get_task`의 `rotation`), 이력 1건·로컬 MD5 `74f3b4c095bc9452342658acce3cd366`·17074바이트(LF) 일치다. 로컬 PGlite에서 점검 SQL이 true이고, 카탈로그를 182가지로 망가뜨리면 각각 false가 되는 것을 확인했다(anon·service_role·PUBLIC 실행 허용 포함). 로컬 테스트는 `scripts/rotation-db.test.mjs` 12개다. 테스트 DB에는 Supabase의 기본 권한(새 함수를 anon·service_role에게 주는 것)이 없어서, 권한 테스트는 38번을 적용하기 전에 그 기본 권한을 먼저 깔아 두고 마이그레이션이 회수하는지 본다. 서버에서는 이 점검 SQL도 본다. 실제 JWT·PostgREST 경로(인자 10개 호출과 11개 호출이 각각 맞는 함수로 가는지 포함), 서버 시계 기준 가구 날짜, 별도 세션의 동시 채우기는 확인하지 못했다.
+
+S23-K(42번)는 41번 적용·점검 뒤에 적용하고 함수 재배포는 필요 없다. `tasks`에 `picture` 열과 검사 제약을 더하고, `create_task`·`update_task`에 인자 하나를 더한 명령을 두며(있던 명령은 껍데기가 된다), `list_tasks`·`get_task`·`list_home_tasks`를 지우고 다시 만든다. 적용 후 [S23-K 점검 SQL](../supabase/verification/s23k_task_pictures_check.sql)이 `s23k_catalog_ok=true`를 반환해야 하고, S09·S10·S11·S14·S19·S23-H 점검도 그대로 true여야 한다. 기준은 `picture` 열(text·NULL 허용·기본값 없음)과 검사 제약 정의, 함수 7개(새 두 명령은 DEFINER·`search_path=''`·authenticated만, 다시 만든 세 읽기는 INVOKER·STABLE·authenticated만, 보조 함수 둘은 실행 불가이고 anon·service_role·PUBLIC은 모두 불가)의 인자·반환, 껍데기 두 명령의 DEFINER·VOLATILE·`search_path`, 본문 표지 26개, 이력 1건·로컬 MD5 `7fddb33465125634356a18a4f9e7a7c6`·23344바이트(LF) 일치다. 로컬 PGlite에서 점검 SQL이 true이고 카탈로그를 115가지로 망가뜨리면 각각 false가 되는 것을 확인했다. 로컬 테스트는 `scripts/task-picture-db.test.mjs` 10개다(두 명령이 함께 쓰는 수정이 항목마다 쓰고 이력에 남기는 것, 다시 만든 세 읽기의 단계 수 포함. 권한 테스트는 S23-H처럼 Supabase 기본 권한을 먼저 깐다). 실제 JWT·PostgREST 경로(인자 수에 따라 맞는 함수로 가는지 포함)와 별도 세션의 동시 수정은 확인하지 못했다.

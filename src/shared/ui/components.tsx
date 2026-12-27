@@ -3,7 +3,7 @@ import { Card as ReusableCard } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Text as ReusableText } from '@/components/ui/text';
-import type { ComponentProps, ReactNode } from 'react';
+import { useState, type ComponentProps, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { a11yState } from './a11y';
@@ -124,6 +124,42 @@ export function ChoiceGroup<T extends string>({ label, accessibilityLabel = labe
     {!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>{error}</Text>}
   </View>;
 }
+/**
+ * S23-K: one picture from a set, or none, as a radio group of tiles with the picture above its word (TSK002_Picture).
+ * The word names the tile for a screen reader too. Until '그림 고르기' only the choice shows, picture and word.
+ */
+export function PictureChoiceGroup<T extends string>({ label, options, value, onChange, noneLabel = '없음', disabled = false }: {
+  label: string; options: readonly { value: T; emoji: string; word: string }[]; value: string | null; onChange: (value: T | null) => void;
+  noneLabel?: string; disabled?: boolean;
+}) {
+  // Folded to what is chosen until asked for: the tiles take several lines of a form. They stay open after a choice,
+  // so that a screen reader's focus is not taken away with them.
+  const [open, setOpen] = useState(false);
+  const chosen = options.find((option) => option.value === value);
+  const tile = (key: string, word: string, emoji: string | null, checked: boolean, press: () => void) =>
+    // As in ListRow, on the web the size classes (h-10, px-4, py-2) would otherwise beat the height and padding of the style.
+    <ReusableButton key={key} variant={checked ? 'default' : 'outline'} role="radio" accessibilityLabel={word} {...a11yState({ checked, disabled })}
+      disabled={disabled} onPress={press} className="h-auto px-1 py-1.5 sm:h-auto"
+      style={[styles.pictureTile, checked ? undefined : styles.outlineButton, disabled && { opacity: 0.45 }]}>
+      <View style={styles.chipStack}>
+        {emoji ? <Emoji size={24}>{emoji}</Emoji> : <View style={styles.pictureNone} />}
+        <ReusableText numberOfLines={1} style={[styles.chipStackText, checked && { color: colors.surface }]}>{word}</ReusableText>
+      </View>
+    </ReusableButton>;
+  return <View style={styles.field}>
+    <Text style={styles.label}>{label}</Text>
+    <View style={styles.pictureNow}>
+      {chosen && <Emoji size={28}>{chosen.emoji}</Emoji>}
+      {/* A name this app does not know (a newer server's) is a picture all the same, only not shown. */}
+      <Text style={styles.pictureWord}>{chosen ? chosen.word : value === null ? noneLabel : '이 앱에 없는 그림'}</Text>
+      <Button variant="outline" label={open ? '그림 닫기' : '그림 고르기'} onPress={() => setOpen((now) => !now)} disabled={disabled} />
+    </View>
+    {open && <View role="radiogroup" accessibilityLabel={label} style={styles.choices}>
+      {tile('', noneLabel, null, value === null, () => onChange(null))}
+      {options.map((option) => tile(option.value, option.word, option.emoji, option.value === value, () => onChange(option.value)))}
+    </View>}
+  </View>;
+}
 // Several choices from a short list, exposed as checkboxes; a check mark shows the choice besides the fill.
 export function MultiChoiceGroup<T extends string>({ label, options, values, onChange, error, disabled = false }: {
   label: string; options: readonly Choice<T>[]; values: readonly T[]; onChange: (values: T[]) => void; error?: string; disabled?: boolean;
@@ -198,6 +234,10 @@ const styles = StyleSheet.create({
   chipStacked: { height: 'auto', paddingHorizontal: 8, paddingVertical: 6, borderRadius: 16 },
   chipStack: { alignItems: 'center' },
   chipStackText: { fontSize: 13, fontWeight: '600', color: colors.text },
+  pictureTile: { width: 68, height: 'auto', minHeight: 64, paddingHorizontal: 4, paddingVertical: 6, borderRadius: 16 },
+  pictureNone: { height: 30 },
+  pictureNow: { flexDirection: 'row', alignItems: 'center', gap: spacing.small },
+  pictureWord: { flex: 1, fontSize: 16, color: colors.text },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.small },
   // Two to a row: 47% twice plus the 8px gap fits from a 200px wide card up.
   tile: { flexBasis: '47%', flexGrow: 0, height: 'auto', minHeight: 104, paddingVertical: 12, paddingHorizontal: 12, borderRadius: 14, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },

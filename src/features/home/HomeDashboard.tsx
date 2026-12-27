@@ -5,6 +5,7 @@ import { AssigneeFaces } from '@/features/avatar/AssigneeFaces';
 import { FamilyFaces } from '@/features/avatar/FamilyFaces';
 import { useMemberNames } from '@/features/household/MemberNames';
 import { countUnreadNotifications, notificationErrorMessage } from '@/features/notifications/notifications';
+import { TaskRowLeading } from '@/features/tasks/TaskPicture';
 import { createTask, newTaskDraft, taskErrorMessage } from '@/features/tasks/tasks';
 import { requestFor } from '@/features/tasks/useTasks';
 import { useCommand, type PendingRequest } from '@/shared/commands';
@@ -147,7 +148,7 @@ export function HomeDashboard({
       {whenEmpty}
     </>}
     {state.tasks.map((task) => <ListRow key={task.occurrence_id} title={task.title} detail={homeTaskRowDetail(task, me, today, names)}
-      leading={<AssigneeFaces ids={task.assignees} me={me} />} onPress={() => onOpenTask(task)} />)}
+      leading={<TaskRowLeading picture={task.picture} assignees={task.assignees} me={me} />} onPress={() => onOpenTask(task)} />)}
     {state.tasks.length > 0 && state.tasks[0].total_count > state.tasks.length
       && <Body>{`+${state.tasks[0].total_count - state.tasks.length}개 더`}</Body>}
   </Card>;

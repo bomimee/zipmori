@@ -22,6 +22,8 @@ export type HomeTask = {
   status: TaskStatus; overdue: boolean; assignees: string[]; step_count: number; done_step_count: number; repeating: boolean;
   /** Tasks with open work in this view, beyond the rows returned. */
   total_count: number;
+  /** S23-K: the task's picture (null: none); absent from a server before migration 42. */
+  picture?: string | null;
 };
 /** HOM001_Upcoming entry: a replacement or a deadline, by date. */
 export type UpcomingEntry =

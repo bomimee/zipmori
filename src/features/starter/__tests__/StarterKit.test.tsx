@@ -38,9 +38,13 @@ const draft = (extra: Partial<RepeatDraft>): RepeatDraft => ({
   enabled: true, frequency: 'WEEKLY', interval: '1', weekdays: [], dayOfMonth: '1', endType: 'NEVER', endDate: '', notifyBefore: '0',
   assign: 'FIXED', rotation: [], ...extra,
 });
+// S23-K: each chore suggests its picture.
+const pictures: Record<string, string> = { '화장실 청소': 'TOILET', '음식물 쓰레기 버리기': 'TRASH', '관리비 내기': 'MONEY', '화분 물주기': 'PLANT', '가계부 정리': 'MONEY' };
 const taskValues = (title: string, dueDate: string, assignees = ['me-account']) => ({
-  householdId: 'home', title, description: '', priority: 'NORMAL', dueDate, dueTime: '', assignees, item: null, notify: true,
+  householdId: 'home', title, description: '', priority: 'NORMAL', dueDate, dueTime: '', assignees, item: null, notify: true, picture: pictures[title],
 });
+/** A suggested picture is left out by a server that keeps none yet (S23-K). */
+const suggested = { dropUnknownPicture: true };
 // A synthetic version per task, so the repeat is seen to start from the receipt of its own task.
 const versions: Record<string, number> = { '화장실 청소': 3, '음식물 쓰레기 버리기': 4, '관리비 내기': 5 };
 const receipt = (title: string) => ({ household_id: 'home', task_id: `t-${title}`, occurrence_id: `o-${title}`, version: versions[title] ?? 1 });
@@ -137,9 +141,9 @@ test('S23-C registers what was picked in one go: each chore as a task due on its
   ]);
   // Wednesday the 23rd: the nearest Saturday, today, and the 25th still ahead this month.
   expect(jest.mocked(createTask).mock.calls).toEqual([
-    [taskValues('화장실 청소', '2026-12-26'), 'request-1'],
-    [taskValues('음식물 쓰레기 버리기', '2026-12-23'), 'request-3'],
-    [taskValues('관리비 내기', '2026-12-25'), 'request-5'],
+    [taskValues('화장실 청소', '2026-12-26'), 'request-1', suggested],
+    [taskValues('음식물 쓰레기 버리기', '2026-12-23'), 'request-3', suggested],
+    [taskValues('관리비 내기', '2026-12-25'), 'request-5', suggested],
   ]);
   expect(jest.mocked(setTaskRepeat).mock.calls).toEqual([
     [{ householdId: 'home', occurrenceId: 'o-화장실 청소', expectedVersion: 3, draft: draft({ weekdays: [6] }) }, 'request-2'],

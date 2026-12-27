@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
-import { AssigneeFaces } from '@/features/avatar/AssigneeFaces';
 import { useMemberNames } from '@/features/household/MemberNames';
 import { memberLabel, orderMembers } from '@/features/household/members';
 import { useHouseholdMembers } from '@/features/household/useMembers';
@@ -13,6 +12,7 @@ import {
   changeTaskStatus, defaultTaskFilters, isStaleTaskError, taskErrorMessage, taskPeriodLabels, taskPeriods, taskRowDetail,
   taskStatusFilterLabels, taskStatusFilters, taskViewLabels, taskViews, type TaskFilters, type TaskSummary,
 } from './tasks';
+import { TaskRowLeading } from './TaskPicture';
 import { requestFor, useTaskList } from './useTasks';
 
 type Props = {
@@ -130,7 +130,7 @@ export function TaskList({ householdId, refreshSignal = 0, onOpen, onAdd, onAddR
     </Card>}
     {list.rows.map((task) => <View key={task.occurrence_id} style={{ flexDirection: 'row', gap: 8 }}>
       <View style={{ flex: 1 }}><ListRow title={task.title} detail={taskRowDetail(task, me, today, names)} onPress={() => onOpen(task)}
-        leading={<AssigneeFaces ids={task.assignees} me={me} />} /></View>
+        leading={<TaskRowLeading picture={task.picture} assignees={task.assignees} me={me} />} /></View>
       {task.status !== 'DONE' && task.step_count === 0 && <View style={{ width: 84, justifyContent: 'center' }}>
         <Button variant="outline" label="완료" accessibilityLabel={`${task.title} 바로 완료`} disabled={busy} onPress={() => void complete(task)} />
       </View>}
