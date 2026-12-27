@@ -156,7 +156,7 @@ test('the tasks tab adds a task, opens it, completes it and returns to it after 
 
 test('ITM003_BTN_AddTask opens a new task linked to the item, and ITM003_LinkedTasks lists and opens it', async () => {
   await renderRouter(routes, { initialUrl: '/items/purifier', wrapper: Providers });
-  expect(await screen.findByText('이 물건과 연결된 할 일이 없어요. 청소나 점검처럼 이 물건으로 할 일을 만들어 보세요.')).toBeTruthy();
+  expect(await screen.findByText('연결된 할 일이 없어요.')).toBeTruthy();
   await fireEvent.press(await screen.findByRole('button', { name: '이 물건 관련 할 일 추가' }));
   await waitFor(() => expect(screen).toHavePathname('/tasks/new'));
   expect(screen).toHaveSearchParams({ item: 'purifier' });

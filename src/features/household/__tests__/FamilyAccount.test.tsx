@@ -138,7 +138,7 @@ test('the last member closes the household by leaving, after a warning that its 
   jest.mocked(listHouseholds).mockResolvedValue([]);
   await press('나가기');
   expect(await screen.findByText('가족 공간을 닫고 나왔어요.')).toBeTruthy();
-  expect(await screen.findByText('새 가족 공간을 만들거나 관리자가 보낸 초대로 참여해 주세요.')).toBeTruthy();
+  expect(await screen.findByText('새로 만들거나 받은 초대로 참여해요.')).toBeTruthy();
 });
 
 test('a server refusal (roles changed elsewhere) explains what to do and a new confirmation gets a new request', async () => {

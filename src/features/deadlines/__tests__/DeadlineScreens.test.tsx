@@ -296,6 +296,8 @@ test('EXP-003 shows the deadline, renews with an offered date only when applied,
   expect(screen.getByText('준비할 일은 이 만료일을 볼 수 있는 가족만 보고 맡을 수 있어요. 할 일을 완료해도 갱신은 따로 기록해요.')).toBeTruthy();
 
   // D-09: the new date is entered; the usual period is only offered.
+  // S22-G-B: the date now, and the field's own label asks for the new one.
+  expect(screen.getByText(`지금 만료일은 ${formatDay(deadline.expires_on, today)}이에요.`)).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: '갱신 완료' }));
   expect(screen.getByText('새 만료일을 2027-03-01 형식으로 입력해 주세요.')).toBeTruthy();
   // S23-A: the quick choices count from the expiry shown, not from today.
@@ -363,7 +365,10 @@ test('EXP-003 for a selected reader: read only, still preparing tasks; nobody to
   expect(screen.getByText('공개 범위: 선택한 가족만 (구성원 other-ac, 나)')).toBeTruthy();
   for (const name of ['갱신 완료', '수정', '만료일 삭제']) expect(screen.queryByRole('button', { name })).toBeNull();
   expect(screen.getByRole('button', { name: '준비 할 일 만들기' })).toBeTruthy();
-  expect(await screen.findByText('아직 준비할 일이 없어요. 서류 준비처럼 미리 할 일을 만들어 두세요.')).toBeTruthy();
+  expect(await screen.findByText('아직 준비할 일이 없어요.')).toBeTruthy();
+  // S22-G-B: a picture beside it, hidden from screen readers.
+  expect(screen.getByText('📋', { includeHiddenElements: true })).toBeTruthy();
+  expect(screen.queryByText('📋')).toBeNull();
   expect(screen.getByText('아직 갱신 기록이 없어요.')).toBeTruthy();
 
   jest.mocked(getDeadline).mockRejectedValue({ code: 'PT404', message: 'NOT_FOUND' });

@@ -190,6 +190,9 @@ test('pasted invite links retry with the same UUID and select the newly joined h
   jest.mocked(joinHousehold).mockRejectedValueOnce(new Error('network')).mockResolvedValueOnce({ household_id: joined.id, role: 'MEMBER' });
   jest.mocked(listHouseholds).mockResolvedValueOnce([home]).mockResolvedValue([home, joined]);
   await openScreen();
+  // S22-G-B: one line each above the household buttons and the code field.
+  expect(screen.getByText('한 번에 한 곳만 써요.')).toBeTruthy();
+  expect(screen.getByText('받은 링크나 8자리 코드를 넣어요.')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: '선택됨 · 우리 가족' }));
   await fireEvent.changeText(screen.getByLabelText('초대 링크 또는 코드'), `zipmori:///invite?token=${'a'.repeat(64)}`);
   await fireEvent.press(screen.getByRole('button', { name: '참여하기' }));
@@ -209,6 +212,8 @@ test('revoking an invite removes its copy and share actions', async () => {
   await openScreen();
   await fireEvent.press(await screen.findByRole('button', { name: '초대 발급' }));
   await screen.findByRole('button', { name: '초대 링크 복사' });
+  // S22-G-B: the result alone; the copy and share buttons are right below it.
+  expect(screen.getByText('새 초대를 발급했어요.')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: '초대 취소' }));
   await screen.findByText('초대를 취소했어요.');
   expect(screen.queryByRole('button', { name: '초대 링크 공유' })).toBeNull();

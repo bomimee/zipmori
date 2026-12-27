@@ -63,7 +63,10 @@ test('ITM003_LinkedTasks lists the open tasks first with status, due and assigne
 test('ITM003_LinkedTasks: none yet', async () => {
   jest.mocked(listItemTasks).mockResolvedValue([]);
   await show();
-  expect(await screen.findByText('이 물건과 연결된 할 일이 없어요. 청소나 점검처럼 이 물건으로 할 일을 만들어 보세요.')).toBeTruthy();
+  expect(await screen.findByText('연결된 할 일이 없어요.')).toBeTruthy();
+  // S22-G-B: a picture beside it, hidden from screen readers.
+  expect(screen.getByText('✏️', { includeHiddenElements: true })).toBeTruthy();
+  expect(screen.queryByText('✏️')).toBeNull();
   expect(screen.getByRole('button', { name: '이 물건 관련 할 일 추가' })).toBeTruthy();
 });
 

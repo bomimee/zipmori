@@ -59,7 +59,7 @@ test('the 아이 초대 is made only after the guardian checks the consent, and 
   await fireEvent.press(screen.getByRole('checkbox', { name: guardianAgreementLabel }));
   expect(screen.getByRole('checkbox', { name: guardianAgreementLabel })).toBeChecked();
   await press('동의하고 아이 초대 만들기');
-  expect(await screen.findByText('아이 초대를 만들었어요. 아이에게 링크를 공유하거나 코드를 알려 주세요.')).toBeTruthy();
+  expect(await screen.findByText('아이 초대를 만들었어요.')).toBeTruthy();
   expect(issueChildInvite).toHaveBeenCalledWith(home.id);
   expect(screen.getByText('아이 초대예요. 만 14세 미만이라고 답한 아이만 쓸 수 있고, 쓰면 보호자 동의가 함께 기록돼요.')).toBeTruthy();
   expect(screen.getByRole('button', { name: '초대 코드 복사' })).toBeEnabled();

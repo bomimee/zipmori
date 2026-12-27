@@ -144,7 +144,7 @@ export function WishView({ householdId, refreshSignal = 0 }: { householdId: stri
       </>}
     </Card> : <Card>
       <Heading>가족 소원 정하기</Heading>
-      <Body>가족이 함께 이루고 싶은 일을 하나 정해요. 소원을 정한 뒤에 모은 하트가 다 차면 이룰 수 있어요. 하트는 쓰이지 않고 스티커북에 그대로 남아요.</Body>
+      <Body>소원을 정한 뒤에 모은 하트가 다 차면 이룰 수 있어요. 하트는 쓰이지 않고 스티커북에 그대로 남아요.</Body>
       <WishForm dailyLimit={board.daily_limit} submitLabel="소원 정하기" busyLabel="정하는 중…" busy={busy} disabled={waiting} onSubmit={make} />
     </Card>}
     {board.granted.length > 0 && <Card>

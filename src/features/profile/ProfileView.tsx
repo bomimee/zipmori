@@ -157,10 +157,10 @@ export function ProfileView({ session, refreshSignal = 0, onAccountSettings, onE
     {!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{error}</Text>}
     {!!look && <Card>
       <Heading>가족에게 보일 모습</Heading>
-      <Body>가족 화면과 홈, 할 일 담당자 옆에 이 모습으로 보여요. 아바타를 고르면 프로필 사진은 나만 봐요. 언제든 다시 바꿀 수 있어요.</Body>
+      <Body>가족에게 이 모습으로 보여요. 아바타를 고르면 프로필 사진은 나만 봐요.</Body>
       <ChoiceGroup label="보일 모습" options={lookChoices} value={shown} disabled={busy} onChange={chooseLook} />
       {pictures.length > 0 && <Body>{`${pictures.map((picture) => picture.name).join('·')} 프로필 사진은 고를 때 집모리로 복사해 와요. `
-        + '사진은 한 장만 둘 수 있어서, 앨범이나 카메라로 올린 사진이 있으면 바뀌어요.'}</Body>}
+        + '사진은 한 장이라 올린 사진이 있으면 바뀌어요.'}</Body>}
       {refreshable && <Button variant="outline" label={`${refreshable.name} 프로필 사진 다시 가져오기`} disabled={busy}
         onPress={() => importPicture(refreshable, true)} />}
     </Card>}
@@ -176,7 +176,7 @@ export function ProfileView({ session, refreshSignal = 0, onAccountSettings, onE
         : <Body>{!profile.avatar_path ? '아직 프로필 사진이 없어요.' : photo.status === 'loading' ? '사진을 불러오고 있어요.'
           : photo.value ? '저장된 사진이 깨졌어요. 사진을 다시 골라 주세요.' : '사진을 불러오지 못했어요.'}</Body>}
       {!!look && !!profile.avatar_path && <Body>{`지금 사진: ${photoName(look.origin)}`}</Body>}
-      <Body>{'JPG·PNG·WEBP, 10MB까지예요. 앨범이나 카메라로 정한 사진은 \'내가 올린 사진\'이 되고, 내가 속한 모든 가족 공간에 보여요.'}</Body>
+      <Body>JPG·PNG·WEBP, 10MB까지예요. 올린 사진은 내가 속한 모든 가족 공간에 보여요.</Body>
       <Button variant="outline" label="앨범에서 사진 고르기" disabled={busy} onPress={() => changePhoto('library')} />
       <Button variant="outline" label="사진 찍기" disabled={busy} onPress={() => changePhoto('camera')} />
       {!!profile.avatar_path && <Button variant="outline" label="사진 지우기" disabled={busy}
@@ -185,7 +185,7 @@ export function ProfileView({ session, refreshSignal = 0, onAccountSettings, onE
     <Card>
       <Heading>닉네임</Heading>
       <Field label="닉네임 (1~30자)" value={nickname} error={nameError} onChangeText={(name) => setDraft({ base: profile.display_name, name })} />
-      {!profile.display_name && <Body>가족에게 보일 이름을 정해 주세요. 정하기 전에는 계정 앞자리로 보여요.</Body>}
+      {!profile.display_name && <Body>정하기 전에는 계정 앞자리로 보여요.</Body>}
       <Button label="저장" disabled={busy} onPress={save} />
     </Card>
     <Card>

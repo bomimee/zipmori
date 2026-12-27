@@ -87,7 +87,7 @@ test('S23-E with no wish yet the household writes one down with the hearts it ta
   expect(getFamilyWish).toHaveBeenCalledWith('home');
   expect([header('지금 소원'), header('이룬 소원')]).toEqual([null, null]);
   expect(screen.queryByRole('status')).toBeNull();
-  expect(screen.getByText('가족이 함께 이루고 싶은 일을 하나 정해요. 소원을 정한 뒤에 모은 하트가 다 차면 이룰 수 있어요. 하트는 쓰이지 않고 스티커북에 그대로 남아요.')).toBeTruthy();
+  expect(screen.getByText('소원을 정한 뒤에 모은 하트가 다 차면 이룰 수 있어요. 하트는 쓰이지 않고 스티커북에 그대로 남아요.')).toBeTruthy();
   expect(field().props.value).toBe('');
   expect(field().props.maxLength).toBe(40);
   noButton('고치기 취소');

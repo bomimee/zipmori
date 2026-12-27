@@ -39,7 +39,7 @@ const changed = () => ({ code: 'PT409', message: 'HOLDER_CHANGED' });
 const offline = () => new TypeError('Network request failed');
 const offlineText = '네트워크를 확인하고 다시 시도해 주세요.';
 const changedText = '그사이 쓰는 사람이 바뀌었어요. 지금 상태를 확인한 뒤 다시 눌러 주세요.';
-const nobodyText = '쓰는 사람이 없어요. 가져가서 쓰는 동안 표시해 두면 가족이 찾아다니지 않아도 돼요.';
+const nobodyText = '쓰는 사람이 없어요.';
 const mocked = (command: unknown) => command as jest.Mock;
 const requestIds = (command: unknown) => mocked(command).mock.calls.map(([, requestId]) => requestId);
 

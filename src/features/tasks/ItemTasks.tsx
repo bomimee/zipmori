@@ -2,7 +2,7 @@ import { Text } from 'react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { useMemberNames } from '@/features/household/MemberNames';
 import { householdToday } from '@/shared/dates';
-import { Body, Button, Card, Heading, ListRow } from '@/shared/ui/components';
+import { Body, Button, Card, EmptyState, Heading, ListRow } from '@/shared/ui/components';
 import { assigneeSummary, formatDue, statusText } from './tasks';
 import { useItemTasks } from './useTasks';
 
@@ -30,7 +30,7 @@ export function ItemTasks({ householdId, itemId, signal = 0, onOpen, onAdd }: Pr
       <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{list.error}</Text>
       <Button variant="outline" label="할 일 다시 불러오기" onPress={list.retry} />
     </>}
-    {list.status === 'ready' && !list.tasks.length && <Body>이 물건과 연결된 할 일이 없어요. 청소나 점검처럼 이 물건으로 할 일을 만들어 보세요.</Body>}
+    {list.status === 'ready' && !list.tasks.length && <EmptyState emoji="✏️">연결된 할 일이 없어요.</EmptyState>}
     {list.tasks.map((task) => <ListRow key={task.task_id} title={task.title} onPress={() => onOpen(task.occurrence_id)}
       detail={[statusText(task), formatDue(task.due_date, task.due_time, today), assigneeSummary(task.assignees, session?.user.id, names),
         task.repeating && '반복'].filter(Boolean).join(' · ')} />)}

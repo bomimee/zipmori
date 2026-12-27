@@ -113,7 +113,7 @@ export function TaskSteps({ householdId, occurrenceId, refreshSignal = 0, onBack
   return <>
     <Card>
       <Heading>{task.title}</Heading>
-      <Body>{steps.length ? `진행률: ${done}/${steps.length} 단계 완료` : '아직 단계가 없어요. 단계를 추가하면 진행률이 보여요.'}</Body>
+      <Body>{steps.length ? `진행률: ${done}/${steps.length} 단계 완료` : '아직 단계가 없어요.'}</Body>
       <Body>{`할 일 상태: ${statusText(task)}`}</Body>
       {frozen && <Body>완료된 할 일이에요. 단계를 바꾸려면 할 일 상세에서 완료를 취소해 주세요.</Body>}
       {!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{error}</Text>}
