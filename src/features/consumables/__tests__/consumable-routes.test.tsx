@@ -158,7 +158,7 @@ test('ITM003_BTN_AddConsumable starts CNS-002 with the item; an item that is gon
   await waitFor(() => expect(screen).toHavePathname('/consumables/new'));
   expect(screen).toHaveSearchParams({ item: 'purifier' });
   expect(await screen.findByText('관련 물건: 공기청정기')).toBeTruthy();
-  expect(screen.getByText(`다음 교체일: ${formatDay(addMonths(today, 3), today)} (최근 교체일 + 주기, 없는 날짜는 그달 말일)`)).toBeTruthy();
+  expect(screen.getByText(`다음 교체일: ${formatDay(addMonths(today, 3), today)} (최근 교체일 + 주기)`)).toBeTruthy();
 });
 
 test('a consumable link to an item that is gone offers to pick another one', async () => {
@@ -173,7 +173,7 @@ test('S23-C a link with an item keeps the name and cycle it came with, and they 
   expect(await screen.findByText('관련 물건: 공기청정기')).toBeTruthy();
   expect(screen.getByLabelText('소모품 이름 (예: 정수기 필터)').props.value).toBe('헤파 필터');
   expect(screen.getByLabelText('교체 주기 (1~999)').props.value).toBe('6');
-  expect(screen.getByText(`다음 교체일: ${formatDay(addMonths(today, 6), today)} (최근 교체일 + 주기, 없는 날짜는 그달 말일)`)).toBeTruthy();
+  expect(screen.getByText(`다음 교체일: ${formatDay(addMonths(today, 6), today)} (최근 교체일 + 주기)`)).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: '저장' }));
   await waitFor(() => expect(screen).toHavePathname('/consumables/c-1'));
   expect(createConsumable).toHaveBeenCalledWith(expect.objectContaining({

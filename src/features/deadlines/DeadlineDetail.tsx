@@ -123,8 +123,8 @@ export function DeadlineDetail({ householdId, deadlineId, refreshSignal = 0, onE
           emoji={idea.emoji} label={idea.title} accessibilityLabel={`${idea.title} 할 일 만들기`} onPress={() => onAddTask(deadline, idea.title)} />)}
       </View>}
       <Button variant="outline" label="준비 할 일 만들기" onPress={() => onAddTask(deadline)} />
-      <Body>{birthday ? `준비할 일은 이 생일을 볼 수 있는 가족에게만 보이고, 그 가족만 담당할 수 있어요.${unseen ? ` ${unseen}님에게는 보이지 않아요.` : ''}`
-        : '준비할 일은 이 만료일을 볼 수 있는 가족에게만 보이고, 그 가족만 담당할 수 있어요. 할 일을 완료해도 갱신은 따로 기록해요.'}</Body>
+      <Body>{birthday ? `준비할 일은 이 생일을 볼 수 있는 가족만 보고 맡을 수 있어요.${unseen ? ` ${unseen}님에게는 보이지 않아요.` : ''}`
+        : '준비할 일은 이 만료일을 볼 수 있는 가족만 보고 맡을 수 있어요. 할 일을 완료해도 갱신은 따로 기록해요.'}</Body>
     </Card>
     {/* A birthday has a history only when its day was set by hand. */}
     {(!birthday || renewals.status === 'error' || renewals.renewals.length > 0) && <Card>

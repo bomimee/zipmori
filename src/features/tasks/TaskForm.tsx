@@ -128,8 +128,8 @@ export function TaskForm({ householdId, task, initialItem = null, deadline, init
   }
 
   return <Card>
-    {deadline && <Body>{`준비할 ${what}: ${deadline.title}. 이 ${what}을 볼 수 있는 가족에게만 보이고, 그 가족만 담당할 수 있어요.`}</Body>}
-    {task?.repeat && <Body>반복 할 일의 한 회차예요. 기한·시간·담당 변경은 이 회차에만, 이름·설명·우선순위·관련 물건·알림은 반복 전체에 적용돼요. 앞으로의 담당·시간은 반복 설정에서 바꿔 주세요.</Body>}
+    {deadline && <Body>{`준비할 ${what}: ${deadline.title}. 이 ${what}을 볼 수 있는 가족만 보고 맡을 수 있어요.`}</Body>}
+    {task?.repeat && <Body>반복 할 일의 한 회차예요. 기한·시간·담당은 이 회차만, 나머지는 반복 전체가 바뀌어요. 앞으로의 담당·시간은 반복 설정에서 바꿔요.</Body>}
     <Field label="할 일 이름" value={draft.title} onChangeText={(title) => edit({ title })} error={errors.title} maxLength={100} />
     {/* S23-K: not for a deadline's task (made by its own command), nor where the server keeps no pictures yet. */}
     {!deadline && draft.picture !== undefined && <PictureChoiceGroup label="그림 (선택)" options={taskPictureChoices} value={draft.picture}
@@ -143,7 +143,6 @@ export function TaskForm({ householdId, task, initialItem = null, deadline, init
     </>}
     <DateField label="기한 (선택, 예: 2026-03-01)" value={draft.dueDate} onChangeText={(dueDate) => edit({ dueDate })} error={errors.dueDate}
       presets={soonDays(householdToday())} disabled={busy} clearable />
-    <Body>기한을 비우면 기한 없는 할 일이 돼요.</Body>
     <TimeField label="시간 (선택, 예: 09:30)" value={draft.dueTime} onChangeText={(dueTime) => edit({ dueTime })} error={errors.dueTime} disabled={busy} clearable />
     <ChoiceGroup label="우선순위" options={taskPriorityChoices} value={draft.priority} onChange={(priority) => edit({ priority })} disabled={busy} />
     {!deadline && <>
@@ -154,11 +153,11 @@ export function TaskForm({ householdId, task, initialItem = null, deadline, init
     <Field label="설명 (선택)" value={draft.description} onChangeText={(description) => edit({ description })} error={errors.description}
       multiline numberOfLines={4} maxLength={1000} textAlignVertical="top" style={{ height: 'auto', minHeight: 96 }} />
     <ChoiceGroup label="알림" options={notifyChoices} value={draft.notify ? 'ON' : 'OFF'} onChange={(value) => edit({ notify: value === 'ON' })} disabled={busy} />
-    <Body>알림을 받으면 기한 시각(시각이 없으면 그날 오전 9시)에 담당자에게, 담당자가 없으면 등록한 사람에게 보내요. 기한이 없으면 보내지 않아요.</Body>
+    <Body>기한 시각(없으면 오전 9시)에 담당자(없으면 등록한 사람)에게 알려요. 기한이 없으면 보내지 않아요.</Body>
     {!task && !deadline && <>
       <ChoiceGroup label="반복" options={repeatChoices} value={repeatAfter ? 'REPEAT' : 'ONCE'} disabled={busy}
         onChange={(value) => { setRepeatAfter(value === 'REPEAT'); setConfirmDiscard(false); }} />
-      {repeatAfter && <Body>저장하면 반복 설정으로 이어져요. 기한 날짜부터 반복하고, 담당·시간은 이 할 일과 같게 만들어요.</Body>}
+      {repeatAfter && <Body>저장하면 반복 설정으로 이어져요.</Body>}
     </>}
     <Button label={busy ? '저장하는 중…' : '저장'} disabled={busy || stale} onPress={() => void save()} />
     {!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{error}</Text>}

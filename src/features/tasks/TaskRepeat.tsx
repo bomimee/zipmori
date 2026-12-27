@@ -185,7 +185,7 @@ function RepeatForm({ householdId, task, start, notice, startEnabled, onSaved, o
       </>}
       <Field label="미리 알림 (며칠 전, 0~30)" value={draft.notifyBefore} keyboardType="number-pad" maxLength={2} error={errors.notifyBefore}
         onChangeText={(notifyBefore) => edit({ notifyBefore })} />
-      <Body>회차마다 기한의 이 일수 전에 알림을 보내요(0이면 기한 당일, 시각이 없으면 오전 9시).</Body>
+      <Body>0은 기한 당일이에요. 시각이 없으면 오전 9시에 알려요.</Body>
       {valid && <Body>{`규칙: ${describeRepeatDraft(draft)}`}</Body>}
       <Button variant="outline" label={busy ? '계산하는 중…' : '예정일 보기'} disabled={busy} onPress={() => void showPreview()} />
       {preview && <View accessibilityLabel="다음 예정일">

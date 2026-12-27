@@ -131,7 +131,7 @@ export function BirthdayForm({ householdId, deadline, onSaved, onCancel, onDelet
       <MultiChoiceGroup label={`미리 알림 (${maxDeadlineReminders}개까지)`} options={reminderOptions} values={draft.reminders.map(String)} disabled={busy}
         error={errors.reminders} onChange={(values) => edit({ reminders: values.map(Number).sort((a, b) => a - b) })} />
       <Body>{draft.reminders.length ? '고른 날 오전 9시에, 이 생일을 보는 가족에게 알려요. 생일인 사람에게는 보내지 않아요.'
-        : '알림을 고르지 않으면 목록과 달력에서만 보여요.'}</Body>
+        : '고르지 않으면 목록·달력에서만 보여요.'}</Body>
       <Field label="메모 (선택, 예: 갖고 싶어 한 것)" value={draft.memo} onChangeText={(memo) => edit({ memo })} error={errors.memo}
         multiline numberOfLines={4} maxLength={1000} textAlignVertical="top" style={{ height: 'auto', minHeight: 96 }} />
     </Card>

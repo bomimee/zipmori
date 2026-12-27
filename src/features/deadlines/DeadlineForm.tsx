@@ -154,11 +154,11 @@ export function DeadlineForm({ householdId, deadline, onSaved, onCancel, onDelet
         <Field label={`반복 주기 (1~${maxRepeatValue})`} value={draft.repeatValue} onChangeText={(repeatValue) => edit({ repeatValue })}
           error={errors.repeatValue} keyboardType="number-pad" maxLength={3} />
         <ChoiceGroup label="반복 단위" options={unitChoices} value={draft.repeatUnit} disabled={busy} onChange={(repeatUnit: RepeatUnit) => edit({ repeatUnit })} />
-        <Body>갱신할 때 이 주기로 다음 만료일을 제안해요. 새 만료일은 직접 확인하고 저장해요.</Body>
+        <Body>갱신할 때 이 주기로 다음 만료일을 제안해요.</Body>
       </>}
       <MultiChoiceGroup label={`알림 시점 (${maxDeadlineReminders}개까지)`} options={reminderOptions} values={draft.reminders.map(String)} disabled={busy}
         error={errors.reminders} onChange={(values) => edit({ reminders: values.map(Number).sort((a, b) => a - b) })} />
-      <Body>{draft.reminders.length ? '알림은 고른 날 오전 9시에 알림 받는 사람에게 보내요.' : '알림을 고르지 않으면 목록에서만 만료 시기를 보여 줘요.'}</Body>
+      <Body>{draft.reminders.length ? '고른 날 오전 9시에 알려요.' : '고르지 않으면 목록에서만 보여요.'}</Body>
       <Field label="메모 (선택)" value={draft.description} onChangeText={(description) => edit({ description })} error={errors.description}
         multiline numberOfLines={4} maxLength={1000} textAlignVertical="top" style={{ height: 'auto', minHeight: 96 }} />
     </Card>

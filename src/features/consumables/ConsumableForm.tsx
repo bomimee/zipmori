@@ -149,7 +149,7 @@ export function ConsumableForm({ householdId, consumable, initialItem = null, in
     {manualNext
       ? <DateField label="다음 교체일 (예: 2027-03-01)" value={draft.nextReplaceOn} onChangeText={(nextReplaceOn) => edit({ nextReplaceOn })}
         error={errors.nextReplaceOn} presets={laterDays(today, [1, 3, 6, 12])} today={today} disabled={busy} />
-      : <Body>{computed ? `다음 교체일: ${formatDay(computed, today)} (최근 교체일 + 주기, 없는 날짜는 그달 말일)` : '최근 교체일과 주기를 입력하면 다음 교체일을 계산해요.'}</Body>}
+      : <Body>{computed ? `다음 교체일: ${formatDay(computed, today)} (최근 교체일 + 주기)` : '최근 교체일과 주기를 입력하면 다음 교체일을 계산해요.'}</Body>}
     {manualNext && !!next && !!computed && next !== computed && <Body>{`자동 계산이라면 ${formatDay(computed, today)}이에요. 교체를 기록하면 다시 주기대로 계산해요.`}</Body>}
     {members.status === 'ready' && <ChoiceGroup label="담당자 (선택)" options={assigneeChoices} value={draft.assignee ?? noAssignee} disabled={busy}
       onChange={(value) => edit({ assignee: value === noAssignee ? null : value })} />}
@@ -163,7 +163,7 @@ export function ConsumableForm({ householdId, consumable, initialItem = null, in
       : '담당자를 정하지 않으면 등록한 사람에게 알려요.'}</Body>}
     <MultiChoiceGroup label={`알림 시점 (${maxReminders}개까지)`} options={reminderOptions} values={draft.reminders.map(String)} disabled={busy}
       error={errors.reminders} onChange={(values) => edit({ reminders: values.map(Number).sort((a, b) => a - b) })} />
-    <Body>{draft.reminders.length ? '알림은 고른 날 오전 9시에 알림 받는 사람에게 보내요.' : '알림을 고르지 않으면 목록에서만 교체 시기를 보여 줘요.'}</Body>
+    <Body>{draft.reminders.length ? '고른 날 오전 9시에 알려요.' : '고르지 않으면 목록에서만 보여요.'}</Body>
     <Field label="규격 (선택, 예: HF-200)" value={draft.modelNumber} onChangeText={(modelNumber) => edit({ modelNumber })} error={errors.modelNumber} maxLength={100} />
     <Field label="재구매 링크 (선택, https://…)" value={draft.purchaseUrl} onChangeText={(purchaseUrl) => edit({ purchaseUrl })} error={errors.purchaseUrl}
       maxLength={2000} autoCapitalize="none" keyboardType="url" />

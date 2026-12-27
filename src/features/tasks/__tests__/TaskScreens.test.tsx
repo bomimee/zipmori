@@ -558,7 +558,10 @@ test('TSK-002 can go on to TSK-005 after saving, which needs a due date', async 
   await fireEvent.changeText(await screen.findByLabelText('할 일 이름'), '분리수거');
   expect(screen.getByRole('radio', { name: '한 번만', checked: true })).toBeTruthy();
   await fireEvent.press(screen.getByRole('radio', { name: '저장 후 반복 설정' }));
-  expect(screen.getByText('저장하면 반복 설정으로 이어져요. 기한 날짜부터 반복하고, 담당·시간은 이 할 일과 같게 만들어요.')).toBeTruthy();
+  expect(screen.getByText('저장하면 반복 설정으로 이어져요.')).toBeTruthy();
+  // S22-G: the hints say what the labels do not, in one line each.
+  expect(screen.getByText('기한 시각(없으면 오전 9시)에 담당자(없으면 등록한 사람)에게 알려요. 기한이 없으면 보내지 않아요.')).toBeTruthy();
+  expect(screen.queryByText(/기한을 비우면/)).toBeNull();
   await fireEvent.changeText(screen.getByLabelText('기한 (선택, 예: 2026-03-01)'), '');
   await fireEvent.press(screen.getByRole('button', { name: '저장' }));
   expect(screen.getByText('반복하려면 기한 날짜를 정해 주세요. 그날부터 반복해요.')).toBeTruthy();
@@ -589,7 +592,7 @@ test('TSK001_BTN_Repeat opens a new task with 저장 후 반복 설정 already c
 
 test('TSK-002 edit of a repeating occurrence explains what changes for this occurrence only', async () => {
   await show(<TaskForm householdId="home" task={task({ repeating: true, repeat: weekly })} onSaved={jest.fn()} onCancel={jest.fn()} />);
-  expect(await screen.findByText(/^반복 할 일의 한 회차예요\. 기한·시간·담당 변경은 이 회차에만/)).toBeTruthy();
+  expect(await screen.findByText(/^반복 할 일의 한 회차예요\. 기한·시간·담당은 이 회차만, 나머지는 반복 전체가 바뀌어요/)).toBeTruthy();
   expect(screen.queryByRole('radio', { name: '저장 후 반복 설정' })).toBeNull();
 });
 
