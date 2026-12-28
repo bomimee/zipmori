@@ -73,7 +73,7 @@ test('quiet hours are checked before saving and may cross midnight; another devi
   jest.mocked(getNotificationSettings).mockResolvedValue(stored({ deadline_enabled: false, version: 5 }));
   await fireEvent.press(toggle('교체 알림, 교체일이 다가온 소모품'));
   expect(await screen.findByText('다른 기기에서 설정이 바뀌어 최신 설정을 다시 불러왔어요. 다시 확인해 주세요.')).toBeTruthy();
-  await waitFor(() => expect(toggle('만료·생일 알림, 만료일이나 가족 생일이 다가올 때').props.accessibilityState).toMatchObject({ checked: false }));
+  await waitFor(() => expect(toggle('만료·생일·소비기한 알림, 만료일, 가족 생일, 냉장고 소비기한').props.accessibilityState).toMatchObject({ checked: false }));
   await fireEvent.press(toggle('교체 알림, 교체일이 다가온 소모품'));
   await waitFor(() => expect(saveNotificationSettings).toHaveBeenLastCalledWith(5, { ...defaultNotificationSettings, deadline_enabled: false, consumable_enabled: false }));
 });
@@ -85,7 +85,7 @@ test('reset asks first; the device settings open for an OS refusal (TC-020); a f
   await fireEvent.press(await screen.findByRole('button', { name: '기기 알림 설정 열기' }));
   expect(openSystemSettings).toHaveBeenCalledTimes(1);
   await fireEvent.press(screen.getByRole('button', { name: '기본값으로 되돌리기' }));
-  expect(screen.getByText('모든 알림 설정을 처음 값으로 되돌릴까요? 푸시·집안일·교체·만료·생일 알림은 켜지고 가족 활동·방해금지는 꺼져요.')).toBeTruthy();
+  expect(screen.getByText('모든 알림 설정을 처음 값으로 되돌릴까요? 푸시·집안일·교체·만료·생일·소비기한 알림은 켜지고 가족 활동·방해금지는 꺼져요.')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: '취소' }));
   expect(saveNotificationSettings).not.toHaveBeenCalled();
   await fireEvent.press(screen.getByRole('button', { name: '기본값으로 되돌리기' }));
@@ -112,7 +112,7 @@ test('S23-J-B the week\'s news has its own switch where the server has it; it is
   // The kinds in their order, the news last.
   expect(screen.getAllByRole('switch').map((entry) => entry.props.accessibilityLabel)).toEqual([
     '푸시 알림 받기, 꺼도 알림함에는 남아요', '집안일 알림, 기한이 다가온 내 집안일', '교체 알림, 교체일이 다가온 소모품',
-    '만료·생일 알림, 만료일이나 가족 생일이 다가올 때', '가족 활동, 구성원 참여와 관리자 변경', news, '방해금지 사용, 22:00 ~ 다음 날 08:00',
+    '만료·생일·소비기한 알림, 만료일, 가족 생일, 냉장고 소비기한', '가족 활동, 구성원 참여와 관리자 변경', news, '방해금지 사용, 22:00 ~ 다음 날 08:00',
   ]);
   await fireEvent.press(toggle(news));
   expect(await screen.findByText('주간 가족 소식을 껐어요.')).toBeTruthy();
@@ -124,7 +124,7 @@ test('S23-J-B the week\'s news has its own switch where the server has it; it is
   expect(saveNotificationSettings).toHaveBeenLastCalledWith(3, { ...defaultNotificationSettings, family_activity_enabled: true, news_enabled: false });
   // Reset says it turns the news on again, and does.
   await fireEvent.press(screen.getByRole('button', { name: '기본값으로 되돌리기' }));
-  expect(screen.getByText('모든 알림 설정을 처음 값으로 되돌릴까요? 푸시·집안일·교체·만료·생일 알림과 주간 가족 소식은 켜지고 가족 활동·방해금지는 꺼져요.'))
+  expect(screen.getByText('모든 알림 설정을 처음 값으로 되돌릴까요? 푸시·집안일·교체·만료·생일·소비기한 알림과 주간 가족 소식은 켜지고 가족 활동·방해금지는 꺼져요.'))
     .toBeTruthy();
   await fireEvent.press(screen.getAllByRole('button', { name: '기본값으로 되돌리기' })[0]);
   expect(await screen.findByText('알림 설정을 기본값으로 되돌렸어요.')).toBeTruthy();

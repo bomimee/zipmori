@@ -1,16 +1,17 @@
 // One pass of the S16 notification worker. Kept free of imports so Node tests can run it with a fake client
 // and a fake push service. Order: fill repeating tasks (D-06) -> turn due reminders and family activity into
 // inbox rows and push jobs -> lease due push jobs, send them through Expo and record the tickets -> read the
-// receipts of earlier sends -> on each household's Sunday evening, queue the week's family news (S23-J-B), whose
-// pushes go with the next run. Every database step is a service_role function from
-// supabase/migrations/20261211001300_notifications.sql (the news: 20261224000600_family_news_alerts.sql); this file
-// never sees more than one leased job's tokens and never logs a token, a title or a person.
+// receipts of earlier sends -> on each household's Sunday evening, queue the week's family news (S23-J-B), and each
+// morning its fridge's use-by dates (S24-B-B); their pushes go with the next run. Every database step is a
+// service_role function from supabase/migrations/20261211001300_notifications.sql (the news:
+// 20261224000600_family_news_alerts.sql, the fridge: 20261228000300_fridge_alerts.sql); this file never sees more
+// than one leased job's tokens and never logs a token, a title or a person.
 
 type Result<T> = { data: T | null; error: { message: string; code?: string } | null };
 
 export type WorkerClient = { rpc(name: string, args?: Record<string, unknown>): PromiseLike<Result<unknown>> };
 
-export type NotificationKind = 'TASK' | 'CONSUMABLE' | 'DEADLINE' | 'FAMILY' | 'THANKS' | 'NEWS';
+export type NotificationKind = 'TASK' | 'CONSUMABLE' | 'DEADLINE' | 'FAMILY' | 'THANKS' | 'NEWS' | 'FRIDGE';
 
 export type ClaimedJob = {
   job_id: number;
@@ -63,9 +64,12 @@ export type WorkerSummary = {
   activity: { processed: number; ignored: number; expired: number; notified: number };
   pushes: { claimed: number; sent: number; retried: number; failed: number; lease_lost: number; tokens_disabled: number };
   receipts: { checked: number; errors: number; tokens_disabled: number; unavailable: boolean };
-  // Households whose week was looked at, with news (sent) or without (empty); `unavailable`: a database without the step.
-  news: { households: number; sent: number; empty: number; notified: number; unavailable: boolean };
+  // Households whose week or fridge was looked at, with something to tell (sent) or without (empty).
+  news: HouseholdStep;
+  fridge: HouseholdStep;
 };
+// `unavailable`: a database without the step.
+type HouseholdStep = { households: number; sent: number; empty: number; notified: number; unavailable: boolean };
 
 // Expo accepts up to 100 messages per send and 1000 ids per receipt request.
 const SEND_LIMIT = 100;
@@ -106,6 +110,10 @@ export function composePush(job: ClaimedJob): { title: string; body: string } {
     // S23-J-B: about the household's week, so nothing of a task or a person.
     case 'NEWS':
       return { title: '주간 가족 소식', body: '한 주 동안 가족이 함께 한 일을 모아 봤어요.' };
+    // S24-B-B: what the fridge has with that date when the push goes, such as "우유 외 1개".
+    case 'FRIDGE':
+      if (!name) return { title: '소비기한 알림', body: '소비기한을 확인할 음식이 있어요.' };
+      return { title: '소비기한 알림', body: days > 0 ? `소비기한이 ${days}일 남았어요: ${name}` : `오늘이 소비기한이에요: ${name}` };
   }
 }
 
@@ -157,6 +165,7 @@ export async function runNotificationWorker(
     pushes: { claimed: 0, sent: 0, retried: 0, failed: 0, lease_lost: 0, tokens_disabled: 0 },
     receipts: { checked: 0, errors: 0, tokens_disabled: 0, unavailable: false },
     news: { households: 0, sent: 0, empty: 0, notified: 0, unavailable: false },
+    fridge: { households: 0, sent: 0, empty: 0, notified: 0, unavailable: false },
   };
   summary.run_id = await call<number>(client, 'start_notification_run', { p_now: at() });
   const stats = () => {
@@ -199,7 +208,8 @@ export async function runNotificationWorker(
     }
 
     await readReceipts(client, push, at, summary, batchSize);
-    await queueFamilyNews(client, at, summary, batchSize, maxBatches);
+    await queueByHousehold(client, 'queue_family_news', at, summary.news, batchSize, maxBatches);
+    await queueByHousehold(client, 'queue_fridge_alerts', at, summary.fridge, batchSize, maxBatches);
     await call(client, 'finish_notification_run', { p_run_id: summary.run_id, p_stats: stats(), p_error: null, p_now: at() });
     return summary;
   } catch (error) {
@@ -253,22 +263,23 @@ async function sendJobs(client: WorkerClient, push: PushService, jobs: ClaimedJo
   }
 }
 
-// S23-J-B: last, so a failure here never holds back the reminders; the pushes it queues go with the next run.
-// A database without the step yet (PostgREST: no such function) is passed by, so this worker can be deployed first.
-async function queueFamilyNews(client: WorkerClient, at: () => string, summary: WorkerSummary, limit: number, maxBatches: number) {
+// S23-J-B and S24-B-B: a step that looks at each household once, for the week's news or the morning's fridge. Last,
+// so a failure here never holds back the reminders; the pushes it queues go with the next run. A database without the
+// step yet (PostgREST: no such function) is passed by, so this worker can be deployed first.
+async function queueByHousehold(client: WorkerClient, step: string, at: () => string, counts: HouseholdStep, limit: number, maxBatches: number) {
   for (let batch = 0; batch < maxBatches; batch += 1) {
-    const result = await client.rpc('queue_family_news', { p_now: at(), p_limit: limit });
+    const result = await client.rpc(step, { p_now: at(), p_limit: limit });
     if (result.error?.code === 'PGRST202') {
-      summary.news.unavailable = true;
+      counts.unavailable = true;
       return;
     }
-    if (result.error) throw new Error(`queue_family_news: ${result.error.message}`);
+    if (result.error) throw new Error(`${step}: ${result.error.message}`);
     const rows = (result.data ?? []) as { outcome: string; recipients: string[] | null }[];
     for (const row of rows) {
-      summary.news.households += 1;
-      if (row.outcome === 'SENT') summary.news.sent += 1;
-      else summary.news.empty += 1;
-      summary.news.notified += row.recipients?.length ?? 0;
+      counts.households += 1;
+      if (row.outcome === 'SENT') counts.sent += 1;
+      else counts.empty += 1;
+      counts.notified += row.recipients?.length ?? 0;
     }
     if (rows.length < limit) return;
   }
