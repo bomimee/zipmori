@@ -82,16 +82,19 @@ export function Button({ label, onPress, disabled = false, variant = 'primary', 
   </ReusableButton>;
 }
 // A tappable list entry: a title with an optional secondary line, read as one label.
-/** `leading` sits before the text, as decoration: the row is still read as its title and detail. */
-export function ListRow({ title, detail, onPress, disabled = false, leading }: {
-  title: string; detail?: string; onPress: () => void; disabled?: boolean; leading?: ReactNode;
+/**
+ * `leading` sits before the text, as decoration: the row is still read as its title and detail. `urgent` (S24-B) gives
+ * the second line the color of a warning; its words say why.
+ */
+export function ListRow({ title, detail, onPress, disabled = false, leading, urgent = false }: {
+  title: string; detail?: string; onPress: () => void; disabled?: boolean; leading?: ReactNode; urgent?: boolean;
 }) {
   // h-auto: on the web the Reusables size classes (h-10, sm:h-9) come after React Native Web's own and beat the
   // `height: 'auto'` of the row style, so a row whose text wraps past its 56px spilled over its neighbours (S23-D).
   return <ReusableButton variant="outline" className="h-auto sm:h-auto" accessibilityRole="button" accessibilityLabel={detail ? `${title}, ${detail}` : title} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={[styles.row, disabled && { opacity: 0.45 }]}>
     <View style={styles.rowContent}>
       {leading}
-      <View style={styles.rowText}><ReusableText style={styles.rowTitle}>{title}</ReusableText>{!!detail && <ReusableText style={styles.rowDetail}>{detail}</ReusableText>}</View>
+      <View style={styles.rowText}><ReusableText style={styles.rowTitle}>{title}</ReusableText>{!!detail && <ReusableText style={[styles.rowDetail, urgent && { color: colors.danger }]}>{detail}</ReusableText>}</View>
     </View>
   </ReusableButton>;
 }

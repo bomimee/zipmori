@@ -9,6 +9,7 @@ import Shopping from '../../../../app/(tabs)/shopping';
 import { getInitialSession } from '@/features/auth/auth';
 import { AuthProvider } from '@/features/auth/AuthProvider';
 import { listHouseholds } from '@/features/household/household';
+import { getFridge, type FridgeItem } from '@/features/fridge/fridge';
 import { HouseholdProvider } from '@/features/household/HouseholdProvider';
 import { readHouseholdSelection } from '@/features/household/selectionStorage';
 import { listItems } from '@/features/items/items';
@@ -25,6 +26,7 @@ jest.mock('@/features/household/household', () => ({
 }));
 jest.mock('@/features/household/selectionStorage', () => ({ readHouseholdSelection: jest.fn().mockResolvedValue(null), writeHouseholdSelection: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('@/features/items/items', () => ({ ...jest.requireActual('@/features/items/items'), listItems: jest.fn() }));
+jest.mock('@/features/fridge/fridge', () => ({ ...jest.requireActual('@/features/fridge/fridge'), getFridge: jest.fn() }));
 jest.mock('../shopping', () => ({
   ...jest.requireActual('../shopping'), getShoppingList: jest.fn(), buyShoppingItem: jest.fn(), createShoppingRequestId: jest.fn(),
 }));
@@ -49,6 +51,7 @@ beforeEach(() => {
     items: [{ id: 's1', title: '우유', created_by: 'other-synthetic-account' }],
     bought: [],
   };
+  jest.mocked(getFridge).mockReset().mockResolvedValue([]);
   jest.mocked(getInitialSession).mockResolvedValue({ user: { id: 'synthetic-account' } } as never);
   jest.mocked(listItems).mockResolvedValue({ rows: [], next: null });
   jest.mocked(createShoppingRequestId).mockReturnValue('request');
@@ -142,4 +145,43 @@ test('S23-G when the household in use changes under the open list, the list star
   // Nothing of the first one's visit is carried over: neither the line being typed for its list nor what its command answered.
   expect(screen.getByLabelText('살 것 적기').props.value).toBe('');
   expect(screen.queryByText('샀어요: 우유')).toBeNull();
+});
+
+test('S24-B the tab shows what to buy or the fridge: which one is in the address, and each is read when it is shown', async () => {
+  const milk: FridgeItem = { id: 'f1', title: '우유', place: 'FRIDGE', use_by: null, days_left: null, version: 1 };
+  const kimchi: FridgeItem = { ...milk, id: 'f2', title: '김치' };
+  jest.mocked(getFridge).mockImplementation(async (householdId) => [householdId === other.id ? kimchi : milk]);
+  jest.mocked(listHouseholds).mockResolvedValue([home, other]);
+  jest.mocked(readHouseholdSelection).mockResolvedValue(home.id);
+  await renderRouter(routes, { initialUrl: '/shopping', wrapper: Providers });
+  expect(await screen.findByRole('header', { name: '살 것 2개' })).toBeTruthy();
+  const pill = (name: string) => screen.getByRole('button', { name }).props.accessibilityState;
+  expect([pill('살 것 보기'), pill('냉장고 보기')]).toMatchObject([{ selected: true }, { selected: false }]);
+  expect(getFridge).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByRole('button', { name: '냉장고 보기' }));
+  expect(await screen.findByRole('header', { name: '냉장고에 있는 것 1개' })).toBeTruthy();
+  expect(screen).toHaveSearchParams({ view: 'fridge' });
+  expect([pill('살 것 보기'), pill('냉장고 보기')]).toMatchObject([{ selected: false }, { selected: true }]);
+  expect(screen.queryByLabelText('살 것 적기')).toBeNull();
+  expect(jest.mocked(getFridge).mock.calls).toEqual([['synthetic-home']]);
+  await fireEvent.press(screen.getByRole('button', { name: '살 것 보기' }));
+  expect(await screen.findByRole('header', { name: '살 것 2개' })).toBeTruthy();
+  expect(screen).toHaveSearchParams({});
+  expect(router.canDismiss()).toBe(false);
+
+  // Another household in use has its own fridge, and nothing typed for the first one is carried over.
+  await fireEvent.press(screen.getByRole('button', { name: '냉장고 보기' }));
+  await fireEvent.changeText(await screen.findByLabelText('냉장고에 넣을 것 적기'), '두부');
+  jest.mocked(listHouseholds).mockResolvedValue([other]);
+  await act(async () => { foreground('active'); });
+  expect(await screen.findByRole('button', { name: '김치, 냉장' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: '우유, 냉장' })).toBeNull();
+  expect(screen.getByLabelText('냉장고에 넣을 것 적기').props.value).toBe('');
+});
+
+test('S24-B a link opens the fridge itself', async () => {
+  await renderRouter(routes, { initialUrl: '/shopping?view=fridge', wrapper: Providers });
+  expect(await screen.findByText(/^아직 적은 것이 없어요/)).toBeTruthy();
+  expect(getFridge).toHaveBeenCalledTimes(1);
+  expect(getShoppingList).not.toHaveBeenCalled();
 });

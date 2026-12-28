@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
 import { AppState, Linking, StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { addFridgeItem } from '@/features/fridge/fridge';
 import { colors } from '@/shared/ui/theme';
 import { ShoppingListView } from '../ShoppingListView';
 import {
@@ -20,6 +21,7 @@ jest.mock('../shopping', () => ({
   ...jest.requireActual('../shopping'), getShoppingList: jest.fn(), addShoppingItem: jest.fn(), buyShoppingItem: jest.fn(),
   buyConsumableSupply: jest.fn(), returnShoppingItem: jest.fn(), removeShoppingItem: jest.fn(), createShoppingRequestId: jest.fn(),
 }));
+jest.mock('@/features/fridge/fridge', () => ({ ...jest.requireActual('@/features/fridge/fridge'), addFridgeItem: jest.fn() }));
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -631,6 +633,75 @@ test('a bought line is put back and a waiting line is taken off, each showing at
   expect(controls('산 것')).toBeNull();
   expect(buyShoppingItem).not.toHaveBeenCalled();
   expect(buyConsumableSupply).not.toHaveBeenCalled();
+});
+
+test('S24-B food that was bought goes in the fridge from its row, once, without being typed again', async () => {
+  const bread = (): BoughtItem => ({ ...rice(), id: 's8', title: '식빵', stored: true });
+  server = list({ bought: [{ ...rice(), stored: false }, bread(), bulb()] });
+  jest.mocked(addFridgeItem).mockImplementation(async ({ shoppingItemId }) => {
+    server.bought = server.bought.map((line) => (line.id === shoppingItemId ? { ...line, stored: true } : line));
+    return null;
+  });
+  await show(view());
+  expect(await screen.findByText('잘못 표시했으면 다시 눌러서 살 것으로 되돌려요. 먹을 것은 냉장고에 넣어 두세요.')).toBeTruthy();
+  // Offered for what is not in yet: neither for what is, nor for a consumable's part.
+  const breadIn = '식빵 샀어요, 산 사람: 엄마 · 어제 · 냉장고에 넣음';
+  expect(controls('산 것')).toEqual([`[x] ${labels.rice}`, '냉장고에 넣기: 쌀', `[x] ${breadIn}`, ...rows.bulb]);
+  await fireEvent.press(chip('냉장고에 넣기: 쌀'));
+  const form = () => within(screen.getByLabelText('쌀 냉장고에 넣기'));
+  expect(form().getByLabelText('이름').props.value).toBe('쌀');
+  expect(form().getByRole('radio', { name: '🥬 냉장' }).props.accessibilityState).toMatchObject({ checked: true });
+  await fireEvent.press(chip('쌀 냉장고에 넣기 취소'));
+  expect(screen.queryByLabelText('쌀 냉장고에 넣기')).toBeNull();
+  expect(addFridgeItem).not.toHaveBeenCalled();
+
+  await fireEvent.press(chip('냉장고에 넣기: 쌀'));
+  await fireEvent.changeText(form().getByLabelText('이름'), '햅쌀');
+  await fireEvent.press(form().getByRole('radio', { name: '🥫 실온' }));
+  // Failed on the way: said under the row, the form stays, and the same request goes again.
+  jest.mocked(addFridgeItem).mockRejectedValueOnce(offline());
+  await fireEvent.press(chip('냉장고에 넣기'));
+  await waitFor(() => expect(alerts()).toEqual([offlineText]));
+  expect(form().getByLabelText('이름').props.value).toBe('햅쌀');
+  holdReads();
+  await fireEvent.press(chip('냉장고에 넣기'));
+  await waitFor(() => expect(said()).toEqual(['냉장고에 넣었어요: 햅쌀']));
+  // Shown at once, before the list is read again.
+  expect(controls('산 것')?.[0]).toBe(`[x] ${labels.rice} · 냉장고에 넣음`);
+  await releaseReads();
+  const input = { householdId: 'home', shoppingItemId: 's3', title: '햅쌀', place: 'PANTRY', useBy: null };
+  expect(jest.mocked(addFridgeItem).mock.calls).toEqual([[input, 'request-1'], [input, 'request-1']]);
+  // The line keeps the name it was bought under and says where it went.
+  expect(screen.queryByLabelText('쌀 냉장고에 넣기')).toBeNull();
+  expect(controls('산 것')).toEqual([`[x] ${labels.rice} · 냉장고에 넣음`, `[x] ${breadIn}`, ...rows.bulb]);
+  expect(screen.getByText('잘못 표시했으면 다시 눌러서 살 것으로 되돌려요.')).toBeTruthy();
+});
+
+test('S24-B food someone else put in first is said in the fridge\'s words, and a line put back takes its form with it', async () => {
+  server = list({ bought: [{ ...rice(), stored: false }] });
+  await show(view());
+  await fireEvent.press(await screen.findByRole('button', { name: '냉장고에 넣기: 쌀' }));
+  jest.mocked(addFridgeItem).mockImplementationOnce(async () => {
+    server.bought = [{ ...rice(), stored: true }];
+    throw { code: 'PT409', message: 'ALREADY_STORED' };
+  });
+  await fireEvent.press(chip('냉장고에 넣기'));
+  await waitFor(() => expect(alerts()).toEqual(['다른 가족이 먼저 냉장고에 넣었어요.']));
+  await waitFor(() => expect(controls('산 것')).toEqual([`[x] ${labels.rice} · 냉장고에 넣음`, '! 다른 가족이 먼저 냉장고에 넣었어요.']));
+  expect(getShoppingList).toHaveBeenCalledTimes(2);
+
+  server = list({ bought: [{ ...rice(), stored: false }] });
+  await screen.rerender(wrap(view({ refreshSignal: 1 })));
+  await fireEvent.press(await screen.findByRole('button', { name: '냉장고에 넣기: 쌀' }));
+  await fireEvent.press(box(labels.rice, true));
+  await waitFor(() => expect(said()).toEqual(['다시 살 것으로 옮겼어요: 쌀']));
+  expect(screen.queryByLabelText('쌀 냉장고에 넣기')).toBeNull();
+  // Bought again it can be put in again, and the form is not open by itself.
+  await fireEvent.press(screen.getByRole('checkbox', { name: /^쌀 샀어요/, checked: false }));
+  server.bought = server.bought.map((line) => ({ ...line, stored: false }));
+  await screen.rerender(wrap(view({ refreshSignal: 2 })));
+  expect(await screen.findByRole('button', { name: '냉장고에 넣기: 쌀' })).toBeTruthy();
+  expect(screen.queryByLabelText('쌀 냉장고에 넣기')).toBeNull();
 });
 
 test('a command someone else was first with is explained and the list is read again; the next press is a new request', async () => {
