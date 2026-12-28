@@ -5,7 +5,10 @@ import { cycleUnitLabels } from '@/features/consumables/consumables';
 import { useMemberNames } from '@/features/household/MemberNames';
 import { memberLabel, orderMembers } from '@/features/household/members';
 import { useHouseholdMembers } from '@/features/household/useMembers';
-import { isoWeekdayLabels, isoWeekdays, setTaskRepeat } from '@/features/tasks/repeat';
+import {
+  describeRepeatDraft, firstRepeatDay, openPlan, planDraft, setTaskRepeat, validateRepeatPlan, type RepeatPlan, type RepeatPlanErrors,
+} from '@/features/tasks/repeat';
+import { RepeatPlanFields } from '@/features/tasks/RepeatFields';
 import { createTask, newTaskDraft, taskErrorMessage, validateTaskDraft } from '@/features/tasks/tasks';
 import { requestFor } from '@/features/tasks/useTasks';
 import { useCommand, type PendingRequest } from '@/shared/commands';
@@ -14,8 +17,7 @@ import { householdToday } from '@/shared/dates';
 import { Body, Button, Card, ChipButton, Emoji, Feedback, Heading, MultiChoiceGroup, StatusMessage, ToggleRow } from '@/shared/ui/components';
 import { colors, spacing } from '@/shared/ui/theme';
 import {
-  describeRhythm, firstDay, listRepeatingTitles, needsWeekdays, rhythmDraft, rhythmWith, starterChores, starterConsumables, starterDeadlines,
-  starterGroups, titleKey, type StarterChore, type StarterConsumable, type StarterDeadline,
+  listRepeatingTitles, starterChores, starterConsumables, starterDeadlines, starterGroups, titleKey, type StarterChore, type StarterConsumable, type StarterDeadline,
 } from './starter';
 
 type Props = {
@@ -34,11 +36,11 @@ type Slot = {
 };
 
 const fetchTitles = ({ householdId }: { householdId: string }) => listRepeatingTitles(householdId);
-const weekdayChoices = isoWeekdays.map((day) => ({ value: String(day), label: isoWeekdayLabels[day] }));
 
 /**
- * S23-C: common chores to pick and register in one go as repeating tasks, and shortcuts for what needs a date or an
- * item. A chore the household already repeats cannot be picked again.
+ * S23-C: common chores to pick and register in one go, and shortcuts for what needs a date or an item. How often each
+ * chore comes back is asked when it is picked and nothing is filled in for the household (S24-C). A chore it already
+ * repeats cannot be picked again.
  */
 export function StarterKit({ householdId, onViewTasks, onAddDeadline, onAddConsumable }: Props) {
   const { session } = useAuth();
@@ -48,10 +50,10 @@ export function StarterKit({ householdId, onViewTasks, onAddDeadline, onAddConsu
   const [reload, setReload] = useState(0);
   const existing = useLoaded(fetchTitles, { householdId }, taskErrorMessage, reload);
   const [picked, setPicked] = useState<string[]>([]);
-  const [weekdays, setWeekdays] = useState<Record<string, number[]>>({});
+  const [plans, setPlans] = useState<Record<string, RepeatPlan>>({});
   const [assignees, setAssignees] = useState<string[]>(me ? [me] : []);
   const [outcomes, setOutcomes] = useState<Record<string, Outcome>>({});
-  const [noWeekdays, setNoWeekdays] = useState<string[]>([]);
+  const [planErrors, setPlanErrors] = useState<Record<string, RepeatPlanErrors>>({});
   const [assigneeError, setAssigneeError] = useState('');
   const [saving, setSaving] = useState<{ at: number; of: number } | null>(null);
   const [notice, setNotice] = useState('');
@@ -61,7 +63,7 @@ export function StarterKit({ householdId, onViewTasks, onAddDeadline, onAddConsu
   const slots = useRef<Record<string, Slot>>({});
 
   const taken = new Set((existing.value ?? []).map(titleKey));
-  const rhythmOf = (chore: StarterChore) => rhythmWith(chore, weekdays[chore.id]);
+  const planOf = (chore: StarterChore) => plans[chore.id] ?? openPlan;
   const isHalf = (chore: StarterChore) => { const outcome = outcomes[chore.id]; return outcome?.state === 'failed' && outcome.half; };
   const isDone = (chore: StarterChore) => outcomes[chore.id]?.state === 'done';
   const isThere = (chore: StarterChore) => isDone(chore) || taken.has(titleKey(chore.title));
@@ -75,49 +77,58 @@ export function StarterKit({ householdId, onViewTasks, onAddDeadline, onAddConsu
     setNotice('');
     setError('');
   };
+  const forgetErrors = (chore: StarterChore) => {
+    setPlanErrors((current) => ({ ...current, [chore.id]: {} }));
+    clearMessages();
+  };
   const toggle = (chore: StarterChore, on: boolean) => {
     setPicked((current) => (on ? [...current.filter((id) => id !== chore.id), chore.id] : current.filter((id) => id !== chore.id)));
-    setNoWeekdays((current) => current.filter((id) => id !== chore.id));
-    clearMessages();
+    forgetErrors(chore);
   };
   const detailOf = (chore: StarterChore) => {
     if (isDone(chore)) return '등록했어요';
     if (isThere(chore)) return '이미 반복 중이에요';
-    const rhythm = describeRhythm(rhythmOf(chore));
+    // Only what was chosen is told; the choices themselves are right below.
+    const plan = planOf(chore);
+    const today = householdToday();
+    const chosenRhythm = picked.includes(chore.id) && !Object.keys(validateRepeatPlan(plan, today)).length
+      && (plan.every === 'ONCE' ? '오늘 한 번만' : describeRepeatDraft(planDraft(plan, today)));
     const outcome = outcomes[chore.id];
-    if (outcome?.state !== 'failed') return rhythm;
-    return `${rhythm} · ${outcome.half ? '반복 설정이 남았어요' : '등록하지 못했어요'}`;
+    return [chosenRhythm, outcome?.state === 'failed' && (outcome.half ? '반복 설정이 남았어요' : '등록하지 못했어요')].filter(Boolean).join(' · ') || undefined;
   };
 
   const register = () => void run(async () => {
     // Read at the press: a screen left open past midnight starts the chores from the new day.
     const today = householdToday();
-    const missing = chosen.filter((chore) => needsWeekdays(rhythmOf(chore)));
+    const problems = Object.fromEntries(chosen.map((chore) => [chore.id, validateRepeatPlan(planOf(chore), today)]));
+    const missing = chosen.filter((chore) => Object.keys(problems[chore.id]).length);
     const assigneeProblem = validateTaskDraft({ ...newTaskDraft(today, null), title: '-', assignees: sendTo }).assignees ?? '';
-    setNoWeekdays(missing.map((chore) => chore.id));
+    setPlanErrors(problems);
     setAssigneeError(assigneeProblem);
     clearMessages();
     if (missing.length || assigneeProblem) {
-      // The day chooser may be far above the button.
-      if (missing.length) setError(`요일을 골라 주세요: ${missing.map((chore) => chore.title).join(', ')}`);
+      // The choices may be far above the button.
+      if (missing.length) setError(`얼마나 자주 할지 정해 주세요: ${missing.map((chore) => chore.title).join(', ')}`);
       return;
     }
     let done = 0;
     const reasons: string[] = [];
     for (const [index, chore] of chosen.entries()) {
       setSaving({ at: index + 1, of: chosen.length });
-      const rhythm = rhythmOf(chore);
+      const repeat = planDraft(planOf(chore), today);
       const slot: Slot = slots.current[chore.id] ?? { create: { current: null }, repeat: { current: null }, receipt: null };
       slots.current[chore.id] = slot;
       try {
         if (!slot.receipt) {
-          const values = { householdId, ...newTaskDraft(firstDay(rhythm, today), null), title: chore.title, assignees: sendTo, picture: chore.picture };
+          const values = { householdId, ...newTaskDraft(firstRepeatDay(repeat, today), null), title: chore.title, assignees: sendTo, picture: chore.picture };
           // S23-K: the picture is only a suggestion, so a server that keeps none yet still makes the task.
           slot.receipt = await createTask(values, requestFor(slot.create, values), { dropUnknownPicture: true });
         }
-        // The repeat starts from the task just made (TSK-005), with its assignees.
-        const input = { householdId, occurrenceId: slot.receipt.occurrence_id, expectedVersion: slot.receipt.version, draft: rhythmDraft(rhythm) };
-        await setTaskRepeat(input, requestFor(slot.repeat, input));
+        if (repeat.enabled) {
+          // The repeat starts from the task just made (TSK-005), with its assignees.
+          const input = { householdId, occurrenceId: slot.receipt.occurrence_id, expectedVersion: slot.receipt.version, draft: repeat };
+          await setTaskRepeat(input, requestFor(slot.repeat, input));
+        }
         done += 1;
         setOutcomes((current) => ({ ...current, [chore.id]: { state: 'done' } }));
       } catch (nextError) {
@@ -129,7 +140,7 @@ export function StarterKit({ householdId, onViewTasks, onAddDeadline, onAddConsu
     }
     setSaving(null);
     if (done) {
-      setNotice(`${done}개를 반복 할 일로 등록했어요.`);
+      setNotice(`집안일 ${done}개를 등록했어요.`);
       setReload((value) => value + 1);
     }
     if (reasons.length) setError(`${reasons.length}개를 등록하지 못했어요. ${reasons[0]} 다시 누르면 남은 것만 보내요.`);
@@ -140,10 +151,10 @@ export function StarterKit({ householdId, onViewTasks, onAddDeadline, onAddConsu
   return <>
     <Card>
       <Heading>자주 하는 집안일</Heading>
-      <Body>고른 일을 반복 할 일로 한 번에 등록해요. 요일·담당자는 나중에 할 일에서 바꿀 수 있어요.</Body>
+      <Body>고른 일마다 얼마나 자주 할지 정해서 한 번에 등록해요.</Body>
       {existing.status === 'loading' ? <Feedback state="loading" /> : <>
         {existing.status === 'error' && <>
-          <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>이미 반복 중인 할 일을 확인하지 못했어요. 같은 일이 두 번 등록될 수 있어요.</Text>
+          <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>이미 반복 중인 집안일을 확인하지 못했어요. 같은 일이 두 번 등록될 수 있어요.</Text>
           <Button variant="outline" label="다시 확인" onPress={existing.retry} />
         </>}
         {starterGroups.map((group) => <View key={group.id} style={styles.group}>
@@ -151,18 +162,12 @@ export function StarterKit({ householdId, onViewTasks, onAddDeadline, onAddConsu
           {group.chores.map((chore) => {
             const there = isThere(chore);
             const on = !there && picked.includes(chore.id);
-            const rhythm = rhythmOf(chore);
             return <View key={chore.id} style={styles.chore}>
               <ToggleRow label={chore.title} detail={detailOf(chore)} value={on} onChange={(next) => toggle(chore, next)} disabled={busy || there} />
               {/* A task already made keeps the days it was made with: its first day came from them. */}
-              {on && rhythm.frequency === 'WEEKLY' && <MultiChoiceGroup label={`${chore.title} 요일`} options={weekdayChoices}
-                values={rhythm.weekdays.map(String)} disabled={busy || isHalf(chore)}
-                error={noWeekdays.includes(chore.id) ? '요일을 1개 이상 골라 주세요.' : undefined}
-                onChange={(days) => {
-                  setWeekdays((current) => ({ ...current, [chore.id]: days.map(Number) }));
-                  setNoWeekdays((current) => current.filter((id) => id !== chore.id));
-                  clearMessages();
-                }} />}
+              {on && <RepeatPlanFields name={chore.title} plan={planOf(chore)} draft={planDraft(planOf(chore), householdToday())}
+                errors={planErrors[chore.id] ?? {}} disabled={busy || isHalf(chore)}
+                onChange={(plan) => { setPlans((current) => ({ ...current, [chore.id]: plan })); forgetErrors(chore); }} />}
             </View>;
           })}
         </View>)}
@@ -178,7 +183,7 @@ export function StarterKit({ householdId, onViewTasks, onAddDeadline, onAddConsu
       {/* Outside the list: what was just registered stays readable while the names are read again. */}
       {!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>{error}</Text>}
       {!!notice && <StatusMessage>{notice}</StatusMessage>}
-      {doneCount > 0 && <Button variant="outline" label="할 일 보기" onPress={onViewTasks} />}
+      {doneCount > 0 && <Button variant="outline" label="집안일 보기" onPress={onViewTasks} />}
     </Card>
     <Card>
       <Heading>만료일·소모품도 챙기기</Heading>

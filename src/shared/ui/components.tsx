@@ -162,12 +162,12 @@ export function PictureChoiceGroup<T extends string>({ label, options, value, on
   </View>;
 }
 // Several choices from a short list, exposed as checkboxes; a check mark shows the choice besides the fill.
-export function MultiChoiceGroup<T extends string>({ label, options, values, onChange, error, disabled = false }: {
-  label: string; options: readonly Choice<T>[]; values: readonly T[]; onChange: (values: T[]) => void; error?: string; disabled?: boolean;
+export function MultiChoiceGroup<T extends string>({ label, accessibilityLabel = label, options, values, onChange, error, disabled = false }: {
+  label: string; accessibilityLabel?: string; options: readonly Choice<T>[]; values: readonly T[]; onChange: (values: T[]) => void; error?: string; disabled?: boolean;
 }) {
   return <View style={styles.field}>
     <Text style={styles.label}>{label}</Text>
-    <View role="group" accessibilityLabel={label} style={styles.choices}>
+    <View role="group" accessibilityLabel={accessibilityLabel} style={styles.choices}>
       {options.map((option) => {
         const checked = values.includes(option.value);
         const toggle = () => onChange(checked ? values.filter((value) => value !== option.value) : [...values, option.value]);
@@ -194,9 +194,9 @@ export function ToggleRow({ label, detail, value, onChange, disabled = false }: 
   </Pressable>;
 }
 export type FieldProps =ComponentProps<typeof Input> & { label: string; error?: string; endAdornment?: ReactNode };
-export function Field({ label, error, endAdornment, style, ...inputProps }: FieldProps) {
+export function Field({ label, accessibilityLabel = label, error, endAdornment, style, ...inputProps }: FieldProps) {
   return <View style={styles.field}><Text style={styles.label}>{label}</Text><View>
-    <Input {...inputProps} accessibilityLabel={label} accessibilityHint={error} style={[styles.input, endAdornment ? { paddingRight: 60 } : undefined, error ? { borderColor: colors.danger } : undefined, style]} />
+    <Input {...inputProps} accessibilityLabel={accessibilityLabel} accessibilityHint={error} style={[styles.input, endAdornment ? { paddingRight: 60 } : undefined, error ? { borderColor: colors.danger } : undefined, style]} />
     {endAdornment && <View style={styles.endAdornment}>{endAdornment}</View>}
   </View>{!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>{error}</Text>}</View>;
 }

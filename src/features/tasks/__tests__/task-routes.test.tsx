@@ -129,10 +129,10 @@ const routes = {
 
 test('the tasks tab adds a task, opens it, completes it and returns to it after an edit', async () => {
   await renderRouter(routes, { initialUrl: '/tasks', wrapper: Providers });
-  expect(await screen.findByText('아직 할 일이 없어요. 할 일을 추가해 보세요.')).toBeTruthy();
-  await fireEvent.press(screen.getByRole('button', { name: '할 일 추가' }));
+  expect(await screen.findByText('아직 집안일이 없어요. 하나 추가해 보세요.')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: '집안일 추가' }));
   await waitFor(() => expect(screen).toHavePathname('/tasks/new'));
-  await fireEvent.changeText(await screen.findByLabelText('할 일 이름'), '분리수거');
+  await fireEvent.changeText(await screen.findByLabelText('집안일 이름'), '분리수거');
   await fireEvent.press(await screen.findByRole('checkbox', { name: '구성원 partner-' }));
   await fireEvent.press(screen.getByRole('button', { name: '저장' }));
   await waitFor(() => expect(screen).toHavePathname('/tasks/occ-1'));
@@ -145,7 +145,7 @@ test('the tasks tab adds a task, opens it, completes it and returns to it after 
   await fireEvent.press(screen.getByRole('button', { name: '수정' }));
   await waitFor(() => expect(screen).toHavePathname('/tasks/edit'));
   expect(screen).toHaveSearchParams({ id: 'occ-1' });
-  const title = await screen.findByLabelText('할 일 이름');
+  const title = await screen.findByLabelText('집안일 이름');
   expect(title.props.value).toBe('분리수거');
   await fireEvent.changeText(title, '분리수거 (화요일)');
   await fireEvent.press(screen.getByRole('button', { name: '저장' }));
@@ -156,12 +156,12 @@ test('the tasks tab adds a task, opens it, completes it and returns to it after 
 
 test('ITM003_BTN_AddTask opens a new task linked to the item, and ITM003_LinkedTasks lists and opens it', async () => {
   await renderRouter(routes, { initialUrl: '/items/purifier', wrapper: Providers });
-  expect(await screen.findByText('연결된 할 일이 없어요.')).toBeTruthy();
-  await fireEvent.press(await screen.findByRole('button', { name: '이 물건 관련 할 일 추가' }));
+  expect(await screen.findByText('연결된 집안일이 없어요.')).toBeTruthy();
+  await fireEvent.press(await screen.findByRole('button', { name: '이 물건 관련 집안일 추가' }));
   await waitFor(() => expect(screen).toHavePathname('/tasks/new'));
   expect(screen).toHaveSearchParams({ item: 'purifier' });
   expect(await screen.findByText('관련 물건: 공기청정기')).toBeTruthy();
-  await fireEvent.changeText(screen.getByLabelText('할 일 이름'), '필터 교체');
+  await fireEvent.changeText(screen.getByLabelText('집안일 이름'), '필터 교체');
   await fireEvent.press(screen.getByRole('button', { name: '저장' }));
   await waitFor(() => expect(screen).toHavePathname('/tasks/occ-1'));
   expect(createTask).toHaveBeenCalledWith(expect.objectContaining({ title: '필터 교체', item: { id: 'purifier', name: '공기청정기' } }), 'request');
@@ -177,7 +177,7 @@ test('ITM003_BTN_AddTask opens a new task linked to the item, and ITM003_LinkedT
 test('a task link to an item that is gone offers to continue without it', async () => {
   await renderRouter(routes, { initialUrl: '/tasks/new?item=gone', wrapper: Providers });
   expect(await screen.findByText('물건을 찾을 수 없어요. 삭제됐거나 더 이상 접근할 수 없어요.')).toBeTruthy();
-  await fireEvent.press(screen.getByRole('button', { name: '물건 없이 할 일 만들기' }));
+  await fireEvent.press(screen.getByRole('button', { name: '물건 없이 집안일 만들기' }));
   expect(await screen.findByText('관련 물건 없음')).toBeTruthy();
 });
 
@@ -197,10 +197,10 @@ test('TSK003_BTN_Steps opens the steps of the task and the detail shows the new 
   await fireEvent.press(screen.getByRole('button', { name: '단계 추가' }));
   expect(await screen.findByText('진행률: 0/1 단계 완료')).toBeTruthy();
   expect(addTaskStep).toHaveBeenCalledWith(expect.objectContaining({ householdId: 'synthetic-home', occurrenceId: 'occ-1', title: '창문 닦기' }), 'request');
-  await fireEvent.press(screen.getByRole('button', { name: '할 일 상세로 돌아가기' }));
+  await fireEvent.press(screen.getByRole('button', { name: '집안일 상세로 돌아가기' }));
   await waitFor(() => expect(screen).toHavePathname('/tasks/occ-1'));
   expect(await screen.findByText('진행률: 0/1 단계 완료')).toBeTruthy();
-  expect(screen.getByText('남은 단계 1개를 모두 끝내야 할 일을 완료할 수 있어요.')).toBeTruthy();
+  expect(screen.getByText('남은 단계 1개를 모두 끝내야 집안일을 완료할 수 있어요.')).toBeTruthy();
   expect(screen.getByRole('button', { name: '완료' })).toBeDisabled();
 });
 
@@ -251,27 +251,16 @@ test('S23-H turns chosen in TSK-005 are saved in the order pressed and the detai
   }), 'request');
 });
 
-test('TSK001_BTN_Repeat opens the new task form with the repeat step chosen', async () => {
-  await renderRouter(routes, { initialUrl: '/tasks', wrapper: Providers });
-  await fireEvent.press(await screen.findByRole('button', { name: '반복 할 일 추가' }));
-  await waitFor(() => expect(screen).toHavePathname('/tasks/new'));
-  expect(screen).toHaveSearchParams({ repeat: '1' });
-  expect(await screen.findByRole('radio', { name: '저장 후 반복 설정', checked: true })).toBeTruthy();
-});
-
-test('TSK-002 with 저장 후 반복 설정 opens TSK-005 with the repeat on, and leaving it opens the new task', async () => {
+test('S24-C a repeat is chosen while the task is added, and saving opens the new task already repeating', async () => {
   await renderRouter(routes, { initialUrl: '/tasks', wrapper: Providers });
   await waitFor(() => expect(fillTaskOccurrences).toHaveBeenCalledWith('synthetic-home'));
-  await fireEvent.press(await screen.findByRole('button', { name: '할 일 추가' }));
-  await fireEvent.changeText(await screen.findByLabelText('할 일 이름'), '화분 물 주기');
-  await fireEvent.press(screen.getByRole('radio', { name: '저장 후 반복 설정' }));
+  expect(screen.queryByRole('button', { name: '반복 집안일 추가' })).toBeNull();
+  await fireEvent.press(await screen.findByRole('button', { name: '집안일 추가' }));
+  await waitFor(() => expect(screen).toHavePathname('/tasks/new'));
+  await fireEvent.changeText(await screen.findByLabelText('집안일 이름'), '화분 물 주기');
+  await fireEvent.press(screen.getByRole('radio', { name: '매주' }));
   await fireEvent.press(screen.getByRole('button', { name: '저장' }));
-  await waitFor(() => expect(screen).toHavePathname('/tasks/repeat'));
-  expect(screen).toHaveSearchParams({ id: 'occ-1', from: 'new' });
-  expect(await screen.findByRole('radio', { name: '반복 사용', checked: true })).toBeTruthy();
-  expect(screen.getByRole('checkbox', { name: weekdayOf(stored[0].due_date!), checked: true })).toBeTruthy();
-  await fireEvent.press(screen.getByRole('button', { name: '취소' }));
   await waitFor(() => expect(screen).toHavePathname('/tasks/occ-1'));
-  expect(await screen.findByText('반복: 안 함')).toBeTruthy();
-  expect(setTaskRepeat).not.toHaveBeenCalled();
+  expect(await screen.findByText(`반복: 매주 ${weekdayOf(stored[0].due_date!)}`)).toBeTruthy();
+  expect(setTaskRepeat).toHaveBeenCalledTimes(1);
 });

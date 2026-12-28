@@ -68,7 +68,7 @@ function Providers({ children }: PropsWithChildren) {
 const stub = (text: string) => function Stub() { return <Text>{text}</Text>; };
 const routes = {
   _layout: () => <Stack screenOptions={{ headerShown: false }} />,
-  '(tabs)/_layout': TabLayout, '(tabs)/index': stub('홈'), '(tabs)/items': Items, '(tabs)/tasks': stub('할 일'), '(tabs)/shopping': Shopping,
+  '(tabs)/_layout': TabLayout, '(tabs)/index': stub('홈'), '(tabs)/items': Items, '(tabs)/tasks': stub('집안일'), '(tabs)/shopping': Shopping,
   '(tabs)/family': stub('가족'),
   'consumables/index': stub('소모품 목록'), 'consumables/[id]': stub('소모품 상세'), start: stub('시작 화면'), households: stub('가족 공간 선택'),
 };

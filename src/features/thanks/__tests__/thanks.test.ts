@@ -70,10 +70,10 @@ test('a row says who finished it and on which household day; senders are named w
 
 test('each refusal is put into words that say what happened', () => {
   const refusal = (code: string, message: string) => thanksErrorMessage({ code, message });
-  expect(refusal('PT409', 'NOT_DONE')).toBe('완료가 취소된 할 일이에요. 다시 끝나면 고마워요를 보낼 수 있어요.');
+  expect(refusal('PT409', 'NOT_DONE')).toBe('완료가 취소된 집안일이에요. 다시 끝나면 고마워요를 보낼 수 있어요.');
   expect(refusal('PT409', 'OWN_TASK')).toBe('내가 끝낸 일에는 고마워요를 보낼 수 없어요.');
   expect(refusal('PT409', 'DOER_GONE')).toBe('이 일을 끝낸 가족이 지금 가족 공간에 없어서 고마워요를 보낼 수 없어요.');
-  expect(refusal('PT404', 'NOT_FOUND')).toBe('할 일을 찾을 수 없어요. 삭제됐거나 더 이상 볼 수 없어요.');
+  expect(refusal('PT404', 'NOT_FOUND')).toBe('집안일을 찾을 수 없어요. 삭제됐거나 더 이상 볼 수 없어요.');
   expect(refusal('42501', 'FORBIDDEN')).toBe('이 가족 공간에서 고마워요를 보낼 권한이 없어요. 가족 정보를 새로 확인해 주세요.');
   expect(refusal('42501', 'NOT_MEMBER')).toBe('이 가족 공간에서 고마워요를 보낼 권한이 없어요. 가족 정보를 새로 확인해 주세요.');
   // Shared words first: a server without the feature yet, a lost connection, an ended sign-in, no server at all.

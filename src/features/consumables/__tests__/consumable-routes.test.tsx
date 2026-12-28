@@ -145,7 +145,7 @@ test('the items tab opens CNS-001, adds a consumable for a chosen item, opens it
   expect(await screen.findByRole('header', { name: '연결 소모품' })).toBeTruthy();
   await fireEvent.press(await screen.findByRole('button', { name: /^헤파 필터 \(거실\), / }));
   await waitFor(() => expect(screen).toHavePathname('/consumables/c-1'));
-  await fireEvent.press(await screen.findByRole('button', { name: '교체 할 일 만들기' }));
+  await fireEvent.press(await screen.findByRole('button', { name: '교체 집안일 만들기' }));
   await waitFor(() => expect(screen).toHavePathname('/tasks/new'));
   expect(screen).toHaveSearchParams({ item: 'purifier' });
   expect(await screen.findByText('관련 물건: 공기청정기')).toBeTruthy();

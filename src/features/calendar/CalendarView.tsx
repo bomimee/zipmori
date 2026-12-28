@@ -37,7 +37,7 @@ const fetchEvents = (params: Params) => listCalendarEvents(params);
 const modeChoices = calendarModes.map((value) => ({ value, label: calendarModeLabels[value] }));
 const kindChoices = calendarKinds.map((value) => ({ value, label: calendarKindLabels[value] }));
 const everyone = 'ALL';
-const shortMarks: Record<CalendarMark, string> = { TASK: '할', CONSUMABLE: '교', DEADLINE: '만', BIRTHDAY: '생' };
+const shortMarks: Record<CalendarMark, string> = { TASK: '집', CONSUMABLE: '교', DEADLINE: '만', BIRTHDAY: '생' };
 
 /** One day of the grid: its number and how many of each kind fall on it, read as one label. */
 // On the web the Reusables button's classes (flex-row, px-4, h-10, nowrap) beat the style below, so the count spilled out
@@ -75,6 +75,8 @@ export function CalendarView({ householdId, refreshSignal = 0, onOpenEvent, onAd
   const dayEvents = rows.filter((event) => event.event_date === selected);
   // S24-A: folded away, the filters still say that they leave something out.
   const narrowed = filters.assignee !== null || filters.kinds.length < calendarKinds.length;
+  // S24-C: '오늘' on today; another chosen day is named, as the entry is made for that day.
+  const dayWord = formatDay(selected, today).replace(/ \(.\)$/, '');
   const stepLabel = mode === 'MONTH' ? '달' : '주';
   const assigneeChoices = [
     { value: everyone, label: '전체' },
@@ -101,14 +103,14 @@ export function CalendarView({ householdId, refreshSignal = 0, onOpenEvent, onAd
         </View>
         {weeks.map((week) => <View key={week.find(Boolean) ?? ''} style={styles.week}>{week.map(cell)}</View>)}
       </View>
-      <Body>할: 할 일 · 교: 소모품 교체 · 만: 만료일 · 생: 생일</Body>
+      <Body>집: 집안일 · 교: 소모품 교체 · 만: 만료일 · 생: 생일</Body>
       {events.status === 'loading' && <Body>일정을 불러오고 있어요.</Body>}
       {events.status === 'error' && <>
         <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{events.error}</Text>
         <Button label="다시 시도" onPress={events.retry} />
       </>}
       {filters.kinds.includes('TASK') && to > addDays(today, repeatFillDays)
-        && <Body>1년 뒤의 반복 할 일은 아직 만들어지지 않아 표시하지 않아요.</Body>}
+        && <Body>1년 뒤의 반복 집안일은 아직 만들어지지 않아 표시하지 않아요.</Body>}
       <Button variant="outline" label={showFilters ? '필터 닫기' : narrowed ? '필터 (일부만 보는 중)' : '필터'} onPress={() => setShowFilters((value) => !value)} />
     </Card>
     {showFilters && <Card>
@@ -122,15 +124,15 @@ export function CalendarView({ householdId, refreshSignal = 0, onOpenEvent, onAd
     </Card>}
     <Card>
       <Heading>{`${formatDay(selected, today)} 일정`}</Heading>
-      {events.status === 'ready' && !dayEvents.length && <Body>이 날은 일정이 없어요.</Body>}
+      {events.status === 'ready' && !dayEvents.length && <Body>{selected === today ? '오늘은 일정이 없어요.' : '일정이 없어요.'}</Body>}
       {dayEvents.map((event) => <ListRow key={`${event.kind}:${event.id}`} title={event.title} detail={eventDetail(event, me, names, today)}
         leading={<AssigneeFaces ids={event.assignees} me={me} />} onPress={() => onOpenEvent(event)} />)}
       <View style={styles.row}>
-        <View style={styles.grow}><Button label="이 날 할 일 등록" onPress={() => onAddTask(selected)} /></View>
-        <View style={styles.grow}><Button variant="outline" label="이 날 만료 등록" onPress={() => onAddDeadline(selected)} /></View>
+        <View style={styles.grow}><Button label={`${dayWord} 집안일 등록`} onPress={() => onAddTask(selected)} /></View>
+        <View style={styles.grow}><Button variant="outline" label={`${dayWord} 만료 등록`} onPress={() => onAddDeadline(selected)} /></View>
       </View>
       {/* A third button does not fit the row at 390px, so it has a row of its own. */}
-      {onAddBirthday && <Button variant="outline" label="🎂 이 날 생일 등록" accessibilityLabel="이 날 생일 등록" onPress={() => onAddBirthday(selected)} />}
+      {onAddBirthday && <Button variant="outline" label={`🎂 ${dayWord} 생일 등록`} accessibilityLabel={`${dayWord} 생일 등록`} onPress={() => onAddBirthday(selected)} />}
     </Card>
     <Card>
       <Button variant="outline" label="만료일 관리" onPress={onOpenDeadlines} />

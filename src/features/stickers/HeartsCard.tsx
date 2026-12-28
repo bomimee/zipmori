@@ -29,7 +29,7 @@ export function HeartsCard({ householdId, refreshSignal = 0, onOpen, onDecorate,
     {book ? <>
       <HeartTotal count={book.hearts} size={34} extra={`오늘 +${book.today}`} label={`함께 모은 하트 ${book.hearts}개, 오늘 ${book.today}개`} />
       <HeartProgress book={book} />
-    </> : <Body>할 일을 마치면 가족 하트가 쌓이고, 하트가 모이면 스티커가 열려요.</Body>}
+    </> : <Body>집안일을 마치면 가족 하트가 쌓이고, 하트가 모이면 스티커가 열려요.</Body>}
     {children}
     <View style={styles.actions}>
       <View style={styles.action}><Button label="꾸미기" accessibilityLabel="우리집 꾸미기" onPress={onDecorate} /></View>

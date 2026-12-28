@@ -140,11 +140,11 @@ test('a refusal that means the task changed goes to the detail; any other stays 
   expect(thankDad()).toBeTruthy();
 
   await fireEvent.press(thankDad()!);
-  await waitFor(() => expect(onStale).toHaveBeenCalledWith('완료가 취소된 할 일이에요. 다시 끝나면 고마워요를 보낼 수 있어요.'));
+  await waitFor(() => expect(onStale).toHaveBeenCalledWith('완료가 취소된 집안일이에요. 다시 끝나면 고마워요를 보낼 수 있어요.'));
   // The earlier message is cleared; the detail says the new one.
   expect(screen.queryByRole('alert')).toBeNull();
   await fireEvent.press(thankDad()!);
-  await waitFor(() => expect(onStale).toHaveBeenLastCalledWith('할 일을 찾을 수 없어요. 삭제됐거나 더 이상 볼 수 없어요.'));
+  await waitFor(() => expect(onStale).toHaveBeenLastCalledWith('집안일을 찾을 수 없어요. 삭제됐거나 더 이상 볼 수 없어요.'));
   await fireEvent.press(thankDad()!);
   expect(await screen.findByRole('alert')).toHaveTextContent('이 가족 공간에서 고마워요를 보낼 권한이 없어요. 가족 정보를 새로 확인해 주세요.');
   expect(onStale).toHaveBeenCalledTimes(2);

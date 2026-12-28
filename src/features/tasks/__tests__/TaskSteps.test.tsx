@@ -117,7 +117,7 @@ test('TSK-004 shows no progress until a step exists, adds steps for the parent a
     [{ householdId: 'home', occurrenceId: 'occ', title: ' 창문 닦기 ', description: '', assignee: null }, 'request-1'],
     [{ householdId: 'home', occurrenceId: 'occ', title: '바닥 닦기', description: '물걸레', assignee: 'other-account-id' }, 'request-2'],
   ]);
-  await fireEvent.press(screen.getByRole('button', { name: '할 일 상세로 돌아가기' }));
+  await fireEvent.press(screen.getByRole('button', { name: '집안일 상세로 돌아가기' }));
   expect(onBack).toHaveBeenCalled();
 });
 
@@ -128,7 +128,7 @@ test('TC-012 finishing every step only offers to complete the task, and a comple
   await fireEvent.press(await screen.findByRole('button', { name: '창문 닦기 완료' }));
   expect(await screen.findByText("'창문 닦기' 단계를 완료했어요.")).toBeTruthy();
   expect(screen.getByText('진행률: 1/2 단계 완료')).toBeTruthy();
-  expect(screen.getByText('할 일 상태: 진행 중')).toBeTruthy();
+  expect(screen.getByText('집안일 상태: 진행 중')).toBeTruthy();
   expect(screen.getByText('완료 · 12월 11일 10:00 · 나 · 담당: 상위 담당 (나)')).toBeTruthy();
   expect(screen.queryByRole('button', { name: '창문 닦기 수정' })).toBeNull();
   expect(screen.getByText('완료한 단계는 완료를 취소한 뒤 수정할 수 있어요.')).toBeTruthy();
@@ -136,21 +136,21 @@ test('TC-012 finishing every step only offers to complete the task, and a comple
   await fireEvent.press(screen.getByRole('button', { name: '창문 닦기 완료 취소' }));
   expect(await screen.findByText("'창문 닦기' 단계의 완료를 취소했어요.")).toBeTruthy();
   expect(screen.getByText('진행률: 0/2 단계 완료')).toBeTruthy();
-  expect(screen.getByText('할 일 상태: 진행 중')).toBeTruthy();
+  expect(screen.getByText('집안일 상태: 진행 중')).toBeTruthy();
 
   await fireEvent.press(screen.getByRole('button', { name: '창문 닦기 완료' }));
   await fireEvent.press(await screen.findByRole('button', { name: '바닥 닦기 완료' }));
   expect(await screen.findByRole('header', { name: '모든 단계를 마쳤어요' })).toBeTruthy();
   expect(screen.getByText('진행률: 2/2 단계 완료')).toBeTruthy();
-  expect(screen.getByText('할 일 상태: 진행 중')).toBeTruthy();
+  expect(screen.getByText('집안일 상태: 진행 중')).toBeTruthy();
   expect(changeTaskStatus).not.toHaveBeenCalled();
 
   // S21-C: finishing the task from its steps adds the family hearts too (synthetic: today's tenth, so today is full).
   jest.mocked(getStickerBook).mockResolvedValue(parseStickerBook({ hearts: 12, today: 10, daily_limit: 10, stickers: [] }));
-  await fireEvent.press(screen.getByRole('button', { name: '할 일 완료' }));
+  await fireEvent.press(screen.getByRole('button', { name: '집안일 완료' }));
   expect(await screen.findByText("'분리수거'을(를) 완료했어요. 오늘 모을 수 있는 하트 10개를 다 모았어요.")).toBeTruthy();
   expect(changeTaskStatus).toHaveBeenCalledWith({ householdId: 'home', occurrenceId: 'occ', action: 'COMPLETE' }, 'request-5');
-  expect(screen.getByText('완료된 할 일이에요. 단계를 바꾸려면 할 일 상세에서 완료를 취소해 주세요.')).toBeTruthy();
+  expect(screen.getByText('완료된 집안일이에요. 단계를 바꾸려면 집안일 상세에서 완료를 취소해 주세요.')).toBeTruthy();
   expect(screen.queryByRole('header', { name: '모든 단계를 마쳤어요' })).toBeNull();
   for (const name of ['창문 닦기 완료 취소', '창문 닦기 삭제', '바닥 닦기 위로']) expect(screen.queryByRole('button', { name })).toBeNull();
   expect(screen.queryByLabelText('새 단계 이름')).toBeNull();
@@ -229,8 +229,8 @@ test('TSK004_BTN_EditStep saves with the stored version, shows a departed assign
     throw { code: 'PT409', message: 'PARENT_DONE' };
   });
   await fireEvent.press(screen.getByRole('button', { name: '바닥 물걸레 완료' }));
-  expect(await screen.findByText('완료된 할 일의 단계는 바꿀 수 없어요. 할 일의 완료를 취소한 뒤 다시 시도해 주세요.')).toBeTruthy();
-  expect(await screen.findByText('완료된 할 일이에요. 단계를 바꾸려면 할 일 상세에서 완료를 취소해 주세요.')).toBeTruthy();
+  expect(await screen.findByText('완료된 집안일의 단계는 바꿀 수 없어요. 집안일의 완료를 취소한 뒤 다시 시도해 주세요.')).toBeTruthy();
+  expect(await screen.findByText('완료된 집안일이에요. 단계를 바꾸려면 집안일 상세에서 완료를 취소해 주세요.')).toBeTruthy();
   expect(screen.queryByRole('button', { name: '바닥 물걸레 완료' })).toBeNull();
 });
 
@@ -273,7 +273,7 @@ test('TSK-004 stops adding at the step limit, retries a failed read, and leaves 
   jest.mocked(getTask).mockRejectedValue({ code: 'PT404', message: 'NOT_FOUND' });
   jest.mocked(changeTaskStep).mockRejectedValueOnce({ code: 'PT404', message: 'NOT_FOUND' });
   await fireEvent.press(screen.getByRole('button', { name: '단계 1 완료' }));
-  expect(await screen.findByText('할 일을 찾을 수 없어요. 삭제됐거나 더 이상 접근할 수 없어요.')).toBeTruthy();
-  await fireEvent.press(screen.getByRole('button', { name: '할 일 목록으로' }));
+  expect(await screen.findByText('집안일을 찾을 수 없어요. 삭제됐거나 더 이상 접근할 수 없어요.')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: '집안일 목록으로' }));
   expect(onClose).toHaveBeenCalled();
 });

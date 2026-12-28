@@ -25,7 +25,7 @@ import { listRoomStickers } from '@/features/stickers/room';
 import { getStickerBook, parseStickerBook } from '@/features/stickers/stickers';
 import { listThankableTasks } from '@/features/thanks/thanks';
 import { getFamilyWish, parseWishBoard } from '@/features/wish/wish';
-import { addDays, householdToday } from '@/shared/dates';
+import { addDays, formatDay, householdToday } from '@/shared/dates';
 import { getHomeSummary, listUpcoming } from '../home';
 
 jest.setTimeout(30_000);
@@ -50,6 +50,8 @@ jest.mock('@/features/news/news', () => ({ ...jest.requireActual('@/features/new
 const today = householdToday();
 // A day of this month other than today, so a prefilled date cannot be mistaken for the form's default.
 const picked = today.endsWith('-01') ? addDays(today, 1) : monthStart(today);
+/** The add buttons name the chosen day, without its weekday (S24-C). */
+const pickedWord = formatDay(picked, today).replace(/ \(.\)$/, '');
 const event = (kind: CalendarEvent['kind'], id: string, title: string, assignees: string[] = []): CalendarEvent => ({
   kind, id, title, event_date: today, event_time: null, status: kind === 'TASK' ? 'READY' : 'DUE_SOON', late: false, assignees,
   item_name: kind === 'CONSUMABLE' ? '공기청정기' : null, category: kind === 'DEADLINE' ? 'CAR' : null,
@@ -93,10 +95,10 @@ function Providers({ children }: PropsWithChildren) {
 const stub = (text: string) => function Stub() { return <Text>{text}</Text>; };
 const routes = {
   _layout: () => <Stack screenOptions={{ headerShown: false }} />,
-  '(tabs)/_layout': TabLayout, '(tabs)/index': Home, '(tabs)/tasks': stub('할 일 목록'), '(tabs)/shopping': Shopping,
+  '(tabs)/_layout': TabLayout, '(tabs)/index': Home, '(tabs)/tasks': stub('집안일 목록'), '(tabs)/shopping': Shopping,
   '(tabs)/family': Family,
   'deadlines/index': DeadlinesRoute, 'deadlines/new': NewDeadlineRoute, 'deadlines/[id]': stub('만료일 상세'),
-  'tasks/new': NewTaskRoute, 'tasks/[id]': stub('할 일 상세'), 'consumables/[id]': stub('소모품 상세'), 'items/new': stub('물건 등록'),
+  'tasks/new': NewTaskRoute, 'tasks/[id]': stub('집안일 상세'), 'consumables/[id]': stub('소모품 상세'), 'items/new': stub('물건 등록'),
   start: stub('시작 화면'), households: stub('가족 공간 선택'), stickers: StickersRoute, room: RoomRoute,
   wish: WishRoute, news: NewsRoute, 'settings/profile': stub('내 프로필 화면'), 'consumables/index': stub('소모품 목록'),
 };
@@ -107,14 +109,14 @@ async function backTo(pathname: string) {
 
 test('HOM-001 leads to each next step: my profile, a shared task and the other dates of the schedule, an upcoming date and every add', async () => {
   await renderRouter(routes, { initialUrl: '/', wrapper: Providers });
-  expect(await screen.findByLabelText('오늘 할 일 1개')).toBeTruthy();
+  expect(await screen.findByLabelText('오늘 집안일 1개')).toBeTruthy();
   const steps: [RegExp | string, string][] = [
     ['우리 가족, 내 프로필', '/settings/profile'],
     // S24-A: the schedule of the chosen day, where the family's shared task shows as one.
-    ['세탁소, 공동 할 일 · 예정 · 나 외 1명', '/tasks/o1'], ['만료일 관리', '/deadlines'], ['소모품 교체 관리', '/consumables'],
+    ['세탁소, 공동 집안일 · 예정 · 나 외 1명', '/tasks/o1'], ['만료일 관리', '/deadlines'], ['소모품 교체 관리', '/consumables'],
     // What comes next, by date.
     [/^자동차 보험, 만료 · 자동차 · /, '/deadlines/d1'], [/^공기청정기 필터, 교체 · 오늘 · /, '/consumables/c1'],
-    ['할 일 추가', '/tasks/new'], ['물건 추가', '/items/new'], ['만료 추가', '/deadlines/new'], ['스티커북 보기', '/stickers'],
+    ['집안일 추가', '/tasks/new'], ['물건 추가', '/items/new'], ['만료 추가', '/deadlines/new'], ['스티커북 보기', '/stickers'],
     ['우리집 꾸미기', '/room'], ['소원: 치킨 파티, 하트 37/100 · 63개 남았어요', '/wish'], ['장보기 목록, 살 것 1개 · 우유', '/shopping'],
     ['주간 가족 소식, 이번 주 함께 한 일 3개 · 고마워요 1번', '/news'],
   ];
@@ -145,7 +147,7 @@ test('HOM-001 leads to each next step: my profile, a shared task and the other d
     if (pathname === '/news') {
       expect(await screen.findByRole('header', { name: '이번 주' })).toBeTruthy();
       expect(screen.getByRole('header', { name: '주간 가족 소식' })).toBeTruthy();
-      expect(screen.getByLabelText('할 일 3개를 끝냈어요')).toBeTruthy();
+      expect(screen.getByLabelText('집안일 3개를 끝냈어요')).toBeTruthy();
       expect(screen.getByText('자주 한 일: 분리수거 2번')).toBeTruthy();
       const reads = jest.mocked(getFamilyNews).mock.calls.length;
       await act(async () => { router.push('/room'); });
@@ -191,12 +193,12 @@ test('S24-A CAL-001 on the home opens each kind of event at its own detail and a
   }
 
   await fireEvent.press(await screen.findByRole('button', { name: dayCellLabel(picked, today, undefined) }));
-  await fireEvent.press(screen.getByRole('button', { name: '이 날 할 일 등록' }));
+  await fireEvent.press(screen.getByRole('button', { name: `${pickedWord} 집안일 등록` }));
   await waitFor(() => expect(screen).toHavePathname('/tasks/new'));
   expect(screen).toHaveSearchParams({ due: picked });
   expect((await screen.findByLabelText('기한 (선택, 예: 2026-03-01)')).props.value).toBe(picked);
   await backTo('/');
-  await fireEvent.press(await screen.findByRole('button', { name: '이 날 만료 등록' }));
+  await fireEvent.press(await screen.findByRole('button', { name: `${pickedWord} 만료 등록` }));
   await waitFor(() => expect(screen).toHavePathname('/deadlines/new'));
   expect(screen).toHaveSearchParams({ expires: picked });
   expect((await screen.findByLabelText('만료일 (예: 2027-03-01)')).props.value).toBe(picked);
@@ -266,7 +268,7 @@ test('S23-F a birthday opens from the upcoming dates and the schedule already ca
   await backTo('/');
 
   await fireEvent.press(await screen.findByRole('button', { name: dayCellLabel(picked, today, undefined) }));
-  await fireEvent.press(screen.getByRole('button', { name: '이 날 생일 등록' }));
+  await fireEvent.press(screen.getByRole('button', { name: `${pickedWord} 생일 등록` }));
   await waitFor(() => expect(screen).toHavePathname('/deadlines/new'));
   expect(screen).toHaveSearchParams({ category: 'BIRTHDAY', expires: picked });
   expect(await screen.findByRole('header', { name: '가족 생일 등록' })).toBeTruthy();

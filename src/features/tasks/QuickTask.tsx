@@ -38,6 +38,6 @@ export function QuickTask({ householdId, me, onAdded }: { householdId: string; m
       setError(taskErrorMessage(nextError));
     }
   });
-  return <QuickAddField label="오늘 내 할 일 빠르게 추가" placeholder="예: 분리수거 내놓기" value={title} onChangeText={edit} onAdd={add}
-    addLabel="오늘 내 할 일로 추가" error={error} notice={added && `오늘 내 할 일에 추가했어요: ${added}`} busy={busy} maxLength={100} />;
+  return <QuickAddField label="오늘 내 집안일 빠르게 추가" placeholder="예: 분리수거 내놓기" value={title} onChangeText={edit} onAdd={add}
+    addLabel="오늘 내 집안일로 추가" error={error} notice={added && `오늘 내 집안일에 추가했어요: ${added}`} busy={busy} maxLength={100} />;
 }

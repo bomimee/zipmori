@@ -80,10 +80,10 @@ export function composePush(job: ClaimedJob): { title: string; body: string } {
   const name = job.title?.trim() || null;
   switch (job.kind) {
     case 'TASK': {
-      if (job.sensitive || !name) return { title: '할 일 알림', body: '확인할 할 일이 있어요.' };
+      if (job.sensitive || !name) return { title: '집안일 알림', body: '확인할 집안일이 있어요.' };
       const time = clock(job.due_time);
-      if (days > 0) return { title: '할 일 알림', body: `${days}일 뒤 할 일: ${name}` };
-      return { title: '할 일 알림', body: time ? `오늘 ${time}까지 할 일: ${name}` : `오늘 할 일: ${name}` };
+      if (days > 0) return { title: '집안일 알림', body: `${days}일 뒤 집안일: ${name}` };
+      return { title: '집안일 알림', body: time ? `오늘 ${time}까지 집안일: ${name}` : `오늘 집안일: ${name}` };
     }
     case 'CONSUMABLE':
       if (!name) return { title: '교체 알림', body: '교체할 소모품이 있어요.' };

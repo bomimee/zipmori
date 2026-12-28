@@ -113,7 +113,7 @@ export function DeleteAccountView({ session, onHousehold, providers = enabledSoc
       <Body>탈퇴하면 바로 모든 가족 공간에서 나가요. 혼자 쓰던 가족 공간은 닫혀요.</Body>
       <Body>{`${deletionWaitDays}일 안에 다시 로그인하면 계정을 복구하고 나갔던 가족 공간으로 돌아갈 수 있어요.`}</Body>
       <Body>{`${deletionWaitDays}일이 지나면 계정과 프로필 사진, 혼자 쓰던 가족 공간의 기록과 사진, 나만 보기 만료일이 지워져요. 되돌릴 수 없어요.`}</Body>
-      <Body>가족과 함께 쓴 물건·할 일·완료 기록은 남고, 이름은 &apos;탈퇴한 구성원&apos;으로 보여요. 선택한 가족에게 공개한 만료일도 그 가족에게 계속 보여요.</Body>
+      <Body>가족과 함께 쓴 물건·집안일·완료 기록은 남고, 이름은 &apos;탈퇴한 구성원&apos;으로 보여요. 선택한 가족에게 공개한 만료일도 그 가족에게 계속 보여요.</Body>
       <Body>다른 구성원이 있는 가족 공간의 관리자라면 먼저 관리자를 넘겨 주세요.</Body>
       <Agreement checked={understood} label={understoodLabel} onToggle={() => setUnderstood(!understood)} />
       {!reauth && <Button variant="danger" label={busy ? '처리 중…' : '탈퇴하기'} disabled={busy || !understood} onPress={withdraw} />}

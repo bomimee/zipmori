@@ -18,8 +18,6 @@ import { requestFor, useTaskList } from './useTasks';
 
 type Props = {
   householdId: string; refreshSignal?: number; onOpen: (task: TaskSummary) => void; onAdd: () => void;
-  /** TSK001_BTN_Repeat: TSK-002 with `저장 후 반복 설정` chosen, then TSK-005. */
-  onAddRepeating: () => void;
   /** S23-C: common chores to pick and register in one go. */
   onOpenStarter: () => void;
 };
@@ -29,13 +27,13 @@ const periodChoices = taskPeriods.map((value) => ({ value, label: taskPeriodLabe
 const statusChoices = taskStatusFilters.map((value) => ({ value, label: taskStatusFilterLabels[value] }));
 // S22-E: an empty list is a picture and one short sentence.
 const emptyTexts = {
-  MY: { emoji: '🎉', text: '내가 맡은 할 일이 없어요.' },
-  SHARED: { emoji: '🤝', text: '함께 맡은 할 일이 없어요.' },
-  ALL: { emoji: '✏️', text: '아직 할 일이 없어요. 할 일을 추가해 보세요.' },
+  MY: { emoji: '🎉', text: '내가 맡은 집안일이 없어요.' },
+  SHARED: { emoji: '🤝', text: '함께 맡은 집안일이 없어요.' },
+  ALL: { emoji: '✏️', text: '아직 집안일이 없어요. 하나 추가해 보세요.' },
 } as const;
 
 /** TSK-001: my, shared or all tasks by period, status, assignee and keyword, in due order. */
-export function TaskList({ householdId, refreshSignal = 0, onOpen, onAdd, onAddRepeating, onOpenStarter }: Props) {
+export function TaskList({ householdId, refreshSignal = 0, onOpen, onAdd, onOpenStarter }: Props) {
   const { session } = useAuth();
   const me = session?.user.id;
   const names = useMemberNames();
@@ -86,25 +84,25 @@ export function TaskList({ householdId, refreshSignal = 0, onOpen, onAdd, onAddR
     filters.status !== 'ALL' && taskStatusFilterLabels[filters.status],
     filters.assignee && `담당 ${memberLabel(filters.assignee, me, names)}`,
     filters.query && `'${filters.query}' 검색`,
-    `할 일 ${list.total}개`,
+    `집안일 ${list.total}개`,
   ].filter(Boolean).join(' · ');
 
   return <>
     {me && <QuickTask householdId={householdId} me={me} onAdded={() => setReload((value) => value + 1)} />}
-    <Button label="할 일 추가" onPress={onAdd} />
+    {/* S24-C: one way in; once or a repeat is chosen in the form. */}
     <View style={{ flexDirection: 'row', gap: 8 }}>
-      <View style={{ flex: 1 }}><Button variant="outline" label="반복 할 일 추가" onPress={onAddRepeating} /></View>
+      <View style={{ flex: 1 }}><Button label="집안일 추가" onPress={onAdd} /></View>
       <View style={{ flex: 1 }}><Button variant="outline" label="🧺 생활 묶음" accessibilityLabel="생활 묶음: 자주 하는 일 고르기" onPress={onOpenStarter} /></View>
     </View>
     <ChoiceGroup label="목록 구분" options={viewChoices} value={filters.view} onChange={(view) => change({ view })} />
-    <Field label="할 일 검색" value={searchInput} onChangeText={setSearchInput} maxLength={100} returnKeyType="search" onSubmitEditing={search} />
+    <Field label="집안일 검색" value={searchInput} onChangeText={setSearchInput} maxLength={100} returnKeyType="search" onSubmitEditing={search} />
     <View style={{ flexDirection: 'row', gap: 8 }}>
       <View style={{ flex: 1 }}><Button variant="outline" label="검색" onPress={search} /></View>
       <View style={{ flex: 1 }}><Button variant="outline" label={showFilters ? '필터 닫기' : '필터'} onPress={() => setShowFilters((value) => !value)} /></View>
     </View>
     {showFilters && <Card>
       <ChoiceGroup label="기간" options={periodChoices} value={filters.period} onChange={(period) => change({ period })} />
-      <Body>오늘·7일 안에는 지난 할 일도 보여요.</Body>
+      <Body>오늘·7일 안에는 지난 집안일도 보여요.</Body>
       <ChoiceGroup label="상태" options={statusChoices} value={filters.status} onChange={(status) => change({ status })} />
       {members.status === 'ready' && <ChoiceGroup label="담당자" options={assigneeChoices} value={filters.assignee ?? 'ALL'}
         onChange={(value) => change({ assignee: value === 'ALL' ? null : value })} />}
@@ -127,7 +125,7 @@ export function TaskList({ householdId, refreshSignal = 0, onOpen, onAdd, onAddR
       <Button label="다시 시도" onPress={list.retry} />
     </Card>}
     {list.status === 'ready' && list.rows.length === 0 && <Card>
-      {narrowed ? <EmptyState emoji="🔎">조건에 맞는 할 일이 없어요.</EmptyState>
+      {narrowed ? <EmptyState emoji="🔎">조건에 맞는 집안일이 없어요.</EmptyState>
         : <EmptyState emoji={emptyTexts[filters.view].emoji}>{emptyTexts[filters.view].text}</EmptyState>}
     </Card>}
     {list.rows.map((task) => <View key={task.occurrence_id} style={{ flexDirection: 'row', gap: 8 }}>

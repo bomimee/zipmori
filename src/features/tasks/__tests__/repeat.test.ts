@@ -1,7 +1,7 @@
 import { supabase } from '@/lib/supabase';
 import {
-  describeRepeat, describeRepeatDraft, describeTurns, fillTaskOccurrences, isoWeekday, newRepeatDraft, previewTaskRepeat, repeatDraftOf,
-  setTaskRepeat, turnsFrom, validateRepeatDraft, type RepeatDraft, type TaskRepeat,
+  describeRepeat, describeRepeatDraft, describeTurns, fillTaskOccurrences, firstRepeatDay, isoWeekday, newRepeatDraft, oncePlan, openPlan, planDraft,
+  previewTaskRepeat, repeatDraftOf, setTaskRepeat, turnsFrom, validateRepeatDraft, validateRepeatPlan, type RepeatDraft, type TaskRepeat,
 } from '../repeat';
 import { describeTaskEvent, isStaleTaskError, taskErrorMessage, taskRowDetail, type TaskSummary } from '../tasks';
 
@@ -194,9 +194,45 @@ test('repeating rows, repeat history and repeat errors read as next steps', () =
   expect(messages).toEqual([
     '매주 반복은 요일을 1개 이상 골라 주세요.',
     '종료일은 이 회차 날짜 이후로 골라 주세요.',
-    '반복하려면 기한 날짜가 있어야 해요. 할 일 수정에서 기한을 먼저 정해 주세요.',
+    '반복하려면 기한 날짜가 있어야 해요. 집안일 수정에서 기한을 먼저 정해 주세요.',
   ]);
   const stopped = { code: 'PT409', message: 'NOT_REPEATING' };
-  expect(taskErrorMessage(stopped)).toBe('이미 반복하지 않는 할 일이에요. 최신 상태를 확인해 주세요.');
+  expect(taskErrorMessage(stopped)).toBe('이미 반복하지 않는 집안일이에요. 최신 상태를 확인해 주세요.');
   expect(isStaleTaskError(stopped)).toBe(true);
+});
+
+// S24-C: how often is chosen where a task is added.
+const wednesday = '2026-12-23';
+const weeklyOn = (weekdays: number[], interval = '1') => planDraft({ ...openPlan, every: 'WEEKLY', weekdays, interval }, wednesday);
+const monthlyOn = (dayOfMonth: string, start = wednesday) => planDraft({ ...openPlan, every: 'MONTHLY', dayOfMonth }, start);
+
+test('S24-C a plan fills in the starting day only until something is chosen, and a common chore fills in nothing', () => {
+  expect(planDraft(oncePlan, wednesday).enabled).toBe(false);
+  expect(planDraft({ ...oncePlan, every: 'WEEKLY' }, wednesday)).toEqual({ ...newRepeatDraft(wednesday), enabled: true });
+  expect(planDraft({ ...oncePlan, every: 'MONTHLY', interval: '2' }, wednesday)).toMatchObject({ enabled: true, frequency: 'MONTHLY', interval: '2', dayOfMonth: '23' });
+  expect(planDraft({ ...oncePlan, every: 'WEEKLY', weekdays: [1] }, wednesday).weekdays).toEqual([1]);
+  expect(planDraft(openPlan, wednesday)).toMatchObject({ enabled: false, weekdays: [], dayOfMonth: '' });
+
+  expect(validateRepeatPlan(openPlan, wednesday)).toEqual({ every: '얼마나 자주 할지 골라 주세요.' });
+  expect(validateRepeatPlan({ ...openPlan, every: 'ONCE' }, wednesday)).toEqual({});
+  expect(validateRepeatPlan({ ...openPlan, every: 'WEEKLY' }, wednesday)).toEqual({ weekdays: '매주 반복은 요일을 1개 이상 골라 주세요.' });
+  expect(validateRepeatPlan({ ...openPlan, every: 'MONTHLY' }, wednesday)).toEqual({ dayOfMonth: '반복할 날짜는 1~31일 사이로 입력해 주세요.' });
+  expect(validateRepeatPlan({ ...openPlan, every: 'DAILY', interval: '' }, wednesday)).toEqual({ interval: '반복 간격은 1~365 사이의 숫자로 입력해 주세요.' });
+  expect(validateRepeatPlan({ ...oncePlan, every: 'MONTHLY' }, wednesday)).toEqual({});
+});
+
+test('S24-C the first day is the start or the nearest day after it that the rule names; a day the month lacks is its last day', () => {
+  expect(firstRepeatDay(planDraft(oncePlan, wednesday), wednesday)).toBe(wednesday);
+  expect(firstRepeatDay(planDraft({ ...openPlan, every: 'DAILY', interval: '2' }, wednesday), wednesday)).toBe(wednesday);
+  // Weekly: the start when it is one of the days, else the next one, into next week if need be.
+  expect([[3], [3, 6], [6], [1], [1, 5]].map((days) => firstRepeatDay(weeklyOn(days), wednesday)))
+    .toEqual(['2026-12-23', '2026-12-23', '2026-12-26', '2026-12-28', '2026-12-25']);
+  expect(firstRepeatDay(weeklyOn([2], '2'), wednesday)).toBe('2026-12-29');
+  // Monthly: this month while the day is still ahead, else next month.
+  expect(['23', '25', '31', '1', '22'].map((day) => firstRepeatDay(monthlyOn(day), wednesday)))
+    .toEqual(['2026-12-23', '2026-12-25', '2026-12-31', '2027-01-01', '2027-01-22']);
+  // D-05: the 31st of a short month is its last day, and that day counts as "still ahead" when it is the start.
+  expect([['31', '2027-02-10'], ['31', '2027-02-28'], ['31', '2026-04-30'], ['30', '2027-01-31'], ['29', '2028-02-01']]
+    .map(([day, start]) => firstRepeatDay(monthlyOn(day, start), start)))
+    .toEqual(['2027-02-28', '2027-02-28', '2026-04-30', '2027-02-28', '2028-02-29']);
 });

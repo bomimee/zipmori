@@ -27,15 +27,30 @@ const callbacks = () => ({ onViewTasks: jest.fn(), onAddDeadline: jest.fn(), onA
 const show = (actions = callbacks()) => render(<StarterKit householdId="home" {...actions} />);
 /** A chore's switch, named by the chore and the line under it. */
 const chore = (name: string) => screen.getByRole('switch', { name });
-const days = (title: string) => within(screen.getByLabelText(`${title} 요일`));
+const days = (title: string) => within(screen.getByLabelText(`${title} 요일 (1개 이상)`));
+const every = (title: string) => within(screen.getByLabelText(`${title} 반복`));
 const assignee = (name: string) => within(screen.getByLabelText('담당자 (고른 일 모두)')).getByRole('checkbox', { name });
 const button = (name: string) => screen.getByRole('button', { name });
-const pick = async (...names: string[]) => {
-  await fireEvent.press(await screen.findByRole('switch', { name: names[0] }));
-  for (const name of names.slice(1)) await fireEvent.press(chore(name));
+/** What the household in these tests chooses for each chore: nothing is filled in for it (S24-C). */
+const rhythms: Record<string, { every: string; interval?: string; days?: string[]; day?: string }> = {
+  '청소기 돌리기': { every: '매주', days: ['토'] }, '화장실 청소': { every: '매주', days: ['토'] }, '음식물 쓰레기 버리기': { every: '매일', interval: '2' },
+  '빨래 돌리기': { every: '매주', days: ['수', '토'] }, '화분 물주기': { every: '매주', days: ['일'] }, '관리비 내기': { every: '매월', day: '25' },
+  '가계부 정리': { every: '매월', day: '31' },
+};
+const intervals: Record<string, string> = { 매일: '며칠마다 (1이면 매일)', 매주: '몇 주마다 (1이면 매주)', 매월: '몇 달마다 (1이면 매월)' };
+const pick = async (...titles: string[]) => {
+  await screen.findByRole('switch', { name: titles[0] });
+  for (const title of titles) {
+    const rhythm = rhythms[title];
+    await fireEvent.press(chore(title));
+    await fireEvent.press(every(title).getByRole('radio', { name: rhythm.every }));
+    if (rhythm.interval) await fireEvent.changeText(screen.getByLabelText(`${title} ${intervals[rhythm.every]}`), rhythm.interval);
+    for (const day of rhythm.days ?? []) await fireEvent.press(days(title).getByRole('checkbox', { name: day }));
+    if (rhythm.day) await fireEvent.changeText(screen.getByLabelText(`${title} 반복할 날짜 (1~31일)`), rhythm.day);
+  }
 };
 const draft = (extra: Partial<RepeatDraft>): RepeatDraft => ({
-  enabled: true, frequency: 'WEEKLY', interval: '1', weekdays: [], dayOfMonth: '1', endType: 'NEVER', endDate: '', notifyBefore: '0',
+  enabled: true, frequency: 'WEEKLY', interval: '1', weekdays: [], dayOfMonth: '', endType: 'NEVER', endDate: '', notifyBefore: '0',
   assign: 'FIXED', rotation: [], ...extra,
 });
 // S23-K: each chore suggests its picture.
@@ -95,7 +110,7 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-test('S23-C lists the chores by group with their rhythm; one the household already repeats cannot be picked, and nothing is sent until something is', async () => {
+test('S23-C lists the chores by name only, with nothing filled in; one the household already repeats cannot be picked, and nothing is sent until something is', async () => {
   // Names compare without regard to spaces; a one-off task of the same name is not in the way.
   jest.mocked(listTasks).mockResolvedValue({ rows: [listed(' 청소기  돌리기'), listed('분리수거 내놓기', false)], next: null });
   await show();
@@ -103,12 +118,14 @@ test('S23-C lists the chores by group with their rhythm; one the household alrea
   expect(repeats).toBeDisabled();
   expect(repeats.props.accessibilityState).toMatchObject({ checked: false });
   for (const name of [
-    '화장실 청소, 매주 토', '이불 빨래, 2주마다 일', '냉장고 정리, 매월 1일', '분리수거 내놓기, 매주 · 요일 고르기', '음식물 쓰레기 버리기, 2일마다',
-    '빨래 돌리기, 매주 수·토', '화분 물주기, 매주 일', '관리비 내기, 매월 25일', '가계부 정리, 매월 31일 (없는 날은 그달 말일)',
+    '화장실 청소', '이불 빨래', '냉장고 정리', '분리수거 내놓기', '음식물 쓰레기 버리기', '빨래 돌리기', '화분 물주기', '관리비 내기', '가계부 정리',
   ]) {
     expect(chore(name)).toBeEnabled();
     expect(chore(name).props.accessibilityState).toMatchObject({ checked: false });
   }
+  // S24-C: how often is asked only of what is picked.
+  expect(screen.queryAllByRole('radio')).toHaveLength(0);
+  expect(screen.getByText('고른 일마다 얼마나 자주 할지 정해서 한 번에 등록해요.')).toBeTruthy();
   expect(screen.getAllByRole('switch')).toHaveLength(10);
   expect(screen.getAllByRole('header').map((heading) => heading.props.children))
     .toEqual(['자주 하는 집안일', '청소', '버리기', '빨래·돌보기', '돈·정리', '만료일·소모품도 챙기기']);
@@ -117,7 +134,7 @@ test('S23-C lists the chores by group with their rhythm; one the household alrea
   expect(within(screen.getByLabelText('담당자 (고른 일 모두)')).getByRole('checkbox', { name: '구성원 other-ac', checked: false })).toBeTruthy();
   expect(button('등록할 일을 골라 주세요')).toBeDisabled();
   await fireEvent.press(button('등록할 일을 골라 주세요'));
-  expect(screen.queryByRole('button', { name: '할 일 보기' })).toBeNull();
+  expect(screen.queryByRole('button', { name: '집안일 보기' })).toBeNull();
   expect(createTask).not.toHaveBeenCalled();
   expect(setTaskRepeat).not.toHaveBeenCalled();
 });
@@ -125,16 +142,16 @@ test('S23-C lists the chores by group with their rhythm; one the household alrea
 test('S23-C registers what was picked in one go: each chore as a task due on its first day, then its repeat from that task', async () => {
   const actions = callbacks();
   await show(actions);
-  await pick('관리비 내기, 매월 25일', '화장실 청소, 매주 토', '음식물 쓰레기 버리기, 2일마다');
+  await pick('관리비 내기', '화장실 청소', '음식물 쓰레기 버리기');
   expect(chore('화장실 청소, 매주 토').props.accessibilityState).toMatchObject({ checked: true });
   // Only a weekly chore has days to choose.
   expect(days('화장실 청소').getByRole('checkbox', { name: '토', checked: true })).toBeTruthy();
-  expect(screen.queryByLabelText('관리비 내기 요일')).toBeNull();
-  expect(screen.queryByLabelText('음식물 쓰레기 버리기 요일')).toBeNull();
+  expect(screen.queryByLabelText('관리비 내기 요일 (1개 이상)')).toBeNull();
+  expect(screen.queryByLabelText('음식물 쓰레기 버리기 요일 (1개 이상)')).toBeNull();
   expect(listTasks).toHaveBeenCalledTimes(1);
 
   await fireEvent.press(button('고른 3개 등록'));
-  expect(await screen.findByText('3개를 반복 할 일로 등록했어요.')).toBeTruthy();
+  expect(await screen.findByText('집안일 3개를 등록했어요.')).toBeTruthy();
   // In the catalogue's order whatever the order of picking, each task before its repeat.
   expect(order).toEqual([
     'create 화장실 청소', 'repeat o-화장실 청소', 'create 음식물 쓰레기 버리기', 'repeat o-음식물 쓰레기 버리기', 'create 관리비 내기', 'repeat o-관리비 내기',
@@ -156,65 +173,90 @@ test('S23-C registers what was picked in one go: each chore as a task due on its
     expect(chore(name)).toBeDisabled();
     expect(chore(name).props.accessibilityState).toMatchObject({ checked: false });
   }
-  expect(screen.queryByLabelText('화장실 청소 요일')).toBeNull();
-  expect(chore('화분 물주기, 매주 일')).toBeEnabled();
+  expect(screen.queryByLabelText('화장실 청소 반복')).toBeNull();
+  expect(chore('화분 물주기')).toBeEnabled();
   expect(button('등록할 일을 골라 주세요')).toBeDisabled();
   await waitFor(() => expect(listTasks).toHaveBeenCalledTimes(2));
   expect(actions.onViewTasks).not.toHaveBeenCalled();
-  await fireEvent.press(button('할 일 보기'));
+  await fireEvent.press(button('집안일 보기'));
   expect(actions.onViewTasks).toHaveBeenCalledTimes(1);
   // Picking another chore clears the last result.
-  await fireEvent.press(chore('화분 물주기, 매주 일'));
-  expect(screen.queryByText('3개를 반복 할 일로 등록했어요.')).toBeNull();
+  await fireEvent.press(chore('화분 물주기'));
+  expect(screen.queryByText('집안일 3개를 등록했어요.')).toBeNull();
   expect(button('고른 1개 등록')).toBeEnabled();
 });
 
-test('S23-C recycling asks for its days: without one nothing is sent, and the days picked set the first day and the rule', async () => {
+test('S24-C how often is the household\'s to say: until it is chosen nothing is sent, and what is chosen sets the first day and the rule', async () => {
   await show();
-  await pick('분리수거 내놓기, 매주 · 요일 고르기');
+  await fireEvent.press(await screen.findByRole('switch', { name: '분리수거 내놓기' }));
+  // Nothing is chosen for the household, not even the kind.
+  expect(every('분리수거 내놓기').getAllByRole('radio', { checked: false }).map((radio) => radio.props.accessibilityLabel)).toEqual(['한 번만', '매일', '매주', '매월']);
+  // The chore's name is read with its choices but not shown again above them.
+  expect(screen.getByText('반복')).toBeTruthy();
+  expect(screen.queryByText('분리수거 내놓기 반복')).toBeNull();
+  await fireEvent.press(button('고른 1개 등록'));
+  expect(await screen.findByText('얼마나 자주 할지 골라 주세요.')).toBeTruthy();
+  // Said beside the button too: the choices may be far above it.
+  expect(screen.getByText('얼마나 자주 할지 정해 주세요: 분리수거 내놓기')).toBeTruthy();
+  expect(createTask).not.toHaveBeenCalled();
+
+  await fireEvent.press(every('분리수거 내놓기').getByRole('radio', { name: '매주' }));
+  expect(screen.queryByText('얼마나 자주 할지 골라 주세요.')).toBeNull();
+  expect(screen.queryByText('얼마나 자주 할지 정해 주세요: 분리수거 내놓기')).toBeNull();
+  // The kind alone is not a rhythm: no day is guessed.
+  expect(chore('분리수거 내놓기')).toBeTruthy();
   expect(days('분리수거 내놓기').getAllByRole('checkbox', { checked: false })).toHaveLength(7);
   await fireEvent.press(button('고른 1개 등록'));
-  expect(await screen.findByText('요일을 1개 이상 골라 주세요.')).toBeTruthy();
-  // Said beside the button too: the chooser may be far above it.
-  expect(screen.getByText('요일을 골라 주세요: 분리수거 내놓기')).toBeTruthy();
-  expect(createTask).not.toHaveBeenCalled();
-  // Taken out and back in, it starts clean.
-  await fireEvent.press(chore('분리수거 내놓기, 매주 · 요일 고르기'));
-  expect(screen.queryByText('요일을 골라 주세요: 분리수거 내놓기')).toBeNull();
-  await fireEvent.press(chore('분리수거 내놓기, 매주 · 요일 고르기'));
-  expect(screen.queryByText('요일을 1개 이상 골라 주세요.')).toBeNull();
-  await fireEvent.press(button('고른 1개 등록'));
-  expect(await screen.findByText('요일을 1개 이상 골라 주세요.')).toBeTruthy();
-  expect(screen.getByText('요일을 골라 주세요: 분리수거 내놓기')).toBeTruthy();
-
+  expect(await screen.findByText('매주 반복은 요일을 1개 이상 골라 주세요.')).toBeTruthy();
+  // Taken out and back in, the message is gone.
+  await fireEvent.press(chore('분리수거 내놓기'));
+  expect(screen.queryByText('얼마나 자주 할지 정해 주세요: 분리수거 내놓기')).toBeNull();
+  await fireEvent.press(chore('분리수거 내놓기'));
+  expect(screen.queryByText('매주 반복은 요일을 1개 이상 골라 주세요.')).toBeNull();
   await fireEvent.press(days('분리수거 내놓기').getByRole('checkbox', { name: '금' }));
-  expect(screen.queryByText('요일을 1개 이상 골라 주세요.')).toBeNull();
-  expect(screen.queryByText('요일을 골라 주세요: 분리수거 내놓기')).toBeNull();
   await fireEvent.press(days('분리수거 내놓기').getByRole('checkbox', { name: '화' }));
   expect(chore('분리수거 내놓기, 매주 화·금').props.accessibilityState).toMatchObject({ checked: true });
 
-  // A suggested day can be changed as well: Saturday's vacuuming moves to Monday.
-  await fireEvent.press(chore('청소기 돌리기, 매주 토'));
-  await fireEvent.press(days('청소기 돌리기').getByRole('checkbox', { name: '토', checked: true }));
-  expect(chore('청소기 돌리기, 매주 · 요일 고르기')).toBeTruthy();
+  // Each chore has its own: a monthly one needs its day, which is not guessed either.
+  await fireEvent.press(chore('냉장고 정리'));
+  await fireEvent.press(every('냉장고 정리').getByRole('radio', { name: '매월' }));
+  expect(screen.getByLabelText('냉장고 정리 반복할 날짜 (1~31일)').props.value).toBe('');
   await fireEvent.press(button('고른 2개 등록'));
-  expect(await screen.findByText('요일을 골라 주세요: 청소기 돌리기')).toBeTruthy();
-  expect(within(screen.getByLabelText('청소기 돌리기 요일').parent!).getByText('요일을 1개 이상 골라 주세요.')).toBeTruthy();
-  expect(screen.getAllByText('요일을 1개 이상 골라 주세요.')).toHaveLength(1);
+  expect(await screen.findByText('얼마나 자주 할지 정해 주세요: 냉장고 정리')).toBeTruthy();
+  expect(screen.getAllByText('반복할 날짜는 1~31일 사이로 입력해 주세요.')).toHaveLength(1);
   expect(createTask).not.toHaveBeenCalled();
-  await fireEvent.press(days('청소기 돌리기').getByRole('checkbox', { name: '월' }));
+  await fireEvent.changeText(screen.getByLabelText('냉장고 정리 반복할 날짜 (1~31일)'), '15');
+  expect(chore('냉장고 정리, 매월 15일')).toBeTruthy();
 
   await fireEvent.press(button('고른 2개 등록'));
-  expect(await screen.findByText('2개를 반복 할 일로 등록했어요.')).toBeTruthy();
-  // Wednesday the 23rd: the nearest Monday is the 28th; of Tuesday and Friday, Friday the 25th comes first.
-  expect(dues()).toEqual([['청소기 돌리기', '2026-12-28'], ['분리수거 내놓기', '2026-12-25']]);
-  expect(jest.mocked(setTaskRepeat).mock.calls.map(([input]) => input.draft)).toEqual([draft({ weekdays: [1] }), draft({ weekdays: [2, 5] })]);
+  expect(await screen.findByText('집안일 2개를 등록했어요.')).toBeTruthy();
+  // Wednesday the 23rd: the 15th has passed; of Tuesday and Friday, Friday the 25th comes first.
+  expect(dues()).toEqual([['냉장고 정리', '2027-01-15'], ['분리수거 내놓기', '2026-12-25']]);
+  expect(jest.mocked(setTaskRepeat).mock.calls.map(([input]) => input.draft))
+    .toEqual([draft({ frequency: 'MONTHLY', dayOfMonth: '15' }), draft({ weekdays: [2, 5] })]);
+});
+
+test('S24-C a chore can be done just once: it is a task for today and no repeat is sent; another kind starts at every one again', async () => {
+  await show();
+  await pick('음식물 쓰레기 버리기');
+  expect(chore('음식물 쓰레기 버리기, 2일마다')).toBeTruthy();
+  // 2 days apart does not become 2 weeks apart.
+  await fireEvent.press(every('음식물 쓰레기 버리기').getByRole('radio', { name: '매주' }));
+  expect(screen.getByLabelText('음식물 쓰레기 버리기 몇 주마다 (1이면 매주)').props.value).toBe('1');
+  await fireEvent.press(every('음식물 쓰레기 버리기').getByRole('radio', { name: '한 번만' }));
+  expect(screen.queryByLabelText('음식물 쓰레기 버리기 몇 주마다 (1이면 매주)')).toBeNull();
+  expect(chore('음식물 쓰레기 버리기, 오늘 한 번만')).toBeTruthy();
+  await fireEvent.press(button('고른 1개 등록'));
+  expect(await screen.findByText('집안일 1개를 등록했어요.')).toBeTruthy();
+  expect(jest.mocked(createTask).mock.calls.map(([values]) => values)).toEqual([taskValues('음식물 쓰레기 버리기', '2026-12-23')]);
+  expect(setTaskRepeat).not.toHaveBeenCalled();
+  expect(chore('음식물 쓰레기 버리기, 등록했어요')).toBeDisabled();
 });
 
 test('S23-C the family members chosen get every chore picked; with nobody chosen nothing is sent', async () => {
   jest.mocked(useMemberNames).mockReturnValue(new Map([['other-account-id', '엄마']]));
   await show();
-  await pick('화분 물주기, 매주 일', '가계부 정리, 매월 31일 (없는 날은 그달 말일)');
+  await pick('화분 물주기', '가계부 정리');
   await fireEvent.press(assignee('나'));
   await fireEvent.press(button('고른 2개 등록'));
   expect(await screen.findByText('담당자를 1명 이상 선택해 주세요.')).toBeTruthy();
@@ -224,14 +266,14 @@ test('S23-C the family members chosen get every chore picked; with nobody chosen
   expect(screen.queryByText('담당자를 1명 이상 선택해 주세요.')).toBeNull();
   await fireEvent.press(assignee('나'));
   await fireEvent.press(button('고른 2개 등록'));
-  expect(await screen.findByText('2개를 반복 할 일로 등록했어요.')).toBeTruthy();
+  expect(await screen.findByText('집안일 2개를 등록했어요.')).toBeTruthy();
   // The coming Sunday and the month's last day, for both of us.
   expect(jest.mocked(createTask).mock.calls.map(([values]) => values)).toEqual([
     taskValues('화분 물주기', '2026-12-27', ['other-account-id', 'me-account']), taskValues('가계부 정리', '2026-12-31', ['other-account-id', 'me-account']),
   ]);
   // Choosing someone else clears the last result.
   await fireEvent.press(assignee('엄마'));
-  expect(screen.queryByText('2개를 반복 할 일로 등록했어요.')).toBeNull();
+  expect(screen.queryByText('집안일 2개를 등록했어요.')).toBeNull();
 });
 
 test('S23-C one chore failing does not stop the others; pressing again sends only what is left, as the same request', async () => {
@@ -242,10 +284,10 @@ test('S23-C one chore failing does not stop the others; pressing again sends onl
     return receipt(values.title);
   });
   await show();
-  await pick('화장실 청소, 매주 토', '화분 물주기, 매주 일', '관리비 내기, 매월 25일');
+  await pick('화장실 청소', '화분 물주기', '관리비 내기');
   await fireEvent.press(button('고른 3개 등록'));
   expect(await screen.findByText(`1개를 등록하지 못했어요. ${offlineText} 다시 누르면 남은 것만 보내요.`)).toBeTruthy();
-  expect(screen.getByText('2개를 반복 할 일로 등록했어요.')).toBeTruthy();
+  expect(screen.getByText('집안일 2개를 등록했어요.')).toBeTruthy();
   expect(order).toEqual(['create 화장실 청소', 'repeat o-화장실 청소', 'create 화분 물주기', 'create 관리비 내기', 'repeat o-관리비 내기']);
   // What failed stays picked and says so; the rest is done.
   const failed = chore('화분 물주기, 매주 일 · 등록하지 못했어요');
@@ -258,7 +300,7 @@ test('S23-C one chore failing does not stop the others; pressing again sends onl
 
   down = false;
   await fireEvent.press(button('고른 1개 등록'));
-  expect(await screen.findByText('1개를 반복 할 일로 등록했어요.')).toBeTruthy();
+  expect(await screen.findByText('집안일 1개를 등록했어요.')).toBeTruthy();
   expect(screen.queryByText(/등록하지 못했어요/)).toBeNull();
   expect(order.slice(5)).toEqual(['create 화분 물주기', 'repeat o-화분 물주기']);
   // TSK-002: the same input keeps its request UUID, so a task the server did make is not made twice.
@@ -276,11 +318,11 @@ test('S23-C a task that was made but whose repeat failed is not made a second ti
     return repeatReceipt(input.occurrenceId);
   });
   await show();
-  await pick('빨래 돌리기, 매주 수·토');
+  await pick('빨래 돌리기');
   await fireEvent.press(button('고른 1개 등록'));
   expect(await screen.findByText(`1개를 등록하지 못했어요. ${offlineText} 다시 누르면 남은 것만 보내요.`)).toBeTruthy();
-  expect(screen.queryByText(/반복 할 일로 등록했어요/)).toBeNull();
-  expect(screen.queryByRole('button', { name: '할 일 보기' })).toBeNull();
+  expect(screen.queryByText(/집안일 \d개를 등록했어요/)).toBeNull();
+  expect(screen.queryByRole('button', { name: '집안일 보기' })).toBeNull();
   const half = () => chore('빨래 돌리기, 매주 수·토 · 반복 설정이 남았어요');
   expect(half().props.accessibilityState).toMatchObject({ checked: true });
   // Its first day came from these days, so they stay as they were.
@@ -290,13 +332,15 @@ test('S23-C a task that was made but whose repeat failed is not made a second ti
 
   // It can be left out and taken back in; it is still the task already made.
   await fireEvent.press(half());
-  expect(half().props.accessibilityState).toMatchObject({ checked: false });
+  const out = chore('빨래 돌리기, 반복 설정이 남았어요');
+  expect(out.props.accessibilityState).toMatchObject({ checked: false });
   expect(button('등록할 일을 골라 주세요')).toBeDisabled();
-  await fireEvent.press(half());
+  await fireEvent.press(out);
+  expect(half()).toBeTruthy();
 
   down = false;
   await fireEvent.press(button('고른 1개 등록'));
-  expect(await screen.findByText('1개를 반복 할 일로 등록했어요.')).toBeTruthy();
+  expect(await screen.findByText('집안일 1개를 등록했어요.')).toBeTruthy();
   expect(order).toEqual(['create 빨래 돌리기', 'repeat o-빨래 돌리기', 'repeat o-빨래 돌리기']);
   expect(createTask).toHaveBeenCalledTimes(1);
   // Today, a Wednesday, is one of its days.
@@ -305,14 +349,14 @@ test('S23-C a task that was made but whose repeat failed is not made a second ti
   expect(first).toEqual([{ householdId: 'home', occurrenceId: 'o-빨래 돌리기', expectedVersion: 1, draft: draft({ weekdays: [3, 6] }) }, 'request-2']);
   expect(second).toEqual(first);
   expect(chore('빨래 돌리기, 등록했어요')).toBeDisabled();
-  expect(button('할 일 보기')).toBeEnabled();
+  expect(button('집안일 보기')).toBeEnabled();
 });
 
 test('S23-C when what already repeats cannot be read every chore stays pickable under a warning, and it can be read again', async () => {
   jest.mocked(listTasks).mockRejectedValueOnce(offline());
   await show();
-  expect(await screen.findByText('이미 반복 중인 할 일을 확인하지 못했어요. 같은 일이 두 번 등록될 수 있어요.')).toBeTruthy();
-  expect(chore('청소기 돌리기, 매주 토')).toBeEnabled();
+  expect(await screen.findByText('이미 반복 중인 집안일을 확인하지 못했어요. 같은 일이 두 번 등록될 수 있어요.')).toBeTruthy();
+  expect(chore('청소기 돌리기')).toBeEnabled();
   expect(screen.getAllByRole('switch')).toHaveLength(10);
   jest.mocked(listTasks).mockResolvedValueOnce({ rows: [listed('청소기 돌리기')], next: null });
   await fireEvent.press(button('다시 확인'));
@@ -327,16 +371,16 @@ test('S23-C what was just registered stays on the screen while what repeats is r
     .mockRejectedValueOnce(offline())
     .mockImplementationOnce(() => new Promise((resolve) => { arrive = (rows) => resolve({ rows, next: null }); }));
   await show();
-  await pick('화분 물주기, 매주 일');
+  await pick('화분 물주기');
   await fireEvent.press(button('고른 1개 등록'));
   // After a failed read there is no earlier copy to show, so the list waits; the result does not.
   expect(await screen.findByRole('progressbar', { name: '불러오는 중' })).toBeTruthy();
   expect(screen.queryAllByRole('switch')).toHaveLength(0);
-  expect(screen.getByText('1개를 반복 할 일로 등록했어요.')).toBeTruthy();
-  expect(button('할 일 보기')).toBeEnabled();
+  expect(screen.getByText('집안일 1개를 등록했어요.')).toBeTruthy();
+  expect(button('집안일 보기')).toBeEnabled();
   await act(async () => { arrive([listed('화분 물주기')]); });
   expect(await screen.findByRole('switch', { name: '화분 물주기, 등록했어요' })).toBeDisabled();
-  expect(screen.getByText('1개를 반복 할 일로 등록했어요.')).toBeTruthy();
+  expect(screen.getByText('집안일 1개를 등록했어요.')).toBeTruthy();
 });
 
 test('S23-C a chore that came to repeat meanwhile is no longer this screen\'s to send', async () => {
@@ -347,13 +391,13 @@ test('S23-C a chore that came to repeat meanwhile is no longer this screen\'s to
     return receipt(values.title);
   });
   await show();
-  await pick('화장실 청소, 매주 토', '화분 물주기, 매주 일');
+  await pick('화장실 청소', '화분 물주기');
   await fireEvent.press(button('고른 2개 등록'));
-  expect(await screen.findByText('1개를 반복 할 일로 등록했어요.')).toBeTruthy();
+  expect(await screen.findByText('집안일 1개를 등록했어요.')).toBeTruthy();
   const taken = await screen.findByRole('switch', { name: '화분 물주기, 이미 반복 중이에요' });
   expect(taken).toBeDisabled();
   expect(taken.props.accessibilityState).toMatchObject({ checked: false });
-  expect(screen.queryByLabelText('화분 물주기 요일')).toBeNull();
+  expect(screen.queryByLabelText('화분 물주기 반복')).toBeNull();
   expect(button('등록할 일을 골라 주세요')).toBeDisabled();
   expect(createIds('화분 물주기')).toHaveLength(1);
 });
@@ -365,13 +409,14 @@ test('S23-C while it registers the screen is locked and the button counts; a pre
     release.push(() => resolve(receipt(values.title)));
   }));
   await show();
-  await pick('화장실 청소, 매주 토', '관리비 내기, 매월 25일');
+  await pick('화장실 청소', '관리비 내기');
   await fireEvent.press(button('고른 2개 등록'));
   const waiting = await screen.findByRole('button', { name: '등록하는 중… (1/2)' });
   expect(waiting).toBeDisabled();
   await fireEvent.press(waiting);
   expect(chore('화장실 청소, 매주 토')).toBeDisabled();
-  expect(chore('청소기 돌리기, 매주 토')).toBeDisabled();
+  expect(chore('청소기 돌리기')).toBeDisabled();
+  for (const radio of every('화장실 청소').getAllByRole('radio')) expect(radio).toBeDisabled();
   for (const day of days('화장실 청소').getAllByRole('checkbox')) expect(day).toBeDisabled();
   expect(assignee('나')).toBeDisabled();
   expect(order).toEqual(['create 화장실 청소']);
@@ -380,10 +425,10 @@ test('S23-C while it registers the screen is locked and the button counts; a pre
   expect(await screen.findByRole('button', { name: '등록하는 중… (2/2)' })).toBeDisabled();
   expect(order).toEqual(['create 화장실 청소', 'repeat o-화장실 청소', 'create 관리비 내기']);
   await act(async () => { release[1](); });
-  expect(await screen.findByText('2개를 반복 할 일로 등록했어요.')).toBeTruthy();
+  expect(await screen.findByText('집안일 2개를 등록했어요.')).toBeTruthy();
   expect(createTask).toHaveBeenCalledTimes(2);
   expect(setTaskRepeat).toHaveBeenCalledTimes(2);
-  expect(chore('청소기 돌리기, 매주 토')).toBeEnabled();
+  expect(chore('청소기 돌리기')).toBeEnabled();
   expect(assignee('나')).toBeEnabled();
 });
 
@@ -392,18 +437,18 @@ test('S23-C a screen left open past midnight starts the chores from the new day'
   jest.setSystemTime(new Date('2026-12-23T14:59:00Z'));
   expect(householdToday()).toBe('2026-12-23');
   await show();
-  await pick('음식물 쓰레기 버리기, 2일마다', '빨래 돌리기, 매주 수·토', '가계부 정리, 매월 31일 (없는 날은 그달 말일)');
+  await pick('음식물 쓰레기 버리기', '빨래 돌리기', '가계부 정리');
   jest.setSystemTime(new Date('2026-12-23T15:00:30Z'));
   expect(householdToday()).toBe('2026-12-24');
   await fireEvent.press(button('고른 3개 등록'));
-  expect(await screen.findByText('3개를 반복 할 일로 등록했어요.')).toBeTruthy();
+  expect(await screen.findByText('집안일 3개를 등록했어요.')).toBeTruthy();
   // Thursday the 24th: Wednesday has passed, so the laundry starts on Saturday.
   expect(dues()).toEqual([['음식물 쓰레기 버리기', '2026-12-24'], ['빨래 돌리기', '2026-12-26'], ['가계부 정리', '2026-12-31']]);
 });
 
 test('S23-C while the family cannot be read the chores go to me, whoever was chosen before, and the family can be read again', async () => {
   await show();
-  await pick('화분 물주기, 매주 일', '관리비 내기, 매월 25일');
+  await pick('화분 물주기', '관리비 내기');
   // Nobody is chosen when the app comes back and the family can no longer be read.
   await fireEvent.press(assignee('나'));
   jest.mocked(listHouseholdMembers).mockRejectedValueOnce(offline());
@@ -411,7 +456,7 @@ test('S23-C while the family cannot be read the chores go to me, whoever was cho
   expect(await screen.findByText(/ 지금은 나에게만 맡길 수 있어요\.$/)).toBeTruthy();
   expect(screen.queryByLabelText('담당자 (고른 일 모두)')).toBeNull();
   await fireEvent.press(button('고른 2개 등록'));
-  expect(await screen.findByText('2개를 반복 할 일로 등록했어요.')).toBeTruthy();
+  expect(await screen.findByText('집안일 2개를 등록했어요.')).toBeTruthy();
   expect(jest.mocked(createTask).mock.calls.map(([values]) => values.assignees)).toEqual([['me-account'], ['me-account']]);
 
   // Read again, the choice made before is back.
@@ -419,7 +464,7 @@ test('S23-C while the family cannot be read the chores go to me, whoever was cho
   expect(await screen.findByLabelText('담당자 (고른 일 모두)')).toBeTruthy();
   expect(screen.queryByText(/지금은 나에게만 맡길 수 있어요/)).toBeNull();
   expect(within(screen.getByLabelText('담당자 (고른 일 모두)')).getByRole('checkbox', { name: '나', checked: false })).toBeTruthy();
-  await pick('화장실 청소, 매주 토');
+  await pick('화장실 청소');
   await fireEvent.press(button('고른 1개 등록'));
   expect(await screen.findByText('담당자를 1명 이상 선택해 주세요.')).toBeTruthy();
   expect(createTask).toHaveBeenCalledTimes(2);
@@ -428,7 +473,7 @@ test('S23-C while the family cannot be read the chores go to me, whoever was cho
 test('S23-C what needs a date or an item is a shortcut that hands over its entry and registers nothing here', async () => {
   const actions = callbacks();
   await show(actions);
-  await screen.findByRole('switch', { name: '청소기 돌리기, 매주 토' });
+  await screen.findByRole('switch', { name: '청소기 돌리기' });
   for (const entry of starterDeadlines) expect(button(`${entry.title} 만료일 등록`)).toBeEnabled();
   expect(starterConsumables.map((entry) => button(`${entry.name} 소모품 등록, ${entry.cycleValue}개월마다 교체`))).toHaveLength(4);
   await fireEvent.press(button('여권 만료일 등록'));

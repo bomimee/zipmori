@@ -68,7 +68,7 @@ const addButtons = () => screen.getAllByRole('button', { name: /^(만료 추가|
 // The state filter's choices as they are named.
 const statusNames = () => group('상태').getAllByRole('radio').map((radio) => radio.props.accessibilityLabel);
 // The idea chips (each has its own label); the plain button under them is checked by name.
-const ideaChips = () => screen.getAllByRole('button', { name: /.+ 할 일 만들기$/ }).map((button) => button.props.accessibilityLabel).filter(Boolean);
+const ideaChips = () => screen.queryAllByRole('button', { name: /, 준비할 일로 만들기$/ }).map((button) => button.props.accessibilityLabel);
 const detail = (on: Partial<Parameters<typeof DeadlineDetail>[0]> = {}) => <DeadlineDetail householdId="home" deadlineId="mom-day" onEdit={jest.fn()}
   onAddTask={jest.fn()} onOpenTask={jest.fn()} onClose={jest.fn()} {...on} />;
 
@@ -120,7 +120,7 @@ test('registering a member\'s birthday: whose it is decides who sees it, the nam
   expect(group(whose).getAllByRole('radio').map((choice) => choice.props.accessibilityLabel)).toEqual(['엄마', '하준', '가족 공간에 없는 사람']);
   expect(screen.queryByText('생일 이름은 1~100자로 입력해 주세요.')).toBeNull();
   expect(screen.getByText('생일 날짜를 2027-05-03 형식으로 입력해 주세요.')).toBeTruthy();
-  expect(screen.getByText('엄마님에게는 이 생일과 준비 할 일이 보이지 않고, 알림도 가지 않아요.')).toBeTruthy();
+  expect(screen.getByText('엄마님에게는 이 생일과 준비할 일이 보이지 않고, 알림도 가지 않아요.')).toBeTruthy();
   expect(screen.getByText('나, 하준에게만 보이고 미리 알려요.')).toBeTruthy();
   expect(screen.getByText('고치고 지우는 것은 등록한 사람만 할 수 있어요.')).toBeTruthy();
   await fireEvent.press(group(whose).getByRole('radio', { name: '하준' }));
@@ -141,7 +141,7 @@ test('registering a member\'s birthday: whose it is decides who sees it, the nam
   const year = Number(today.slice(0, 4));
   const coming = `${year}-05-03` >= today ? `${year}-05-03` : `${year + 1}-05-03`;
   await fireEvent.changeText(screen.getByLabelText(dayField), '1990-05-03');
-  expect(screen.getByText(`다가오는 생일: ${formatDay(coming, today)} · ${dDay(daysBetween(today, coming))} · 연도는 상관없어요. 해마다 이 날로 알려요.`)).toBeTruthy();
+  expect(screen.getByText(`다가오는 생일: ${formatDay(coming, today)} · ${dDay(daysBetween(today, coming))} · 연도는 상관없어요. 해마다 같은 날짜로 알려요.`)).toBeTruthy();
   expect(screen.queryByText('생일 날짜를 2027-05-03 형식으로 입력해 주세요.')).toBeNull();
   await fireEvent.press(screen.getByRole('checkbox', { name: '7일 전' }));
   await fireEvent.press(screen.getByRole('checkbox', { name: '30일 전' }));
@@ -260,7 +260,7 @@ test('saving a kept birthday again takes in who joined since; a changed copy is 
 
   expect(screen.getByRole('header', { name: '생일 삭제' })).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: '생일 삭제' }));
-  expect(screen.getByText("'엄마 생일'을(를) 삭제할까요? 목록과 알림에서 사라지고, 준비 할 일은 지금 볼 수 있는 사람에게만 남아요.")).toBeTruthy();
+  expect(screen.getByText("'엄마 생일'을(를) 삭제할까요? 목록과 알림에서 사라지고, 준비할 일은 지금 볼 수 있는 사람에게만 남아요.")).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: '삭제 확정' }));
   expect(deleteDeadline).toHaveBeenCalledWith({ householdId: 'home', deadlineId: 'mom-day', expectedVersion: 3 }, 'request-2');
   await waitFor(() => expect(onDeleted).toHaveBeenCalled());
@@ -534,10 +534,10 @@ test('EXP-003 for a kept birthday: its facts, ideas that open TSK-002 by name, n
   // S22-G-B: a picture beside it, hidden from screen readers, and not the gift of the idea chips below.
   expect(screen.getByText('🎈', { includeHiddenElements: true })).toBeTruthy();
   expect(screen.queryByText('🎈')).toBeNull();
-  expect(ideaChips()).toEqual(['선물 준비 할 일 만들기', '케이크 예약 할 일 만들기', '미역국 끓이기 할 일 만들기', '편지 쓰기 할 일 만들기']);
-  await fireEvent.press(screen.getByRole('button', { name: '케이크 예약 할 일 만들기' }));
+  expect(ideaChips()).toEqual(['선물 준비, 준비할 일로 만들기', '케이크 예약, 준비할 일로 만들기', '미역국 끓이기, 준비할 일로 만들기', '편지 쓰기, 준비할 일로 만들기']);
+  await fireEvent.press(screen.getByRole('button', { name: '케이크 예약, 준비할 일로 만들기' }));
   expect(onAddTask).toHaveBeenLastCalledWith(birthday, '케이크 예약');
-  await fireEvent.press(screen.getByRole('button', { name: '준비 할 일 만들기' }));
+  await fireEvent.press(screen.getByRole('button', { name: '준비할 일 만들기' }));
   expect(onAddTask.mock.lastCall).toEqual([birthday]);
   expect(screen.getByText('준비할 일은 이 생일을 볼 수 있는 가족만 보고 맡을 수 있어요. 엄마님에게는 보이지 않아요.')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: '수정' }));
@@ -556,8 +556,8 @@ test('EXP-003 for a kept birthday: its facts, ideas that open TSK-002 by name, n
   answerTasks([{ occurrence_id: 'o1', task_id: 't1', title: '선물 준비', status: 'READY', due_date: soon, due_time: null,
     assignees: [kid], completed_at: null }]);
   expect(await screen.findByRole('button', { name: /^선물 준비, 예정 · / })).toBeTruthy();
-  expect(ideaChips()).toEqual(['케이크 예약 할 일 만들기', '미역국 끓이기 할 일 만들기', '편지 쓰기 할 일 만들기']);
-  expect(screen.getByRole('button', { name: '준비 할 일 만들기' })).toBeTruthy();
+  expect(ideaChips()).toEqual(['케이크 예약, 준비할 일로 만들기', '미역국 끓이기, 준비할 일로 만들기', '편지 쓰기, 준비할 일로 만들기']);
+  expect(screen.getByRole('button', { name: '준비할 일 만들기' })).toBeTruthy();
   expect(screen.queryByText(/^아직 준비할 일이 없어요/)).toBeNull();
   // Everyone here already reads it.
   expect(screen.queryByText(/^새로 온 가족/)).toBeNull();
@@ -574,7 +574,7 @@ test('EXP-003 for a kept birthday: its facts, ideas that open TSK-002 by name, n
   await show(detail());
   expect(await screen.findByText('아직 준비할 일이 없어요.')).toBeTruthy();
   expect(ideaChips()).toEqual([]);
-  expect(screen.getByRole('button', { name: '준비 할 일 만들기' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '준비할 일 만들기' })).toBeTruthy();
 });
 
 test('EXP-003 once a birthday has passed: a yearly one moves on by itself; a day that changes is entered, later than the last, with hearts', async () => {
@@ -642,12 +642,12 @@ test('EXP-003 for a reader who did not register it: read only, still preparing; 
     status: 'EXPIRED', expires_on: addDays(today, -2), days_left: -2, repeat_value: null, repeat_unit: null }));
   jest.mocked(listHouseholdMembers).mockResolvedValue([...family, member(aunt, 'MEMBER', '2026-12-01T00:00:00Z')]);
   await show(detail({ onCategory }));
-  expect(await screen.findByText('이 생일은 등록한 사람만 고칠 수 있어요. 준비 할 일은 함께 만들고 진행할 수 있어요.')).toBeTruthy();
+  expect(await screen.findByText('이 생일은 등록한 사람만 고칠 수 있어요. 준비할 일은 함께 만들고 진행할 수 있어요.')).toBeTruthy();
   expect(screen.getByText('보는 사람: 하준, 나 · 엄마님에게는 보이지 않아요')).toBeTruthy();
   expect(screen.getByText('등록한 사람: 하준')).toBeTruthy();
   for (const name of ['다음 생일로 넘기기', '수정', '생일 삭제', '만료일 삭제']) expect(screen.queryByRole('button', { name })).toBeNull();
   expect(screen.queryByRole('header', { name: '다음 생일 날짜 정하기' })).toBeNull();
-  expect(await screen.findByRole('button', { name: '선물 준비 할 일 만들기' })).toBeTruthy();
+  expect(await screen.findByRole('button', { name: '선물 준비, 준비할 일로 만들기' })).toBeTruthy();
   // Only its owner can let a newcomer in, so nobody else is told to.
   await waitFor(() => expect(listDeadlineTasks).toHaveBeenCalled());
   expect(screen.queryByText(/^새로 온 가족/)).toBeNull();
@@ -672,7 +672,7 @@ test('EXP-003 for a reader who did not register it: read only, still preparing; 
   expect(await screen.findByRole('header', { name: '갱신 완료' })).toBeTruthy();
   expect(onCategory).toHaveBeenCalledWith('DOCUMENT');
   expect(screen.getByRole('header', { name: '갱신 이력' })).toBeTruthy();
-  expect(screen.queryByRole('button', { name: '선물 준비 할 일 만들기' })).toBeNull();
+  expect(screen.queryByRole('button', { name: '선물 준비, 준비할 일로 만들기' })).toBeNull();
   expect(screen.queryByText(/푸시 알림에는 생일 이름을/)).toBeNull();
 });
 
@@ -685,7 +685,7 @@ test('TSK-002 for a birthday: it starts from the idea\'s name and the birthday\'
     .mockResolvedValue({ household_id: 'home', task_id: 't1', occurrence_id: 'o1', version: 1, deadline_id: 'mom-day' });
   await show(<NewTask householdId="home" deadlineId="mom-day" title="케이크 예약" onSaved={onSaved} onCancel={jest.fn()} />);
   expect(await screen.findByText('준비할 생일: 엄마 생일. 이 생일을 볼 수 있는 가족만 보고 맡을 수 있어요.')).toBeTruthy();
-  expect(screen.getByLabelText('할 일 이름').props.value).toBe('케이크 예약');
+  expect(screen.getByLabelText('집안일 이름').props.value).toBe('케이크 예약');
   expect(screen.getByLabelText('기한 (선택, 예: 2026-03-01)').props.value).toBe(soon);
   expect((await screen.findAllByRole('checkbox')).map((box) => box.props.accessibilityLabel)).toEqual(['나', '하준']);
   await save();
@@ -694,7 +694,7 @@ test('TSK-002 for a birthday: it starts from the idea\'s name and the birthday\'
   }), expect.any(String));
   expect(await screen.findByText('연결할 생일을 찾을 수 없어요. 삭제됐거나 볼 수 있는 범위가 바뀌었어요.')).toBeTruthy();
   await save();
-  expect(await screen.findByText('생일 준비 할 일은 그 생일을 볼 수 있는 가족만 담당할 수 있어요. 담당자를 다시 골라 주세요.')).toBeTruthy();
+  expect(await screen.findByText('생일 준비할 일은 그 생일을 볼 수 있는 가족만 담당할 수 있어요. 담당자를 다시 골라 주세요.')).toBeTruthy();
   await waitFor(() => expect(getDeadline).toHaveBeenCalledTimes(2));
   await save();
   await waitFor(() => expect(onSaved).toHaveBeenCalledWith('o1'));
@@ -704,7 +704,7 @@ test('TSK-002 for a birthday: it starts from the idea\'s name and the birthday\'
   jest.mocked(getDeadline).mockResolvedValue(stored({ expires_on: addDays(today, -1), status: 'EXPIRED', days_left: -1 }));
   await show(<NewTask householdId="home" deadlineId="mom-day" onSaved={onSaved} onCancel={jest.fn()} />);
   expect((await screen.findByLabelText('기한 (선택, 예: 2026-03-01)')).props.value).toBe(today);
-  expect(screen.getByLabelText('할 일 이름').props.value).toBe('');
+  expect(screen.getByLabelText('집안일 이름').props.value).toBe('');
   await screen.unmount();
   // On the day itself it is still to be ready today.
   jest.mocked(getDeadline).mockResolvedValue(stored({ expires_on: today, days_left: 0 }));
@@ -716,7 +716,7 @@ test('TSK-002 for a birthday: it starts from the idea\'s name and the birthday\'
   jest.mocked(getDeadline).mockResolvedValue(stored({ category: 'CONTRACT', title: '전세 계약', target_member_id: null }));
   await show(<NewTask householdId="home" deadlineId="mom-day" title="집주인 연락" onSaved={onSaved} onCancel={jest.fn()} />);
   expect(await screen.findByText('준비할 만료일: 전세 계약. 이 만료일을 볼 수 있는 가족만 보고 맡을 수 있어요.')).toBeTruthy();
-  expect(screen.getByLabelText('할 일 이름').props.value).toBe('집주인 연락');
+  expect(screen.getByLabelText('집안일 이름').props.value).toBe('집주인 연락');
   expect(screen.getByLabelText('기한 (선택, 예: 2026-03-01)').props.value).toBe(today);
   await screen.unmount();
 

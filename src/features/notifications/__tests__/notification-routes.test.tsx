@@ -57,7 +57,7 @@ const routes = {
   _layout: () => <Stack screenOptions={{ headerShown: false }} />,
   '(tabs)/_layout': TabLayout, '(tabs)/index': Home,
   'notifications/index': NotificationsRoute, 'notifications/settings': NotificationSettingsRoute,
-  'tasks/[id]': stub('할 일 상세'), start: stub('시작 화면'), households: stub('가족 공간 선택'),
+  'tasks/[id]': stub('집안일 상세'), start: stub('시작 화면'), households: stub('가족 공간 선택'),
 };
 
 test('HOM001_BTN_Notification opens COM-004; a completed task\'s notification opens its latest detail (TC-019); settings are one step away', async () => {
@@ -68,7 +68,7 @@ test('HOM001_BTN_Notification opens COM-004; a completed task\'s notification op
   await fireEvent.press(await screen.findByRole('button', { name: `설거지, ${notificationDetail(done, today)}` }));
   await waitFor(() => expect(screen).toHavePathname('/tasks/o3'));
   expect(markNotificationsRead).toHaveBeenCalledWith('synthetic-home', [3]);
-  expect(await screen.findByText('할 일 상세')).toBeTruthy();
+  expect(await screen.findByText('집안일 상세')).toBeTruthy();
 
   await act(async () => { router.back(); });
   await waitFor(() => expect(screen).toHavePathname('/notifications'));

@@ -62,7 +62,7 @@ export function TaskDetail({ householdId, occurrenceId, refreshSignal = 0, onEdi
   if (!task) {
     return <Card>
       <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{detail.error}</Text>
-      {detail.missing ? <Button label="할 일 목록으로" onPress={onClose} /> : <Button label="다시 시도" onPress={detail.retry} />}
+      {detail.missing ? <Button label="집안일 목록으로" onPress={onClose} /> : <Button label="다시 시도" onPress={detail.retry} />}
     </Card>;
   }
 
@@ -120,7 +120,7 @@ export function TaskDetail({ householdId, occurrenceId, refreshSignal = 0, onEdi
       {actionsFor(task).map((action) => <Button key={action} variant={action === 'START' ? 'outline' : 'primary'}
         label={running === action ? actionLabels[action].busy : actionLabels[action].button}
         disabled={busy || (action === 'COMPLETE' && remaining > 0)} onPress={() => void change(action)} />)}
-      {task.status !== 'DONE' && remaining > 0 && <Body>{`남은 단계 ${remaining}개를 모두 끝내야 할 일을 완료할 수 있어요.`}</Body>}
+      {task.status !== 'DONE' && remaining > 0 && <Body>{`남은 단계 ${remaining}개를 모두 끝내야 집안일을 완료할 수 있어요.`}</Body>}
       <Button variant="outline" label="세부 단계" disabled={busy} onPress={() => onSteps(task)} />
       <Button variant="outline" label="반복 설정" disabled={busy} onPress={() => onRepeat(task)} />
       {!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{error}</Text>}
@@ -132,7 +132,7 @@ export function TaskDetail({ householdId, occurrenceId, refreshSignal = 0, onEdi
       ? <Reassign key={`reassign-${task.version}`} householdId={householdId} task={task} onDone={(text) => { setReassigning(false); start(); setMessage(text); refresh(); }}
         onStale={(text) => { setReassigning(false); start(); setError(text); refresh(); }} onCancel={() => setReassigning(false)} />
       : <Card>
-        <Heading>할 일 정보</Heading>
+        <Heading>집안일 정보</Heading>
         {task.description ? <Body>{task.description}</Body> : <Body>설명 없음</Body>}
         {task.item_id && (task.item_name
           ? <Button variant="outline" label={`관련 물건: ${task.item_name}`} onPress={() => onOpenItem(task.item_id!)} />
@@ -220,14 +220,14 @@ function TaskDelete({ householdId, task, onDeleted, onStale }: { householdId: st
     }
   });
   return <Card>
-    <Heading>할 일 삭제</Heading>
+    <Heading>집안일 삭제</Heading>
     {confirming ? <>
       <Body>{task.repeat
         ? `'${task.title}'의 이 회차만 삭제할까요? 다른 회차와 완료 기록은 그대로 남아요.${task.repeat.active ? ' 반복은 계속돼요. 반복을 멈추려면 반복 설정에서 꺼 주세요.' : ''}`
-        : `'${task.title}'을(를) 삭제할까요? 삭제하면 할 일 목록에서 사라져요.`}</Body>
+        : `'${task.title}'을(를) 삭제할까요? 삭제하면 집안일 목록에서 사라져요.`}</Body>
       <Button variant="danger" label={busy ? '삭제하는 중…' : '삭제 확정'} disabled={busy} onPress={() => void remove()} />
       <Button variant="outline" label="삭제 취소" disabled={busy} onPress={() => { setConfirming(false); setError(''); }} />
-    </> : <Button variant="danger" label="할 일 삭제" onPress={() => setConfirming(true)} />}
+    </> : <Button variant="danger" label="집안일 삭제" onPress={() => setConfirming(true)} />}
     {!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{error}</Text>}
   </Card>;
 }

@@ -48,7 +48,7 @@ test('ITM003_LinkedTasks lists the open tasks first with status, due and assigne
   expect(await screen.findByRole('button', { name: /필터 청소/ })).toBeTruthy();
   expect(fillTaskOccurrences).toHaveBeenCalledWith('home');
   expect(listItemTasks).toHaveBeenCalledWith('home', 'purifier');
-  expect(screen.getByRole('header', { name: '연관 할 일' })).toBeTruthy();
+  expect(screen.getByRole('header', { name: '연관 집안일' })).toBeTruthy();
   expect(screen.getByText('예정 · 기한 지남 · 어제 · 나 외 1명')).toBeTruthy();
   expect(screen.getByText('예정 · 오늘 09:30 · 엄마 · 반복')).toBeTruthy();
   expect(screen.getByText('완료 · 기한 없음 · 나')).toBeTruthy();
@@ -56,25 +56,25 @@ test('ITM003_LinkedTasks lists the open tasks first with status, due and assigne
 
   await fireEvent.press(screen.getByRole('button', { name: /필터 먼지 털기/ }));
   expect(on.onOpen).toHaveBeenCalledWith('occ-b');
-  await fireEvent.press(screen.getByRole('button', { name: '이 물건 관련 할 일 추가' }));
+  await fireEvent.press(screen.getByRole('button', { name: '이 물건 관련 집안일 추가' }));
   expect(on.onAdd).toHaveBeenCalled();
 });
 
 test('ITM003_LinkedTasks: none yet', async () => {
   jest.mocked(listItemTasks).mockResolvedValue([]);
   await show();
-  expect(await screen.findByText('연결된 할 일이 없어요.')).toBeTruthy();
+  expect(await screen.findByText('연결된 집안일이 없어요.')).toBeTruthy();
   // S22-G-B: a picture beside it, hidden from screen readers.
   expect(screen.getByText('✏️', { includeHiddenElements: true })).toBeTruthy();
   expect(screen.queryByText('✏️')).toBeNull();
-  expect(screen.getByRole('button', { name: '이 물건 관련 할 일 추가' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '이 물건 관련 집안일 추가' })).toBeTruthy();
 });
 
 test('ITM003_LinkedTasks: more than shown, and a failed fill still lists', async () => {
   jest.mocked(fillTaskOccurrences).mockRejectedValue(new Error('offline'));
   jest.mocked(listItemTasks).mockResolvedValue([row('a', '필터 청소', { total_count: 23 }), row('b', '전원 확인', { total_count: 23 })]);
   await show();
-  expect(await screen.findByText('가까운 2개만 보여요. 나머지 21개는 할 일 탭에서 찾아 주세요.')).toBeTruthy();
+  expect(await screen.findByText('가까운 2개만 보여요. 나머지 21개는 집안일 탭에서 찾아 주세요.')).toBeTruthy();
   expect(screen.getByRole('button', { name: /전원 확인/ })).toBeTruthy();
 });
 
@@ -87,7 +87,7 @@ test('ITM003_LinkedTasks: a failed read names the item and can be retried', asyn
   await show();
   expect((await screen.findByRole('alert')).props.children).toBe('물건을 찾을 수 없어요. 삭제됐거나 더 이상 접근할 수 없어요.');
   fail = false;
-  await fireEvent.press(screen.getByRole('button', { name: '할 일 다시 불러오기' }));
+  await fireEvent.press(screen.getByRole('button', { name: '집안일 다시 불러오기' }));
   expect(await screen.findByRole('button', { name: /필터 청소/ })).toBeTruthy();
   expect(screen.queryByRole('alert')).toBeNull();
 });

@@ -22,12 +22,12 @@ const rpc = () => jest.mocked(supabase!.rpc);
 beforeEach(() => { jest.resetAllMocks(); });
 
 test('a row names the source as it is now (TC-019): title, due words, done or deleted, read state and arrival', () => {
-  expect([notificationTitle(row({}), 'me'), notificationDetail(row({}), today)]).toEqual(['빨래', '할 일 · 오늘 18:30까지 · 안 읽음 · 12월 11일 09:30']);
+  expect([notificationTitle(row({}), 'me'), notificationDetail(row({}), today)]).toEqual(['빨래', '집안일 · 오늘 18:30까지 · 안 읽음 · 12월 11일 09:30']);
   expect(notificationDetail(row({ due_on: '2026-12-12', due_time: null, read_at: today, snoozed: true }), today))
-    .toBe('할 일 · 내일까지 · 미룬 알림 · 읽음 · 12월 11일 09:30');
+    .toBe('집안일 · 내일까지 · 미룬 알림 · 읽음 · 12월 11일 09:30');
   expect(notificationDetail(row({ source_state: 'DONE' }), today)).toContain('완료됨');
   expect([notificationTitle(row({ source_state: 'DELETED', title: null }), 'me'), notificationDetail(row({ source_state: 'DELETED', title: null }), today)])
-    .toEqual(['삭제된 할 일', '할 일 · 오늘 18:30까지 · 삭제되어 열 수 없음 · 안 읽음 · 12월 11일 09:30']);
+    .toEqual(['삭제된 집안일', '집안일 · 오늘 18:30까지 · 삭제되어 열 수 없음 · 안 읽음 · 12월 11일 09:30']);
   expect(notificationDetail(row({ kind: 'CONSUMABLE', title: '정수기 필터', source_state: 'DONE', due_time: null }), today)).toBe('교체일 오늘 · 교체됨 · 안 읽음 · 12월 11일 09:30');
   expect(notificationDetail(row({ kind: 'DEADLINE', title: '여권', source_state: 'DONE', due_on: '2026-12-20', due_time: null }), today))
     .toBe('만료일 12월 20일 (일) · 갱신됨 · 안 읽음 · 12월 11일 09:30');
@@ -59,17 +59,17 @@ test('S23-D a thanks names who sent it, then the task it is for; it opens that t
   // The task was deleted afterwards: the thanks stays, and says so instead of opening.
   const gone = row({ ...thanks, title: null, source_state: 'DELETED', read_at: today });
   expect([notificationTitle(gone, 'me', new Map([['mom-account-id', '엄마']])), notificationDetail(gone, today)])
-    .toEqual(['엄마님이 고마워요를 보냈어요', '고마워요 · 삭제된 할 일 · 읽음 · 12월 11일 09:30']);
-  expect(notificationDetail(row({ ...thanks, title: null }), today)).toBe('고마워요 · 삭제된 할 일 · 안 읽음 · 12월 11일 09:30');
+    .toEqual(['엄마님이 고마워요를 보냈어요', '고마워요 · 삭제된 집안일 · 읽음 · 12월 11일 09:30']);
+  expect(notificationDetail(row({ ...thanks, title: null }), today)).toBe('고마워요 · 삭제된 집안일 · 안 읽음 · 12월 11일 09:30');
   // Deleted wins over a title that still came with the row.
-  expect(notificationDetail(row({ ...thanks, source_state: 'DELETED' }), today)).toBe('고마워요 · 삭제된 할 일 · 안 읽음 · 12월 11일 09:30');
+  expect(notificationDetail(row({ ...thanks, source_state: 'DELETED' }), today)).toBe('고마워요 · 삭제된 집안일 · 안 읽음 · 12월 11일 09:30');
   // A thanks has no due day: one that came with it would not turn it into a reminder.
   expect(notificationDetail(row({ ...thanks, due_on: today, due_time: '18:30:00' }), today)).toBe('고마워요 · 설거지 · 안 읽음 · 12월 11일 09:30');
   expect([notificationPath(thanks), notificationPath(gone), notificationPath(row({ ...thanks, subject_id: null }))]).toEqual(['/tasks/o1', null, null]);
   expect([canComplete(thanks), canSnooze(thanks), canComplete(gone), canSnooze(gone)]).toEqual([false, false, false, false]);
   // COM-004 filters: every kind has its chip, the thanks after family activity.
   expect(notificationFilterChoices).toEqual([
-    { value: 'ALL', label: '전체' }, { value: 'TASK', label: '할 일' }, { value: 'CONSUMABLE', label: '교체' },
+    { value: 'ALL', label: '전체' }, { value: 'TASK', label: '집안일' }, { value: 'CONSUMABLE', label: '교체' },
     { value: 'DEADLINE', label: '만료·생일' }, { value: 'FAMILY', label: '가족 활동' }, { value: 'THANKS', label: '고마워요' },
     { value: 'NEWS', label: '가족 소식' },
   ]);
@@ -208,5 +208,5 @@ test('S23-F the reminder of a birthday is worded as one: its day, that it has pa
   expect(notificationDetail(row({ ...older, category: null, source_state: 'DONE' }), today)).toContain('갱신됨');
   const task = row({ category: 'BIRTHDAY' as never });
   expect([notificationDetail(task, today), notificationPath(task), notificationTitle(row({ ...task, title: null }), 'me')])
-    .toEqual(['할 일 · 오늘 18:30까지 · 안 읽음 · 12월 11일 09:30', '/tasks/o1', '삭제된 할 일']);
+    .toEqual(['집안일 · 오늘 18:30까지 · 안 읽음 · 12월 11일 09:30', '/tasks/o1', '삭제된 집안일']);
 });

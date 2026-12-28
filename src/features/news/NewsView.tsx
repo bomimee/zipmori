@@ -55,7 +55,7 @@ export function NewsView({ householdId, refreshSignal = 0 }: { householdId: stri
   </>;
   const news = state.value;
   return <>
-    <WeekCard title="이번 주" week={news.thisWeek} empty="이번 주에 함께 한 일이 아직 없어요. 할 일을 끝내거나 고마워요를 전하면 여기에 모여요." />
+    <WeekCard title="이번 주" week={news.thisWeek} empty="이번 주에 함께 한 일이 아직 없어요. 집안일을 끝내거나 고마워요를 전하면 여기에 모여요." />
     <WeekCard title="지난주" week={news.lastWeek} empty="지난주에는 함께 한 일이 없었어요." />
     <Body>누가 몇 개 했는지는 세지 않아요. 가족 모두가 볼 수 있는 일만 세서 누구에게나 같은 소식이 보여요.</Body>
   </>;

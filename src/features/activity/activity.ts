@@ -8,7 +8,7 @@ import { commonErrorMessage, errorCode } from '@/shared/errors';
 export const activityKinds = ['TASK', 'ITEM', 'CONSUMABLE', 'DEADLINE'] as const;
 export type ActivityKind = (typeof activityKinds)[number];
 export type ActivityType = 'ALL' | ActivityKind;
-export const activityKindLabels: Record<ActivityKind, string> = { TASK: '할 일', ITEM: '물건', CONSUMABLE: '교체', DEADLINE: '갱신' };
+export const activityKindLabels: Record<ActivityKind, string> = { TASK: '집안일', ITEM: '물건', CONSUMABLE: '교체', DEADLINE: '갱신' };
 export const activityTypeChoices: readonly { value: ActivityType; label: string }[] = [
   { value: 'ALL', label: '전체' }, ...activityKinds.map((value) => ({ value, label: activityKindLabels[value] })),
 ];
@@ -40,8 +40,8 @@ export function validateActivityRange(from: string, to: string) {
 
 const actionLabels: Record<ActivityKind, Record<string, string>> = {
   TASK: {
-    CREATED: '할 일 등록', UPDATED: '할 일 수정', STARTED: '할 일 시작', COMPLETED: '할 일 완료', REOPENED: '완료 취소',
-    DELETED: '할 일 삭제', UNASSIGNED: '담당 해제', STEP_ADDED: '단계 추가', STEP_UPDATED: '단계 수정', STEP_COMPLETED: '단계 완료',
+    CREATED: '집안일 등록', UPDATED: '집안일 수정', STARTED: '집안일 시작', COMPLETED: '집안일 완료', REOPENED: '완료 취소',
+    DELETED: '집안일 삭제', UNASSIGNED: '담당 해제', STEP_ADDED: '단계 추가', STEP_UPDATED: '단계 수정', STEP_COMPLETED: '단계 완료',
     STEP_REOPENED: '단계 완료 취소', STEP_DELETED: '단계 삭제', STEPS_REORDERED: '단계 순서 변경', REPEAT_SET: '반복 설정',
     REPEAT_STOPPED: '반복 중지',
   },

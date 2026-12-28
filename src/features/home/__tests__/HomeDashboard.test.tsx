@@ -93,18 +93,18 @@ test('HOM-001 shows the counts, the schedule and what comes next; every card lea
   const on = callbacks();
   await show(<HomeDashboard householdId="home" {...on} />);
   // S22-E: each count is a picture, a number and a word, read as the full sentence.
-  expect(await screen.findByLabelText('오늘 할 일 2개 · 기한 지난 할 일 1개')).toBeTruthy();
+  expect(await screen.findByLabelText('오늘 집안일 2개 · 기한 지난 집안일 1개')).toBeTruthy();
   expect(screen.getByLabelText('교체 예정 3개 (7일 안·지남)')).toBeTruthy();
   expect(screen.getByLabelText('만료 임박 1개 (30일 안·만료됨)')).toBeTruthy();
   expect(screen.getByText('지남 1')).toBeTruthy();
   // S24-A: the counts stand on their own right under the search and the inbox, in no card; the schedule comes after the adds.
-  const parts = screen.getByLabelText('오늘 할 일 2개 · 기한 지난 할 일 1개').parent!.parent!.children;
+  const parts = screen.getByLabelText('오늘 집안일 2개 · 기한 지난 집안일 1개').parent!.parent!.children;
   const at = (inside: ReturnType<typeof screen.getByText>) => parts.findIndex((part) => typeof part !== 'string' && (part === inside || part.queryAll((node) => node === inside).length > 0));
-  expect([at(screen.getByRole('button', { name: '물건·장소·할 일·만료일 검색' })), at(screen.getByLabelText('오늘 할 일 2개 · 기한 지난 할 일 1개')),
-    at(screen.getByRole('button', { name: '할 일 추가' })), at(screen.getByText('달력 자리'))]).toEqual([0, 1, 2, 3]);
+  expect([at(screen.getByRole('button', { name: '물건·장소·집안일·만료일 검색' })), at(screen.getByLabelText('오늘 집안일 2개 · 기한 지난 집안일 1개')),
+    at(screen.getByRole('button', { name: '집안일 추가' })), at(screen.getByText('달력 자리'))]).toEqual([0, 1, 2, 3]);
   // My own work and the shared work have no card of their own here: they are on the tasks tab and in the schedule.
-  for (const name of ['내 할 일', '공동 작업']) expect(screen.queryByRole('header', { name })).toBeNull();
-  expect(screen.queryByLabelText('오늘 내 할 일 빠르게 추가')).toBeNull();
+  for (const name of ['내 집안일', '공동 작업']) expect(screen.queryByRole('header', { name })).toBeNull();
+  expect(screen.queryByLabelText('오늘 내 집안일 빠르게 추가')).toBeNull();
   // S23-D: nothing the family finished lately, so there is no card for it.
   expect(listThankableTasks).toHaveBeenCalledWith('home');
   expect(screen.queryByRole('header', { name: '가족이 끝낸 일' })).toBeNull();
@@ -143,8 +143,8 @@ test('HOM-001 shows the counts, the schedule and what comes next; every card lea
     screen.getByRole('button', { name: '스티커북 보기' })]);
   const labels = homeCard.getAllByLabelText(/./).map((entry) => entry.props.accessibilityLabel);
   expect(labels.indexOf('가족 소원 정하기, 함께 이루고 싶은 일을 정하고 하트를 모아요')).toBeGreaterThan(labels.indexOf('스탠드까지 하트 3개 남았어요.'));
-  for (const [name, handler] of [['할 일 추가', on.onAddTask], ['물건 추가', on.onAddItem], ['만료 추가', on.onAddDeadline],
-    ['물건·장소·할 일·만료일 검색', on.onSearch], ['알림함, 안 읽은 알림 3개', on.onNotifications], ['스티커북 보기', on.onOpenStickers],
+  for (const [name, handler] of [['집안일 추가', on.onAddTask], ['물건 추가', on.onAddItem], ['만료 추가', on.onAddDeadline],
+    ['물건·장소·집안일·만료일 검색', on.onSearch], ['알림함, 안 읽은 알림 3개', on.onNotifications], ['스티커북 보기', on.onOpenStickers],
     ['우리집 꾸미기', on.onOpenRoom], ['가족 소원 정하기, 함께 이루고 싶은 일을 정하고 하트를 모아요', on.onOpenWish],
     ['장보기 목록, 살 것이 없어요. 필요한 것을 적어 두세요', on.onOpenShopping],
     ['주간 가족 소식, 한 주 동안 가족이 함께 한 일을 모아 보여요', on.onOpenNews]] as const) {
@@ -172,7 +172,7 @@ test('HOM-001 cards fail on their own: a failed count and half-failed upcoming d
   expect(screen.getByRole('button', { name: '알림함' })).toBeTruthy();
   expect(screen.getByText('🔔 알림')).toBeTruthy();
   // Hearts are a hint like the badge: before the server has them, the card explains them and the book still opens.
-  expect(await screen.findByText('할 일을 마치면 가족 하트가 쌓이고, 하트가 모이면 스티커가 열려요.')).toBeTruthy();
+  expect(await screen.findByText('집안일을 마치면 가족 하트가 쌓이고, 하트가 모이면 스티커가 열려요.')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: '스티커북 보기' }));
   expect(on.onOpenStickers).toHaveBeenCalledTimes(1);
   expect(screen.queryByLabelText(/^우리집 꾸민 모습/)).toBeNull();
@@ -187,7 +187,7 @@ test('HOM-001 cards fail on their own: a failed count and half-failed upcoming d
   expect(screen.queryByRole('button', { name: /가족 소식/ })).toBeNull();
 
   await fireEvent.press(screen.getByRole('button', { name: '오늘 현황 다시 불러오기' }));
-  expect(await screen.findByLabelText('오늘 할 일 0개')).toBeTruthy();
+  expect(await screen.findByLabelText('오늘 집안일 0개')).toBeTruthy();
   expect(screen.queryByText(/^지남/)).toBeNull();
 
   // Nothing from the half that loaded is not "nothing upcoming" while the other half failed.
@@ -210,7 +210,7 @@ test('HOM-001 cards fail on their own: a failed count and half-failed upcoming d
 test('HOM-001 reads again when the tab is shown, so a completion or renewal shows in the counts', async () => {
   const on = callbacks();
   const view = await show(<HomeDashboard householdId="home" {...on} />);
-  expect(await screen.findByLabelText('오늘 할 일 2개 · 기한 지난 할 일 1개')).toBeTruthy();
+  expect(await screen.findByLabelText('오늘 집안일 2개 · 기한 지난 집안일 1개')).toBeTruthy();
   expect(await screen.findByText('🔔 3')).toBeTruthy();
   jest.mocked(getHomeSummary).mockResolvedValue({ today_task_count: 1, overdue_task_count: 0, replace_count: 3, expiry_count: 0 });
   jest.mocked(countUnreadNotifications).mockResolvedValue(0);
@@ -220,7 +220,7 @@ test('HOM-001 reads again when the tab is shown, so a completion or renewal show
   await view.rerender(<SafeAreaProvider initialMetrics={{
     frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, bottom: 0, left: 0, right: 0 },
   }}><HomeDashboard householdId="home" refreshSignal={1} {...on} /></SafeAreaProvider>);
-  expect(await screen.findByLabelText('오늘 할 일 1개')).toBeTruthy();
+  expect(await screen.findByLabelText('오늘 집안일 1개')).toBeTruthy();
   expect(screen.getByLabelText('만료 임박 0개 (30일 안·만료됨)')).toBeTruthy();
   expect(await screen.findByRole('button', { name: '알림함, 안 읽은 알림 0개' })).toBeTruthy();
   await waitFor(() => expect(listConsumables).toHaveBeenCalledTimes(2));

@@ -722,8 +722,8 @@ test('the worker sends each due notification once in Korean, keeps sensitive tit
   assert.deepEqual(expo.sent.map((message) => [message.to, message.title, message.body]), [
     ['ExponentPushToken[o1]', '일정 알림', '확인할 일정이 있어요.'],
     ['ExponentPushToken[o1]', '만료 알림', '자동차 보험 만료일이 7일 남았어요.'],
-    ['ExponentPushToken[m1]', '할 일 알림', '오늘 10:00까지 할 일: 빨래'],
-    ['ExponentPushToken[m2]', '할 일 알림', '오늘 10:00까지 할 일: 빨래'],
+    ['ExponentPushToken[m1]', '집안일 알림', '오늘 10:00까지 집안일: 빨래'],
+    ['ExponentPushToken[m2]', '집안일 알림', '오늘 10:00까지 집안일: 빨래'],
   ]);
   assert.deepEqual(expo.sent[0].data, { notificationId: expo.sent[0].data.notificationId, householdId: home, kind: 'DEADLINE', subjectId: secret.deadline_id });
   assert.ok(!JSON.stringify(expo.sent[0]).includes('비밀'), 'D-12: the sensitive title is nowhere in the push');
@@ -751,7 +751,7 @@ test('the worker sends each due notification once in Korean, keeps sensitive tit
   const failed = await runNotificationWorker(serviceClient(db), flaky, at(kst(due, '11:00')));
   assert.deepEqual([failed.pushes.claimed, failed.pushes.retried, flaky.sent.length], [1, 1, 0]);
   const retried = await runNotificationWorker(serviceClient(db), flaky, at(kst(due, '11:01')));
-  assert.deepEqual([retried.pushes.sent, flaky.sent.map((message) => message.body)], [1, ['오늘 11:00까지 할 일: 장보기']]);
+  assert.deepEqual([retried.pushes.sent, flaky.sent.map((message) => message.body)], [1, ['오늘 11:00까지 집안일: 장보기']]);
   // A reply with the wrong number of tickets is retried as well.
   await asUser(db, owner, () => task(db, home, '분리수거', [owner], due, { time: '12:00' }));
   const short = fakeExpo({ shortSends: 1 });
@@ -783,10 +783,10 @@ test('push words, ticket judgement and the Expo client', async () => {
     'what is withheld may be a birthday, so it is not called an expiry');
   assert.deepEqual(words({ kind: 'DEADLINE', title: '보험', sensitive: true }), { title: '일정 알림', body: '확인할 일정이 있어요.' },
     'a title that reaches the worker by mistake still stays out');
-  assert.deepEqual(words({ kind: 'TASK', title: '청소' }), { title: '할 일 알림', body: '3일 뒤 할 일: 청소' });
-  assert.deepEqual(words({ kind: 'TASK', title: '청소', days_before: 0 }), { title: '할 일 알림', body: '오늘 할 일: 청소' });
-  assert.deepEqual(words({ kind: 'TASK', title: '청소', days_before: 0, due_time: '07:30:00' }), { title: '할 일 알림', body: '오늘 07:30까지 할 일: 청소' });
-  assert.deepEqual(words({ kind: 'TASK', title: '서류', sensitive: true }), { title: '할 일 알림', body: '확인할 할 일이 있어요.' });
+  assert.deepEqual(words({ kind: 'TASK', title: '청소' }), { title: '집안일 알림', body: '3일 뒤 집안일: 청소' });
+  assert.deepEqual(words({ kind: 'TASK', title: '청소', days_before: 0 }), { title: '집안일 알림', body: '오늘 집안일: 청소' });
+  assert.deepEqual(words({ kind: 'TASK', title: '청소', days_before: 0, due_time: '07:30:00' }), { title: '집안일 알림', body: '오늘 07:30까지 집안일: 청소' });
+  assert.deepEqual(words({ kind: 'TASK', title: '서류', sensitive: true }), { title: '집안일 알림', body: '확인할 집안일이 있어요.' });
   assert.deepEqual(words({ kind: 'FAMILY', title: null, activity_kind: 'MEMBER_JOINED', actor_name: ' ' }), { title: '가족 활동', body: '새 구성원이 가족에 참여했어요.' });
   assert.deepEqual(pushData({ ...base, kind: 'FAMILY', subject_id: null }), { notificationId: '7', householdId: 'h', kind: 'FAMILY' });
 

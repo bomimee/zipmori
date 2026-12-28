@@ -88,20 +88,20 @@ export function HomeDashboard({
 
   return <>
     <View style={styles.row}>
-      <View style={styles.grow}><Button variant="outline" label="🔍 검색" accessibilityLabel="물건·장소·할 일·만료일 검색" onPress={onSearch} /></View>
+      <View style={styles.grow}><Button variant="outline" label="🔍 검색" accessibilityLabel="물건·장소·집안일·만료일 검색" onPress={onSearch} /></View>
       <View style={styles.grow}><Button variant="outline" label={unreadCount ? `🔔 ${unreadCount}` : '🔔 알림'}
         accessibilityLabel={unreadCount === null ? '알림함' : `알림함, 안 읽은 알림 ${unreadCount}개`} onPress={onNotifications} /></View>
     </View>
     {summary.status === 'loading' && <Body>오늘 현황을 불러오고 있어요.</Body>}
     {summary.status === 'error' && <Failure error={summary.error} retry={summary.retry} label="오늘 현황 다시 불러오기" />}
     {counts && <View style={styles.stats}>
-      <Stat emoji="📋" count={counts.today_task_count} label="오늘 할 일" alert={counts.overdue_task_count ? `지남 ${counts.overdue_task_count}` : undefined}
-        spoken={`오늘 할 일 ${counts.today_task_count}개${counts.overdue_task_count ? ` · 기한 지난 할 일 ${counts.overdue_task_count}개` : ''}`} />
+      <Stat emoji="📋" count={counts.today_task_count} label="오늘 집안일" alert={counts.overdue_task_count ? `지남 ${counts.overdue_task_count}` : undefined}
+        spoken={`오늘 집안일 ${counts.today_task_count}개${counts.overdue_task_count ? ` · 기한 지난 집안일 ${counts.overdue_task_count}개` : ''}`} />
       <Stat emoji="🧻" count={counts.replace_count} label="교체" spoken={`교체 예정 ${counts.replace_count}개 (7일 안·지남)`} />
       <Stat emoji="⏰" count={counts.expiry_count} label="만료" spoken={`만료 임박 ${counts.expiry_count}개 (30일 안·만료됨)`} />
     </View>}
     <View style={styles.row}>
-      <View style={styles.grow}><Button label="✏️ 할 일" accessibilityLabel="할 일 추가" onPress={onAddTask} /></View>
+      <View style={styles.grow}><Button label="✏️ 집안일" accessibilityLabel="집안일 추가" onPress={onAddTask} /></View>
       <View style={styles.grow}><Button variant="outline" label="📦 물건" accessibilityLabel="물건 추가" onPress={onAddItem} /></View>
       <View style={styles.grow}><Button variant="outline" label="📅 만료" accessibilityLabel="만료 추가" onPress={onAddDeadline} /></View>
     </View>

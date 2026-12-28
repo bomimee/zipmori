@@ -40,7 +40,7 @@ test('withdrawing needs the confirmation, then requests, leaves the sign-in noti
   const api = fakeApi();
   await show(account(['email']), api);
   expect(screen.getByText('탈퇴하면 바로 모든 가족 공간에서 나가요. 혼자 쓰던 가족 공간은 닫혀요.')).toBeTruthy();
-  expect(screen.getByText(/가족과 함께 쓴 물건·할 일·완료 기록은 남고, 이름은 '탈퇴한 구성원'으로 보여요/)).toBeTruthy();
+  expect(screen.getByText(/가족과 함께 쓴 물건·집안일·완료 기록은 남고, 이름은 '탈퇴한 구성원'으로 보여요/)).toBeTruthy();
   await press('탈퇴하기');
   expect(api.request).not.toHaveBeenCalled();
 

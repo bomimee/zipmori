@@ -10,7 +10,7 @@ import { commonErrorMessage, errorCode } from '@/shared/errors';
 export const searchKinds = ['ITEM', 'LOCATION', 'TASK', 'DEADLINE'] as const;
 export type SearchKind = (typeof searchKinds)[number];
 export type SearchCategory = 'ALL' | SearchKind;
-export const searchKindLabels: Record<SearchKind, string> = { ITEM: '물건', LOCATION: '장소', TASK: '할 일', DEADLINE: '만료일' };
+export const searchKindLabels: Record<SearchKind, string> = { ITEM: '물건', LOCATION: '장소', TASK: '집안일', DEADLINE: '만료일' };
 export const searchCategoryChoices: readonly { value: SearchCategory; label: string }[] = [
   { value: 'ALL', label: '전체' }, ...searchKinds.map((value) => ({ value, label: searchKindLabels[value] })),
 ];

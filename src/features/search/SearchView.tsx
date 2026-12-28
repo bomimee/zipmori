@@ -70,7 +70,7 @@ export function SearchView({ householdId, onOpen }: Props) {
     <Card>
       <Field label="검색어" value={input} onChangeText={(text) => { setInput(text); setInputError(''); }} error={inputError}
         maxLength={keywordMaxLength} returnKeyType="search" onSubmitEditing={() => run(input, category)}
-        placeholder="물건·장소·할 일·만료일 이름이나 메모" />
+        placeholder="물건·장소·집안일·만료일 이름이나 메모" />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         <View style={{ flexGrow: 1 }}><Button label="검색" onPress={() => run(input, category)} /></View>
         {(!!input || !!query) && <View style={{ flexGrow: 1 }}><Button variant="outline" label="지우기" onPress={reset} /></View>}

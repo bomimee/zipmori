@@ -71,7 +71,7 @@ export function NotificationInbox({ householdId, refreshSignal = 0, onOpen, onSe
   const complete = (row: InboxNotification) => act(async () => {
     const input = { kind: row.kind, subject: row.subject_id, due: row.due_on };
     await completeFromNotification(householdId, row, requestFor(pending, input, newRequestId), today);
-    return row.kind === 'TASK' ? `할 일을 완료했어요: ${notificationTitle(row, me, names)}` : `오늘 교체를 기록했어요: ${notificationTitle(row, me, names)}`;
+    return row.kind === 'TASK' ? `집안일을 완료했어요: ${notificationTitle(row, me, names)}` : `오늘 교체를 기록했어요: ${notificationTitle(row, me, names)}`;
   });
   const snooze = (row: InboxNotification) => act(async () => {
     await snoozeNotification(row.id);

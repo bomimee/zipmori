@@ -10,9 +10,10 @@ import { errorText } from '@/shared/errors';
 import { Body, Button, Card, ChoiceGroup, Feedback, Field, Heading, MultiChoiceGroup } from '@/shared/ui/components';
 import { DateField, laterDays } from '@/shared/ui/DateField';
 import {
-  describeRepeatDraft, isoWeekdayLabels, isoWeekdays, minRotation, previewTaskRepeat, repeatDraftOf, repeatFrequencies, repeatFrequencyLabels,
+  describeRepeatDraft, minRotation, previewTaskRepeat, repeatDraftOf, repeatFrequencies, repeatFrequencyLabels,
   setTaskRepeat, turnsFrom, validateRepeatDraft, type RepeatAssign, type RepeatDraft, type RepeatFieldErrors,
 } from './repeat';
+import { RepeatRuleFields } from './RepeatFields';
 import { assigneeSummary, formatDue, isStaleTaskError, taskErrorMessage, type Task } from './tasks';
 import { requestFor, useTaskDetail } from './useTasks';
 
@@ -20,8 +21,6 @@ type Props = {
   householdId: string;
   occurrenceId: string;
   refreshSignal?: number;
-  /** Opened right after create with a repeat asked for: start with `반복 사용`. */
-  startEnabled?: boolean;
   /** TSK005_BTN_Save: back to TSK-003, whose repeat line and history show what was saved. */
   onSaved: () => void;
   /** TSK005_BTN_Cancel. */
@@ -34,11 +33,9 @@ const enabledChoices = [{ value: 'OFF', label: '반복 안 함' }, { value: 'ON'
 const frequencyChoices = repeatFrequencies.map((value) => ({ value, label: repeatFrequencyLabels[value] }));
 const endChoices = [{ value: 'NEVER', label: '종료 없음' }, { value: 'ON_DATE', label: '종료일 지정' }] as const;
 const assignChoices = [{ value: 'FIXED', label: '매번 같은 담당자' }, { value: 'ROTATE', label: '돌아가며 한 명씩' }] as const;
-const weekdayChoices = isoWeekdays.map((day) => ({ value: String(day), label: isoWeekdayLabels[day] }));
-const intervalUnits = { DAILY: '일', WEEKLY: '주', MONTHLY: '개월' } as const;
 
 /** TSK-005: the repeat rule of a task, saved from one occurrence and applying from it on. */
-export function TaskRepeat({ householdId, occurrenceId, refreshSignal = 0, startEnabled = false, onSaved, onCancel, onClose }: Props) {
+export function TaskRepeat({ householdId, occurrenceId, refreshSignal = 0, onSaved, onCancel, onClose }: Props) {
   const [reload, setReload] = useState(0);
   const [notice, setNotice] = useState('');
   const detail = useTaskDetail(householdId, occurrenceId, refreshSignal + reload);
@@ -47,7 +44,7 @@ export function TaskRepeat({ householdId, occurrenceId, refreshSignal = 0, start
   if (!task) {
     return <Card>
       <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{detail.error}</Text>
-      {detail.missing ? <Button label="할 일 목록으로" onPress={onClose} /> : <Button label="다시 시도" onPress={detail.retry} />}
+      {detail.missing ? <Button label="집안일 목록으로" onPress={onClose} /> : <Button label="다시 시도" onPress={detail.retry} />}
     </Card>;
   }
   // The rule starts at this occurrence's slot (its original date) or, for a single task, its due date.
@@ -55,25 +52,22 @@ export function TaskRepeat({ householdId, occurrenceId, refreshSignal = 0, start
   if (!start) {
     return <Card>
       <Heading>반복 설정</Heading>
-      <Body>반복하려면 기한 날짜가 있어야 해요. 할 일 수정에서 기한을 먼저 정해 주세요.</Body>
+      <Body>반복하려면 기한 날짜가 있어야 해요. 집안일 수정에서 기한을 먼저 정해 주세요.</Body>
       <Button variant="outline" label="돌아가기" onPress={onCancel} />
     </Card>;
   }
-  return <RepeatForm key={task.version} householdId={householdId} task={task} start={start} notice={notice} startEnabled={startEnabled}
+  return <RepeatForm key={task.version} householdId={householdId} task={task} start={start} notice={notice}
     onSaved={onSaved} onCancel={onCancel} onStale={(message) => { setNotice(message); setReload((value) => value + 1); }} />;
 }
 
-function RepeatForm({ householdId, task, start, notice, startEnabled, onSaved, onCancel, onStale }: {
-  householdId: string; task: Task; start: string; notice: string; startEnabled: boolean;
+function RepeatForm({ householdId, task, start, notice, onSaved, onCancel, onStale }: {
+  householdId: string; task: Task; start: string; notice: string;
   onSaved: () => void; onCancel: () => void; onStale: (message: string) => void;
 }) {
   const { session } = useAuth();
   const me = session?.user.id;
   const names = useMemberNames();
-  const [draft, setDraft] = useState<RepeatDraft>(() => {
-    const initial = repeatDraftOf(task.repeat, start);
-    return startEnabled ? { ...initial, enabled: true } : initial;
-  });
+  const [draft, setDraft] = useState<RepeatDraft>(() => repeatDraftOf(task.repeat, start));
   const [errors, setErrors] = useState<RepeatFieldErrors>({});
   const [error, setError] = useState('');
   const [preview, setPreview] = useState<string[] | null>(null);
@@ -143,22 +137,14 @@ function RepeatForm({ householdId, task, start, notice, startEnabled, onSaved, o
 
   return <Card>
     <Heading>반복 설정</Heading>
-    <Body>{`할 일: ${task.title}`}</Body>
+    <Body>{`집안일: ${task.title}`}</Body>
     <Body>{`시작: ${formatDue(start, task.due_time)} (이 회차)`}</Body>
     {!!notice && <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{notice}</Text>}
     <ChoiceGroup label="반복 사용" options={enabledChoices} value={draft.enabled ? 'ON' : 'OFF'} disabled={busy}
       onChange={(value) => { edit({ enabled: value === 'ON' }); setErrors({}); setError(''); }} />
     {draft.enabled && <>
       <ChoiceGroup label="반복 유형" options={frequencyChoices} value={draft.frequency} disabled={busy} onChange={(frequency) => edit({ frequency })} />
-      <Field label={`반복 간격 (${intervalUnits[draft.frequency]}마다, 1~365)`} value={draft.interval} keyboardType="number-pad" maxLength={3}
-        error={errors.interval} onChangeText={(interval) => edit({ interval })} />
-      {draft.frequency === 'WEEKLY' && <MultiChoiceGroup label="요일 (1개 이상)" options={weekdayChoices} disabled={busy}
-        values={draft.weekdays.map(String)} error={errors.weekdays} onChange={(days) => edit({ weekdays: days.map(Number).sort((a, b) => a - b) })} />}
-      {draft.frequency === 'MONTHLY' && <>
-        <Field label="반복할 날짜 (1~31일)" value={draft.dayOfMonth} keyboardType="number-pad" maxLength={2} error={errors.dayOfMonth}
-          onChangeText={(dayOfMonth) => edit({ dayOfMonth })} />
-        {Number(draft.dayOfMonth) >= 29 && <Body>{`그날이 없는 달은 말일에 만들고, 다음 달은 다시 ${Number(draft.dayOfMonth)}일에 만들어요.`}</Body>}
-      </>}
+      <RepeatRuleFields draft={draft} errors={errors} disabled={busy} onChange={edit} />
       <ChoiceGroup label="종료 조건" options={endChoices} value={draft.endType} disabled={busy} onChange={(endType) => edit({ endType })} />
       {draft.endType === 'ON_DATE' && <>
         <DateField label="종료일 (예: 2027-12-31)" value={draft.endDate} error={errors.endDate} onChangeText={(endDate) => edit({ endDate })}
