@@ -115,4 +115,4 @@
 - DB: `scripts/shopping-db.test.mjs`(PGlite, 9개). 점검 SQL: [S23-G 점검](../supabase/verification/s23g_shopping_list_check.sql)(`s23g_catalog_ok`). 같은 날·같은 이름의 소모품과 같은 시각의 줄이 id 순으로 나오는지는, id 순서가 저장된 순서·이름 순서와 다른 행으로 본다(소모품은 인덱스 없이 저장된 순서대로 읽게 한 채로도 본다).
 - 앱: `src/features/shopping/__tests__/`(`shopping.test.ts`, `ShoppingListView.test.tsx`, `ShoppingRow.test.tsx`, `shopping-routes.test.tsx`), 공용 읽기 훅의 `src/shared/__tests__/data.test.tsx`, 홈 테스트(`HomeDashboard.test.tsx`, `home-calendar-routes.test.tsx`)와 물건 목록 테스트(`ItemScreens.test.tsx`)의 S23-G 항목.
 - 눈으로 확인: 웹 390px 폭에서 내 PC의 대역 서버(지어낸 데이터)로 목록 화면, 홈 줄, 물건 탭의 버튼, 실패가 뜨는 자리를 봤다([결정 기록](DECISIONS.md)의 S23-G '눈으로 확인').
-- 37번은 서버에 적용하지 않았다(승인 대기). 실제 서버에서 적기·사기·되돌리기, 실기기 모양은 미검증이다. 결과는 [상태 파일](../PROJECT_STATE.md)을 따른다.
+- 37번은 2026-12-28에 서버에 적용했다([배포 절차](RELEASE.md) 2절 기록). 실제 서버에서 적기·사기·되돌리기, 실기기 모양은 미검증이다. 결과는 [상태 파일](../PROJECT_STATE.md)을 따른다.

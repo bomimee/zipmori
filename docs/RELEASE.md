@@ -1,6 +1,6 @@
 # 집모리 배포·운영 인수인계 (S20-A 초안, S20-B 앱 설정)
 
-베타·운영에 올릴 때 무엇을 어떤 순서로 하고 무엇으로 확인하는지 정리한 절차다. 실제 서버에는 2026-12-15에 마이그레이션 1~23(`20261119000100`~`20261215000100`)을, 2026-12-16에 24(`20261216000100`), 25~27(`20261216000200`~`20261216000400`), 28(`20261216000500`)을, 2026-12-18에 29(`20261218000100`)와 30(`20261218000200`)을, 2026-12-21에 31(`20261221000100`)과 32(`20261221000200`)를 함께 적용했다(2절 적용 기록). Auth는 비밀번호 최소 길이만 10으로 바꿨다(2026-12-15, 4절). Edge Function 네 개도 배포했다(같은 날, 3절 배포 기록). 그중 `naver-oauth`를 뺀 세 함수는 비밀을 넣고 예약 실행을 걸었다(같은 날, 3절 예약 실행 기록). **`naver-oauth` 비밀, 그 밖의 Auth 설정, 앱 빌드는 아직 하지 않았다.** 아래의 서버 적용, 함수 배포, 비밀, 예약 실행, Auth 설정, 빌드, 스토어 제출은 모두 외부 반영이라 **건마다 사용자 승인 뒤에** 한다. 비밀값은 이 문서, 대화, 로그, 저장소에 남기지 않는다.
+베타·운영에 올릴 때 무엇을 어떤 순서로 하고 무엇으로 확인하는지 정리한 절차다. 실제 서버에는 2026-12-15에 마이그레이션 1~23(`20261119000100`~`20261215000100`)을, 2026-12-16에 24(`20261216000100`), 25~27(`20261216000200`~`20261216000400`), 28(`20261216000500`)을, 2026-12-18에 29(`20261218000100`)와 30(`20261218000200`)을, 2026-12-21에 31(`20261221000100`)과 32(`20261221000200`)를 함께, 2026-12-22에 33(`20261221000300`)을, 2026-12-28에 34~42(`20261223000100`~`20261224000700`)를 적용했다(2절 적용 기록). Auth는 비밀번호 최소 길이만 10으로 바꿨다(2026-12-15, 4절). Edge Function 네 개도 배포했다(같은 날, 3절 배포 기록). 그중 `naver-oauth`를 뺀 세 함수는 비밀을 넣고 예약 실행을 걸었다(같은 날, 3절 예약 실행 기록). `notification-worker`는 2026-12-28에 다시 배포했다(3절 배포 기록). **`naver-oauth` 비밀, 그 밖의 Auth 설정, 앱 빌드는 아직 하지 않았다.** 아래의 서버 적용, 함수 배포, 비밀, 예약 실행, Auth 설정, 빌드, 스토어 제출은 모두 외부 반영이라 **건마다 사용자 승인 뒤에** 한다. 비밀값은 이 문서, 대화, 로그, 저장소에 남기지 않는다.
 
 S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 확인이 남아 있고([QA 보고서](QA_REPORT.md) 미검증), 외부 계정·자격 증명과 사용자 배포 지시도 없다. 그래서 이 문서는 로컬에서 준비할 수 있는 부분만 담는다. 빌드 후보 검증과 실제 배포 기록은 S20의 다음 단계에서 이 문서에 더한다.
 
@@ -8,7 +8,7 @@ S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 
 
 | 환경 | Supabase | 앱 | 데이터 |
 | --- | --- | --- | --- |
-| 개발 | 지금 쓰는 프로젝트 하나(마이그레이션 1~28 적용, Free·뭄바이) | `npm.cmd start`, Expo Go·웹 | 테스트 계정만 |
+| 개발 | 지금 쓰는 프로젝트 하나(마이그레이션 1~42 적용, Free·뭄바이) | `npm.cmd start`, Expo Go·웹 | 테스트 계정만 |
 | 베타 | 개발과 분리된 새 프로젝트(권장, **사용자 확인 필요**) | 내부 배포 빌드(EAS 등) | [QA seed](QA_SEED.md)와 베타 참여자 데이터 |
 | 운영 | 베타와 분리된 새 프로젝트(**사용자 확인 필요**) | 스토어 빌드 | 실제 가족 데이터. seed 금지 |
 
@@ -80,18 +80,18 @@ S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 
 | 31 | `20261221000100_guardian_consent.sql` | [가구](HOUSEHOLD_DB.md#만-14세-미만-보호자-동의-s18-l) | [`s18l_guardian_consent_check.sql`](../supabase/verification/s18l_guardian_consent_check.sql) | `s18l_catalog_ok=true` | 적용(2026-12-21) |
 | 32 | `20261221000200_unconsented_child_cleanup.sql` | [탈퇴](ACCOUNT_DELETION.md#미동의-만-14세-미만-계정-정리-s18-l-c) | [`s18lc_unconsented_cleanup_check.sql`](../supabase/verification/s18lc_unconsented_cleanup_check.sql) | `s18l_catalog_ok=true` | 적용(2026-12-21, 31과 함께) |
 | 33 | `20261221000300_app_notices.sql` | [앱 안 공지](APP_NOTICE_DB.md) | [`s18n_app_notices_check.sql`](../supabase/verification/s18n_app_notices_check.sql) | `s18n_catalog_ok=true` | 적용(2026-12-22) |
-| 34 | `20261223000100_task_thanks.sql` | [고마워요](THANKS_DB.md) | [`s23d_task_thanks_check.sql`](../supabase/verification/s23d_task_thanks_check.sql) | `s23d_catalog_ok=true` | 미적용(승인 필요) |
-| 35 | `20261223000200_family_wish.sql` | [가족 소원](WISH_DB.md) | [`s23e_family_wish_check.sql`](../supabase/verification/s23e_family_wish_check.sql) | `s23e_catalog_ok=true` | 미적용(승인 필요) |
-| 36 | `20261224000100_family_birthday.sql` | [만료일](DEADLINE_DB.md)의 '가족 생일' 절 | [`s23f_family_birthday_check.sql`](../supabase/verification/s23f_family_birthday_check.sql) | `s23f_catalog_ok=true` | 미적용(승인 필요) |
-| 37 | `20261224000200_shopping_list.sql` | [장보기 목록](SHOPPING_DB.md) | [`s23g_shopping_list_check.sql`](../supabase/verification/s23g_shopping_list_check.sql) | `s23g_catalog_ok=true` | 미적용(승인 필요) |
-| 38 | `20261224000300_task_rotation.sql` | [할 일](TASK_DB.md)의 '돌아가며 맡기' 절 | [`s23h_task_rotation_check.sql`](../supabase/verification/s23h_task_rotation_check.sql) | `s23h_catalog_ok=true` | 미적용(승인 필요) |
-| 39 | `20261224000400_item_holds.sql` | [물건](ITEM_DB.md)의 '내가 쓰는 중' 절 | [`s23i_item_holds_check.sql`](../supabase/verification/s23i_item_holds_check.sql) | `s23i_catalog_ok=true` | 미적용(승인 필요) |
-| 40 | `20261224000500_family_news.sql` | [주간 가족 소식](NEWS_DB.md) | [`s23j_family_news_check.sql`](../supabase/verification/s23j_family_news_check.sql) | `s23j_catalog_ok=true` | 미적용(승인 필요) |
-| 41 | `20261224000600_family_news_alerts.sql` | [주간 가족 소식](NEWS_DB.md)의 '일요일 저녁 알림' 절 | [`s23jb_family_news_alerts_check.sql`](../supabase/verification/s23jb_family_news_alerts_check.sql) | `s23jb_catalog_ok=true` | 미적용(승인 필요) |
-| 42 | `20261224000700_task_pictures.sql` | [할 일](TASK_DB.md)의 '그림' 절 | [`s23k_task_pictures_check.sql`](../supabase/verification/s23k_task_pictures_check.sql) | `s23k_catalog_ok=true` | 미적용(승인 필요) |
+| 34 | `20261223000100_task_thanks.sql` | [고마워요](THANKS_DB.md) | [`s23d_task_thanks_check.sql`](../supabase/verification/s23d_task_thanks_check.sql) | `s23d_catalog_ok=true` | 적용(2026-12-28) |
+| 35 | `20261223000200_family_wish.sql` | [가족 소원](WISH_DB.md) | [`s23e_family_wish_check.sql`](../supabase/verification/s23e_family_wish_check.sql) | `s23e_catalog_ok=true` | 적용(2026-12-28) |
+| 36 | `20261224000100_family_birthday.sql` | [만료일](DEADLINE_DB.md)의 '가족 생일' 절 | [`s23f_family_birthday_check.sql`](../supabase/verification/s23f_family_birthday_check.sql) | `s23f_catalog_ok=true` | 적용(2026-12-28) |
+| 37 | `20261224000200_shopping_list.sql` | [장보기 목록](SHOPPING_DB.md) | [`s23g_shopping_list_check.sql`](../supabase/verification/s23g_shopping_list_check.sql) | `s23g_catalog_ok=true` | 적용(2026-12-28) |
+| 38 | `20261224000300_task_rotation.sql` | [할 일](TASK_DB.md)의 '돌아가며 맡기' 절 | [`s23h_task_rotation_check.sql`](../supabase/verification/s23h_task_rotation_check.sql) | `s23h_catalog_ok=true` | 적용(2026-12-28) |
+| 39 | `20261224000400_item_holds.sql` | [물건](ITEM_DB.md)의 '내가 쓰는 중' 절 | [`s23i_item_holds_check.sql`](../supabase/verification/s23i_item_holds_check.sql) | `s23i_catalog_ok=true` | 적용(2026-12-28) |
+| 40 | `20261224000500_family_news.sql` | [주간 가족 소식](NEWS_DB.md) | [`s23j_family_news_check.sql`](../supabase/verification/s23j_family_news_check.sql) | `s23j_catalog_ok=true` | 적용(2026-12-28) |
+| 41 | `20261224000600_family_news_alerts.sql` | [주간 가족 소식](NEWS_DB.md)의 '일요일 저녁 알림' 절 | [`s23jb_family_news_alerts_check.sql`](../supabase/verification/s23jb_family_news_alerts_check.sql) | `s23jb_catalog_ok=true` | 적용(2026-12-28) |
+| 42 | `20261224000700_task_pictures.sql` | [할 일](TASK_DB.md)의 '그림' 절 | [`s23k_task_pictures_check.sql`](../supabase/verification/s23k_task_pictures_check.sql) | `s23k_catalog_ok=true` | 적용(2026-12-28) |
 
-- 새 베타·운영 프로젝트는 1부터 차례로 적용한다. 지금 프로젝트는 33까지 적용했다(아래 적용 기록). 34는 적용 **전에** `notification-worker`를 다시 배포한다(3절): 이전 worker는 `THANKS` 문구를 몰라 고마워요 푸시가 글 없이 나간다. 35는 34 다음에 적용하고 함수 재배포가 필요 없다. 36은 35 다음에 적용한다: 34 전에 다시 배포하는 `notification-worker`에 36이 쓰는 일반 푸시 문구(`일정 알림`)가 들어 있어 따로 배포할 것은 없다. 37은 36 다음에 적용하고 함수 재배포가 필요 없다. 38은 37 다음에 적용하고 함수 재배포가 필요 없다(S11의 반복 함수를 바꾸지만 S11 점검 SQL은 38 뒤에도 true다). 39는 38 다음에 적용하고 함수 재배포가 필요 없다(새 표와 새 함수뿐이고, 물건과 구성원 표에는 트리거만 더한다). 40은 39 다음에 적용하고 함수 재배포가 필요 없다(읽기 함수 둘과 인덱스 하나뿐이고 데이터를 바꾸지 않는다). 41은 40 다음에 적용한다. 41의 소식 단계는 S23-J-B가 병합된 뒤의 `notification-worker`에 있다. 34 전의 재배포를 그 뒤에 하면 41 때 따로 배포할 것이 없다(이 worker는 41이 없는 서버에서 소식 단계만 건너뛰고(`news.unavailable`) 나머지는 그대로 돈다). 그 전에 배포했다면 41 다음에 한 번 더 배포한다. 42는 41 다음에 적용하고 함수 재배포가 필요 없다(할 일 표에 그림 칸과 함수를 더하고 할 일 읽기 셋을 다시 만든다. S09·S10·S11·S14·S19·S23-H 점검 SQL은 42 뒤에도 true다). 31과 32는 함께 적용한다: 31만 있으면 앱의 나이 확인 화면이 알리는 '7일 뒤 삭제'가 일어나지 않는다. 32는 함수 재배포가 필요 없다.
-- 앞 단계의 점검 SQL은 뒤 단계를 적용한 뒤에도 true여야 한다. 로컬에서는 `scripts/release-db.test.mjs`가 마이그레이션 42개를 모두 적용한 PGlite에서 점검 SQL 38개 전부가 true인지 확인한다(이력은 LF 원문). 서버에서도 전부 적용한 뒤 모든 점검을 한 번 더 실행한다.
+- 새 베타·운영 프로젝트는 1부터 차례로 적용한다. 지금 프로젝트는 42까지 적용했다(아래 적용 기록). 34는 적용 **전에** `notification-worker`를 다시 배포한다(3절): 이전 worker는 `THANKS` 문구를 몰라 고마워요 푸시가 글 없이 나간다. 35는 34 다음에 적용하고 함수 재배포가 필요 없다. 36은 35 다음에 적용한다: 34 전에 다시 배포하는 `notification-worker`에 36이 쓰는 일반 푸시 문구(`일정 알림`)가 들어 있어 따로 배포할 것은 없다. 37은 36 다음에 적용하고 함수 재배포가 필요 없다. 38은 37 다음에 적용하고 함수 재배포가 필요 없다(S11의 반복 함수를 바꾸지만 S11 점검 SQL은 38 뒤에도 true다). 39는 38 다음에 적용하고 함수 재배포가 필요 없다(새 표와 새 함수뿐이고, 물건과 구성원 표에는 트리거만 더한다). 40은 39 다음에 적용하고 함수 재배포가 필요 없다(읽기 함수 둘과 인덱스 하나뿐이고 데이터를 바꾸지 않는다). 41은 40 다음에 적용한다. 41의 소식 단계는 S23-J-B가 병합된 뒤의 `notification-worker`에 있다. 34 전의 재배포를 그 뒤에 하면 41 때 따로 배포할 것이 없다(이 worker는 41이 없는 서버에서 소식 단계만 건너뛰고(`news.unavailable`) 나머지는 그대로 돈다). 그 전에 배포했다면 41 다음에 한 번 더 배포한다. 42는 41 다음에 적용하고 함수 재배포가 필요 없다(할 일 표에 그림 칸과 함수를 더하고 할 일 읽기 셋을 다시 만든다. S09·S10·S11·S14·S19·S23-H 점검 SQL은 42 뒤에도 true다). 31과 32는 함께 적용한다: 31만 있으면 앱의 나이 확인 화면이 알리는 '7일 뒤 삭제'가 일어나지 않는다. 32는 함수 재배포가 필요 없다.
+- 앞 단계의 점검 SQL은 뒤 단계를 적용한 뒤에도 true여야 한다. 로컬에서는 `scripts/release-db.test.mjs`가 마이그레이션 42개를 모두 적용한 PGlite에서 점검 SQL 38개 전부가 true인지 확인한다(이력은 LF 원문). 같은 확인을 Supabase 프로젝트의 기본 권한(새 함수·표를 `anon`·`authenticated`·`service_role`에게 주는 것)을 1번 전에 깐 DB에서도 한다. 테스트 DB에는 그 기본 권한이 없어, 이것이 없으면 로컬에서 true인 점검이 서버에서 false가 될 수 있다(36번 적용 기록). 서버에서도 전부 적용한 뒤 모든 점검을 한 번 더 실행한다.
 - 점검 SQL은 객체·권한·이력만 본다. 실제 JWT·PostgREST 경로, 두 계정 격리, 별도 세션 경쟁은 앱과 [QA seed](QA_SEED.md)의 확인 SQL·실기기 표로 확인한다.
 - 이 표가 저장소와 어긋나지 않게 `scripts/release-doc.test.mjs`(하네스)가 마이그레이션 순서·점검 SQL 연결·함수·비밀·환경 변수가 모두 이 문서에 있는지 검사한다.
 
@@ -384,6 +384,41 @@ S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 
 - **앱 확인**(읽기만): 로컬 개발 서버(사용자 로그인 세션)를 새 탭으로 열자 홈이 열렸다. 앱의 `get_my_app_notices` 요청은 200이었고, 공지가 없어 아무것도 덮지 않았다. 가로 넘침은 없었다. 아무것도 누르지 않고 탭을 닫았다.
 - **미검증**: 실제 공지를 올려 덮고 확인하면 사라지는 모습(운영 데이터라 올리지 않음, 첫 공지는 문구를 사용자와 확인한 뒤 올림), 실기기 화면.
 
+### 적용 기록 (2026-12-28, 34~42번)
+
+- **승인**: 사용자 "응 진행해"와 "병합했어, 서버 적용 진행해"(2026-12-28). 범위는 `notification-worker` 재배포, 34~42번 적용, 확인용 조회다. 대상은 같은 프로젝트(Free, 뭄바이)의 main/Production DB다. PR #92~#94는 적용 전에 `main`에 병합됐고, 적용한 아홉 파일은 `main`의 것과 MD5가 같다. 서버에 적용된 파일이므로 바꾸지 않는다.
+- **순서**: `notification-worker` 재배포(3절 배포 기록) → 34 → … → 42. 33번과 같은 방식이다. 로그인된 Dashboard SQL Editor에서 Claude in Chrome으로 했고, 한 `DO` 문으로 마이그레이션과 이력을 함께 남긴다. 원문의 MD5·바이트 수가 다르거나, 이미 적용했거나, 바로 앞 번호의 이력이 없으면 아무것도 바꾸지 않는다.
+- **리허설**: 서버와 같은 상태의 PGlite(1~33 적용, 이력 32건)에서 했다. 차례로 적용할 때마다 그 점검이 true였고, 마지막에 38개 모두 true였다. 순서가 틀린 것, 원문을 바꾼 것, 다시 적용하는 것은 거절됐다. 이때 테스트 DB에는 Supabase의 기본 권한이 없었다(아래 36번).
+- **사전 점검**(읽기 전용, 15:13 KST): PostgreSQL 17.12, 이력 32건(마지막 `20261221000300`), 34~42번 이력 없음. 프로필 3, 열린 가족 공간 3, 구성원 3, 탈퇴 대기 0. 점검 29개 모두 true.
+- **덤프**: 받지 않았다. 하나씩 한 트랜잭션이고 가족 데이터를 지우는 문장이 없다. 직접 지우는 것은 제약 3개(36번 1개, 41번 2개)와 함수 6개(36번 1개, 41번 2개, 42번 3개)이고 모두 같은 파일에서 다시 만든다.
+- **적용과 직후 점검**(KST, 모두 `Success. No rows returned`, 이력 1건 일치):
+  - 34번 15:16:39, `s23d_catalog_ok=true`.
+  - 35번 15:17:49, `s23e_catalog_ok=true`.
+  - 36번 15:18:18, 처음 `s23f_catalog_ok=false`, 점검을 고친 뒤 15:22:49 true.
+  - 37번 15:23:23, `s23g_catalog_ok=true`.
+  - 38번 15:23:43, `s23h_catalog_ok=true`.
+  - 39번 15:24:35, `s23i_catalog_ok=true`.
+  - 40번 15:25:17, `s23j_catalog_ok=true`.
+  - 41번 15:25:42, `s23jb_catalog_ok=true`.
+  - 42번 15:26:08, `s23k_catalog_ok=true`.
+- **36번 점검이 false였던 까닭**: 마이그레이션이 아니라 점검의 기대값이 틀렸다. 그래서 37번으로 넘어가지 않고 멈춰 원인을 찾았다.
+  - 점검은 `list_deadlines`와 `get_home_summary`를 `service_role`이 실행할 수 없다고 적었다. 두 함수는 S13·S14가 만들었고, 그때 `public`·`anon`·`authenticated`의 권한만 회수했다. Supabase는 새 함수를 `service_role`에게도 기본으로 주므로 서버에서는 처음부터 실행할 수 있었고, 36번의 `create or replace`는 권한을 그대로 둔다.
+  - 서버에서 두 함수의 나머지 조건(보안 설정, 반환, `authenticated`만 허용, `anon`·`PUBLIC` 거절)이 모두 기대와 같은 것을 읽기 전용으로 확인했다. `service_role`은 서버 전용 키라 앱 사용자에게는 영향이 없다.
+  - 같은 기본 권한을 깐 PGlite에서 36번만 똑같이 false가 됐고 37~42번 점검은 true였다. 점검이 두 함수의 `service_role`을 보지 않게 고친 뒤 38개 모두 true였다. 고친 점검도 `anon`·`PUBLIC`에게 실행을 주면 false가 된다.
+  - `scripts/release-db.test.mjs`에 기본 권한을 깐 확인을 더했다. 고치기 전의 점검으로는 이 테스트가 실패한다.
+- **확인 창**: 적용 스크립트의 '파괴적 작업' 창은 위의 지우는 것을 읽은 뒤 **Run query**로 실행했다. 점검 SQL의 'RLS' 창은 비교하는 문자열을 표 만들기로 잘못 읽은 것이다. 점검 파일이 읽기 문장 하나뿐인지 확인하고 **Run without RLS**로 실행했다.
+- **전체 재점검**(15:26:35 KST): 점검 SQL 38개 모두 true, 이력 대조 모두 일치.
+- **사후 요약**(15:26:15 KST): 이력 41건(마지막 `20261224000700`). 프로필·가족 공간·구성원·탈퇴 대기 수는 그대로다.
+- **알림 서버**: 42번 뒤 첫 예약 실행(15:27:01 KST)이 200이었다. 소식 단계도 돌았다(`news.unavailable=false`, 보낸 것 0).
+- **API 확인**(로그인 없이): 34~42번이 만들거나 바꾼 공개 함수 37개를 공개 키만으로 불렀다. 모두 `42501`(권한 없음)이었다. API가 함수를 찾았고 로그인하지 않은 호출은 막힌다는 뜻이다. 이름이 같고 인자 수만 다른 네 쌍(`create_task`, `update_task`, `set_task_repeat`, `save_notification_settings`)도 각각 하나로 찾아졌다. 바뀐 데이터는 없다.
+- **Security Advisor**(다시 실행): 오류 0, 경고 99(전에는 77), Info 25(전에는 20).
+  - 늘어난 경고 22개는 로그인 사용자가 부르는 `SECURITY DEFINER` 명령이다. 34~42번이 더한 명령 수와 같다. 종류는 전과 같은 두 가지뿐이다(98개와 'Leaked Password Protection Disabled' 1개).
+  - 늘어난 Info 5개는 새 비공개 표(`task_thanks`, `family_wishes`, `shopping_items`, `item_holds`, `family_news_weeks`) 수와 같다. 직접 접근 권한을 모두 회수했고 함수로만 쓴다.
+- **Performance Advisor**: 오류 0, 경고 0, Info 78(전에는 65).
+- **정리**: 페이지에 올린 임시 값을 지우고, 저장한 조회 없이 탭을 닫았다.
+- **앱 확인**(읽기만, 15:36 KST대): 로컬 개발 서버의 사용자 로그인 세션을 새 탭으로 열었다. 홈, 장보기, 가족 소원, 주간 가족 소식, 집안일, 물건, 알림 설정이 열렸고 서버 응답은 모두 200이었다(`get_shopping_list`, `get_family_wish`, `get_family_news`, `list_thankable_tasks`, `list_tasks`, `list_item_holds`, `get_notification_settings`, `list_deadlines`, `get_home_summary` 포함). 알림 설정에 주간 가족 소식 스위치가 있다. 아무것도 저장하거나 누르지 않고 탭을 닫았다.
+- **미검증**: 로그인한 계정으로 새 기능을 저장하는 것, 실제 푸시, 일요일 저녁 소식의 실제 발송, 두 사람이 동시에 쓰는 경쟁, 실기기 화면.
+
 ### 운영자 정정 (2026-12-21, 나이 답 하나)
 
 - **까닭**: 사용자가 만 14세 이상인데 카카오 로그인 직후 '보호자 동의가 필요해요' 화면이 뜬다고 알렸다. 읽기 전용 조회로 보니 그 계정의 답이 14:31:31 KST에 `UNDER_14`로 저장돼 있었다. 나란히 놓인 선택지를 잘못 누른 것으로 보인다. 그대로 두면 기한(12-28 14:31 KST)이 지나 12-29 03:30 KST 정리에서 계정이 지워진다.
@@ -406,7 +441,7 @@ S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 
 | `naver-oauth` | `NAVER_CLIENT_ID`·`NAVER_CLIENT_SECRET`(네이버 앱), `NAVER_BRIDGE_KEY`(32바이트 base64) | 없음(네이버 로그인 때 브라우저·Auth 서버가 부름) | [소셜 로그인](SOCIAL_AUTH.md)의 변환 함수 절 |
 | `account-purge` | `ACCOUNT_PURGE_SECRET`(헤더 `x-purge-secret`) | 하루 1회(pg_cron+pg_net, Vault `account_purge_secret`). 운영: 매일 03:30 KST | [탈퇴 계약](ACCOUNT_DELETION.md)의 정리 함수 절 |
 
-- `notification-worker`는 S23-D에서 고마워요 푸시 문구(`THANKS`)가 더해졌고, S23-F에서 이름을 숨긴 만료일의 문구가 `일정 알림`·`확인할 일정이 있어요.`로 바뀌었다(가족 생일일 수 있어서). S23-J-B에서는 일요일 저녁의 주간 가족 소식 단계(`queue_family_news`)와 그 문구(`주간 가족 소식`)가 더해졌다. 34번 마이그레이션보다 **먼저** 다시 배포한다(승인 필요, 미배포). 새 worker는 34번이 없는 서버에서 지금과 똑같이 돈다([고마워요 계약](THANKS_DB.md)의 서버 적용 전 조건). 41번이 없는 서버에서는 소식 단계를 건너뛴다. S23-J-B가 병합되기 전에 배포했다면 그 판에는 소식 단계가 없으므로 41번 다음에 한 번 더 배포한다.
+- `notification-worker`는 S23-D에서 고마워요 푸시 문구(`THANKS`)가 더해졌고, S23-F에서 이름을 숨긴 만료일의 문구가 `일정 알림`·`확인할 일정이 있어요.`로 바뀌었다(가족 생일일 수 있어서). S23-J-B에서는 일요일 저녁의 주간 가족 소식 단계(`queue_family_news`)와 그 문구(`주간 가족 소식`)가 더해졌다. 34번 마이그레이션보다 **먼저** 다시 배포한다(지금 프로젝트는 2026-12-28에 했다, 아래 배포 기록). 새 worker는 34번이 없는 서버에서 지금과 똑같이 돈다([고마워요 계약](THANKS_DB.md)의 서버 적용 전 조건). 41번이 없는 서버에서는 소식 단계를 건너뛴다. S23-J-B가 병합되기 전에 배포했다면 그 판에는 소식 단계가 없으므로 41번 다음에 한 번 더 배포한다.
 - 네 함수 모두 `supabase/config.toml`에서 `verify_jwt=false`다.
   - `photo-cleanup`·`notification-worker`·`account-purge`는 자기 비밀 헤더를 직접 확인한다. `POST`가 아니거나 헤더가 틀리면 403을 돌려준다.
   - `naver-oauth`는 경로마다 Supabase Auth 콜백·네이버 클라이언트 비밀·봉인 값을 확인한다.
@@ -433,6 +468,14 @@ S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 
   - `naver-oauth`: 네이버 앱 등록 뒤 `NAVER_CLIENT_ID`·`NAVER_CLIENT_SECRET`·`NAVER_BRIDGE_KEY`를 넣는다.
   - `EXPO_ACCESS_TOKEN`: Expo 보안 푸시를 켤 때만 필요하다.
 - **다시 배포할 때**: CLI(`supabase functions deploy <이름>`)는 `config.toml`의 `verify_jwt=false`를 따른다. 대시보드로 다시 배포하면 JWT 설정이 그대로인지 확인한다.
+
+### 배포 기록 (2026-12-28, `notification-worker`)
+
+- **승인**: 34~42번 적용과 함께 받았다(2절 적용 기록). 다른 함수, 비밀, 예약은 바꾸지 않았다.
+- **방식**: 2026-12-15와 같다(대시보드 편집기). 배포 전 서버의 `worker.mts`는 저장소의 첫 판과 같았다. `main`의 `index.ts`와 `worker.mts`를 SHA-256이 로컬과 같을 때만 넣었다.
+- **결과**(15:15 KST): `Successfully updated edge function`. 배포된 두 파일이 `main`과 같고, JWT 검증은 꺼진 그대로다. 다음 예약 실행(15:16:04 KST)이 200이었다. 34번 전이라 소식 단계만 건너뛰는 상태로 돌았고, 41번 뒤에는 소식 단계도 돈다.
+- **이 판에 들어간 것**: 고마워요 문구(S23-D), 이름을 숨긴 일정의 문구(S23-F), 주간 가족 소식(S23-J-B), '집안일'이라는 말(S24-C).
+- **미검증**: 실제 푸시(EAS 설치본 필요, S20-C).
 
 ### 예약 실행 기록 (2026-12-15)
 

@@ -92,4 +92,4 @@
 - DB: `scripts/wish-db.test.mjs`(PGlite, 8개). 점검 SQL: [S23-E 점검](../supabase/verification/s23e_family_wish_check.sql)(`s23e_catalog_ok`).
 - 앱: `src/features/wish/__tests__/`(`wish.test.ts`, `WishView.test.tsx`, `WishRow.test.tsx`)와 홈 테스트(`HomeDashboard.test.tsx`, `home-calendar-routes.test.tsx`)의 S23-E 항목. 스티커북 막대는 `StickerBook.test.tsx`가 본다.
 - 눈으로 확인: 웹 390px 폭에서 내 PC의 대역 서버(지어낸 데이터)로 소원 화면과 홈 카드를 봤다([결정 기록](DECISIONS.md)의 S23-E '눈으로 확인').
-- 35번은 서버에 적용하지 않았다(승인 대기). 실제 서버에서 정하기·이루기, 실기기 모양은 미검증이다. 결과는 [상태 파일](../PROJECT_STATE.md)을 따른다.
+- 35번은 2026-12-28에 서버에 적용했다([배포 절차](RELEASE.md) 2절 기록). 실제 서버에서 정하기·이루기, 실기기 모양은 미검증이다. 결과는 [상태 파일](../PROJECT_STATE.md)을 따른다.

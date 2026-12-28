@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { test } from 'node:test';
-import { setup } from './db-harness.mjs';
+import { setupBefore } from './db-harness.mjs';
 
 const root = new URL('../supabase/', import.meta.url);
 const list = async (folder) => (await readdir(new URL(`${folder}/`, root))).filter((name) => name.endsWith('.sql')).sort();
@@ -20,8 +20,8 @@ const versionsOf = (sql) => {
   return [...new Set(found)].filter((v) => migrations.some((m) => m.startsWith(v)));
 };
 
-async function migrated(t) {
-  const db = await setup(t);
+async function migrated(t, options) {
+  const { db } = await setupBefore(t, null, options);
   // The Auth columns the S05 preflight counts; the test platform stub only has the ones the migrations use.
   await db.exec(`alter table auth.users add column if not exists email_confirmed_at timestamptz,
     add column if not exists is_anonymous boolean not null default false`);
@@ -57,6 +57,14 @@ test('S20-A: all catalog checks are true once every migration is applied in orde
   const result = await verdicts(db);
   assert.deepEqual(Object.keys(result), checks);
   assert.deepEqual(Object.entries(result).filter(([, ok]) => ok !== true), [], 'a later migration broke an earlier check, or a hash is stale');
+});
+
+test('the same checks are true with the rights a Supabase project gives new objects by default', async (t) => {
+  // Without this a check can pass here and fail on the server, as s23f did on 2026-12-28.
+  const db = await migrated(t, { hostedRights: true });
+  const { rows: [{ given }] } = await db.query("select has_function_privilege('service_role', 'public.get_home_summary(uuid)', 'EXECUTE') as given");
+  assert.equal(given, true, 'the default rights are in place');
+  assert.deepEqual(Object.entries(await verdicts(db)).filter(([, ok]) => ok !== true), []);
 });
 
 test('a changed migration text fails only its own check', async (t) => {

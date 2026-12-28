@@ -167,4 +167,4 @@ J-B(41번, 일요일 저녁 알림):
 - 앱: `src/features/news/__tests__/`(`news.test.ts`, `NewsView.test.tsx`, `NewsRow.test.tsx`), 홈 테스트(`HomeDashboard.test.tsx`, `home-calendar-routes.test.tsx`)의 S23-J 항목.
 - J-B DB: `scripts/news-alert-db.test.mjs`(PGlite, 15개). 시각은 모두 직접 정해 실제 날짜와 상관없다. 일요일 19:00 정각과 그 직전, 자정, 월요일, 로스앤젤레스 가구, 한 번에 보는 가구 수와 순서, 방해금지·스위치·기기, 종류마다 하나만 있는 주, 이미 받은 사람, 아무도 원하지 않는 주, 가구 삭제, 알림함 명령, 설정의 두 저장 판, 표의 규칙과 권한, 41번 전의 데이터, worker의 순서·묶음·실패·41번 없는 DB를 본다. 점검 SQL: [S23-J-B 점검](../supabase/verification/s23jb_family_news_alerts_check.sql)(`s23jb_catalog_ok`). 스위치 칸, 알림함 규칙과 인덱스, 표시 표(RLS·권한·열·제약), 함수 넷의 인자·결과·권한, 바꾼 함수 넷의 설정, 함수 본문의 조각과 그 수, 적용 이력의 해시를 본다.
 - J-B 앱: `src/features/notifications/__tests__/`(`notifications.test.ts`, `NotificationInbox.test.tsx`, `NotificationSettingsView.test.tsx`, `devicePush.test.ts`)의 S23-J-B 항목.
-- 40·41번은 서버에 적용하지 않았고 worker도 다시 배포하지 않았다(승인 대기). 실제 서버의 소식과 일요일 저녁 실행, 실제 푸시, 실기기 모양은 미검증이다. 결과는 [상태 파일](../PROJECT_STATE.md)을 따른다.
+- 40·41번과 새 worker는 2026-12-28에 서버에 적용했다([배포 절차](RELEASE.md) 2·3절 기록). 실제 서버의 소식과 일요일 저녁 실행, 실제 푸시, 실기기 모양은 미검증이다. 결과는 [상태 파일](../PROJECT_STATE.md)을 따른다.
