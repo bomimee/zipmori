@@ -5,7 +5,7 @@ import {
   addShoppingItem, boughtDetail, boughtListLimit, buyConsumableSupply, buyShoppingItem, checkShoppingTitle, createShoppingRequestId,
   getShoppingList, isStaleShoppingError, itemDetail, parseShoppingList, parseShoppingReceipt, removeShoppingItem, returnShoppingItem,
   shoppingErrorMessage, shoppingListLimit, shoppingRowDetail, shoppingTitleLimit, supplyDetail, supplyLink, supplySearchWords, waitingCount,
-  withAdded, withBought, withRemoved, withReturned, type BoughtItem, type ShoppingItem, type ShoppingList, type ShoppingSupply,
+  withAdded, withBought, withRemoved, withReturned, withStored, type BoughtItem, type ShoppingItem, type ShoppingList, type ShoppingSupply,
 } from '../shopping';
 
 jest.mock('@/lib/supabase', () => ({ supabase: { rpc: jest.fn() } }));
@@ -127,6 +127,10 @@ test('the list is read as the app uses it: a row the screen could not show or ac
     { ...bulb, consumable_id: null }, bulb, rice,
   ]);
 
+  // S24-B: whether it was put in the fridge is known only when the server says so; a part's mark never says.
+  expect(bought([{ ...rice, stored: false }, { ...rice, stored: true }, { ...bulb, stored: null }, { ...rice, stored: 'yes' }, rice]).map((line) => line.stored))
+    .toEqual([false, true, undefined, undefined, undefined]);
+
   // A command's answer: the stored line's id, or none.
   expect(parseShoppingReceipt({ household_id: 'home', id: 's7', title: null, consumable_id: 'c1', bought: true })).toEqual({ id: 's7' });
   for (const nothing of [null, undefined, 's7', {}, { id: 7 }, { id: null }]) expect(parseShoppingReceipt(nothing)).toEqual({ id: '' });
@@ -166,6 +170,11 @@ test('what a command did shows on the list at once: written down, bought, put ba
   expect(withRemoved(list, 's3')).toBe(list);
   expect(withRemoved(list, 'c1')).toBe(list);
 
+  // Put in the fridge (S24-B): that line alone is marked, and it stays where it is.
+  const food: ShoppingList = { ...full(), bought: [{ ...rice, stored: false }, { ...bulb }] };
+  expect(withStored(food, 's3')).toEqual({ ...food, bought: [{ ...rice, stored: true }, bulb] });
+  expect(withStored(food, 's9')).toEqual(food);
+
   // None of them changes the list it is given.
   expect(JSON.stringify(list)).toBe(before);
   expect(waitingCount(list)).toBe(4);
@@ -189,6 +198,8 @@ test('each row says what matters for buying: what a part is for and how soon, wh
   expect(boughtDetail({ bought_by: 'mom-account', bought_at: '2027-01-03T14:59:59Z' }, 'me-account', '2027-01-04', names)).toBe('산 사람: 엄마 · 어제');
   expect(boughtDetail({ bought_by: 'me-account', bought_at: '2026-12-29T03:00:00Z' }, 'me-account', '2027-01-04', names)).toBe('산 사람: 나 · 2026년 12월 29일 (화)');
   expect(boughtDetail({ bought_by: null, bought_at: '2027-01-03T03:00:00Z' }, 'me-account', '2027-01-04', names)).toBe('어제');
+  expect(boughtDetail({ bought_by: null, bought_at: '2027-01-03T03:00:00Z', stored: true }, 'me-account', '2027-01-04', names)).toBe('어제 · 냉장고에 넣음');
+  expect(boughtDetail({ bought_by: null, bought_at: '2027-01-03T03:00:00Z', stored: false }, 'me-account', '2027-01-04', names)).toBe('어제');
   const today = householdToday();
   expect(boughtDetail({ bought_by: 'dad-account', bought_at: new Date().toISOString() }, undefined, today)).toBe('산 사람: 구성원 dad-acco · 오늘');
   expect(formatDay(addDays(today, -1), today)).toBe('어제');

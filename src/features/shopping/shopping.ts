@@ -3,7 +3,7 @@ import { consumableStatusLabels, dDay, shopSearchWords } from '@/features/consum
 import { memberLabel } from '@/features/household/members';
 import { supabase } from '@/lib/supabase';
 import { formatDay, householdToday } from '@/shared/dates';
-import { commonErrorMessage, errorCode, errorText } from '@/shared/errors';
+import { commonErrorMessage, errorCode, errorText, isStaleError } from '@/shared/errors';
 
 /**
  * S23-G: a consumable whose replacement is near or past. It is on the list by itself until someone says its part is
@@ -15,8 +15,13 @@ export type ShoppingSupply = {
 };
 /** A line someone wrote down, still to buy. `created_by` is null when they are no longer in the household. */
 export type ShoppingItem = { id: string; title: string; created_by: string | null };
-/** Bought in the last seven days: a written line, or with `consumable_id` a consumable's part. */
-export type BoughtItem = { id: string; title: string; consumable_id: string | null; bought_by: string | null; bought_at: string };
+/**
+ * Bought in the last seven days: a written line, or with `consumable_id` a consumable's part. `stored` (S24-B): whether
+ * a written line was put in the fridge since it was bought; missing for a part, and when the server does not say.
+ */
+export type BoughtItem = {
+  id: string; title: string; consumable_id: string | null; bought_by: string | null; bought_at: string; stored?: boolean;
+};
 /** `supplies` by replacement date, `items` oldest first, `bought` latest first. */
 export type ShoppingList = { supplies: ShoppingSupply[]; items: ShoppingItem[]; bought: BoughtItem[] };
 /** What the app keeps of a command's answer: the stored line's id ('' when the server did not say). */
@@ -56,7 +61,7 @@ export function parseShoppingList(value: unknown): ShoppingList {
     ? [{ id: text(row.id), title: text(row.title), created_by: text(row.created_by) || null }] : []));
   const bought = rows(list.bought).flatMap((row): BoughtItem[] => (text(row.id) && text(row.title) && moment(row.bought_at) ? [{
     id: text(row.id), title: text(row.title), consumable_id: text(row.consumable_id) || null, bought_by: text(row.bought_by) || null,
-    bought_at: moment(row.bought_at),
+    bought_at: moment(row.bought_at), stored: typeof row.stored === 'boolean' ? row.stored : undefined,
   }] : []));
   return { supplies, items, bought };
 }
@@ -90,6 +95,10 @@ export function withReturned(list: ShoppingList, id: string): ShoppingList {
 export const withRemoved = (list: ShoppingList, id: string): ShoppingList =>
   (list.items.some((line) => line.id === id) ? { ...list, items: list.items.filter((line) => line.id !== id) } : list);
 
+/** Put in the fridge: the bought line says so and is not offered again. */
+export const withStored = (list: ShoppingList, id: string): ShoppingList =>
+  ({ ...list, bought: list.bought.map((line) => (line.id === id ? { ...line, stored: true } : line)) });
+
 /** How many things wait to be bought: the parts of consumables and the written lines. */
 export const waitingCount = (list: Pick<ShoppingList, 'supplies' | 'items'>) => list.supplies.length + list.items.length;
 
@@ -100,11 +109,11 @@ export const supplyDetail = (supply: Pick<ShoppingSupply, 'item_name' | 'status'
 /** Who wrote a line down, or '' when they are no longer in the household. */
 export const itemDetail = (item: Pick<ShoppingItem, 'created_by'>, me: string | undefined, names?: ReadonlyMap<string, string>) =>
   (item.created_by ? `적은 사람: ${memberLabel(item.created_by, me, names)}` : '');
-/** Who bought it, while they are in the household, and on which household day, e.g. "산 사람: 엄마 · 어제". */
+/** Who bought it, while they are in the household, on which household day, and whether it is in the fridge, e.g. "산 사람: 엄마 · 어제". */
 export const boughtDetail = (
-  item: Pick<BoughtItem, 'bought_by' | 'bought_at'>, me: string | undefined, today: string, names?: ReadonlyMap<string, string>,
-) => [item.bought_by && `산 사람: ${memberLabel(item.bought_by, me, names)}`, formatDay(householdToday(new Date(item.bought_at)), today)]
-  .filter(Boolean).join(' · ');
+  item: Pick<BoughtItem, 'bought_by' | 'bought_at' | 'stored'>, me: string | undefined, today: string, names?: ReadonlyMap<string, string>,
+) => [item.bought_by && `산 사람: ${memberLabel(item.bought_by, me, names)}`, formatDay(householdToday(new Date(item.bought_at)), today),
+  item.stored && '냉장고에 넣음'].filter(Boolean).join(' · ');
 /** What a shop search looks for: the part's name with its size or model (S22-K). */
 export const supplySearchWords = (supply: Pick<ShoppingSupply, 'title' | 'model_number'>) =>
   shopSearchWords({ name: supply.title, model_number: supply.model_number });
@@ -128,18 +137,22 @@ export function shoppingRowDetail(list: Pick<ShoppingList, 'supplies' | 'items'>
   return `살 것 ${titles.length}개 · ${titles.slice(0, 2).map(brief).join(', ')}${more > 0 ? ` 외 ${more}개` : ''}`;
 }
 
-/** A title as it is kept (one line without the blanks around it), or what is wrong with it. */
-export function checkShoppingTitle(value: string): { title: string; error?: undefined } | { title?: undefined; error: string } {
+/**
+ * A title as it is kept (one line without the blanks around it), or what is wrong with it. `noun` is what the line is
+ * called; it ends in a closed syllable ("살 것", "이름"), as the words after it need.
+ */
+export function checkTitle(value: string, noun: string): { title: string; error?: undefined } | { title?: undefined; error: string } {
   const title = value.trim();
-  if (!title) return { error: '살 것을 적어 주세요.' };
+  if (!title) return { error: `${noun}을 적어 주세요.` };
   const letters = [...title];
   // Line breaks, tabs and other control characters: the server keeps a line to one line.
   if (letters.some((letter) => { const code = letter.codePointAt(0) ?? 0; return code < 0x20 || (code >= 0x7f && code <= 0x9f); })) {
-    return { error: '살 것은 한 줄로 적어 주세요.' };
+    return { error: `${noun}은 한 줄로 적어 주세요.` };
   }
-  if (letters.length > shoppingTitleLimit) return { error: `살 것은 ${shoppingTitleLimit}자까지 적을 수 있어요.` };
+  if (letters.length > shoppingTitleLimit) return { error: `${noun}은 ${shoppingTitleLimit}자까지 적을 수 있어요.` };
   return { title };
 }
+export const checkShoppingTitle = (value: string) => checkTitle(value, '살 것');
 
 export function shoppingErrorMessage(error: unknown): string {
   const common = commonErrorMessage(error);
@@ -156,8 +169,7 @@ export function shoppingErrorMessage(error: unknown): string {
   if (code === '42501') return '이 가족 공간의 장보기 목록을 볼 권한이 없어요. 가족 정보를 새로 확인해 주세요.';
   return '장보기 목록을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.';
 }
-/** The household's list is not, or may not be, the one on screen (someone else was first, or it is full): read it again. */
-export const isStaleShoppingError = (error: unknown) => ['PT409', 'PT404'].includes(errorCode(error));
+export const isStaleShoppingError = isStaleError;
 
 function requireSupabase() {
   if (!supabase) throw new Error('Supabase is not configured');

@@ -1,6 +1,7 @@
 import { StyleSheet } from 'react-native';
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { Button, ChipButton, ChoiceGroup, EmptyState, Feedback, ListRow, MultiChoiceGroup, PictureChoiceGroup, ToggleRow } from '../components';
+import { colors } from '../theme';
 
 test('disabled action cannot be submitted', async () => {
   const onPress = jest.fn();
@@ -69,6 +70,13 @@ test('S23-D a list row grows with its words: no fixed height on the web, at leas
   expect(sizeClasses(off)).toEqual(['h-auto', 'px-4', 'py-2', 'sm:h-auto']);
   await fireEvent.press(off);
   expect(onPress).toHaveBeenCalledTimes(1);
+});
+test('S24-B the second line of a list row is in the warning color only when the row asks for it', async () => {
+  const color = () => StyleSheet.flatten(screen.getByText('소비기한 오늘까지').props.style).color;
+  const view = await render(<ListRow title="우유" detail="소비기한 오늘까지" onPress={jest.fn()} />);
+  expect(color()).toBe(colors.muted);
+  await view.rerender(<ListRow title="우유" detail="소비기한 오늘까지" urgent onPress={jest.fn()} />);
+  expect(color()).toBe(colors.danger);
 });
 test('S23-D a stacked chip is narrow: the picture above its word, 48 or more each way, and the plain chip stays as it was', async () => {
   const onThank = jest.fn();

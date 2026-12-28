@@ -155,9 +155,9 @@ test('the list: consumables due within a week or late, the soonest first; then t
   const theirs = await boughtLine(db, other, '남의 것', '1 hour', outsider);
   now = await list(db, owner, home);
   await db.exec('commit');
-  assert.deepEqual(now.bought.map((entry) => Object.keys(entry).sort()), Array(3).fill(['bought_at', 'bought_by', 'consumable_id', 'id', 'title']));
+  assert.deepEqual(now.bought.map((entry) => Object.keys(entry).sort()), Array(3).fill(['bought_at', 'bought_by', 'consumable_id', 'id', 'stored', 'title']));
   assert.deepEqual(now.bought.map((entry) => entry.id), [...yesterday, edge]);
-  assert.deepEqual({ ...now.bought[2], bought_at: null }, { id: edge, title: '딱 일주일 전', consumable_id: null, bought_by: member, bought_at: null });
+  assert.deepEqual({ ...now.bought[2], bought_at: null }, { id: edge, title: '딱 일주일 전', consumable_id: null, bought_by: member, stored: false, bought_at: null });
   assert.ok(now.bought[2].bought_at < now.bought[0].bought_at);
   assert.equal(now.items.length, 6, 'what waits is not among the bought');
   assert.deepEqual((await list(db, outsider, other)).bought.map((entry) => entry.id), [theirs], 'each household its own');
@@ -196,8 +196,8 @@ test('a consumable leaves the list once its part is bought for the round now due
 
   let now = await list(db, guest, home);
   assert.deepEqual([now.supplies, now.items], [[], []]);
-  assert.deepEqual(now.bought.map((row) => Object.keys(row).sort()), [['bought_at', 'bought_by', 'consumable_id', 'id', 'title']]);
-  assert.deepEqual(now.bought.map((row) => ({ ...row, bought_at: null })), [{ id: mark.id, title: '헤파 필터', consumable_id: filter, bought_by: member, bought_at: null }]);
+  assert.deepEqual(now.bought.map((row) => Object.keys(row).sort()), [['bought_at', 'bought_by', 'consumable_id', 'id', 'stored', 'title']]);
+  assert.deepEqual(now.bought.map((row) => ({ ...row, bought_at: null })), [{ id: mark.id, title: '헤파 필터', consumable_id: filter, bought_by: member, stored: null, bought_at: null }]);
   assert.ok(now.bought[0].bought_at);
   // It is called by the consumable's name as it is now.
   await db.query('update public.consumables set name = $2 where id = $1', [filter, '헤파 필터 H13']);
@@ -286,7 +286,7 @@ test('a written line is bought, put back and taken off, each only from the state
   assert.deepEqual(await stored(db), [line({ bought_by: guest, bought: true })]);
   now = await list(db, member, home);
   assert.deepEqual(now.items, []);
-  assert.deepEqual(now.bought.map((row) => ({ ...row, bought_at: null })), [{ id: milk.id, title: '우유 두 팩', consumable_id: null, bought_by: guest, bought_at: null }]);
+  assert.deepEqual(now.bought.map((row) => ({ ...row, bought_at: null })), [{ id: milk.id, title: '우유 두 팩', consumable_id: null, bought_by: guest, stored: false, bought_at: null }]);
   assert.ok(now.bought[0].bought_at >= written);
   // Bought: it is neither bought again nor taken off.
   await assert.rejects(buy(db, owner, home, milk.id), code('PT409', 'ALREADY_BOUGHT'));

@@ -1,39 +1,32 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Linking, StyleSheet, Text, View } from 'react-native';
 import { Button as ReusableButton } from '@/components/ui/button';
 import { Text as ReusableText } from '@/components/ui/text';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { coupangSearchUrl } from '@/features/consumables/consumables';
+import { addFridgeItem, emptyDraft, fridgeErrorMessage, type FridgeFood } from '@/features/fridge/fridge';
+import { FridgeForm } from '@/features/fridge/FridgeForm';
 import { useMemberNames } from '@/features/household/MemberNames';
-import { requestFor, useCommand, type PendingRequest } from '@/shared/commands';
 import { householdToday } from '@/shared/dates';
+import { FIELD, useRowCommands, type Done as DoneWith } from '@/shared/rowCommands';
 import { a11yState } from '@/shared/ui/a11y';
 import { Body, Button, Card, ChipButton, EmptyState, Heading, StatusMessage } from '@/shared/ui/components';
 import { QuickAddField } from '@/shared/ui/QuickAddField';
 import { colors } from '@/shared/ui/theme';
 import {
   addShoppingItem, boughtDetail, boughtListLimit, buyConsumableSupply, buyShoppingItem, checkShoppingTitle, createShoppingRequestId,
-  isStaleShoppingError, itemDetail, removeShoppingItem, returnShoppingItem, shoppingErrorMessage, shoppingTitleLimit,
-  supplyDetail, supplyLink, supplySearchWords, waitingCount, withAdded, withBought, withRemoved, withReturned,
+  itemDetail, removeShoppingItem, returnShoppingItem, shoppingErrorMessage, shoppingTitleLimit,
+  supplyDetail, supplyLink, supplySearchWords, waitingCount, withAdded, withBought, withRemoved, withReturned, withStored,
   type BoughtItem, type ShoppingItem, type ShoppingList, type ShoppingSupply,
 } from './shopping';
 import { useShoppingList } from './useShoppingList';
 
-/**
- * What the last command answered, and where it is said (`at`): under the line being written, above the lists, or under
- * the row that was pressed. A list is longer than a phone's screen, so a failure said only above it would go unseen;
- * what a command did shows in the lists themselves and is said above them.
- */
-type Answer = { visit: number; at: string; notice?: string; error?: string };
-const FIELD = 'field';
-const ABOVE = 'above';
 const rowOf = {
   supply: (supply: ShoppingSupply) => `supply:${supply.consumable_id}`,
   item: (item: ShoppingItem) => `item:${item.id}`,
   bought: (line: BoughtItem) => `bought:${line.id}`,
 };
-/** What a finished command says, and what it did to the list on screen. */
-type Done = { notice: string; change: (list: ShoppingList) => ShoppingList };
+type Done = DoneWith<ShoppingList>;
 
 /**
  * One thing on the list as a wide checkbox: checked means bought. It is read as "우유 샀어요" with what the second line
@@ -69,49 +62,27 @@ export function ShoppingListView({ householdId, refreshSignal = 0, onOpenConsuma
   const me = session?.user.id;
   const names = useMemberNames();
   const today = householdToday();
-  const [asked, setAsked] = useState(0);
+  const { asked, busy, run, said, say, hush, request, settle } = useRowCommands(refreshSignal, shoppingErrorMessage, createShoppingRequestId);
   const state = useShoppingList(householdId, refreshSignal + asked);
   const { change } = state;
   const [draft, setDraft] = useState('');
-  const [answer, setAnswer] = useState<Answer | null>(null);
-  const [busy, run] = useCommand();
-  const pending = useRef<PendingRequest>(null);
-  // What a command answered stays until the screen is shown again.
-  const said = answer?.visit === refreshSignal ? answer : null;
-
-  // The command is part of what a request is told by: buying a line and taking it off send the same ids.
-  const request = (command: string, input: unknown) => requestFor(pending, [command, input], createShoppingRequestId);
-  const settle = async (at: string, work: () => Promise<Done>) => {
-    setAnswer(null);
-    try {
-      const done = await work();
-      change(done.change);
-      // The row that was pressed has moved or left.
-      setAnswer({ visit: refreshSignal, at: at === FIELD ? FIELD : ABOVE, notice: done.notice });
-    } catch (failure) {
-      setAnswer({ visit: refreshSignal, at, error: shoppingErrorMessage(failure) });
-      // Anything else can be sent again as it is: the same request, so the server answers it once.
-      if (!isStaleShoppingError(failure)) return;
-    }
-    // Done, or the list is no longer as shown: the next command is a new request, and the list is read again.
-    pending.current = null;
-    setAsked((count) => count + 1);
-  };
-  const act = (at: string, work: () => Promise<Done>) => void run(() => settle(at, work));
+  // The bought line whose form for the fridge is open (S24-B).
+  const [storing, setStoring] = useState<string | null>(null);
+  const act = (at: string, work: () => Promise<Done>) => void run(async () => { await settle(at, change, work); });
 
   const edit = (next: string) => {
     setDraft(next);
     // What was said about the last line is not about the one being typed.
-    setAnswer((current) => (current?.at === FIELD ? null : current));
+    hush(FIELD);
   };
   const add = () => void run(async () => {
     const checked = checkShoppingTitle(draft);
     if (checked.error !== undefined) {
-      setAnswer({ visit: refreshSignal, at: FIELD, error: checked.error });
+      say(FIELD, { error: checked.error });
       return;
     }
     const { title } = checked;
-    await settle(FIELD, async () => {
+    await settle(FIELD, change, async () => {
       const input = { householdId, title };
       const receipt = await addShoppingItem(input, request('add', input));
       // A name typed while this one was being saved stays.
@@ -150,17 +121,27 @@ export function ShoppingListView({ householdId, refreshSignal = 0, onOpenConsuma
     await removeShoppingItem(input, request('remove', input));
     return { notice: `목록에서 지웠어요: ${item.title}`, change: (list) => withRemoved(list, item.id) };
   });
+  // S24-B: what was bought goes in the fridge under its own name unless it is changed in the form.
+  const store = (line: BoughtItem, food: FridgeFood) => void run(async () => {
+    await settle(rowOf.bought(line), change, async () => {
+      const input = { householdId, shoppingItemId: line.id, ...food };
+      await addFridgeItem(input, request('store', input));
+      return { notice: `냉장고에 넣었어요: ${food.title}`, change: (now: ShoppingList) => withStored(now, line.id) };
+    }, fridgeErrorMessage);
+  });
   // S22-K: the shop opens only when someone presses; the app reads no price and adds no partner tag.
   const open = async (at: string, address: string, failed: string) => {
-    setAnswer(null);
+    hush();
     try {
       await Linking.openURL(address);
     } catch {
-      setAnswer({ visit: refreshSignal, at, error: failed });
+      say(at, { error: failed });
     }
   };
 
   const list = state.value;
+  // Put in the fridge or put back, here or by someone else: the form does not open by itself when the line is bought again.
+  if (storing !== null && list && !list.bought.some((line) => line.id === storing && line.stored === false)) setStoring(null);
   const failure = (text: string) => <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>{text}</Text>;
   /** Under the row that was pressed, while it is where it was. */
   const under = (row: string) => (said?.error && said.at === row ? failure(said.error) : null);
@@ -220,7 +201,7 @@ export function ShoppingListView({ householdId, refreshSignal = 0, onOpenConsuma
     </Card>
     {list.bought.length > 0 && <Card>
       <Heading>산 것 (최근 7일)</Heading>
-      <Body>잘못 표시했으면 다시 눌러서 살 것으로 되돌려요.</Body>
+      <Body>{`잘못 표시했으면 다시 눌러서 살 것으로 되돌려요.${list.bought.some((line) => line.stored === false) ? ' 먹을 것은 냉장고에 넣어 두세요.' : ''}`}</Body>
       <View accessibilityRole="list" accessibilityLabel="산 것" style={styles.list}>
         {list.bought.map((line) => {
           const consumableId = line.consumable_id;
@@ -232,6 +213,11 @@ export function ShoppingListView({ householdId, refreshSignal = 0, onOpenConsuma
               {consumableId !== null && <ChipButton stacked emoji="🧻" label="소모품" accessibilityLabel={`소모품 보기: ${line.title}`}
                 onPress={() => onOpenConsumable(consumableId)} />}
             </View>
+            {line.stored === false && (storing === line.id
+              ? <FridgeForm label={`${line.title} 냉장고에 넣기`} initial={{ ...emptyDraft(), title: line.title }} saveLabel="냉장고에 넣기" busy={busy}
+                onSave={(food) => store(line, food)} onCancel={() => setStoring(null)} />
+              : <View style={styles.chips}><ChipButton emoji="🧊" label="냉장고에 넣기" accessibilityLabel={`냉장고에 넣기: ${line.title}`} disabled={busy}
+                onPress={() => { hush(); setStoring(line.id); }} /></View>)}
             {under(rowOf.bought(line))}
           </View>;
         })}

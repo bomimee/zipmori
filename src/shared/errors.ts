@@ -6,6 +6,9 @@ export const errorCode = (error: unknown) =>
 export const errorText = (error: unknown) =>
   typeof error === 'object' && error !== null && 'message' in error ? String(error.message) : '';
 
+/** What the screen shows is not, or may not be, what the server has (someone else was first, or a list is full): read it again. */
+export const isStaleError = (error: unknown) => ['PT409', 'PT404'].includes(errorCode(error));
+
 /** Messages shared by every household feature; `undefined` when the caller must decide. */
 export function commonErrorMessage(error: unknown): string | undefined {
   const code = errorCode(error);
