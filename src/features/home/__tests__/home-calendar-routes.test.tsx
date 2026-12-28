@@ -38,6 +38,7 @@ jest.mock('@/features/household/household', () => ({
 }));
 jest.mock('@/features/household/selectionStorage', () => ({ readHouseholdSelection: jest.fn().mockResolvedValue(null), writeHouseholdSelection: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('../home', () => ({ ...jest.requireActual('../home'), getHomeSummary: jest.fn(), listUpcoming: jest.fn() }));
+jest.mock('@/features/calendar/markColorStorage', () => ({ readStoredMarkColors: jest.fn().mockResolvedValue(null), writeStoredMarkColors: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('@/features/calendar/calendar', () => ({ ...jest.requireActual('@/features/calendar/calendar'), listCalendarEvents: jest.fn() }));
 jest.mock('@/features/deadlines/deadlines', () => ({ ...jest.requireActual('@/features/deadlines/deadlines'), listDeadlines: jest.fn() }));
 jest.mock('@/features/stickers/stickers', () => ({ ...jest.requireActual('@/features/stickers/stickers'), getStickerBook: jest.fn() }));
