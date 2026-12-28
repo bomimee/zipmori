@@ -204,6 +204,33 @@ async function householdRows(db, household) {
   return found;
 }
 const one = async (db, sql, params) => (await db.query(sql, params)).rows[0];
+// The owner's three commands whose answers name the member, and one that names the guest.
+async function namingReceipts(db, home, finishedTask) {
+  const remove = (request, household, user) => asUser(db, owner, () =>
+    rpc(db, 'select public.remove_household_member($1, $2, $3) as result', [request, household, user]));
+  const { household_id: club } = await asUser(db, owner, () => createHousehold(db, '모임'));
+  await addMember(db, club, member);
+  await addMember(db, club, guest);
+  const [removal, guestRemoval, handover, thanks] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+  assert.equal((await remove(removal, club, member)).user_id, member);
+  await remove(guestRemoval, club, guest);
+  const { household_id: handed } = await asUser(db, owner, () => createHousehold(db, '넘겨받은 공간'));
+  await addMember(db, handed, member);
+  await addMember(db, handed, guest);
+  await asUser(db, owner, () => rpc(db, 'select public.transfer_household_admin($1, $2, $3, 1) as result', [handover, handed, member]));
+  // The member gives the role back before it withdraws; that receipt is its own and goes with it.
+  await asUser(db, member, () => rpc(db, 'select public.transfer_household_admin($1, $2, $3, 2) as result', [randomUUID(), handed, guest]));
+  const thanked = await asUser(db, owner, () => rpc(db, 'select public.send_task_thanks($1, $2, $3) as result', [thanks, home, finishedTask]));
+  assert.equal(thanked.recipient_id, member);
+  const receipts = async (requests) => (await db.query(
+    'select command, result from zipmori_private.commands where request_id = any($1::uuid[]) order by command', [requests])).rows;
+  return {
+    club, handed,
+    stored: async () => (await receipts([removal, handover, thanks])).map((row) => [row.command, row.result]),
+    retryRemoval: () => remove(removal, club, member),
+    aboutGuest: async () => (await receipts([guestRemoval]))[0].result,
+  };
+}
 
 test('after 30 days the purge deletes what was only theirs, keeps shared records without their name, and the Auth user can go', async (t) => {
   const db = await setup(t);
@@ -261,6 +288,8 @@ test('after 30 days the purge deletes what was only theirs, keeps shared records
   await asUser(db, member, () => rpc(db, 'select public.leave_household($1, $2) as result', [randomUUID(), handedOn]));
   await asUser(db, guest, () => rpc(db, 'select public.leave_household($1, $2) as result', [randomUUID(), handedOn]));
   const checkupVersion = (await one(db, "select version from public.deadlines where title = '건강검진'")).version;
+  // Answers other people keep that name the member (S18-O): the admin removed it, handed it the role and thanked it.
+  const named = await namingReceipts(db, home, filterTask);
 
   await signedIn(db, 0);
   await withdraw(db, member);
@@ -311,6 +340,15 @@ test('after 30 days the purge deletes what was only theirs, keeps shared records
   assert.deepEqual(await service(db, 'select user_id from public.due_account_deletions(10)'), []);
   await assert.rejects(service(db, 'select public.purge_account_data($1)', [member]), code('PT404', 'NOT_PENDING'));
 
+  // The three receipts keep all but the id, and a retry of the same request still gets its answer, not a second go.
+  assert.deepEqual(await named.stored(), [
+    ['remove_household_member', { household_id: named.club, user_id: null, removed: true }],
+    ['send_task_thanks', { household_id: home, occurrence_id: filterTask, recipient_id: null, sent: true }],
+    ['transfer_household_admin', { household_id: named.handed, previous_admin_id: owner, admin_id: null, version: 2 }],
+  ]);
+  assert.deepEqual(await named.retryRemoval(), { household_id: named.club, user_id: null, removed: true });
+  assert.deepEqual(await named.aboutGuest(), { household_id: named.club, user_id: guest, removed: true }, 'someone else is still named');
+
   // Nothing anywhere names the account any more, and the family's household works as before. The one exception is
   // the withdrawal log (S18-E, D-08 backups): the id, each step and its time, kept 35 days so a restored backup can
   // delete it again.
@@ -322,4 +360,36 @@ test('after 30 days the purge deletes what was only theirs, keeps shared records
   const left = await asUser(db, owner, async () => (await db.query('select user_id from public.list_member_profiles($1)', [home])).rows);
   assert.deepEqual(left.map((row) => row.user_id).sort(), [owner, guest].sort());
   await asUser(db, owner, () => createTask(db, home, '탈퇴 뒤 할 일', [guest]));
+});
+
+test('S18-O: receipts that already name a deleted account are blanked once, and no other receipt changes', async (t) => {
+  const { db, applyRest } = await setupBefore(t, '20261228000100_receipt_account_ids.sql');
+  const { household_id: home } = await asUser(db, owner, () => createHousehold(db, '먼저 쓰던 가족'));
+  await addMember(db, home, member);
+  await addMember(db, home, guest);
+  const chore = await asUser(db, owner, () => createTask(db, home, '설거지', [member]));
+  await asUser(db, member, () => rpc(db, "select public.change_task_status($1, $2, $3, 'COMPLETE') as result", [randomUUID(), home, chore.occurrence_id]));
+  const named = await namingReceipts(db, home, chore.occurrence_id);
+  // The account goes the old way: purged before this migration, its receipts of others left as they were.
+  await signedIn(db, 0);
+  await withdraw(db, member);
+  await elapse(db);
+  await service(db, 'select public.purge_account_data($1)', [member]);
+  await db.query('delete from auth.users where id = $1', [member]);
+  await service(db, 'select public.finish_account_deletion($1)', [member]);
+  assert.deepEqual(await traces(db, member), ['zipmori_private.account_deletion_log 2', 'zipmori_private.commands 3'], 'the fault this repairs');
+  const others = async () => (await db.query(`select actor_id, command, request_id, payload_hash::text, result from zipmori_private.commands
+    where result::text not like '%' || $1 || '%' and (result -> 'user_id' is distinct from 'null'::jsonb)
+      and (result -> 'admin_id' is distinct from 'null'::jsonb) and (result -> 'recipient_id' is distinct from 'null'::jsonb)
+    order by request_id`, [member])).rows;
+  const before = await others();
+  assert.ok(before.length > 5);
+
+  await applyRest();
+  assert.deepEqual(await traces(db, member), ['zipmori_private.account_deletion_log 2']);
+  assert.deepEqual((await named.stored()).map(([command, result]) => [command, result.user_id ?? result.admin_id ?? result.recipient_id ?? null,
+    Object.keys(result).length]), [['remove_household_member', null, 3], ['send_task_thanks', null, 4], ['transfer_household_admin', null, 4]]);
+  assert.equal((await named.stored())[2][1].previous_admin_id, owner, 'an account that is still here stays named');
+  assert.equal((await named.aboutGuest()).user_id, guest);
+  assert.deepEqual(await others(), before);
 });
