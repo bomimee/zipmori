@@ -69,7 +69,7 @@ const routes = {
   _layout: () => <Stack screenOptions={{ headerShown: false }} />,
   '(tabs)/_layout': TabLayout, '(tabs)/index': Home, '(tabs)/family': Family,
   search: SearchRoute, activity: ActivityRoute, 'deadlines/[id]': DeadlineDetailRoute,
-  'items/[id]': stub('물건 상세'), 'locations/[id]': stub('장소 상세'), 'tasks/[id]': stub('할 일 상세'), 'consumables/[id]': stub('소모품 상세'),
+  'items/[id]': stub('물건 상세'), 'locations/[id]': stub('장소 상세'), 'tasks/[id]': stub('집안일 상세'), 'consumables/[id]': stub('소모품 상세'),
   start: stub('시작 화면'), households: stub('가족 공간 선택'),
 };
 async function backTo(pathname: string) {
@@ -79,7 +79,7 @@ async function backTo(pathname: string) {
 
 test('HOM001_BTN_Search opens COM-003; each kind of result opens its own detail, which checks access again', async () => {
   await renderRouter(routes, { initialUrl: '/', wrapper: Providers });
-  await fireEvent.press(await screen.findByRole('button', { name: '물건·장소·할 일·만료일 검색' }));
+  await fireEvent.press(await screen.findByRole('button', { name: '물건·장소·집안일·만료일 검색' }));
   await waitFor(() => expect(screen).toHavePathname('/search'));
   await fireEvent.changeText(await screen.findByLabelText('검색어'), '공구');
   await fireEvent.press(screen.getByRole('button', { name: '검색' }));

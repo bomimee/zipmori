@@ -166,10 +166,10 @@ test('CNS-003 shows the schedule, place, product details and history, opens the 
   expect(onOpenItem).toHaveBeenCalledWith('purifier');
   await fireEvent.press(screen.getByRole('button', { name: '설정 변경' }));
   expect(onEdit).toHaveBeenCalledWith(expect.objectContaining({ consumable_id: 'filter', version: 3 }));
-  await fireEvent.press(screen.getByRole('button', { name: '교체 할 일 만들기' }));
+  await fireEvent.press(screen.getByRole('button', { name: '교체 집안일 만들기' }));
   expect(onAddTask).toHaveBeenCalledWith(expect.objectContaining({ item_id: 'purifier' }));
   // S22-G-B: as on the deadline detail, finishing a task is not a replacement.
-  expect(screen.getByText('할 일을 완료해도 교체는 따로 기록해요.')).toBeTruthy();
+  expect(screen.getByText('집안일을 완료해도 교체는 따로 기록해요.')).toBeTruthy();
 
   // CNS003_BTN_Replace: today by default; a future day or one before the last replacement is refused here.
   const day = screen.getByLabelText('실제 교체일 (예: 2026-12-01)');

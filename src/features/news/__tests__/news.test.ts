@@ -74,7 +74,7 @@ test('a week is told as one family: its days, the work of each kind, the tasks d
   expect(weekWork({ ...quiet('2026-12-21', '2026-12-27'), thanks: 9, wishes: ['피자'], stickers: ['lamp'] })).toBe(0);
   expect(workKinds.map((kind) => kind.key)).toEqual(['tasks_done', 'replaced', 'renewed', 'bought', 'items_added']);
   expect(workLines(busy)).toEqual([
-    { key: 'tasks_done', emoji: '✅', text: '할 일 8개를 끝냈어요' },
+    { key: 'tasks_done', emoji: '✅', text: '집안일 8개를 끝냈어요' },
     { key: 'replaced', emoji: '🧻', text: '소모품 1개를 교체했어요' },
     { key: 'renewed', emoji: '⏰', text: '만료일 2개를 갱신했어요' },
     { key: 'bought', emoji: '🛒', text: '살 것 3개를 샀어요' },

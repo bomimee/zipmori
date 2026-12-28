@@ -32,16 +32,16 @@ test('the household day is Asia/Seoul: it turns at 15:00 UTC', () => {
 test('TSK-002: a title and one assignee are required; due date defaults to today, time needs a date', () => {
   const draft = newTaskDraft('2026-12-11', 'me');
   expect(draft).toEqual({ title: '', description: '', priority: 'NORMAL', dueDate: '2026-12-11', dueTime: '', assignees: ['me'], item: null, notify: true, picture: null });
-  expect(validateTaskDraft(draft)).toEqual({ title: '할 일 이름은 1~100자로 입력해 주세요.' });
+  expect(validateTaskDraft(draft)).toEqual({ title: '집안일 이름은 1~100자로 입력해 주세요.' });
   expect(validateTaskDraft({ ...draft, title: '📌'.repeat(100), dueTime: '23:59' })).toEqual({});
   expect(validateTaskDraft({ ...draft, title: '📌'.repeat(101), description: '가'.repeat(1001), dueDate: '2026-02-30', dueTime: '24:00', assignees: [] })).toEqual({
-    title: '할 일 이름은 1~100자로 입력해 주세요.', description: '설명은 1000자 이하로 입력해 주세요.',
+    title: '집안일 이름은 1~100자로 입력해 주세요.', description: '설명은 1000자 이하로 입력해 주세요.',
     dueDate: '기한은 2026-03-01처럼 실제 날짜로 입력해 주세요.', dueTime: '시간은 09:30처럼 00:00~23:59로 입력해 주세요.',
     assignees: '담당자를 1명 이상 선택해 주세요.',
   });
-  expect(validateTaskDraft({ ...draft, title: '할 일', dueDate: '', dueTime: '09:00' })).toEqual({ dueTime: '시간을 정하려면 기한 날짜도 입력해 주세요.' });
-  expect(validateTaskDraft({ ...draft, title: '할 일', dueDate: '' })).toEqual({});
-  expect(validateTaskDraft({ ...draft, title: '할 일', assignees: Array.from({ length: 21 }, (_, i) => `m${i}`) }))
+  expect(validateTaskDraft({ ...draft, title: '집안일', dueDate: '', dueTime: '09:00' })).toEqual({ dueTime: '시간을 정하려면 기한 날짜도 입력해 주세요.' });
+  expect(validateTaskDraft({ ...draft, title: '집안일', dueDate: '' })).toEqual({});
+  expect(validateTaskDraft({ ...draft, title: '집안일', assignees: Array.from({ length: 21 }, (_, i) => `m${i}`) }))
     .toEqual({ assignees: '담당자는 20명까지 선택할 수 있어요.' });
   expect(newTaskDraft('2026-12-11', null).assignees).toEqual([]);
   expect(draftOfTask(task({ due_time: '09:30:00', description: '화요일', item_id: 'item', item_name: '공기청정기', assignees: ['a', 'b'] }))).toEqual({
@@ -179,9 +179,9 @@ test('task errors read as next steps; stale copies are told apart from a missing
   expect(taskErrorMessage({ code: '22023', message: 'ASSIGNEE_REQUIRED' })).toBe('담당자를 1명 이상 선택해 주세요.');
   expect(taskErrorMessage({ code: '22023', message: 'ASSIGNEE_NOT_MEMBER' })).toBe('선택한 담당자 중 지금 가족 구성원이 아닌 사람이 있어요. 담당자를 다시 골라 주세요.');
   expect(taskErrorMessage({ code: 'PT404', message: 'ITEM_NOT_FOUND' })).toBe('연결한 물건이 삭제됐거나 접근할 수 없어요. 물건 연결을 해제하거나 다시 골라 주세요.');
-  expect(taskErrorMessage({ code: 'PT409', message: 'ALREADY_DONE' })).toBe('이미 완료된 할 일이에요. 최신 상태를 확인해 주세요.');
-  expect(taskErrorMessage({ code: 'PT409', message: 'TASK_CHANGED' })).toBe('다른 가족이 먼저 이 할 일을 바꿨어요. 최신 내용을 불러온 뒤 다시 시도해 주세요.');
-  expect(taskErrorMessage({ code: 'PT404', message: 'NOT_FOUND' })).toBe('할 일을 찾을 수 없어요. 삭제됐거나 더 이상 접근할 수 없어요.');
+  expect(taskErrorMessage({ code: 'PT409', message: 'ALREADY_DONE' })).toBe('이미 완료된 집안일이에요. 최신 상태를 확인해 주세요.');
+  expect(taskErrorMessage({ code: 'PT409', message: 'TASK_CHANGED' })).toBe('다른 가족이 먼저 이 집안일을 바꿨어요. 최신 내용을 불러온 뒤 다시 시도해 주세요.');
+  expect(taskErrorMessage({ code: 'PT404', message: 'NOT_FOUND' })).toBe('집안일을 찾을 수 없어요. 삭제됐거나 더 이상 접근할 수 없어요.');
   expect(taskErrorMessage({ code: 'PGRST202', message: 'x' })).toBe('서버에 이 기능이 아직 준비되지 않았어요. 서버 업데이트 후 다시 시도해 주세요.');
   expect([{ code: 'PT409', message: 'ALREADY_DONE' }, { code: 'PT404', message: 'NOT_FOUND' }, { code: 'PT404', message: 'ITEM_NOT_FOUND' },
     { code: '22023', message: 'ASSIGNEE_REQUIRED' }].map(isStaleTaskError)).toEqual([true, true, false, false]);
@@ -245,8 +245,8 @@ test('step history and errors read as next steps', () => {
   const messages = ['STEPS_REMAINING', 'PARENT_DONE', 'STEP_ALREADY_DONE', 'STEP_DONE', 'STEPS_CHANGED', 'STEP_CHANGED'].map((message) =>
     taskErrorMessage({ code: 'PT409', message }));
   expect(messages).toEqual([
-    '아직 끝나지 않은 단계가 있어요. 단계를 모두 끝낸 뒤 할 일을 완료해 주세요.',
-    '완료된 할 일의 단계는 바꿀 수 없어요. 할 일의 완료를 취소한 뒤 다시 시도해 주세요.',
+    '아직 끝나지 않은 단계가 있어요. 단계를 모두 끝낸 뒤 집안일을 완료해 주세요.',
+    '완료된 집안일의 단계는 바꿀 수 없어요. 집안일의 완료를 취소한 뒤 다시 시도해 주세요.',
     '이미 완료된 단계예요. 최신 상태를 확인해 주세요.',
     '완료한 단계는 완료를 취소한 뒤 수정해 주세요.',
     '다른 가족이 단계를 추가하거나 삭제했어요. 최신 순서를 불러왔으니 다시 바꿔 주세요.',

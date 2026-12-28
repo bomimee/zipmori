@@ -74,7 +74,7 @@ test('FAM-003 shows the last 30 days newest first with the count, a page at a ti
 test('FAM003_BTN_Filter applies kind, member and dates together; reversed or unreal dates are refused; reset brings the defaults back', async () => {
   await show(<ActivityView householdId="home" onOpen={jest.fn()} />);
   await screen.findByText(/활동 25건/);
-  await fireEvent.press(within(screen.getByLabelText('유형')).getByRole('radio', { name: '할 일' }));
+  await fireEvent.press(within(screen.getByLabelText('유형')).getByRole('radio', { name: '집안일' }));
   expect(within(await screen.findByLabelText('구성원')).getAllByRole('radio').map((radio) => radio.props.accessibilityLabel))
     .toEqual(['전체', '나', '구성원 other-ac']);
   await fireEvent.press(within(screen.getByLabelText('구성원')).getByRole('radio', { name: '구성원 other-ac' }));

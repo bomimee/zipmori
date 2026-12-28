@@ -24,17 +24,17 @@ export function ItemTasks({ householdId, itemId, signal = 0, onOpen, onAdd }: Pr
   const today = householdToday();
   const hidden = list.total - list.tasks.length;
   return <Card>
-    <Heading>연관 할 일</Heading>
-    {list.status === 'loading' && <Body>할 일을 불러오고 있어요.</Body>}
+    <Heading>연관 집안일</Heading>
+    {list.status === 'loading' && <Body>집안일을 불러오고 있어요.</Body>}
     {list.status === 'error' && <>
       <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{list.error}</Text>
-      <Button variant="outline" label="할 일 다시 불러오기" onPress={list.retry} />
+      <Button variant="outline" label="집안일 다시 불러오기" onPress={list.retry} />
     </>}
-    {list.status === 'ready' && !list.tasks.length && <EmptyState emoji="✏️">연결된 할 일이 없어요.</EmptyState>}
+    {list.status === 'ready' && !list.tasks.length && <EmptyState emoji="✏️">연결된 집안일이 없어요.</EmptyState>}
     {list.tasks.map((task) => <ListRow key={task.task_id} title={task.title} onPress={() => onOpen(task.occurrence_id)}
       detail={[statusText(task), formatDue(task.due_date, task.due_time, today), assigneeSummary(task.assignees, session?.user.id, names),
         task.repeating && '반복'].filter(Boolean).join(' · ')} />)}
-    {hidden > 0 && <Body>{`가까운 ${list.tasks.length}개만 보여요. 나머지 ${hidden}개는 할 일 탭에서 찾아 주세요.`}</Body>}
-    <Button variant="outline" label="이 물건 관련 할 일 추가" onPress={onAdd} />
+    {hidden > 0 && <Body>{`가까운 ${list.tasks.length}개만 보여요. 나머지 ${hidden}개는 집안일 탭에서 찾아 주세요.`}</Body>}
+    <Button variant="outline" label="이 물건 관련 집안일 추가" onPress={onAdd} />
   </Card>;
 }

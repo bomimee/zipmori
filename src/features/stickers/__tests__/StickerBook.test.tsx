@@ -33,7 +33,7 @@ test('the book shows the household hearts, how to earn them, and each sticker by
   // The bar repeats that sentence for the eye only. On the web only aria-hidden keeps it from screen readers.
   expect(screen.queryByTestId('heart-bar')).toBeNull();
   expect(screen.getByTestId('heart-bar', { includeHiddenElements: true }).props['aria-hidden']).toBe(true);
-  expect(screen.getByLabelText('할 일 완료: 하트 1개')).toBeTruthy();
+  expect(screen.getByLabelText('집안일 완료: 하트 1개')).toBeTruthy();
   expect(screen.getByLabelText('소모품 교체: 하트 2개')).toBeTruthy();
   expect(screen.getByLabelText('만료일 갱신: 하트 2개')).toBeTruthy();
   expect(screen.getByRole('header', { name: '모은 스티커 3 / 5' })).toBeTruthy();

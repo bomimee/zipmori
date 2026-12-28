@@ -1,6 +1,6 @@
 import { memberLabel } from '@/features/household/members';
 import { supabase } from '@/lib/supabase';
-import { isCalendarDate } from '@/shared/dates';
+import { addDays, addMonths, isCalendarDate } from '@/shared/dates';
 
 // S11 (TSK-005, TC-013): repeat rules. Every date is computed by the server, by one function that both
 // the preview and the generation use, so what the preview shows is what gets created.
@@ -60,6 +60,46 @@ export const repeatDraftOf = (repeat: TaskRepeat | null, start: string): RepeatD
   // An order that everyone has left is still an order: the rule rotates, with nobody to take a turn.
   assign: repeat.rotation ? 'ROTATE' : 'FIXED', rotation: repeat.rotation ?? [],
 } : newRepeatDraft(start));
+
+/** S24-C: how often a new task comes back, chosen in the form that adds it; '' until someone has chosen. */
+export type RepeatEvery = 'ONCE' | RepeatFrequency;
+export const repeatEveryLabels: Record<RepeatEvery, string> = { ONCE: '한 번만', ...repeatFrequencyLabels };
+/** `weekdays` and `dayOfMonth` are null while they follow the day the task starts on. */
+export type RepeatPlan = { every: RepeatEvery | ''; interval: string; weekdays: number[] | null; dayOfMonth: string | null };
+export type RepeatPlanErrors = Pick<RepeatFieldErrors, 'interval' | 'weekdays' | 'dayOfMonth'> & { every?: string };
+/** A new task: once, and a repeat starts from the task's own day. */
+export const oncePlan: RepeatPlan = { every: 'ONCE', interval: '1', weekdays: null, dayOfMonth: null };
+/** A common chore (S23-C): how often is the household's to say, so nothing is filled in. */
+export const openPlan: RepeatPlan = { every: '', interval: '1', weekdays: [], dayOfMonth: '' };
+/** The plan as TSK-005's form values: no end date, no early reminder and the same people every time. */
+export const planDraft = (plan: RepeatPlan, start: string): RepeatDraft => {
+  const base = newRepeatDraft(start);
+  return {
+    ...base, enabled: plan.every !== '' && plan.every !== 'ONCE',
+    frequency: plan.every === '' || plan.every === 'ONCE' ? base.frequency : plan.every, interval: plan.interval,
+    weekdays: plan.weekdays ?? base.weekdays, dayOfMonth: plan.dayOfMonth ?? base.dayOfMonth,
+  };
+};
+export const validateRepeatPlan = (plan: RepeatPlan, start: string): RepeatPlanErrors =>
+  (plan.every === '' ? { every: '얼마나 자주 할지 골라 주세요.' } : validateRepeatDraft(planDraft(plan, start), start));
+
+/**
+ * The first day a repeat falls on from `start`: that day, or the nearest one after it that the rule names. The task is
+ * made for this day and the repeat starts from it. A day the month does not have is its last day, as in the rule (D-05).
+ */
+export function firstRepeatDay(draft: RepeatDraft, start: string) {
+  if (!draft.enabled || draft.frequency === 'DAILY') return start;
+  if (draft.frequency === 'WEEKLY') {
+    for (let ahead = 0; ahead < 7; ahead += 1) {
+      const day = addDays(start, ahead);
+      if (draft.weekdays.includes(isoWeekday(day))) return day;
+    }
+    return start;
+  }
+  const wanted = `${start.slice(0, 8)}${draft.dayOfMonth.trim().padStart(2, '0')}`;
+  const thisMonth = addMonths(wanted, 0);
+  return thisMonth >= start ? thisMonth : addMonths(wanted, 1);
+}
 
 const whole = (value: string, min: number, max: number) => /^\d{1,3}$/.test(value.trim()) && Number(value) >= min && Number(value) <= max;
 /** TSK-005 checks before the server's: no zero interval, a weekday for weekly, a day for monthly, an end after the start. */

@@ -67,11 +67,11 @@ test('S23-J this week and last week are told as one family: each kind of work on
   // 8 tasks, 1 consumable, 2 bought, 1 thing added; thanks are not work.
   expect(card('이번 주').getByText('함께 한 일 12개')).toBeTruthy();
   expect(lines('이번 주')).toEqual([
-    '할 일 8개를 끝냈어요', '소모품 1개를 교체했어요', '살 것 2개를 샀어요', '물건 1개를 등록했어요',
+    '집안일 8개를 끝냈어요', '소모품 1개를 교체했어요', '살 것 2개를 샀어요', '물건 1개를 등록했어요',
     '고마워요를 3번 전했어요', '소원을 이뤘어요: 피자, 치킨 파티', '새 스티커를 모았어요: 액자, 스탠드, 소파',
   ]);
   // Each line is read as its sentence; the emoji beside it is for the eye.
-  expect(screen.getByLabelText('할 일 8개를 끝냈어요')).toBeTruthy();
+  expect(screen.getByLabelText('집안일 8개를 끝냈어요')).toBeTruthy();
   expect(screen.queryByText('✅')).toBeNull();
   expect(marks('이번 주')).toEqual(['✅', '🧻', '🛒', '📦', '💛', '🎁', '✨']);
   expect(pictures('2026-12-21')).toBe(3);
@@ -80,7 +80,7 @@ test('S23-J this week and last week are told as one family: each kind of work on
 
   expect(card('지난주').getByText('12월 14일 ~ 12월 20일')).toBeTruthy();
   expect(card('지난주').getByText('함께 한 일 3개')).toBeTruthy();
-  expect(lines('지난주')).toEqual(['할 일 2개를 끝냈어요', '만료일 1개를 갱신했어요']);
+  expect(lines('지난주')).toEqual(['집안일 2개를 끝냈어요', '만료일 1개를 갱신했어요']);
   expect(marks('지난주')).toEqual(['✅', '⏰']);
   expect(card('지난주').getByText('자주 한 일: 설거지 2번')).toBeTruthy();
   expect(screen.queryByTestId('news-stickers-2026-12-14')).toBeNull();
@@ -91,7 +91,7 @@ test('S23-J this week and last week are told as one family: each kind of work on
 test('a week with nothing to tell says so; a week of thanks alone has no work to count', async () => {
   jest.mocked(getFamilyNews).mockResolvedValueOnce(news(quiet('2026-12-21', '2026-12-27'), quiet('2026-12-14', '2026-12-20')));
   const view = await show(<NewsView householdId="home" />);
-  expect(await screen.findByText('이번 주에 함께 한 일이 아직 없어요. 할 일을 끝내거나 고마워요를 전하면 여기에 모여요.')).toBeTruthy();
+  expect(await screen.findByText('이번 주에 함께 한 일이 아직 없어요. 집안일을 끝내거나 고마워요를 전하면 여기에 모여요.')).toBeTruthy();
   expect(screen.getByText('지난주에는 함께 한 일이 없었어요.')).toBeTruthy();
   expect(screen.getAllByText('🌱', hidden)).toHaveLength(2);
   expect(card('이번 주').getByText('12월 21일 ~ 12월 27일')).toBeTruthy();

@@ -9,9 +9,9 @@ export function TasksScreen() {
   const router = useRouter();
   const signal = useFocusSignal();
   const { selected } = useHousehold();
-  return <Screen title="할 일">
+  return <Screen title="집안일">
     {selected && <TaskList key={selected.id} householdId={selected.id} refreshSignal={signal}
       onOpen={(task) => router.push(`/tasks/${task.occurrence_id}`)} onAdd={() => router.push('/tasks/new')}
-      onAddRepeating={() => router.push('/tasks/new?repeat=1')} onOpenStarter={() => router.push('/starter')} />}
+      onOpenStarter={() => router.push('/starter')} />}
   </Screen>;
 }

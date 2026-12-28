@@ -41,7 +41,7 @@ test('the actual five-tab layout opens each screen and returns home', async () =
   await screen.findByRole('header', { name: '집모리' });
   const destinations = [
     ['물건', '/items', '물건'],
-    ['할 일', '/tasks', '할 일'],
+    ['집안일', '/tasks', '집안일'],
     ['장보기', '/shopping', '장보기'],
     ['가족', '/family', '가족'],
     ['홈', '/', '집모리'],

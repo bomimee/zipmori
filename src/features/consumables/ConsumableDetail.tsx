@@ -107,8 +107,8 @@ export function ConsumableDetail({ householdId, consumableId, refreshSignal = 0,
     </Card>
     <Card>
       <Button variant="outline" label="설정 변경" onPress={() => onEdit(consumable)} />
-      <Button variant="outline" label="교체 할 일 만들기" onPress={() => onAddTask(consumable)} />
-      <Body>할 일을 완료해도 교체는 따로 기록해요.</Body>
+      <Button variant="outline" label="교체 집안일 만들기" onPress={() => onAddTask(consumable)} />
+      <Body>집안일을 완료해도 교체는 따로 기록해요.</Body>
     </Card>
     <ConsumableDelete key={consumable.version} householdId={householdId} consumable={consumable} onDeleted={onClose}
       onStale={(text) => { setMessage(''); setError(text); refresh(); }} />

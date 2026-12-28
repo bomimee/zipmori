@@ -111,7 +111,7 @@ test('the schedule on the home opens EXP-001; a deadline is added, opened, edite
   expect(updateDeadline).toHaveBeenCalledWith(expect.objectContaining({ deadlineId: 'd-1', expectedVersion: 1, title: '자동차 정기 검사' }), 'request');
   expect(await screen.findByRole('header', { name: '자동차 정기 검사' })).toBeTruthy();
 
-  await fireEvent.press(screen.getByRole('button', { name: '준비 할 일 만들기' }));
+  await fireEvent.press(screen.getByRole('button', { name: '준비할 일 만들기' }));
   await waitFor(() => expect(screen).toHavePathname('/tasks/new'));
   expect(screen).toHaveSearchParams({ deadline: 'd-1' });
   expect(await screen.findByText('준비할 만료일: 자동차 정기 검사. 이 만료일을 볼 수 있는 가족만 보고 맡을 수 있어요.')).toBeTruthy();
@@ -135,8 +135,8 @@ test('EXP002_BTN_Delete from the edit screen returns to EXP-001', async () => {
 test('a prep task for a deadline that cannot be read is not made', async () => {
   await renderRouter(routes, { initialUrl: '/tasks/new?deadline=secret', wrapper: Providers });
   expect(await screen.findByText('만료일을 찾을 수 없어요. 삭제됐거나 볼 수 있는 범위가 바뀌었어요.')).toBeTruthy();
-  expect(screen.getByText('준비 할 일은 만료일을 볼 수 있을 때만 만들 수 있어요.')).toBeTruthy();
-  expect(screen.queryByLabelText('할 일 이름')).toBeNull();
+  expect(screen.getByText('준비할 일은 만료일을 볼 수 있을 때만 만들 수 있어요.')).toBeTruthy();
+  expect(screen.queryByLabelText('집안일 이름')).toBeNull();
 });
 
 test('a missing deadline leaves for the list', async () => {
@@ -182,15 +182,15 @@ test('S23-F a family birthday: its own form and titles from EXP-001, an idea ope
   expect(screen.queryByRole('header', { name: '만료일 상세' })).toBeNull();
 
   // An idea starts the prep task with its name, to be ready by the birthday.
-  await fireEvent.press(await screen.findByRole('button', { name: '케이크 예약 할 일 만들기' }));
+  await fireEvent.press(await screen.findByRole('button', { name: '케이크 예약, 준비할 일로 만들기' }));
   await waitFor(() => expect(screen).toHavePathname('/tasks/new'));
   expect(screen).toHaveSearchParams({ deadline: 'd-1', title: '케이크 예약' });
   expect(await screen.findByText('준비할 생일: 외할머니 생신. 이 생일을 볼 수 있는 가족만 보고 맡을 수 있어요.')).toBeTruthy();
-  expect(screen.getByLabelText('할 일 이름').props.value).toBe('케이크 예약');
+  expect(screen.getByLabelText('집안일 이름').props.value).toBe('케이크 예약');
   expect(screen.getByLabelText('기한 (선택, 예: 2026-03-01)').props.value).toBe(day);
   await backTo('/deadlines/d-1');
   // The plain button starts with no name.
-  await fireEvent.press(await screen.findByRole('button', { name: '준비 할 일 만들기' }));
+  await fireEvent.press(await screen.findByRole('button', { name: '준비할 일 만들기' }));
   await waitFor(() => expect(screen).toHavePathname('/tasks/new'));
   expect(screen).toHaveSearchParams({ deadline: 'd-1' });
   await backTo('/deadlines/d-1');
@@ -292,11 +292,11 @@ test('S23-F EXP-003 names itself by what it reads: a push or an old link carries
 
 test('S23-F TSK-002 takes a name to start from, trimmed and cut to what the form allows', async () => {
   await renderRouter(routes, { initialUrl: `/tasks/new?title=${encodeURIComponent(`  ${'가'.repeat(120)}  `)}`, wrapper: Providers });
-  expect((await screen.findByLabelText('할 일 이름')).props.value).toBe('가'.repeat(100));
+  expect((await screen.findByLabelText('집안일 이름')).props.value).toBe('가'.repeat(100));
   await act(async () => { router.replace('/tasks/new?title=%20%20'); });
-  await waitFor(() => expect(screen.getByLabelText('할 일 이름').props.value).toBe(''));
+  await waitFor(() => expect(screen.getByLabelText('집안일 이름').props.value).toBe(''));
   await act(async () => { router.replace(`/tasks/new?title=${encodeURIComponent('편지 쓰기')}`); });
-  await waitFor(() => expect(screen.getByLabelText('할 일 이름').props.value).toBe('편지 쓰기'));
+  await waitFor(() => expect(screen.getByLabelText('집안일 이름').props.value).toBe('편지 쓰기'));
   // Not a prep task: it keeps the usual day.
   expect(screen.getByLabelText('기한 (선택, 예: 2026-03-01)').props.value).toBe(today);
 });

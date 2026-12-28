@@ -208,10 +208,10 @@ test('under the date: the day that will be saved and how far it is', () => {
   expect(describeBirthdayDay({ day: '5월 3일', yearly: false }, today)).toBeNull();
   expect(describeBirthdayDay({ day: '2027-05-03', yearly: true }, today)).toBe('다가오는 생일: 2027년 5월 3일 (월) · D-143');
   expect(describeBirthdayDay({ day: ' 1990-05-03 ', yearly: true }, today))
-    .toBe('다가오는 생일: 2027년 5월 3일 (월) · D-143 · 연도는 상관없어요. 해마다 이 날로 알려요.');
+    .toBe('다가오는 생일: 2027년 5월 3일 (월) · D-143 · 연도는 상관없어요. 해마다 같은 날짜로 알려요.');
   expect(describeBirthdayDay({ day: today, yearly: true }, today)).toBe('다가오는 생일: 오늘 · D-day');
   expect(describeBirthdayDay({ day: '2026-12-10', yearly: true }, today))
-    .toBe('다가오는 생일: 2027년 12월 10일 (금) · D-364 · 연도는 상관없어요. 해마다 이 날로 알려요.');
+    .toBe('다가오는 생일: 2027년 12월 10일 (금) · D-364 · 연도는 상관없어요. 해마다 같은 날짜로 알려요.');
   expect(describeBirthdayDay({ day: '2027-02-17', yearly: false }, today)).toBe('생일: 2027년 2월 17일 (수) · D-68');
   expect(describeBirthdayDay({ day: today, yearly: false }, today)).toBe('생일: 오늘 · D-day');
   expect(describeBirthdayDay({ day: '2026-12-01', yearly: false }, today)).toBe('12월 1일 (화) · D+10 · 지난 날짜예요.');
@@ -222,7 +222,7 @@ test('P-05: who will see it is said before saving, and who sees it after', () =>
   expect(describeBirthdayReaders(outsideHousehold, 'me', family, 'me', names))
     .toEqual(['가족 모두가 보고, 가족 모두에게 미리 알려요.', '가족 누구나 고치고 지울 수 있어요.']);
   expect(describeBirthdayReaders('partner', 'me', family, 'me', names)).toEqual([
-    '아빠님에게는 이 생일과 준비 할 일이 보이지 않고, 알림도 가지 않아요.', '나, 하준에게만 보이고 미리 알려요.',
+    '아빠님에게는 이 생일과 준비할 일이 보이지 않고, 알림도 가지 않아요.', '나, 하준에게만 보이고 미리 알려요.',
     '고치고 지우는 것은 등록한 사람만 할 수 있어요.',
   ]);
   expect(describeBirthdayReaders('partner', 'me', ['me', 'partner'], 'me', names)[1]).toBe('지금은 등록한 사람만 보고 알림을 받아요.');

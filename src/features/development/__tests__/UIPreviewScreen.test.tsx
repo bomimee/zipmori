@@ -35,24 +35,24 @@ test('S21-H: the design pieces show made-up people and hearts; faces stay decora
   expect(screen.getByRole('header', { name: '디자인 요소' })).toBeTruthy();
   expect(screen.getByText('예시 사람과 하트예요. 실제 가족 데이터가 아니고 저장되지 않아요.')).toBeTruthy();
   expect(screen.getAllByRole('image', { name: /^예시 아바타 \d$/ })).toHaveLength(4);
-  const row = screen.getByRole('button', { name: '예시 할 일, 오늘 · 담당 예시 4명' });
+  const row = screen.getByRole('button', { name: '예시 집안일, 오늘 · 담당 예시 4명' });
   expect(screen.queryByTestId('assignee-faces')).toBeNull();
   expect(screen.getByText('+1', { includeHiddenElements: true })).toBeTruthy();
   await fireEvent.press(row);
-  expect(screen.getByText('예시 할 일 줄을 1번 눌렀어요.')).toBeTruthy();
-  expect(screen.getByText("'예시 할 일'을(를) 완료했어요. 가족 하트 +1 (오늘 3/10).")).toBeTruthy();
+  expect(screen.getByText('예시 집안일 줄을 1번 눌렀어요.')).toBeTruthy();
+  expect(screen.getByText("'예시 집안일'을(를) 완료했어요. 가족 하트 +1 (오늘 3/10).")).toBeTruthy();
 });
 
 test('S21-I: the example week, choices and password field; a day cell selects, and chips keep the 48 touch size', async () => {
   await render(<UIPreviewScreen />);
   expect(screen.getByRole('header', { name: '버튼 안 배치' })).toBeTruthy();
   // S23-F: the fullest cell holds all four marks.
-  const busy = screen.getByRole('button', { name: '12월 17일 목요일, 할 일 1개, 교체 1개, 만료 1개, 생일 1개' });
+  const busy = screen.getByRole('button', { name: '12월 17일 목요일, 집안일 1개, 교체 1개, 만료 1개, 생일 1개' });
   expect(busy.props.accessibilityState.selected).toBe(true);
   const today = screen.getByRole('button', { name: '12월 16일 수요일, 오늘, 일정 없음' });
   await fireEvent.press(today);
   expect(screen.getByRole('button', { name: '12월 16일 수요일, 오늘, 일정 없음' }).props.accessibilityState.selected).toBe(true);
-  expect(screen.getByRole('button', { name: '12월 17일 목요일, 할 일 1개, 교체 1개, 만료 1개, 생일 1개' }).props.accessibilityState.selected).toBe(false);
+  expect(screen.getByRole('button', { name: '12월 17일 목요일, 집안일 1개, 교체 1개, 만료 1개, 생일 1개' }).props.accessibilityState.selected).toBe(false);
   for (const chip of [...screen.getAllByRole('radio'), ...screen.getAllByRole('checkbox')]) {
     expect(StyleSheet.flatten(chip.props.style)).toEqual(expect.objectContaining({ minHeight: 48, minWidth: 48 }));
   }
@@ -66,7 +66,7 @@ test('S21-I: the example week, choices and password field; a day cell selects, a
 
 test('S23-D: the example row sits beside the narrow thanks chip; the chip is pressed on its own and sends nothing', async () => {
   await render(<UIPreviewScreen />);
-  const row = screen.getByRole('button', { name: '예시로 길게 쓴 할 일 이름이 줄바꿈되는지 보기, 예시 사람 · 어제 완료' });
+  const row = screen.getByRole('button', { name: '예시로 길게 쓴 집안일 이름이 줄바꿈되는지 보기, 예시 사람 · 어제 완료' });
   const chip = screen.getByRole('button', { name: '예시 고마워요 보내기' });
   // Side by side: the row takes the room that is left, the chip keeps its word and its 48 touch size.
   const pair = screen.getByTestId('preview-thanks-row');
@@ -77,9 +77,9 @@ test('S23-D: the example row sits beside the narrow thanks chip; the chip is pre
   expect(screen.queryByText(/예시 고마워요를/)).toBeNull();
   await fireEvent.press(chip);
   expect(screen.getByText('예시 고마워요를 1번 눌렀어요. 보내지지 않아요.')).toBeTruthy();
-  expect(screen.queryByText(/예시 할 일 줄을/)).toBeNull();
+  expect(screen.queryByText(/예시 집안일 줄을/)).toBeNull();
   await fireEvent.press(row);
-  expect(screen.getByText('예시 할 일 줄을 1번 눌렀어요.')).toBeTruthy();
+  expect(screen.getByText('예시 집안일 줄을 1번 눌렀어요.')).toBeTruthy();
   expect(screen.getByText('예시 고마워요를 1번 눌렀어요. 보내지지 않아요.')).toBeTruthy();
 });
 

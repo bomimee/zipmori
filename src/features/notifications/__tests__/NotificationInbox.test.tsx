@@ -21,7 +21,7 @@ jest.mock('../notifications', () => ({
 const today = householdToday();
 const note = (id: number, extra: Partial<InboxNotification> = {}): InboxNotification => ({
   id, kind: 'TASK', subject_id: `o${id}`, due_on: today, days_before: 0, shown_at: '2026-12-11T00:30:00Z', read_at: null, snoozed: false,
-  title: `할 일 ${id}`, source_state: 'OPEN', due_time: null, activity_kind: null, actor_id: null, ...extra,
+  title: `집안일 ${id}`, source_state: 'OPEN', due_time: null, activity_kind: null, actor_id: null, ...extra,
 });
 const laundry = note(9, { title: '빨래' });
 const filter = note(8, { kind: 'CONSUMABLE', subject_id: 'c8', title: '정수기 필터' });
@@ -52,7 +52,7 @@ test('COM-004 lists each source as it is now; opening reads the row first, a gon
   expect(await screen.findByRole('button', { name: label('빨래', laundry) })).toBeTruthy();
   expect(screen.getByRole('button', { name: label('설거지', done) })).toBeTruthy();
   expect(screen.getByRole('button', { name: label('구성원 guest-ac님이 가족에 참여했어요', joined) })).toBeTruthy();
-  const deleted = screen.getByRole('button', { name: label('삭제된 할 일', gone) });
+  const deleted = screen.getByRole('button', { name: label('삭제된 집안일', gone) });
   expect(deleted.props.accessibilityState).toMatchObject({ disabled: true });
   expect(screen.getByText('삭제된 항목의 알림은 남지만 열 수 없어요.')).toBeTruthy();
   // Done, deleted and family rows offer no actions; a deadline only snoozes (its new date is chosen on its detail).
@@ -85,7 +85,7 @@ test('S23-D a thanks is a row that names its sender and the task; it opens the t
   const sent = await screen.findByRole('button', { name: label('구성원 mom-acco님이 고마워요를 보냈어요', thanks) });
   expect(notificationDetail(thanks, today)).toContain('고마워요 · 설거지 · 안 읽음');
   expect(screen.getByRole('button', { name: label('구성원 mom-acco님이 고마워요를 보냈어요', orphan) }).props.accessibilityState).toMatchObject({ disabled: true });
-  expect(notificationDetail(orphan, today)).toContain('고마워요 · 삭제된 할 일 · 읽음');
+  expect(notificationDetail(orphan, today)).toContain('고마워요 · 삭제된 집안일 · 읽음');
   expect(screen.queryByRole('button', { name: /바로 완료$|교체 완료$|알림 내일로 미루기$/ })).toBeNull();
 
   await fireEvent.press(sent);
@@ -97,7 +97,7 @@ test('S23-D a thanks is a row that names its sender and the task; it opens the t
   await fireEvent.press(screen.getByRole('radio', { name: '고마워요' }));
   await waitFor(() => expect(listNotifications).toHaveBeenLastCalledWith({ householdId: 'home', filters: { kind: 'THANKS', read: 'ALL' }, after: null }));
   expect(screen.getAllByRole('radio').map((chip) => chip.props.accessibilityLabel))
-    .toEqual(['전체', '할 일', '교체', '만료·생일', '가족 활동', '고마워요', '가족 소식', '전체', '안 읽음']);
+    .toEqual(['전체', '집안일', '교체', '만료·생일', '가족 활동', '고마워요', '가족 소식', '전체', '안 읽음']);
 });
 
 test('S23-J-B the week\'s news is a row of its own: it names its week, opens the news and offers nothing else; its chip filters to it', async () => {
@@ -131,7 +131,7 @@ test('read all, quick complete and snooze each end in a fresh list; a newer stat
   await waitFor(() => expect(screen.getByRole('button', { name: '이 가족 공간의 알림 모두 읽음으로 표시' }).props.accessibilityState).toMatchObject({ disabled: true }));
 
   await fireEvent.press(await screen.findByRole('button', { name: '빨래 바로 완료' }));
-  expect(await screen.findByText('할 일을 완료했어요: 빨래')).toBeTruthy();
+  expect(await screen.findByText('집안일을 완료했어요: 빨래')).toBeTruthy();
   expect(completeFromNotification).toHaveBeenCalledWith('home', laundry, 'request-1', today);
   const calls = jest.mocked(listNotifications).mock.calls.length;
   jest.mocked(completeFromNotification).mockRejectedValueOnce({ code: 'P0001', message: 'ALREADY_REPLACED' });

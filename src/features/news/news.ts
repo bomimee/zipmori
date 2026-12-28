@@ -29,7 +29,7 @@ export type FamilyNews = { today: string; thisWeek: FamilyWeek; lastWeek: Family
 
 /** The kinds of work a week counts, in the order they are told. Thanks, wishes and stickers are told apart from them. */
 export const workKinds = [
-  { key: 'tasks_done', emoji: '✅', say: (count: number) => `할 일 ${count}개를 끝냈어요` },
+  { key: 'tasks_done', emoji: '✅', say: (count: number) => `집안일 ${count}개를 끝냈어요` },
   { key: 'replaced', emoji: '🧻', say: (count: number) => `소모품 ${count}개를 교체했어요` },
   { key: 'renewed', emoji: '⏰', say: (count: number) => `만료일 ${count}개를 갱신했어요` },
   { key: 'bought', emoji: '🛒', say: (count: number) => `살 것 ${count}개를 샀어요` },

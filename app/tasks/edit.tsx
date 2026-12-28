@@ -7,6 +7,6 @@ export default function EditTaskRoute() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const leave = () => (router.canGoBack() ? router.back() : router.replace(`/tasks/${id}`));
-  return <HouseholdStackRoute title="할 일 수정">{(household) => <EditTask key={`${household.id}:${id}`} householdId={household.id} occurrenceId={id}
+  return <HouseholdStackRoute title="집안일 수정">{(household) => <EditTask key={`${household.id}:${id}`} householdId={household.id} occurrenceId={id}
     onSaved={leave} onCancel={leave} />}</HouseholdStackRoute>;
 }

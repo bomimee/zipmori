@@ -56,17 +56,17 @@ test('day counts and labels name each kind on a day; rows say kind, time, status
   ];
   const counts = dayCounts(events);
   expect(counts.get('2026-12-11')).toEqual({ TASK: 2, CONSUMABLE: 1, DEADLINE: 0, BIRTHDAY: 0 });
-  expect(dayCellLabel('2026-12-11', '2026-12-11', counts.get('2026-12-11'))).toBe('12월 11일 금요일, 오늘, 할 일 2개, 교체 1개');
+  expect(dayCellLabel('2026-12-11', '2026-12-11', counts.get('2026-12-11'))).toBe('12월 11일 금요일, 오늘, 집안일 2개, 교체 1개');
   expect(dayCellLabel('2026-12-10', '2026-12-11', counts.get('2026-12-10'))).toBe('12월 10일 목요일, 만료 1개');
   expect(dayCellLabel('2026-12-12', '2026-12-11', undefined)).toBe('12월 12일 토요일, 일정 없음');
 
-  expect(eventDetail(event({ event_time: '08:30:00', assignees: ['me', 'other-account'], repeating: true }), 'me')).toBe('공동 할 일 · 08:30 · 예정 · 나 외 1명 · 반복');
+  expect(eventDetail(event({ event_time: '08:30:00', assignees: ['me', 'other-account'], repeating: true }), 'me')).toBe('공동 집안일 · 08:30 · 예정 · 나 외 1명 · 반복');
   // S24-A: shared is a task with more than one assignee, mine or not; one person's task stays a plain one.
-  expect(eventDetail(event({ assignees: ['a-account', 'b-account'] }), 'me')).toMatch(/^공동 할 일 · /);
-  expect(eventDetail(event({ assignees: ['a-account'] }), 'me')).toMatch(/^할 일 · /);
+  expect(eventDetail(event({ assignees: ['a-account', 'b-account'] }), 'me')).toMatch(/^공동 집안일 · /);
+  expect(eventDetail(event({ assignees: ['a-account'] }), 'me')).toMatch(/^집안일 · /);
   // Only a task is ever called one.
   expect(eventDetail(event({ kind: 'CONSUMABLE', status: 'DUE_SOON', assignees: ['a-account', 'b-account'] }), 'me')).toMatch(/^교체 · /);
-  expect(eventDetail(event({ status: 'IN_PROGRESS', late: true }), 'me')).toBe('할 일 · 진행 중 · 기한 지남 · 담당자 없음');
+  expect(eventDetail(event({ status: 'IN_PROGRESS', late: true }), 'me')).toBe('집안일 · 진행 중 · 기한 지남 · 담당자 없음');
   expect(eventDetail(event({ kind: 'CONSUMABLE', status: 'OVERDUE', late: true, assignees: ['other-account'], item_name: '공기청정기' }), 'me'))
     .toBe('교체 · 교체 지남 · 담당 구성원 other-ac · 물건 공기청정기');
   expect(eventDetail(event({ kind: 'DEADLINE', status: 'DUE_SOON', category: 'CAR', visibility: 'PRIVATE' }), 'me')).toBe('만료 · 만료 임박 · 자동차 · 나만 보기');
@@ -105,10 +105,10 @@ test('S23-F a birthday is its own mark on a day and its own words in a row, thou
   const expiry = event({ id: 'd1', kind: 'DEADLINE', category: 'CAR', status: 'DUE_SOON', visibility: 'HOUSEHOLD' });
   // What the server filters by, and what the filter chips are called.
   expect(calendarKinds).toEqual(['TASK', 'CONSUMABLE', 'DEADLINE']);
-  expect(calendarKindLabels).toEqual({ TASK: '할 일', CONSUMABLE: '교체', DEADLINE: '만료·생일' });
+  expect(calendarKindLabels).toEqual({ TASK: '집안일', CONSUMABLE: '교체', DEADLINE: '만료·생일' });
   // What a day shows.
   expect(calendarMarks).toEqual(['TASK', 'CONSUMABLE', 'DEADLINE', 'BIRTHDAY']);
-  expect(calendarMarkLabels).toEqual({ TASK: '할 일', CONSUMABLE: '교체', DEADLINE: '만료', BIRTHDAY: '생일' });
+  expect(calendarMarkLabels).toEqual({ TASK: '집안일', CONSUMABLE: '교체', DEADLINE: '만료', BIRTHDAY: '생일' });
   expect([markOf(birthday), markOf(expiry), markOf(event({})), markOf(event({ kind: 'CONSUMABLE' }))]).toEqual(['BIRTHDAY', 'DEADLINE', 'TASK', 'CONSUMABLE']);
   // Only a deadline can be a birthday.
   expect(markOf({ kind: 'TASK', category: 'BIRTHDAY' })).toBe('TASK');
@@ -116,7 +116,7 @@ test('S23-F a birthday is its own mark on a day and its own words in a row, thou
   const counts = dayCounts([birthday, expiry, event({ id: 't1' }), event({ id: 'b2', kind: 'DEADLINE', category: 'BIRTHDAY', event_date: '2026-12-12' })]);
   expect(counts.get('2026-12-11')).toEqual({ TASK: 1, CONSUMABLE: 0, DEADLINE: 1, BIRTHDAY: 1 });
   expect(counts.get('2026-12-12')).toEqual({ TASK: 0, CONSUMABLE: 0, DEADLINE: 0, BIRTHDAY: 1 });
-  expect(dayCellLabel('2026-12-11', '2026-12-11', counts.get('2026-12-11'))).toBe('12월 11일 금요일, 오늘, 할 일 1개, 만료 1개, 생일 1개');
+  expect(dayCellLabel('2026-12-11', '2026-12-11', counts.get('2026-12-11'))).toBe('12월 11일 금요일, 오늘, 집안일 1개, 만료 1개, 생일 1개');
   expect(dayCellLabel('2026-12-12', '2026-12-11', counts.get('2026-12-12'))).toBe('12월 12일 토요일, 생일 1개');
 
   // Its row says a birthday, not a category of expiry; it is "today" only when its day is today.

@@ -9,7 +9,7 @@ export default function TaskDetailRoute() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const signal = useFocusSignal();
   const close = () => (router.canGoBack() ? router.back() : router.replace('/tasks'));
-  return <HouseholdStackRoute title="할 일 상세">{(household) => <TaskDetail key={`${household.id}:${id}`} householdId={household.id} occurrenceId={id}
+  return <HouseholdStackRoute title="집안일 상세">{(household) => <TaskDetail key={`${household.id}:${id}`} householdId={household.id} occurrenceId={id}
     refreshSignal={signal} onEdit={(task) => router.push(`/tasks/edit?id=${task.occurrence_id}`)}
     onSteps={(task) => router.push(`/tasks/steps?id=${task.occurrence_id}`)}
     onRepeat={(task) => router.push(`/tasks/repeat?id=${task.occurrence_id}`)}

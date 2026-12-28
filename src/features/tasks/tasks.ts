@@ -8,7 +8,7 @@ import { describeRepeat, type RepeatFrequency, type TaskRepeat } from './repeat'
 // S09: single tasks with assignees (TSK-001~003); S10: steps and progress (TSK-004); S11: repeat rules (TSK-005, ./repeat).
 export const taskViews = ['MY', 'SHARED', 'ALL'] as const;
 export type TaskView = (typeof taskViews)[number];
-export const taskViewLabels: Record<TaskView, string> = { MY: '내 할 일', SHARED: '공동 할 일', ALL: '전체' };
+export const taskViewLabels: Record<TaskView, string> = { MY: '내 집안일', SHARED: '공동 집안일', ALL: '전체' };
 export const taskPeriods = ['TODAY', 'WEEK', 'ALL'] as const;
 export type TaskPeriod = (typeof taskPeriods)[number];
 export const taskPeriodLabels: Record<TaskPeriod, string> = { TODAY: '오늘', WEEK: '7일 안', ALL: '전체 기간' };
@@ -115,7 +115,7 @@ export const draftOfTask = (task: Task): TaskDraft => ({
 export function validateTaskDraft(draft: TaskDraft): TaskFieldErrors {
   const errors: TaskFieldErrors = {};
   const title = draft.title.trim();
-  if (codePoints(title) < 1 || codePoints(title) > 100) errors.title = '할 일 이름은 1~100자로 입력해 주세요.';
+  if (codePoints(title) < 1 || codePoints(title) > 100) errors.title = '집안일 이름은 1~100자로 입력해 주세요.';
   if (codePoints(draft.description.trim()) > 1000) errors.description = '설명은 1000자 이하로 입력해 주세요.';
   const dueDate = draft.dueDate.trim();
   const dueTime = draft.dueTime.trim();
@@ -201,14 +201,14 @@ export function taskErrorMessage(error: unknown): string {
   const message = errorText(error);
   if (message === 'ASSIGNEE_REQUIRED') return '담당자를 1명 이상 선택해 주세요.';
   if (message === 'ASSIGNEE_NOT_MEMBER') return '선택한 담당자 중 지금 가족 구성원이 아닌 사람이 있어요. 담당자를 다시 골라 주세요.';
-  if (message === 'ASSIGNEE_NOT_ALLOWED') return '만료일 준비 할 일은 그 만료일을 볼 수 있는 가족만 담당할 수 있어요. 담당자를 다시 골라 주세요.';
-  if (message === 'DEADLINE_TASK_NO_REPEAT') return '만료일 준비 할 일은 반복할 수 없어요. 만료일을 갱신한 뒤 새 준비 할 일을 만들어 주세요.';
+  if (message === 'ASSIGNEE_NOT_ALLOWED') return '만료일 준비할 일은 그 만료일을 볼 수 있는 가족만 담당할 수 있어요. 담당자를 다시 골라 주세요.';
+  if (message === 'DEADLINE_TASK_NO_REPEAT') return '만료일 준비할 일은 반복할 수 없어요. 만료일을 갱신한 뒤 새 준비할 일을 만들어 주세요.';
   if (message === 'ITEM_NOT_FOUND') return '연결한 물건이 삭제됐거나 접근할 수 없어요. 물건 연결을 해제하거나 다시 골라 주세요.';
-  if (message === 'ALREADY_DONE') return '이미 완료된 할 일이에요. 최신 상태를 확인해 주세요.';
-  if (message === 'ALREADY_STARTED') return '이미 시작된 할 일이에요. 최신 상태를 확인해 주세요.';
-  if (message === 'NOT_DONE') return '완료되지 않은 할 일이라 완료를 취소할 수 없어요. 최신 상태를 확인해 주세요.';
-  if (message === 'STEPS_REMAINING') return '아직 끝나지 않은 단계가 있어요. 단계를 모두 끝낸 뒤 할 일을 완료해 주세요.';
-  if (message === 'PARENT_DONE') return '완료된 할 일의 단계는 바꿀 수 없어요. 할 일의 완료를 취소한 뒤 다시 시도해 주세요.';
+  if (message === 'ALREADY_DONE') return '이미 완료된 집안일이에요. 최신 상태를 확인해 주세요.';
+  if (message === 'ALREADY_STARTED') return '이미 시작된 집안일이에요. 최신 상태를 확인해 주세요.';
+  if (message === 'NOT_DONE') return '완료되지 않은 집안일이라 완료를 취소할 수 없어요. 최신 상태를 확인해 주세요.';
+  if (message === 'STEPS_REMAINING') return '아직 끝나지 않은 단계가 있어요. 단계를 모두 끝낸 뒤 집안일을 완료해 주세요.';
+  if (message === 'PARENT_DONE') return '완료된 집안일의 단계는 바꿀 수 없어요. 집안일의 완료를 취소한 뒤 다시 시도해 주세요.';
   if (message === 'STEP_ALREADY_DONE') return '이미 완료된 단계예요. 최신 상태를 확인해 주세요.';
   if (message === 'STEP_NOT_DONE') return '완료되지 않은 단계라 완료를 취소할 수 없어요. 최신 상태를 확인해 주세요.';
   if (message === 'STEP_DONE') return '완료한 단계는 완료를 취소한 뒤 수정해 주세요.';
@@ -218,13 +218,13 @@ export function taskErrorMessage(error: unknown): string {
   if (message === 'STEP_NOT_FOUND') return '단계를 찾을 수 없어요. 삭제됐거나 더 이상 접근할 수 없어요.';
   if (message === 'WEEKDAYS_REQUIRED') return '매주 반복은 요일을 1개 이상 골라 주세요.';
   if (message === 'END_BEFORE_START') return '종료일은 이 회차 날짜 이후로 골라 주세요.';
-  if (message === 'DUE_DATE_REQUIRED') return '반복하려면 기한 날짜가 있어야 해요. 할 일 수정에서 기한을 먼저 정해 주세요.';
-  if (message === 'NOT_REPEATING') return '이미 반복하지 않는 할 일이에요. 최신 상태를 확인해 주세요.';
-  if (message === 'TASK_CHANGED' || code === 'PT409') return '다른 가족이 먼저 이 할 일을 바꿨어요. 최신 내용을 불러온 뒤 다시 시도해 주세요.';
-  if (code === 'PT404') return '할 일을 찾을 수 없어요. 삭제됐거나 더 이상 접근할 수 없어요.';
-  if (code === '42501') return '이 가족 공간의 할 일에 접근할 권한이 없어요. 가족 정보를 새로 확인해 주세요.';
+  if (message === 'DUE_DATE_REQUIRED') return '반복하려면 기한 날짜가 있어야 해요. 집안일 수정에서 기한을 먼저 정해 주세요.';
+  if (message === 'NOT_REPEATING') return '이미 반복하지 않는 집안일이에요. 최신 상태를 확인해 주세요.';
+  if (message === 'TASK_CHANGED' || code === 'PT409') return '다른 가족이 먼저 이 집안일을 바꿨어요. 최신 내용을 불러온 뒤 다시 시도해 주세요.';
+  if (code === 'PT404') return '집안일을 찾을 수 없어요. 삭제됐거나 더 이상 접근할 수 없어요.';
+  if (code === '42501') return '이 가족 공간의 집안일에 접근할 권한이 없어요. 가족 정보를 새로 확인해 주세요.';
   if (code === '22023') return '입력값을 다시 확인해 주세요.';
-  return '할 일 요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.';
+  return '집안일 요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.';
 }
 /** The stored copy is outdated or gone: reload before trying again. */
 /** ITM003_LinkedTasks: a missing target here is the item, not a task. */

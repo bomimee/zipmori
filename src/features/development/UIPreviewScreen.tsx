@@ -40,7 +40,7 @@ const previewInside = [
 ];
 // S22-J: the bottom tabs as the app shows them, the first one open.
 const previewTabs: { name: TabIconName; label: string }[] = [
-  { name: 'home', label: '홈' }, { name: 'items', label: '물건' }, { name: 'tasks', label: '할 일' }, { name: 'shopping', label: '장보기' }, { name: 'family', label: '가족' },
+  { name: 'home', label: '홈' }, { name: 'items', label: '물건' }, { name: 'tasks', label: '집안일' }, { name: 'shopping', label: '장보기' }, { name: 'family', label: '가족' },
 ];
 const previewItems = [{ emoji: '🎨', label: '예시 레고 ×3' }, { emoji: '🔌', label: '예시 건전지' }, { emoji: '📄', label: '예시 설명서' }];
 
@@ -81,10 +81,10 @@ export function UIPreviewScreen() {
       <View testID="preview-avatars" style={{ flexDirection: 'row', gap: 8 }}>
         {previewPeople.map((id, index) => <Avatar key={id} style={defaultAvatarStyle(id)} label={`예시 아바타 ${index + 1}`} />)}
       </View>
-      <ListRow title="예시 할 일" detail="오늘 · 담당 예시 4명" onPress={() => setOpened((count) => count + 1)}
+      <ListRow title="예시 집안일" detail="오늘 · 담당 예시 4명" onPress={() => setOpened((count) => count + 1)}
         leading={<AssigneeFaces ids={previewPeople} me={previewPeople[0]} />} />
-      {opened > 0 && <Body>{`예시 할 일 줄을 ${opened}번 눌렀어요.`}</Body>}
-      <StatusMessage>{`'예시 할 일'을(를) 완료했어요. ${previewHearts}`}</StatusMessage>
+      {opened > 0 && <Body>{`예시 집안일 줄을 ${opened}번 눌렀어요.`}</Body>}
+      <StatusMessage>{`'예시 집안일'을(를) 완료했어요. ${previewHearts}`}</StatusMessage>
       <View testID="preview-tabs" style={{ flexDirection: 'row', justifyContent: 'space-around', paddingVertical: 6, borderTopWidth: 1, borderColor: colors.border }}>
         {previewTabs.map((tab, index) => <View key={tab.name} style={{ alignItems: 'center', gap: 2 }}>
           <TabIcon name={tab.name} focused={index === 0} />
@@ -106,7 +106,7 @@ export function UIPreviewScreen() {
     <Card>
       <Heading>한 줄로 추가</Heading>
       <Body>예시 입력이에요. 저장되지 않아요. 이름을 쓰고 추가를 누르거나 키보드의 완료 키를 눌러요.</Body>
-      <QuickAddField label="예시 한 줄" placeholder="예: 예시 할 일" value={line} onChangeText={(text) => { setLine(text); setLineAdded(''); }}
+      <QuickAddField label="예시 한 줄" placeholder="예: 예시 집안일" value={line} onChangeText={(text) => { setLine(text); setLineAdded(''); }}
         onAdd={() => { setLineAdded(line.trim()); setLine(''); }} addLabel="예시 한 줄 추가" notice={lineAdded && `예시로 추가했어요: ${lineAdded}`} maxLength={100} />
     </Card>
     <Card>
@@ -123,7 +123,7 @@ export function UIPreviewScreen() {
       {/* S23-D: a row whose words wrap, beside the narrow stacked chip, as on the home's thanks card. Nothing is sent. */}
       <View testID="preview-thanks-row" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <View style={{ flex: 1 }}>
-          <ListRow title="예시로 길게 쓴 할 일 이름이 줄바꿈되는지 보기" detail="예시 사람 · 어제 완료" onPress={() => setOpened((count) => count + 1)} />
+          <ListRow title="예시로 길게 쓴 집안일 이름이 줄바꿈되는지 보기" detail="예시 사람 · 어제 완료" onPress={() => setOpened((count) => count + 1)} />
         </View>
         <ChipButton stacked emoji="💛" label="고마워요" accessibilityLabel="예시 고마워요 보내기" onPress={() => setThanked((count) => count + 1)} />
       </View>

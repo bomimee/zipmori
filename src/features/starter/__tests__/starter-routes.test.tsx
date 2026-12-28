@@ -79,26 +79,28 @@ const nameField = () => screen.findByLabelText('소모품 이름 (예: 정수기
 
 test('S23-C the tasks tab opens the starter kit; a chore registered there is in the tasks tab and cannot be picked again', async () => {
   await renderRouter(routes, { initialUrl: '/tasks', wrapper: Providers });
-  expect(await screen.findByText('아직 할 일이 없어요. 할 일을 추가해 보세요.')).toBeTruthy();
+  expect(await screen.findByText('아직 집안일이 없어요. 하나 추가해 보세요.')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: '생활 묶음: 자주 하는 일 고르기' }));
   await waitFor(() => expect(screen).toHavePathname('/starter'));
-  await fireEvent.press(await screen.findByRole('switch', { name: '화분 물주기, 매주 일' }));
+  await fireEvent.press(await screen.findByRole('switch', { name: '화분 물주기' }));
+  await fireEvent.press(screen.getByRole('radio', { name: '매주' }));
+  await fireEvent.press(screen.getByRole('checkbox', { name: '일' }));
   await fireEvent.press(screen.getByRole('button', { name: '고른 1개 등록' }));
-  expect(await screen.findByText('1개를 반복 할 일로 등록했어요.')).toBeTruthy();
+  expect(await screen.findByText('집안일 1개를 등록했어요.')).toBeTruthy();
   expect(createTask).toHaveBeenCalledWith(expect.objectContaining({ householdId: 'synthetic-home', title: '화분 물주기', assignees: ['synthetic-account'], picture: 'PLANT' }), 'request',
     { dropUnknownPicture: true });
   expect(setTaskRepeat).toHaveBeenCalledWith(expect.objectContaining({ householdId: 'synthetic-home', occurrenceId: 'occ-1', expectedVersion: 1 }), 'request');
 
   // TSK-001 reads again on return and shows it.
-  await fireEvent.press(screen.getByRole('button', { name: '할 일 보기' }));
+  await fireEvent.press(screen.getByRole('button', { name: '집안일 보기' }));
   await waitFor(() => expect(screen).toHavePathname('/tasks'));
   expect(await screen.findByRole('button', { name: /^화분 물주기, / })).toBeTruthy();
-  expect(screen.queryByText('1개를 반복 할 일로 등록했어요.')).toBeNull();
+  expect(screen.queryByText('집안일 1개를 등록했어요.')).toBeNull();
 
   await fireEvent.press(screen.getByRole('button', { name: '생활 묶음: 자주 하는 일 고르기' }));
   await waitFor(() => expect(screen).toHavePathname('/starter'));
   expect(await screen.findByRole('switch', { name: '화분 물주기, 이미 반복 중이에요' })).toBeDisabled();
-  expect(screen.getByRole('switch', { name: '청소기 돌리기, 매주 토' })).toBeEnabled();
+  expect(screen.getByRole('switch', { name: '청소기 돌리기' })).toBeEnabled();
 });
 
 test('S23-C a deadline shortcut opens EXP-002 with its name and category, and what is saved is that deadline', async () => {

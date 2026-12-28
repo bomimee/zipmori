@@ -58,7 +58,7 @@ export function TaskSteps({ householdId, occurrenceId, refreshSignal = 0, onBack
   if (!task) {
     return <Card>
       <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{detail.error}</Text>
-      {detail.missing ? <Button label="할 일 목록으로" onPress={onClose} /> : <Button label="다시 시도" onPress={detail.retry} />}
+      {detail.missing ? <Button label="집안일 목록으로" onPress={onClose} /> : <Button label="다시 시도" onPress={detail.retry} />}
     </Card>;
   }
   if (list.status === 'error') {
@@ -114,16 +114,16 @@ export function TaskSteps({ householdId, occurrenceId, refreshSignal = 0, onBack
     <Card>
       <Heading>{task.title}</Heading>
       <Body>{steps.length ? `진행률: ${done}/${steps.length} 단계 완료` : '아직 단계가 없어요.'}</Body>
-      <Body>{`할 일 상태: ${statusText(task)}`}</Body>
-      {frozen && <Body>완료된 할 일이에요. 단계를 바꾸려면 할 일 상세에서 완료를 취소해 주세요.</Body>}
+      <Body>{`집안일 상태: ${statusText(task)}`}</Body>
+      {frozen && <Body>완료된 집안일이에요. 단계를 바꾸려면 집안일 상세에서 완료를 취소해 주세요.</Body>}
       {!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{error}</Text>}
       {!!message && <StatusMessage>{message}</StatusMessage>}
-      <Button variant="outline" label="할 일 상세로 돌아가기" disabled={busy} onPress={onBack} />
+      <Button variant="outline" label="집안일 상세로 돌아가기" disabled={busy} onPress={onBack} />
     </Card>
     {!frozen && steps.length > 0 && done === steps.length && <Card>
       <Heading>모든 단계를 마쳤어요</Heading>
-      <Body>할 일도 완료할까요? 할 일 완료는 직접 눌러야 기록돼요.</Body>
-      <Button label={busy ? '처리하는 중…' : '할 일 완료'} disabled={busy} onPress={() => void completeParent()} />
+      <Body>집안일도 완료할까요? 집안일 완료는 직접 눌러야 기록돼요.</Body>
+      <Button label={busy ? '처리하는 중…' : '집안일 완료'} disabled={busy} onPress={() => void completeParent()} />
     </Card>}
     {steps.map((step, index) => (editing === step.id
       // A changed step starts its form afresh, so an edit never goes out on a newer version it did not see (S22-J).

@@ -39,6 +39,8 @@ const callbacks = () => ({
 const rowLabel = (row: CalendarEvent) => `${row.title}, ${eventDetail(row, 'me-account')}`;
 const lastCall = () => jest.mocked(listCalendarEvents).mock.lastCall?.[0];
 
+/** A chosen day as the add buttons name it: "내일" or "12월 30일", without the weekday. */
+const dayWord = (day: string) => formatDay(day, today).replace(/ \(.\)$/, '');
 beforeEach(() => {
   jest.resetAllMocks();
   jest.spyOn(AppState, 'addEventListener').mockReturnValue({ remove: jest.fn() });
@@ -60,7 +62,7 @@ test('TC-014: the month shows each kind on a day, the chosen day lists every eve
   expect(screen.getByRole('header', { name: `${formatDay(today, today)} 일정` })).toBeTruthy();
   const rows = screen.getAllByRole('button', { name: /^(세탁소|자동차 보험|공기청정기 필터), / }).map((row) => row.props.accessibilityLabel);
   expect(rows).toEqual(sameDay.map(rowLabel));
-  expect(rows[0]).toBe('세탁소, 할 일 · 08:30 · 예정 · 나');
+  expect(rows[0]).toBe('세탁소, 집안일 · 08:30 · 예정 · 나');
   await fireEvent.press(screen.getByRole('button', { name: rowLabel(sameDay[2]) }));
   expect(on.onOpenEvent).toHaveBeenCalledWith(sameDay[2]);
   // S21-F: faces beside the events that have an assignee; none beside the unassigned deadline.
@@ -73,14 +75,16 @@ test('TC-014: the month shows each kind on a day, the chosen day lists every eve
   expect(screen.getByRole('button', { name: rowLabel(elsewhere) })).toBeTruthy();
   expect(screen.queryByRole('button', { name: rowLabel(sameDay[0]) })).toBeNull();
   expect(listCalendarEvents).toHaveBeenCalledTimes(1);
-  await fireEvent.press(screen.getByRole('button', { name: '이 날 할 일 등록' }));
+  // S24-C: another day is named, since the entry is made for that day.
+  expect(screen.queryByRole('button', { name: /^(이 날|오늘) / })).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: `${dayWord(otherDay)} 집안일 등록` }));
   expect(on.onAddTask).toHaveBeenCalledWith(otherDay);
-  await fireEvent.press(screen.getByRole('button', { name: '이 날 만료 등록' }));
+  await fireEvent.press(screen.getByRole('button', { name: `${dayWord(otherDay)} 만료 등록` }));
   expect(on.onAddDeadline).toHaveBeenCalledWith(otherDay);
 
   const empty = [1, 2, 3].map((days) => addDays(otherDay, days)).find((day) => day !== today && day.slice(0, 7) === today.slice(0, 7))!;
   await fireEvent.press(screen.getByRole('button', { name: dayCellLabel(empty, today, undefined) }));
-  expect(screen.getByText('이 날은 일정이 없어요.')).toBeTruthy();
+  expect(screen.getByText('일정이 없어요.')).toBeTruthy();
 
   await fireEvent.press(screen.getByRole('button', { name: '만료일 관리' }));
   await fireEvent.press(screen.getByRole('button', { name: '소모품 교체 관리' }));
@@ -111,9 +115,9 @@ test('CAL-001 moves by month or week, comes back to today, and reads each period
   await fireEvent.press(screen.getByRole('radio', { name: '월' }));
   await waitFor(() => expect(lastCall()).toEqual(expect.objectContaining(calendarRange('MONTH', today))));
 
-  expect(screen.queryByText(/1년 뒤의 반복 할 일/)).toBeNull();
+  expect(screen.queryByText(/1년 뒤의 반복 집안일/)).toBeNull();
   for (let step = 0; step < 13; step += 1) await fireEvent.press(screen.getByRole('button', { name: '다음 달' }));
-  expect(await screen.findByText('1년 뒤의 반복 할 일은 아직 만들어지지 않아 표시하지 않아요.')).toBeTruthy();
+  expect(await screen.findByText('1년 뒤의 반복 집안일은 아직 만들어지지 않아 표시하지 않아요.')).toBeTruthy();
 });
 
 test('CAL001_BTN_Filter narrows by kind (one at least) and by person; a failed read can be retried', async () => {
@@ -132,9 +136,9 @@ test('CAL001_BTN_Filter narrows by kind (one at least) and by person; a failed r
   expect(screen.queryByRole('button', { name: rowLabel(sameDay[1]) })).toBeNull();
   await fireEvent.press(screen.getByRole('button', { name: '필터 (일부만 보는 중)' }));
   await fireEvent.press(kinds().getByRole('checkbox', { name: '교체' }));
-  await fireEvent.press(kinds().getByRole('checkbox', { name: '할 일' }));
+  await fireEvent.press(kinds().getByRole('checkbox', { name: '집안일' }));
   expect(screen.getByText('일정 유형을 하나 이상 골라 주세요.')).toBeTruthy();
-  expect(kinds().getByRole('checkbox', { name: '할 일', checked: true })).toBeTruthy();
+  expect(kinds().getByRole('checkbox', { name: '집안일', checked: true })).toBeTruthy();
   await fireEvent.press(kinds().getByRole('checkbox', { name: '만료·생일' }));
   expect(screen.queryByText('일정 유형을 하나 이상 골라 주세요.')).toBeNull();
   await waitFor(() => expect(lastCall()?.filters.kinds).toEqual(['TASK', 'DEADLINE']));
@@ -182,8 +186,8 @@ test('S23-F a birthday has its own mark in the cell and its own row; the chosen 
   const on = { ...callbacks(), onAddBirthday };
   await show(<CalendarView householdId="home" {...on} />);
   const cell = await screen.findByRole('button', { name: dayCellLabel(today, today, { TASK: 1, CONSUMABLE: 1, DEADLINE: 1, BIRTHDAY: 1 }) });
-  expect(within(cell).getByText('할1 교1 만1 생1')).toBeTruthy();
-  expect(screen.getByText('할: 할 일 · 교: 소모품 교체 · 만: 만료일 · 생: 생일')).toBeTruthy();
+  expect(within(cell).getByText('집1 교1 만1 생1')).toBeTruthy();
+  expect(screen.getByText('집: 집안일 · 교: 소모품 교체 · 만: 만료일 · 생: 생일')).toBeTruthy();
   // Today's birthday says so; the expiry beside it keeps its category.
   const row = screen.getByRole('button', { name: '엄마 생일, 생일 · 오늘 생일 · 선택한 가족만' });
   expect(screen.getByRole('button', { name: '자동차 보험, 만료 · 만료 임박 · 자동차' })).toBeTruthy();
@@ -194,7 +198,7 @@ test('S23-F a birthday has its own mark in the cell and its own row; the chosen 
   expect(within(otherCell).getByText('생1')).toBeTruthy();
   await fireEvent.press(otherCell);
   expect(screen.getByRole('button', { name: '하준 생일, 생일 · 곧 생일 · 선택한 가족만' })).toBeTruthy();
-  await fireEvent.press(screen.getByRole('button', { name: '이 날 생일 등록' }));
+  await fireEvent.press(screen.getByRole('button', { name: `${dayWord(otherDay)} 생일 등록` }));
   expect(onAddBirthday).toHaveBeenCalledWith(otherDay);
   expect(on.onAddDeadline).not.toHaveBeenCalled();
   expect(on.onAddTask).not.toHaveBeenCalled();
@@ -209,6 +213,6 @@ test('S23-F a birthday has its own mark in the cell and its own row; the chosen 
   // A caller without the birthday form does not offer it.
   await show(<CalendarView householdId="home" {...callbacks()} />);
   await screen.findByRole('button', { name: /^엄마 생일, / });
-  expect(screen.queryByRole('button', { name: '이 날 생일 등록' })).toBeNull();
-  expect(screen.getByRole('button', { name: '이 날 만료 등록' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /생일 등록$/ })).toBeNull();
+  expect(screen.getByRole('button', { name: '오늘 만료 등록' })).toBeTruthy();
 });

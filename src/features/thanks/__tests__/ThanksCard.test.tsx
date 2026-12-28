@@ -141,7 +141,7 @@ test('a task that changed under the tap: the refusal is said, and the list as it
   await show(<ThanksCard householdId="home" onOpen={jest.fn()} />);
   await screen.findByRole('header', { name: '가족이 끝낸 일' });
   await fireEvent.press(thankDad());
-  expect(await screen.findByRole('alert')).toHaveTextContent('완료가 취소된 할 일이에요. 다시 끝나면 고마워요를 보낼 수 있어요.');
+  expect(await screen.findByRole('alert')).toHaveTextContent('완료가 취소된 집안일이에요. 다시 끝나면 고마워요를 보낼 수 있어요.');
   await waitFor(() => expect(dishesRow()).toBeNull());
   expect(trashRow()).toBeTruthy();
   expect(screen.queryByRole('status')).toBeNull();

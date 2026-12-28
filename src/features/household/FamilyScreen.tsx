@@ -90,8 +90,8 @@ function FamilyContent({
   const removeConfirm = removing?.householdId === selectedId && members.some((member) => member.user_id === removing.userId) ? removing : null;
   const mustTransfer = isAdmin && members.length > 1;
   const leaveWords = mustTransfer ? '관리자는 다른 구성원에게 관리자를 먼저 넘겨야 나갈 수 있어요. 위에서 관리자를 이전해 주세요.'
-    : members.length === 1 ? '혼자 남은 가족 공간이에요. 나가면 이 가족 공간이 닫히고 물건·할 일·기록을 다시 볼 수 없어요.'
-      : '나가면 이 가족 공간의 물건·할 일·알림을 더는 볼 수 없어요. 맡고 있던 끝나지 않은 할 일은 담당에서 빠지고, 끝낸 기록은 남아요.';
+    : members.length === 1 ? '혼자 남은 가족 공간이에요. 나가면 이 가족 공간이 닫히고 물건·집안일·기록을 다시 볼 수 없어요.'
+      : '나가면 이 가족 공간의 물건·집안일·알림을 더는 볼 수 없어요. 맡고 있던 끝나지 않은 집안일은 담당에서 빠지고, 끝낸 기록은 남아요.';
 
   useEffect(() => {
     if (!selectedId || !configured || !actorId || mode === 'entry' || refreshing) return;
@@ -275,7 +275,7 @@ function FamilyContent({
         {isAdmin && member.user_id !== actorId && member.role === 'MEMBER' && <>
           <Button label={`${who(member.user_id)}에게 관리자 이전`} disabled={managementDisabled} onPress={() => prepareTransfer(member)} />
           {removeConfirm?.userId === member.user_id ? <View className="gap-3">
-            <Body>{`${who(member.user_id)}님을 이 가족 공간에서 제거할까요? 이 가족 공간의 물건·할 일·알림을 더는 볼 수 없고, 맡고 있던 끝나지 않은 할 일은 담당에서 빠져요. 다시 함께하려면 새 초대가 필요해요.`}</Body>
+            <Body>{`${who(member.user_id)}님을 이 가족 공간에서 제거할까요? 이 가족 공간의 물건·집안일·알림을 더는 볼 수 없고, 맡고 있던 끝나지 않은 집안일은 담당에서 빠져요. 다시 함께하려면 새 초대가 필요해요.`}</Body>
             <Button variant="danger" label="제거 확인" disabled={managementDisabled} onPress={() => void manage(async () => {
               await removeHouseholdMember(removeConfirm.householdId, removeConfirm.userId, removeConfirm.requestId);
               setRemoving(null); refreshMembers(); setMessage('구성원을 제거했어요.');

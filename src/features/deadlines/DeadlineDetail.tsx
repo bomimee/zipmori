@@ -95,8 +95,8 @@ export function DeadlineDetail({ householdId, deadlineId, refreshSignal = 0, onE
       {!!message && <StatusMessage>{message}</StatusMessage>}
     </Card>
     {!deadline.can_edit
-      ? <Card><Body>{birthday ? '이 생일은 등록한 사람만 고칠 수 있어요. 준비 할 일은 함께 만들고 진행할 수 있어요.'
-        : '이 만료일은 등록한 사람만 갱신하고 수정할 수 있어요. 준비 할 일은 함께 만들고 진행할 수 있어요.'}</Body></Card>
+      ? <Card><Body>{birthday ? '이 생일은 등록한 사람만 고칠 수 있어요. 준비할 일은 함께 만들고 진행할 수 있어요.'
+        : '이 만료일은 등록한 사람만 갱신하고 수정할 수 있어요. 준비할 일은 함께 만들고 진행할 수 있어요.'}</Body></Card>
       // A birthday has nothing to move before it has passed. A yearly one then moves on by itself (the server's
       // reminder step), which is said until it has; one whose day changes each year is given its next day here.
       : birthday && deadline.status !== 'EXPIRED' ? null
@@ -119,11 +119,11 @@ export function DeadlineDetail({ householdId, deadlineId, refreshSignal = 0, onE
       {/* Ideas not made yet: each opens the task form with its name filled in. */}
       {birthday && tasks.status === 'ready' && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {birthdayPrepIdeas.filter((idea) => !tasks.tasks.some((task) => task.title === idea.title)).map((idea) => <ChipButton key={idea.title}
-          emoji={idea.emoji} label={idea.title} accessibilityLabel={`${idea.title} 할 일 만들기`} onPress={() => onAddTask(deadline, idea.title)} />)}
+          emoji={idea.emoji} label={idea.title} accessibilityLabel={`${idea.title}, 준비할 일로 만들기`} onPress={() => onAddTask(deadline, idea.title)} />)}
       </View>}
-      <Button variant="outline" label="준비 할 일 만들기" onPress={() => onAddTask(deadline)} />
+      <Button variant="outline" label="준비할 일 만들기" onPress={() => onAddTask(deadline)} />
       <Body>{birthday ? `준비할 일은 이 생일을 볼 수 있는 가족만 보고 맡을 수 있어요.${unseen ? ` ${unseen}님에게는 보이지 않아요.` : ''}`
-        : '준비할 일은 이 만료일을 볼 수 있는 가족만 보고 맡을 수 있어요. 할 일을 완료해도 갱신은 따로 기록해요.'}</Body>
+        : '준비할 일은 이 만료일을 볼 수 있는 가족만 보고 맡을 수 있어요. 다 끝내도 갱신은 따로 기록해요.'}</Body>
     </Card>
     {/* A birthday has a history only when its day was set by hand. */}
     {(!birthday || renewals.status === 'error' || renewals.renewals.length > 0) && <Card>

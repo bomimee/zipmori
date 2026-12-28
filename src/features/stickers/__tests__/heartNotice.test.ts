@@ -48,36 +48,36 @@ test('S22-C: hearts fly only when they surely came, with the new total and a sti
 });
 
 test('the notice joins the message the screen still shows; a changed message or an unreadable book is left alone', async () => {
-  let message = '할 일을 완료했어요.';
+  let message = '집안일을 완료했어요.';
   const setMessage = (update: (current: string) => string) => { message = update(message); };
   jest.mocked(getStickerBook).mockResolvedValue(book(7, 3));
   const bursts: HeartBurst[] = [];
   const stop = onHeartBurst((burst) => bursts.push(burst));
-  addHeartNotice('home', '할 일을 완료했어요.', 'TASK', setMessage);
+  addHeartNotice('home', '집안일을 완료했어요.', 'TASK', setMessage);
   await new Promise(process.nextTick);
   expect(getStickerBook).toHaveBeenCalledWith('home');
-  expect(message).toBe('할 일을 완료했어요. 가족 하트 +1 (오늘 3/10).');
+  expect(message).toBe('집안일을 완료했어요. 가족 하트 +1 (오늘 3/10).');
   expect(bursts).toEqual([{ earned: 1, total: 7 }]);
 
   message = '다른 안내';
-  addHeartNotice('home', '할 일을 완료했어요.', 'TASK', setMessage);
+  addHeartNotice('home', '집안일을 완료했어요.', 'TASK', setMessage);
   await new Promise(process.nextTick);
   expect(message).toBe('다른 안내');
 
-  message = '할 일을 완료했어요.';
+  message = '집안일을 완료했어요.';
   jest.mocked(getStickerBook).mockRejectedValue(new Error('offline'));
-  addHeartNotice('home', '할 일을 완료했어요.', 'TASK', setMessage);
+  addHeartNotice('home', '집안일을 완료했어요.', 'TASK', setMessage);
   await new Promise(process.nextTick);
-  expect(message).toBe('할 일을 완료했어요.');
+  expect(message).toBe('집안일을 완료했어요.');
   // The changed message still celebrates (the work was done); an unreadable book does not.
   expect(bursts).toHaveLength(2);
 
   // A drawing that throws keeps the message.
   const broken = onHeartBurst(() => { throw new Error('draw'); });
   jest.mocked(getStickerBook).mockResolvedValue(book(7, 3));
-  addHeartNotice('home', '할 일을 완료했어요.', 'TASK', setMessage);
+  addHeartNotice('home', '집안일을 완료했어요.', 'TASK', setMessage);
   await new Promise(process.nextTick);
-  expect(message).toBe('할 일을 완료했어요. 가족 하트 +1 (오늘 3/10).');
+  expect(message).toBe('집안일을 완료했어요. 가족 하트 +1 (오늘 3/10).');
   broken();
   stop();
 });

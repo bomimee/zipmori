@@ -175,7 +175,7 @@ export function DeadlineForm({ householdId, deadline, onSaved, onCancel, onDelet
             onChange={(values) => editAccess({ members: values })} />
           : <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{errors.members ?? '함께 볼 다른 가족이 없어요. 가족을 초대하거나 나만 보기를 골라 주세요.'}</Text>
         : null)}
-      {narrowing && <Body>볼 수 없게 되는 가족은 이 만료일의 준비 할 일 담당에서도 빠져요. 끝낸 할 일 기록은 남아요.</Body>}
+      {narrowing && <Body>볼 수 없게 되는 가족은 이 만료일의 준비할 일 담당에서도 빠져요. 끝낸 기록은 남아요.</Body>}
       {ready && <ChoiceGroup label="갱신 담당자 (볼 수 있는 사람 중에서)" options={assigneeChoices} value={draft.assignee ?? nobody} disabled={busy}
         error={errors.assignee} onChange={(value) => edit({ assignee: value === nobody ? null : value })} />}
       {!!note && <Text role="status" accessibilityLiveRegion="polite">{note}</Text>}
@@ -229,7 +229,7 @@ export function DeadlineDelete({ householdId, deadline, onDeleted, onStale }: {
   return <Card>
     <Heading>{birthday ? '생일 삭제' : '만료일 삭제'}</Heading>
     {confirming ? <>
-      <Body>{`'${deadline.title}'을(를) 삭제할까요? 목록과 알림에서 사라지고, ${birthday ? '' : '갱신 이력과 '}준비 할 일은 지금 볼 수 있는 사람에게만 남아요.`}</Body>
+      <Body>{`'${deadline.title}'을(를) 삭제할까요? 목록과 알림에서 사라지고, ${birthday ? '' : '갱신 이력과 '}준비할 일은 지금 볼 수 있는 사람에게만 남아요.`}</Body>
       <Button variant="danger" label={busy ? '삭제하는 중…' : '삭제 확정'} disabled={busy} onPress={() => void remove()} />
       <Button variant="outline" label="삭제 취소" disabled={busy} onPress={() => { setConfirming(false); setError(''); }} />
     </> : <Button variant="danger" label={birthday ? '생일 삭제' : '만료일 삭제'} onPress={() => setConfirming(true)} />}

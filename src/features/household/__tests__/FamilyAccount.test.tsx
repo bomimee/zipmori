@@ -116,7 +116,7 @@ test('a member leaves after confirming; a retry after a lost reply reuses the sa
     .mockResolvedValueOnce({ household_id: home.id, left: true, closed: false });
   await openScreen();
   await press('이 가족 공간에서 나가기');
-  expect(screen.getByText(/맡고 있던 끝나지 않은 할 일은 담당에서 빠지고, 끝낸 기록은 남아요/)).toBeTruthy();
+  expect(screen.getByText(/맡고 있던 끝나지 않은 집안일은 담당에서 빠지고, 끝낸 기록은 남아요/)).toBeTruthy();
   await press('나가기');
   expect(await screen.findByText('네트워크를 확인하고 다시 시도해 주세요.')).toBeTruthy();
 
@@ -134,7 +134,7 @@ test('the last member closes the household by leaving, after a warning that its 
   jest.mocked(leaveHousehold).mockResolvedValue({ household_id: home.id, left: true, closed: true });
   await openScreen();
   await press('이 가족 공간에서 나가기');
-  expect(screen.getByText('혼자 남은 가족 공간이에요. 나가면 이 가족 공간이 닫히고 물건·할 일·기록을 다시 볼 수 없어요.')).toBeTruthy();
+  expect(screen.getByText('혼자 남은 가족 공간이에요. 나가면 이 가족 공간이 닫히고 물건·집안일·기록을 다시 볼 수 없어요.')).toBeTruthy();
   jest.mocked(listHouseholds).mockResolvedValue([]);
   await press('나가기');
   expect(await screen.findByText('가족 공간을 닫고 나왔어요.')).toBeTruthy();

@@ -32,9 +32,12 @@ const rule = (extra: Partial<Rule> = {}): Rule => ({
 const show = (element: ReactElement) => render(<SafeAreaProvider initialMetrics={{
   frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, bottom: 0, left: 0, right: 0 },
 }}>{element}</SafeAreaProvider>);
-const open = (handlers: { onSaved?: () => void; onCancel?: () => void; onClose?: () => void } = {}, startEnabled = false) =>
-  show(<TaskRepeat householdId="home" occurrenceId="occ" startEnabled={startEnabled} onSaved={handlers.onSaved ?? jest.fn()}
+const open = async (handlers: { onSaved?: () => void; onCancel?: () => void; onClose?: () => void } = {}, turnOn = false) => {
+  const view = await show(<TaskRepeat householdId="home" occurrenceId="occ" onSaved={handlers.onSaved ?? jest.fn()}
     onCancel={handlers.onCancel ?? jest.fn()} onClose={handlers.onClose ?? jest.fn()} />);
+  if (turnOn) await fireEvent.press(await screen.findByRole('radio', { name: '반복 사용' }));
+  return view;
+};
 const draft = (extra: Partial<RepeatDraft> = {}): RepeatDraft => ({
   enabled: true, frequency: 'WEEKLY', interval: '1', weekdays: [1], dayOfMonth: '1', endType: 'NEVER', endDate: '', notifyBefore: '0',
   assign: 'FIXED', rotation: [], ...extra,
@@ -75,7 +78,7 @@ test('TSK-005 starts off from the occurrence date and shows only the fields of t
   expect(screen.getByRole('radio', { name: '매주', checked: true })).toBeTruthy();
   expect(screen.getByRole('checkbox', { name: '월', checked: true })).toBeTruthy();
   expect(screen.getByRole('checkbox', { name: '화', checked: false })).toBeTruthy();
-  expect(screen.getByLabelText('반복 간격 (주마다, 1~365)').props.value).toBe('1');
+  expect(screen.getByLabelText('몇 주마다 (1이면 매주)').props.value).toBe('1');
   expect(screen.getByRole('radio', { name: '종료 없음', checked: true })).toBeTruthy();
   expect(screen.queryByLabelText('종료일 (예: 2027-12-31)')).toBeNull();
   expect(screen.getByText('매 회차 담당: 나 외 1명 · 20:00')).toBeTruthy();
@@ -85,14 +88,14 @@ test('TSK-005 starts off from the occurrence date and shows only the fields of t
   await fireEvent.press(screen.getByRole('radio', { name: '매월' }));
   expect(screen.queryByRole('checkbox', { name: '월' })).toBeNull();
   expect(screen.getByLabelText('반복할 날짜 (1~31일)').props.value).toBe('1');
-  expect(screen.getByLabelText('반복 간격 (개월마다, 1~365)')).toBeTruthy();
+  expect(screen.getByLabelText('몇 달마다 (1이면 매월)')).toBeTruthy();
   await fireEvent.changeText(screen.getByLabelText('반복할 날짜 (1~31일)'), '31');
   expect(screen.getByText('그날이 없는 달은 말일에 만들고, 다음 달은 다시 31일에 만들어요.')).toBeTruthy();
   expect(screen.getByText('규칙: 매월 31일 (없는 날은 그달 말일)')).toBeTruthy();
 
   await fireEvent.press(screen.getByRole('radio', { name: '매일' }));
   expect(screen.queryByLabelText('반복할 날짜 (1~31일)')).toBeNull();
-  await fireEvent.changeText(screen.getByLabelText('반복 간격 (일마다, 1~365)'), '3');
+  await fireEvent.changeText(screen.getByLabelText('며칠마다 (1이면 매일)'), '3');
   await fireEvent.press(screen.getByRole('radio', { name: '종료일 지정' }));
   // S23-A: an end some months away is one press; the calendar offers no day before today.
   await fireEvent.press(screen.getByRole('button', { name: '종료일 달력 열기' }));
@@ -109,7 +112,7 @@ test('TSK005_Validation blocks a zero interval, no weekday, a day out of range, 
   jest.mocked(getTask).mockResolvedValue(task());
   await open({}, true);
   expect(await screen.findByRole('radio', { name: '반복 사용', checked: true })).toBeTruthy();
-  await fireEvent.changeText(screen.getByLabelText('반복 간격 (주마다, 1~365)'), '0');
+  await fireEvent.changeText(screen.getByLabelText('몇 주마다 (1이면 매주)'), '0');
   await fireEvent.press(screen.getByRole('checkbox', { name: '월' }));
   await fireEvent.press(screen.getByRole('radio', { name: '종료일 지정' }));
   await fireEvent.changeText(screen.getByLabelText('종료일 (예: 2027-12-31)'), '2027-02-30');
@@ -143,7 +146,7 @@ test('TSK005_BTN_Preview lists the next dates from the server and drops them aft
   expect(screen.getByText(`이 회차(${formatDue(start, null)})는 그대로 두고 다음 날짜부터 규칙을 따라요.`)).toBeTruthy();
   expect(previewTaskRepeat).toHaveBeenCalledWith({ householdId: 'home', start, draft: draft({ weekdays: [3] }) });
 
-  await fireEvent.changeText(screen.getByLabelText('반복 간격 (주마다, 1~365)'), '2');
+  await fireEvent.changeText(screen.getByLabelText('몇 주마다 (1이면 매주)'), '2');
   expect(screen.queryByRole('header', { name: '다음 예정일 3회' })).toBeNull();
   await fireEvent.press(screen.getByRole('button', { name: '예정일 보기' }));
   expect(await screen.findByText('네트워크를 확인하고 다시 시도해 주세요.')).toBeTruthy();
@@ -191,7 +194,7 @@ test('TSK-005 edits an active rule from this occurrence, stops it, and reloads a
   const onSaved = jest.fn();
   await open({ onSaved });
   expect(await screen.findByRole('radio', { name: '반복 사용', checked: true })).toBeTruthy();
-  expect(screen.getByLabelText('반복 간격 (주마다, 1~365)').props.value).toBe('2');
+  expect(screen.getByLabelText('몇 주마다 (1이면 매주)').props.value).toBe('2');
   expect(screen.getByRole('checkbox', { name: '목', checked: true })).toBeTruthy();
   expect(screen.getByLabelText('종료일 (예: 2027-12-31)').props.value).toBe('2027-12-31');
   expect(screen.getByLabelText('미리 알림 (며칠 전, 0~30)').props.value).toBe('1');
@@ -202,8 +205,8 @@ test('TSK-005 edits an active rule from this occurrence, stops it, and reloads a
   await fireEvent.press(screen.getByRole('radio', { name: '반복 안 함' }));
   expect(screen.getByText('반복을 끄면 이 회차 다음부터 만들지 않아요. 지난 회차와 완료 기록은 그대로 남아요.')).toBeTruthy();
   await save();
-  expect(await screen.findByText('다른 가족이 먼저 이 할 일을 바꿨어요. 최신 내용을 불러온 뒤 다시 시도해 주세요.')).toBeTruthy();
-  expect(await screen.findByText('할 일: 분리수거 (재활용)')).toBeTruthy();
+  expect(await screen.findByText('다른 가족이 먼저 이 집안일을 바꿨어요. 최신 내용을 불러온 뒤 다시 시도해 주세요.')).toBeTruthy();
+  expect(await screen.findByText('집안일: 분리수거 (재활용)')).toBeTruthy();
   // The form restarts from the latest copy: the rule is still on.
   expect(screen.getByRole('radio', { name: '반복 사용', checked: true })).toBeTruthy();
   expect(setTaskRepeat).toHaveBeenCalledWith({ householdId: 'home', occurrenceId: 'occ', expectedVersion: 3, draft: expect.objectContaining({ enabled: false }) }, 'request-1');
@@ -233,7 +236,7 @@ test('TSK-005 without a due date asks for one first, and a missing task leaves t
   const onClose = jest.fn();
   jest.mocked(getTask).mockResolvedValueOnce(task({ due_date: null, due_time: null }));
   const first = await open({ onCancel });
-  expect(await screen.findByText('반복하려면 기한 날짜가 있어야 해요. 할 일 수정에서 기한을 먼저 정해 주세요.')).toBeTruthy();
+  expect(await screen.findByText('반복하려면 기한 날짜가 있어야 해요. 집안일 수정에서 기한을 먼저 정해 주세요.')).toBeTruthy();
   expect(screen.queryByRole('button', { name: '저장' })).toBeNull();
   await fireEvent.press(screen.getByRole('button', { name: '돌아가기' }));
   expect(onCancel).toHaveBeenCalled();
@@ -241,7 +244,7 @@ test('TSK-005 without a due date asks for one first, and a missing task leaves t
 
   jest.mocked(getTask).mockRejectedValue({ code: 'PT404', message: 'NOT_FOUND' });
   await open({ onClose });
-  await fireEvent.press(await screen.findByRole('button', { name: '할 일 목록으로' }));
+  await fireEvent.press(await screen.findByRole('button', { name: '집안일 목록으로' }));
   expect(onClose).toHaveBeenCalled();
 });
 

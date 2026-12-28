@@ -107,7 +107,7 @@ export function describeBirthdayDay(draft: Pick<BirthdayDraft, 'day' | 'yearly'>
   const day = birthdayDay(draft, today);
   const when = `${formatDay(day, today)} · ${dDay(daysBetween(today, day))}`;
   if (!draft.yearly) return day < today ? `${when} · 지난 날짜예요.` : `생일: ${when}`;
-  return `다가오는 생일: ${when}${day === typed ? '' : ' · 연도는 상관없어요. 해마다 이 날로 알려요.'}`;
+  return `다가오는 생일: ${when}${day === typed ? '' : ' · 연도는 상관없어요. 해마다 같은 날짜로 알려요.'}`;
 }
 
 /** P-05: who will see it, said before it is saved. */
@@ -120,7 +120,7 @@ export function describeBirthdayReaders(
   if (!activeMembers.includes(who)) return [`${label(who)}님은 가족 공간에서 나갔어요. 저장하면 가족 모두가 보는 생일이 돼요.`];
   const { members } = birthdayAccess(who, ownerId, activeMembers);
   return [
-    `${label(who)}님에게는 이 생일과 준비 할 일이 보이지 않고, 알림도 가지 않아요.`,
+    `${label(who)}님에게는 이 생일과 준비할 일이 보이지 않고, 알림도 가지 않아요.`,
     members.length ? `${[ownerId, ...members].map(label).join(', ')}에게만 보이고 미리 알려요.` : '지금은 등록한 사람만 보고 알림을 받아요.',
     '고치고 지우는 것은 등록한 사람만 할 수 있어요.',
   ];

@@ -223,7 +223,7 @@ test('EXP-002 edit by a member who is not the owner: content only, a stale copy 
   expect(onReload).toHaveBeenCalled();
 
   await fireEvent.press(screen.getByRole('button', { name: '만료일 삭제' }));
-  expect(screen.getByText("'자동차 보험'을(를) 삭제할까요? 목록과 알림에서 사라지고, 갱신 이력과 준비 할 일은 지금 볼 수 있는 사람에게만 남아요.")).toBeTruthy();
+  expect(screen.getByText("'자동차 보험'을(를) 삭제할까요? 목록과 알림에서 사라지고, 갱신 이력과 준비할 일은 지금 볼 수 있는 사람에게만 남아요.")).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: '삭제 확정' }));
   expect(deleteDeadline).toHaveBeenCalledWith({ householdId: 'home', deadlineId: 'health', expectedVersion: 4 }, 'request-2');
   await waitFor(() => expect(onDeleted).toHaveBeenCalled());
@@ -234,11 +234,11 @@ test('EXP-002 edit by the owner warns that narrowing takes readers off prep task
   const onCancel = jest.fn();
   await show(<DeadlineForm householdId="home" deadline={stored()} onSaved={jest.fn()} onCancel={onCancel} />);
   expect(await screen.findByRole('checkbox', { name: '구성원 other-ac', checked: true })).toBeTruthy();
-  expect(screen.queryByText(/준비 할 일 담당에서도 빠져요/)).toBeNull();
+  expect(screen.queryByText(/준비할 일 담당에서도 빠져요/)).toBeNull();
   await fireEvent.press(screen.getByRole('button', { name: '취소' }));
   expect(onCancel).toHaveBeenCalledTimes(1);
   await fireEvent.press(screen.getByRole('checkbox', { name: '구성원 other-ac' }));
-  expect(screen.getByText('볼 수 없게 되는 가족은 이 만료일의 준비 할 일 담당에서도 빠져요. 끝낸 할 일 기록은 남아요.')).toBeTruthy();
+  expect(screen.getByText('볼 수 없게 되는 가족은 이 만료일의 준비할 일 담당에서도 빠져요. 끝낸 기록은 남아요.')).toBeTruthy();
   expect(screen.getByText('구성원 other-ac은(는) 새 공개 범위에서 볼 수 없어 담당 지정을 풀었어요.')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: '취소' }));
   expect(screen.getByRole('header', { name: '작성 중인 내용을 버릴까요?' })).toBeTruthy();
@@ -290,10 +290,10 @@ test('EXP-003 shows the deadline, renews with an offered date only when applied,
   expect(await screen.findByText(`1회차: ${formatDay(addDays(today, -355), today)} → ${formatDay(deadline.expires_on, today)} · 나 · 기록 ${householdMoment('2026-12-11T00:30:00Z')}`)).toBeTruthy();
   await fireEvent.press(await screen.findByRole('button', { name: /^서류 준비, 예정 · / }));
   expect(onOpenTask).toHaveBeenCalledWith(prep);
-  await fireEvent.press(screen.getByRole('button', { name: '준비 할 일 만들기' }));
+  await fireEvent.press(screen.getByRole('button', { name: '준비할 일 만들기' }));
   expect(onAddTask).toHaveBeenCalledWith(deadline);
   // S22-G-A: the same words as the task form; finishing a task still does not renew.
-  expect(screen.getByText('준비할 일은 이 만료일을 볼 수 있는 가족만 보고 맡을 수 있어요. 할 일을 완료해도 갱신은 따로 기록해요.')).toBeTruthy();
+  expect(screen.getByText('준비할 일은 이 만료일을 볼 수 있는 가족만 보고 맡을 수 있어요. 다 끝내도 갱신은 따로 기록해요.')).toBeTruthy();
 
   // D-09: the new date is entered; the usual period is only offered.
   // S22-G-B: the date now, and the field's own label asks for the new one.
@@ -359,12 +359,12 @@ test('EXP-003 for a selected reader: read only, still preparing tasks; nobody to
   jest.mocked(getDeadline).mockResolvedValueOnce(stored({ owner_id: other, members: ['me-account'], can_edit: false, can_share: false,
     assignee_id: null, reminder_to: null }));
   await show(<DeadlineDetail householdId="home" deadlineId="health" onEdit={jest.fn()} onAddTask={jest.fn()} onOpenTask={jest.fn()} onClose={onClose} />);
-  expect(await screen.findByText('이 만료일은 등록한 사람만 갱신하고 수정할 수 있어요. 준비 할 일은 함께 만들고 진행할 수 있어요.')).toBeTruthy();
+  expect(await screen.findByText('이 만료일은 등록한 사람만 갱신하고 수정할 수 있어요. 준비할 일은 함께 만들고 진행할 수 있어요.')).toBeTruthy();
   expect(screen.getByText('담당자도 등록한 사람도 이 만료일을 볼 수 있는 가족 공간에 없어 알림을 보낼 사람이 없어요.')).toBeTruthy();
   expect(screen.getByText('알림 받는 사람: 없음 · 담당자를 정해 주세요')).toBeTruthy();
   expect(screen.getByText('공개 범위: 선택한 가족만 (구성원 other-ac, 나)')).toBeTruthy();
   for (const name of ['갱신 완료', '수정', '만료일 삭제']) expect(screen.queryByRole('button', { name })).toBeNull();
-  expect(screen.getByRole('button', { name: '준비 할 일 만들기' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '준비할 일 만들기' })).toBeTruthy();
   expect(await screen.findByText('아직 준비할 일이 없어요.')).toBeTruthy();
   // S22-G-B: a picture beside it, hidden from screen readers.
   expect(screen.getByText('📋', { includeHiddenElements: true })).toBeTruthy();
@@ -389,8 +389,8 @@ test('TSK-002 with DeadlineId: only readers can be assigned, no item or repeat, 
   expect(screen.queryByRole('checkbox', { name: '구성원 other-ac' })).toBeNull();
   expect(screen.getByText('준비할 만료일: 전세 계약. 이 만료일을 볼 수 있는 가족만 보고 맡을 수 있어요.')).toBeTruthy();
   expect(screen.queryByRole('button', { name: '관련 물건 선택 (선택)' })).toBeNull();
-  expect(screen.queryByRole('radio', { name: '저장 후 반복 설정' })).toBeNull();
-  await fireEvent.changeText(screen.getByLabelText('할 일 이름'), '집주인 연락');
+  expect(screen.queryByRole('radio', { name: '매주' })).toBeNull();
+  await fireEvent.changeText(screen.getByLabelText('집안일 이름'), '집주인 연락');
   await save();
   expect(createDeadlineTask).toHaveBeenLastCalledWith(expect.objectContaining({
     householdId: 'home', deadlineId: 'lease', title: '집주인 연락', assignees: ['me-account'], item: null,
@@ -409,13 +409,13 @@ test('TSK-002 with DeadlineId: when who can read it narrows meanwhile, the deadl
     .mockResolvedValue({ household_id: 'home', task_id: 't1', occurrence_id: 'o1', version: 1, deadline_id: 'lease' });
   await show(<NewTask householdId="home" deadlineId="lease" onSaved={onSaved} onCancel={jest.fn()} />);
   await fireEvent.press(await screen.findByRole('checkbox', { name: '구성원 other-ac' }));
-  await fireEvent.changeText(screen.getByLabelText('할 일 이름'), '집주인 연락');
+  await fireEvent.changeText(screen.getByLabelText('집안일 이름'), '집주인 연락');
   await save();
   expect(createDeadlineTask).toHaveBeenLastCalledWith(expect.objectContaining({ assignees: ['me-account', other], deadlineId: 'lease' }), expect.any(String));
-  expect(await screen.findByText('만료일 준비 할 일은 그 만료일을 볼 수 있는 가족만 담당할 수 있어요. 담당자를 다시 골라 주세요.')).toBeTruthy();
+  expect(await screen.findByText('만료일 준비할 일은 그 만료일을 볼 수 있는 가족만 담당할 수 있어요. 담당자를 다시 골라 주세요.')).toBeTruthy();
   await waitFor(() => expect(getDeadline).toHaveBeenCalledTimes(2));
   const revoked = await screen.findByRole('checkbox', { name: '구성원 other-ac (이 만료일을 볼 수 없음)', checked: true });
-  expect(screen.getByLabelText('할 일 이름').props.value).toBe('집주인 연락');
+  expect(screen.getByLabelText('집안일 이름').props.value).toBe('집주인 연락');
   await save();
   expect(screen.getByText('이 만료일을 볼 수 있는 가족만 담당할 수 있어요. 볼 수 없는 담당자를 빼 주세요.')).toBeTruthy();
   expect(createDeadlineTask).toHaveBeenCalledTimes(1);

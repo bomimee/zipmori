@@ -10,11 +10,11 @@ import { supabase } from '@/lib/supabase';
 export const calendarKinds = ['TASK', 'CONSUMABLE', 'DEADLINE'] as const;
 export type CalendarKind = (typeof calendarKinds)[number];
 /** The kinds as the filter offers them: the server reads a birthday as a deadline (S23-F). */
-export const calendarKindLabels: Record<CalendarKind, string> = { TASK: '할 일', CONSUMABLE: '교체', DEADLINE: '만료·생일' };
+export const calendarKindLabels: Record<CalendarKind, string> = { TASK: '집안일', CONSUMABLE: '교체', DEADLINE: '만료·생일' };
 /** What a day shows and counts: a birthday is its own mark, apart from the expiries. */
 export const calendarMarks = ['TASK', 'CONSUMABLE', 'DEADLINE', 'BIRTHDAY'] as const;
 export type CalendarMark = (typeof calendarMarks)[number];
-export const calendarMarkLabels: Record<CalendarMark, string> = { TASK: '할 일', CONSUMABLE: '교체', DEADLINE: '만료', BIRTHDAY: '생일' };
+export const calendarMarkLabels: Record<CalendarMark, string> = { TASK: '집안일', CONSUMABLE: '교체', DEADLINE: '만료', BIRTHDAY: '생일' };
 export const markOf = (event: Pick<CalendarEvent, 'kind' | 'category'>): CalendarMark =>
   (event.kind === 'DEADLINE' && event.category === 'BIRTHDAY' ? 'BIRTHDAY' : event.kind);
 export const calendarModes = ['MONTH', 'WEEK'] as const;
@@ -66,7 +66,7 @@ export function dayCounts(events: readonly CalendarEvent[]) {
   }
   return counts;
 }
-/** A day cell read aloud: "12월 11일 목요일, 오늘, 할 일 2개, 만료 1개, 생일 1개" or "…, 일정 없음". */
+/** A day cell read aloud: "12월 11일 목요일, 오늘, 집안일 2개, 만료 1개, 생일 1개" or "…, 일정 없음". */
 export function dayCellLabel(day: string, today: string, counts: Record<CalendarMark, number> | undefined) {
   const date = new Date(`${day}T00:00:00Z`);
   const weekday = ['일', '월', '화', '수', '목', '금', '토'][date.getUTCDay()];
@@ -75,7 +75,7 @@ export function dayCellLabel(day: string, today: string, counts: Record<Calendar
     .filter(Boolean).join(', ');
 }
 
-/** S24-A: a task more than one person takes on, as the tasks tab's 공동 할 일. */
+/** S24-A: a task more than one person takes on, as the tasks tab's 공동 집안일. */
 const isShared = (event: CalendarEvent) => event.kind === 'TASK' && event.assignees.length > 1;
 const statusLabel = (event: CalendarEvent, today?: string) => {
   if (event.kind === 'TASK') return statusText({ status: event.status as TaskStatus, overdue: event.late });
@@ -88,7 +88,7 @@ export function eventDetail(event: CalendarEvent, actorId: string | undefined, n
     : event.assignees[0] ? `담당 ${memberLabel(event.assignees[0], actorId, names)}` : null;
   const mark = markOf(event);
   return [
-    isShared(event) ? '공동 할 일' : calendarMarkLabels[mark], event.event_time?.slice(0, 5), statusLabel(event, today), who,
+    isShared(event) ? '공동 집안일' : calendarMarkLabels[mark], event.event_time?.slice(0, 5), statusLabel(event, today), who,
     event.item_name && `물건 ${event.item_name}`, mark !== 'BIRTHDAY' && event.category && deadlineCategoryLabels[event.category],
     event.visibility && visibilityBadge(event.visibility), event.repeating && '반복',
   ].filter(Boolean).join(' · ');

@@ -14,7 +14,7 @@ export type NotificationFilter = 'ALL' | NotificationKind;
 export type ReadFilter = 'ALL' | 'UNREAD';
 export type SourceState = 'OPEN' | 'DONE' | 'DELETED';
 export const notificationKindLabels: Record<NotificationKind, string> = {
-  TASK: '할 일', CONSUMABLE: '교체', DEADLINE: '만료·생일', FAMILY: '가족 활동', THANKS: '고마워요', NEWS: '가족 소식',
+  TASK: '집안일', CONSUMABLE: '교체', DEADLINE: '만료·생일', FAMILY: '가족 활동', THANKS: '고마워요', NEWS: '가족 소식',
 };
 export const notificationFilterChoices: readonly { value: NotificationFilter; label: string }[] = [
   { value: 'ALL', label: '전체' }, ...notificationKinds.map((kind) => ({ value: kind, label: notificationKindLabels[kind] })),
@@ -41,7 +41,7 @@ export type InboxCursor = { at: string; id: number };
 
 /** The kinds that remind of something due. */
 type DueKind = Exclude<NotificationKind, 'FAMILY' | 'THANKS' | 'NEWS'>;
-const deletedTitles: Record<DueKind, string> = { TASK: '삭제된 할 일', CONSUMABLE: '삭제된 소모품', DEADLINE: '삭제된 만료일' };
+const deletedTitles: Record<DueKind, string> = { TASK: '삭제된 집안일', CONSUMABLE: '삭제된 소모품', DEADLINE: '삭제된 만료일' };
 const doneLabels: Record<DueKind, string> = { TASK: '완료됨', CONSUMABLE: '교체됨', DEADLINE: '갱신됨' };
 const isBirthday = (row: Pick<InboxNotification, 'kind' | 'category'>) => row.kind === 'DEADLINE' && row.category === 'BIRTHDAY';
 
@@ -56,12 +56,12 @@ export function notificationTitle(row: InboxNotification, actorId: string | unde
   return row.source_state === 'DELETED' || !row.title ? (isBirthday(row) ? '삭제된 생일' : deletedTitles[row.kind]) : row.title;
 }
 
-/** When it is due, in the words of each kind, e.g. "할 일 · 오늘 18:30까지"; the news names its week. */
+/** When it is due, in the words of each kind, e.g. "집안일 · 오늘 18:30까지"; the news names its week. */
 function dueWords(row: InboxNotification, today: string) {
   if (row.kind === 'NEWS' && row.due_on) return `${notificationKindLabels.NEWS} · ${weekRange({ from: row.due_on, to: addDays(row.due_on, 6) })}`;
   if (row.kind === 'FAMILY' || row.kind === 'THANKS' || !row.due_on) return notificationKindLabels[row.kind];
   const day = formatDay(row.due_on, today);
-  if (row.kind === 'TASK') return `할 일 · ${day}${row.due_time ? ` ${row.due_time.slice(0, 5)}` : ''}까지`;
+  if (row.kind === 'TASK') return `집안일 · ${day}${row.due_time ? ` ${row.due_time.slice(0, 5)}` : ''}까지`;
   return row.kind === 'CONSUMABLE' ? `교체일 ${day}` : isBirthday(row) ? `생일 ${day}` : `만료일 ${day}`;
 }
 
@@ -194,7 +194,7 @@ export const resetSettings = (saved: NotificationSettings): SettingsValues =>
 type TypeKey = 'task_enabled' | 'consumable_enabled' | 'deadline_enabled' | 'family_activity_enabled' | 'news_enabled';
 /** Each kind's switch, shown where the server has it. */
 export const typeToggles: readonly { key: TypeKey; label: string; detail: string }[] = [
-  { key: 'task_enabled', label: '할 일 알림', detail: '기한이 다가온 내 할 일' },
+  { key: 'task_enabled', label: '집안일 알림', detail: '기한이 다가온 내 집안일' },
   { key: 'consumable_enabled', label: '교체 알림', detail: '교체일이 다가온 소모품' },
   { key: 'deadline_enabled', label: '만료·생일 알림', detail: '만료일이나 가족 생일이 다가올 때' },
   { key: 'family_activity_enabled', label: '가족 활동', detail: '구성원 참여와 관리자 변경' },

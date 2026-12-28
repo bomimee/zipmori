@@ -35,10 +35,10 @@ export function thanksErrorMessage(error: unknown): string {
   if (common) return common;
   const code = errorCode(error);
   const message = errorText(error);
-  if (message === 'NOT_DONE') return '완료가 취소된 할 일이에요. 다시 끝나면 고마워요를 보낼 수 있어요.';
+  if (message === 'NOT_DONE') return '완료가 취소된 집안일이에요. 다시 끝나면 고마워요를 보낼 수 있어요.';
   if (message === 'OWN_TASK') return '내가 끝낸 일에는 고마워요를 보낼 수 없어요.';
   if (message === 'DOER_GONE') return '이 일을 끝낸 가족이 지금 가족 공간에 없어서 고마워요를 보낼 수 없어요.';
-  if (code === 'PT404') return '할 일을 찾을 수 없어요. 삭제됐거나 더 이상 볼 수 없어요.';
+  if (code === 'PT404') return '집안일을 찾을 수 없어요. 삭제됐거나 더 이상 볼 수 없어요.';
   if (code === '42501') return '이 가족 공간에서 고마워요를 보낼 권한이 없어요. 가족 정보를 새로 확인해 주세요.';
   return '고마워요를 보내지 못했어요. 잠시 후 다시 시도해 주세요.';
 }

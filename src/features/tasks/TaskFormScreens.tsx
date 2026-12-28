@@ -8,18 +8,18 @@ import { useItemDetail } from '@/features/items/useItems';
 import { TaskForm } from './TaskForm';
 import { useTaskDetail } from './useTasks';
 
-type Shared = { householdId: string; onSaved: (occurrenceId: string, next?: 'REPEAT') => void; onCancel: () => void };
+type Shared = { householdId: string; onSaved: (occurrenceId: string) => void; onCancel: () => void };
 
 /**
  * TSK-002 create. A requested item (ITM003_BTN_AddTask) or deadline (EXP003_BTN_CreateTask) is read first so its name is
  * shown. `title` is the name to start from.
  */
-export function NewTask({ itemId, deadlineId, dueDate, repeat = false, title, ...props }: Shared & {
-  itemId?: string; deadlineId?: string; dueDate?: string; repeat?: boolean; title?: string;
+export function NewTask({ itemId, deadlineId, dueDate, title, ...props }: Shared & {
+  itemId?: string; deadlineId?: string; dueDate?: string; title?: string;
 }) {
   if (deadlineId) return <NewPrepTask deadlineId={deadlineId} title={title} {...props} />;
-  return itemId ? <NewTaskFor itemId={itemId} initialRepeat={repeat} initialTitle={title} {...props} />
-    : <TaskForm initialRepeat={repeat} initialDueDate={dueDate} initialTitle={title} {...props} />;
+  return itemId ? <NewTaskFor itemId={itemId} initialTitle={title} {...props} />
+    : <TaskForm initialDueDate={dueDate} initialTitle={title} {...props} />;
 }
 
 // D-10: a prep task never loses its deadline, so a deadline that cannot be read ends here instead of making a plain task.
@@ -34,7 +34,7 @@ function NewPrepTask({ deadlineId, title, ...props }: Shared & { deadlineId: str
     return <Card>
       <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{detail.error}</Text>
       {detail.missing ? <>
-        <Body>준비 할 일은 만료일을 볼 수 있을 때만 만들 수 있어요.</Body>
+        <Body>준비할 일은 만료일을 볼 수 있을 때만 만들 수 있어요.</Body>
         <Button label="돌아가기" onPress={props.onCancel} />
       </> : <Button label="다시 시도" onPress={detail.retry} />}
     </Card>;
@@ -45,7 +45,7 @@ function NewPrepTask({ deadlineId, title, ...props }: Shared & { deadlineId: str
     initialTitle={title} initialDueDate={birthday && deadline.expires_on >= householdToday() ? deadline.expires_on : undefined} {...props} />;
 }
 
-function NewTaskFor({ itemId, ...props }: Shared & { itemId: string; initialRepeat: boolean; initialTitle?: string }) {
+function NewTaskFor({ itemId, ...props }: Shared & { itemId: string; initialTitle?: string }) {
   const item = useItemDetail(props.householdId, itemId);
   const [withoutItem, setWithoutItem] = useState(false);
   if (withoutItem) return <TaskForm {...props} />;
@@ -53,7 +53,7 @@ function NewTaskFor({ itemId, ...props }: Shared & { itemId: string; initialRepe
   if (!item.item) {
     return <Card>
       <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{item.error}</Text>
-      {item.missing ? <Button label="물건 없이 할 일 만들기" onPress={() => setWithoutItem(true)} /> : <Button label="다시 시도" onPress={item.retry} />}
+      {item.missing ? <Button label="물건 없이 집안일 만들기" onPress={() => setWithoutItem(true)} /> : <Button label="다시 시도" onPress={item.retry} />}
     </Card>;
   }
   return <TaskForm initialItem={{ id: item.item.id, name: item.item.name }} {...props} />;
@@ -67,7 +67,7 @@ export function EditTask({ occurrenceId, ...props }: Shared & { occurrenceId: st
   if (!task) {
     return <Card>
       <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{detail.error}</Text>
-      {detail.missing ? <Button label="할 일 목록으로" onPress={props.onCancel} /> : <Button label="다시 시도" onPress={detail.retry} />}
+      {detail.missing ? <Button label="집안일 목록으로" onPress={props.onCancel} /> : <Button label="다시 시도" onPress={detail.retry} />}
     </Card>;
   }
   return <TaskForm key={task.version} task={task} onReload={detail.retry} {...props} />;
