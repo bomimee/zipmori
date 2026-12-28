@@ -19,7 +19,7 @@
 | [COM-002](#com-002-가족-그룹-생성참여) | 가족 그룹 생성·참여 | 3 / 2 / 0 | 0 / 3 / 0 |
 | [COM-003](#com-003-통합-검색) | 통합 검색 | 3 / 1 / 0 | 4 / 1 / 0 |
 | [COM-004](#com-004-통합-알림함) | 통합 알림함 | 2 / 2 / 0 | 3 / 2 / 0 |
-| [HOM-001](#hom-001-메인-대시보드) | 메인 대시보드 | 6 / 1 / 0 | 8 / 0 / 0 |
+| [HOM-001](#hom-001-메인-대시보드) | 메인 대시보드 | 4 / 3 / 0 | 6 / 2 / 0 |
 | [ITM-001](#itm-001-전체-물건-목록) | 전체 물건 목록 | 6 / 0 / 0 | 7 / 0 / 0 |
 | [ITM-002](#itm-002-물건-등록수정) | 물건 등록·수정 | 8 / 2 / 0 | 4 / 2 / 0 |
 | [ITM-003](#itm-003-물건-상세) | 물건 상세 | 6 / 2 / 0 | 6 / 1 / 0 |
@@ -45,7 +45,7 @@
 | [SET-001](#set-001-내-프로필) | 내 프로필 | 5 / 0 / 0 | 4 / 0 / 0 |
 | [SET-002](#set-002-알림-설정) | 알림 설정 | 7 / 1 / 0 | 5 / 0 / 0 |
 | [SET-003](#set-003-서비스계정-설정) | 서비스·계정 설정 | 3 / 0 / 2 | 6 / 2 / 0 |
-| **합계** | 30화면 | **182 / 20 / 2** (204) | **146 / 24 / 0** (170) |
+| **합계** | 30화면 | **180 / 22 / 2** (204) | **144 / 26 / 0** (170) |
 
 ## 미완료
 
@@ -131,21 +131,21 @@
 
 | ID | 표시명 | 구분 | 상태 | 근거 | 비고 |
 | --- | --- | --- | --- | --- | --- |
-| HOM001_HouseholdName | 그룹명 | 필드 | 구현 | [`home/HomeScreen.tsx`](../src/features/home/HomeScreen.tsx), [`home/HomeDashboard.tsx`](../src/features/home/HomeDashboard.tsx), [`home/__tests__/HomeDashboard.test.tsx`](../src/features/home/__tests__/HomeDashboard.test.tsx) | 현재 선택한 가족 공간 이름을 현황 카드 제목으로 표시 |
+| HOM001_HouseholdName | 그룹명 | 필드 | 구현 | [`home/HomeScreen.tsx`](../src/features/home/HomeScreen.tsx), [`home/HomeProfile.tsx`](../src/features/home/HomeProfile.tsx), [`home/__tests__/HomeProfile.test.tsx`](../src/features/home/__tests__/HomeProfile.test.tsx) | 현재 선택한 가족 공간 이름을 홈 제목 줄 오른쪽에 내 모습과 함께 표시(S24-A) |
 | HOM001_TodayTaskCount | 오늘 할 일 수 | 필드 | 구현 | [`supabase/migrations/20261211001000_home_calendar.sql`](../supabase/migrations/20261211001000_home_calendar.sql), [`home/HomeDashboard.tsx`](../src/features/home/HomeDashboard.tsx), [`scripts/home-calendar-db.test.mjs`](../scripts/home-calendar-db.test.mjs) | 오늘 기한인 열린 회차 수, 기한 지난 할 일은 따로 표시, 읽을 수 없는 항목은 건수에서 제외 |
 | HOM001_ReplaceCount | 교체 예정 수 | 필드 | 구현 | [`supabase/migrations/20261211001000_home_calendar.sql`](../supabase/migrations/20261211001000_home_calendar.sql), [`home/HomeDashboard.tsx`](../src/features/home/HomeDashboard.tsx), [`scripts/home-calendar-db.test.mjs`](../scripts/home-calendar-db.test.mjs) | 교체 7일 안·지난 소모품 수(D-07 임박 범위), 경계일 검사 포함 |
 | HOM001_ExpiryCount | 만료 임박 수 | 필드 | 구현 | [`supabase/migrations/20261211001000_home_calendar.sql`](../supabase/migrations/20261211001000_home_calendar.sql), [`home/HomeDashboard.tsx`](../src/features/home/HomeDashboard.tsx), [`scripts/home-calendar-db.test.mjs`](../scripts/home-calendar-db.test.mjs) | 만료 30일 안·만료됨 수(D-07), 읽을 수 없는 민감 만료일은 건수에서도 제외 |
-| HOM001_MyTasks | 내 할 일 | 필드 | 구현 | [`supabase/migrations/20261211001000_home_calendar.sql`](../supabase/migrations/20261211001000_home_calendar.sql), [`home/HomeDashboard.tsx`](../src/features/home/HomeDashboard.tsx), [`scripts/home-calendar-db.test.mjs`](../scripts/home-calendar-db.test.mjs) | 내가 담당인 열린 할 일을 할 일마다 1행(반복은 가장 이른 열린 회차) 기한순 5개와 나머지 수로 표시 |
-| HOM001_FamilyTasks | 공동 작업 | 필드 | 구현 | [`supabase/migrations/20261211001000_home_calendar.sql`](../supabase/migrations/20261211001000_home_calendar.sql), [`home/HomeDashboard.tsx`](../src/features/home/HomeDashboard.tsx), [`scripts/home-calendar-db.test.mjs`](../scripts/home-calendar-db.test.mjs) | 공유 작업을 담당 2명 이상인 열린 할 일로 해석해 기한순 5개와 나머지 수 표시(S14 홈 카드) |
-| HOM001_Upcoming | 다가오는 일정 | 필드 | **변경** | [`home/home.ts`](../src/features/home/home.ts), [`home/HomeDashboard.tsx`](../src/features/home/HomeDashboard.tsx), [`home/__tests__/HomeDashboard.test.tsx`](../src/features/home/__tests__/HomeDashboard.test.tsx) | 날짜 오름차순이나 교체·만료만 합쳐 5개 표시하고 할 일은 내 할 일·공동 작업 카드로 분리(S14 홈 카드) |
+| HOM001_MyTasks | 내 할 일 | 필드 | **변경** | [`supabase/migrations/20261211001000_home_calendar.sql`](../supabase/migrations/20261211001000_home_calendar.sql), [`tasks/TaskList.tsx`](../src/features/tasks/TaskList.tsx), [`calendar/CalendarView.tsx`](../src/features/calendar/CalendarView.tsx), [`scripts/home-calendar-db.test.mjs`](../scripts/home-calendar-db.test.mjs) | 홈 카드를 빼고 할 일 탭(내 할 일)과 홈의 일정 목록에서 본다(2026-12-28 사용자 지시, S24) |
+| HOM001_FamilyTasks | 공동 작업 | 필드 | **변경** | [`supabase/migrations/20261211001000_home_calendar.sql`](../supabase/migrations/20261211001000_home_calendar.sql), [`calendar/calendar.ts`](../src/features/calendar/calendar.ts), [`calendar/CalendarView.tsx`](../src/features/calendar/CalendarView.tsx), [`scripts/home-calendar-db.test.mjs`](../scripts/home-calendar-db.test.mjs) | 홈 카드를 빼고 홈의 일정 목록에서 '공동 할 일'(담당 2명 이상)로 본다. 기한이 없으면 할 일 탭(공동 할 일)에만 보인다(S24) |
+| HOM001_Upcoming | 다가오는 일정 | 필드 | **변경** | [`home/home.ts`](../src/features/home/home.ts), [`home/HomeDashboard.tsx`](../src/features/home/HomeDashboard.tsx), [`home/__tests__/HomeDashboard.test.tsx`](../src/features/home/__tests__/HomeDashboard.test.tsx) | 날짜 오름차순이나 교체·만료만 합쳐 5개 표시하고 할 일은 같은 화면의 일정 목록에서 본다(S14, S24) |
 | HOM001_BTN_Search | 검색 | 이벤트 | 구현 | [`home/HomeDashboard.tsx`](../src/features/home/HomeDashboard.tsx), [`app/search.tsx`](../app/search.tsx), [`search/__tests__/search-activity-routes.test.tsx`](../src/features/search/__tests__/search-activity-routes.test.tsx) | 홈 위쪽 검색 버튼이 /search(COM-003)를 엶 |
 | HOM001_BTN_Notification | 알림 | 이벤트 | 구현 | [`home/HomeDashboard.tsx`](../src/features/home/HomeDashboard.tsx), [`app/notifications/index.tsx`](../app/notifications/index.tsx), [`notifications/__tests__/notification-routes.test.tsx`](../src/features/notifications/__tests__/notification-routes.test.tsx) | 알림 버튼이 안 읽은 수 배지와 함께 /notifications(COM-004)를 열고, 수를 못 읽어도 열림 |
 | HOM001_BTN_AddItem | 물건 추가 | 이벤트 | 구현 | [`home/HomeScreen.tsx`](../src/features/home/HomeScreen.tsx), [`home/HomeDashboard.tsx`](../src/features/home/HomeDashboard.tsx), [`home/__tests__/home-calendar-routes.test.tsx`](../src/features/home/__tests__/home-calendar-routes.test.tsx) | 물건 추가 버튼이 /items/new(ITM-002)를 엶 |
 | HOM001_BTN_AddTask | 할 일 추가 | 이벤트 | 구현 | [`home/HomeScreen.tsx`](../src/features/home/HomeScreen.tsx), [`home/HomeDashboard.tsx`](../src/features/home/HomeDashboard.tsx), [`home/__tests__/home-calendar-routes.test.tsx`](../src/features/home/__tests__/home-calendar-routes.test.tsx) | 할 일 추가 버튼이 /tasks/new(TSK-002)를 엶 |
 | HOM001_BTN_AddDeadline | 만료 추가 | 이벤트 | 구현 | [`home/HomeScreen.tsx`](../src/features/home/HomeScreen.tsx), [`home/HomeDashboard.tsx`](../src/features/home/HomeDashboard.tsx), [`home/__tests__/home-calendar-routes.test.tsx`](../src/features/home/__tests__/home-calendar-routes.test.tsx) | 만료 추가 버튼이 /deadlines/new(EXP-002)를 엶 |
-| HOM001_BTN_ViewTasks | 전체 할 일 | 이벤트 | 구현 | [`home/HomeScreen.tsx`](../src/features/home/HomeScreen.tsx), [`home/HomeDashboard.tsx`](../src/features/home/HomeDashboard.tsx), [`home/__tests__/home-calendar-routes.test.tsx`](../src/features/home/__tests__/home-calendar-routes.test.tsx) | 전체 할 일 버튼이 할 일 탭 /tasks(TSK-001)로 이동 |
-| HOM001_BTN_ViewUpcoming | 일정 보기 | 이벤트 | 구현 | [`home/HomeScreen.tsx`](../src/features/home/HomeScreen.tsx), [`home/HomeDashboard.tsx`](../src/features/home/HomeDashboard.tsx), [`home/__tests__/home-calendar-routes.test.tsx`](../src/features/home/__tests__/home-calendar-routes.test.tsx) | 다가오는 일정 카드의 일정 보기 버튼이 /calendar(CAL-001)로 이동 |
-| HOM001_EVT_SelectCard | 카드 선택 | 이벤트 | 구현 | [`home/HomeScreen.tsx`](../src/features/home/HomeScreen.tsx), [`home/HomeDashboard.tsx`](../src/features/home/HomeDashboard.tsx), [`home/__tests__/home-calendar-routes.test.tsx`](../src/features/home/__tests__/home-calendar-routes.test.tsx) | 할 일은 회차 상세(TSK-003), 교체는 CNS-003, 만료는 EXP-003으로 유형별 이동 |
+| HOM001_BTN_ViewTasks | 전체 할 일 | 이벤트 | **변경** | [`app/(tabs)/_layout.tsx`](../app/%28tabs%29/_layout.tsx), [`navigation/__tests__/tabs.test.tsx`](../src/navigation/__tests__/tabs.test.tsx) | 버튼을 빼고 아래 메뉴의 할 일 탭으로 간다(S24) |
+| HOM001_BTN_ViewUpcoming | 일정 보기 | 이벤트 | **변경** | [`home/HomeScreen.tsx`](../src/features/home/HomeScreen.tsx), [`calendar/CalendarSchedule.tsx`](../src/features/calendar/CalendarSchedule.tsx), [`home/__tests__/home-calendar-routes.test.tsx`](../src/features/home/__tests__/home-calendar-routes.test.tsx) | 달력이 같은 화면에 있어 버튼을 뺐다(S24) |
+| HOM001_EVT_SelectCard | 카드 선택 | 이벤트 | 구현 | [`home/HomeScreen.tsx`](../src/features/home/HomeScreen.tsx), [`home/HomeDashboard.tsx`](../src/features/home/HomeDashboard.tsx), [`home/__tests__/home-calendar-routes.test.tsx`](../src/features/home/__tests__/home-calendar-routes.test.tsx) | 교체는 CNS-003, 만료는 EXP-003, 가족이 끝낸 일은 회차 상세(TSK-003)로 유형별 이동 |
 
 ### ITM-001 전체 물건 목록
 
@@ -431,9 +431,9 @@
 | CAL001_BTN_Next | 다음 월/주 | 이벤트 | 구현 | [`calendar/calendar.ts`](../src/features/calendar/calendar.ts), [`calendar/CalendarView.tsx`](../src/features/calendar/CalendarView.tsx), [`calendar/__tests__/CalendarView.test.tsx`](../src/features/calendar/__tests__/CalendarView.test.tsx) | 모드에 따라 한 달(말일 보정)·한 주 뒤로 이동해 그 기간을 다시 조회 |
 | CAL001_BTN_Today | 오늘 | 이벤트 | 구현 | [`calendar/CalendarView.tsx`](../src/features/calendar/CalendarView.tsx), [`calendar/__tests__/CalendarView.test.tsx`](../src/features/calendar/__tests__/CalendarView.test.tsx) | 오늘 버튼이 선택 날짜를 가구 기준 오늘로 되돌림 |
 | CAL001_EVT_SelectDate | 날짜 선택 | 이벤트 | 구현 | [`calendar/CalendarView.tsx`](../src/features/calendar/CalendarView.tsx), [`calendar/__tests__/CalendarView.test.tsx`](../src/features/calendar/__tests__/CalendarView.test.tsx) | 날짜 칸을 누르면 그 날 일정 목록을 보이고 없으면 안내 |
-| CAL001_EVT_SelectEvent | 상세 이동 | 이벤트 | 구현 | [`calendar/CalendarScreen.tsx`](../src/features/calendar/CalendarScreen.tsx), [`calendar/CalendarView.tsx`](../src/features/calendar/CalendarView.tsx), [`home/__tests__/home-calendar-routes.test.tsx`](../src/features/home/__tests__/home-calendar-routes.test.tsx) | 할 일 회차는 TSK-003, 교체는 CNS-003, 만료는 EXP-003으로 이동 |
-| CAL001_BTN_Filter | 필터 | 이벤트 | 구현 | [`calendar/CalendarView.tsx`](../src/features/calendar/CalendarView.tsx), [`calendar/__tests__/CalendarView.test.tsx`](../src/features/calendar/__tests__/CalendarView.test.tsx) | 유형·담당자 선택을 바꾸면 즉시 다시 조회(필터 영역을 항상 표시) |
-| CAL001_BTN_Add | 일정 등록 | 이벤트 | 구현 | [`calendar/CalendarScreen.tsx`](../src/features/calendar/CalendarScreen.tsx), [`app/tasks/new.tsx`](../app/tasks/new.tsx), [`home/__tests__/home-calendar-routes.test.tsx`](../src/features/home/__tests__/home-calendar-routes.test.tsx) | 이 날 할 일 등록(TSK-002)·이 날 만료 등록(EXP-002)이 선택일을 채워 열고, 잘못된 날짜는 무시 |
+| CAL001_EVT_SelectEvent | 상세 이동 | 이벤트 | 구현 | [`calendar/CalendarSchedule.tsx`](../src/features/calendar/CalendarSchedule.tsx), [`calendar/CalendarView.tsx`](../src/features/calendar/CalendarView.tsx), [`home/__tests__/home-calendar-routes.test.tsx`](../src/features/home/__tests__/home-calendar-routes.test.tsx) | 할 일 회차는 TSK-003, 교체는 CNS-003, 만료는 EXP-003으로 이동 |
+| CAL001_BTN_Filter | 필터 | 이벤트 | 구현 | [`calendar/CalendarView.tsx`](../src/features/calendar/CalendarView.tsx), [`calendar/__tests__/CalendarView.test.tsx`](../src/features/calendar/__tests__/CalendarView.test.tsx) | 필터 버튼으로 여닫고(S24-A) 유형·담당자 선택을 바꾸면 즉시 다시 조회. 거른 채 닫으면 버튼이 알린다 |
+| CAL001_BTN_Add | 일정 등록 | 이벤트 | 구현 | [`calendar/CalendarSchedule.tsx`](../src/features/calendar/CalendarSchedule.tsx), [`app/tasks/new.tsx`](../app/tasks/new.tsx), [`home/__tests__/home-calendar-routes.test.tsx`](../src/features/home/__tests__/home-calendar-routes.test.tsx) | 이 날 할 일 등록(TSK-002)·이 날 만료 등록(EXP-002)이 선택일을 채워 열고, 잘못된 날짜는 무시 |
 
 ### EXP-001 만료일 목록
 
@@ -448,7 +448,7 @@
 | EXP001_EVT_Select | 만료 상세 | 이벤트 | 구현 | [`app/deadlines/index.tsx`](../app/deadlines/index.tsx), [`deadlines/DeadlineList.tsx`](../src/features/deadlines/DeadlineList.tsx), [`deadlines/__tests__/DeadlineScreens.test.tsx`](../src/features/deadlines/__tests__/DeadlineScreens.test.tsx) | 행을 누르면 /deadlines/[DeadlineId](EXP-003)로 이동 |
 | EXP001_BTN_Filter | 필터 | 이벤트 | 구현 | [`deadlines/DeadlineList.tsx`](../src/features/deadlines/DeadlineList.tsx), [`deadlines/useDeadlines.ts`](../src/features/deadlines/useDeadlines.ts), [`deadlines/__tests__/DeadlineScreens.test.tsx`](../src/features/deadlines/__tests__/DeadlineScreens.test.tsx) | 카테고리·상태·대상·검색을 바꾸면 목록을 다시 조회하고 검색·필터 초기화 제공 |
 | EXP001_BTN_Sort | 정렬 | 이벤트 | 구현 | [`deadlines/DeadlineList.tsx`](../src/features/deadlines/DeadlineList.tsx), [`supabase/migrations/20261211000900_deadlines.sql`](../supabase/migrations/20261211000900_deadlines.sql), [`deadlines/__tests__/DeadlineScreens.test.tsx`](../src/features/deadlines/__tests__/DeadlineScreens.test.tsx) | 기한순·이름순(대소문자 무시) 선택, 서버 정렬 키 커서로 페이지 유지 |
-| EXP001_BTN_Calendar | 달력 이동 | 이벤트 | 구현 | [`app/deadlines/index.tsx`](../app/deadlines/index.tsx), [`deadlines/DeadlineList.tsx`](../src/features/deadlines/DeadlineList.tsx), [`home/__tests__/home-calendar-routes.test.tsx`](../src/features/home/__tests__/home-calendar-routes.test.tsx) | '달력으로 보기'가 /calendar(CAL-001)로 이동(S14-B에서 추가) |
+| EXP001_BTN_Calendar | 달력 이동 | 이벤트 | 구현 | [`app/deadlines/index.tsx`](../app/deadlines/index.tsx), [`deadlines/DeadlineList.tsx`](../src/features/deadlines/DeadlineList.tsx), [`home/__tests__/home-calendar-routes.test.tsx`](../src/features/home/__tests__/home-calendar-routes.test.tsx) | '달력으로 보기'가 달력이 있는 홈으로 이동(S14-B에서 추가, S24-A에서 홈으로) |
 
 ### EXP-002 만료일 등록·수정
 

@@ -12,6 +12,7 @@ import {
   changeTaskStatus, defaultTaskFilters, isStaleTaskError, taskErrorMessage, taskPeriodLabels, taskPeriods, taskRowDetail,
   taskStatusFilterLabels, taskStatusFilters, taskViewLabels, taskViews, type TaskFilters, type TaskSummary,
 } from './tasks';
+import { QuickTask } from './QuickTask';
 import { TaskRowLeading } from './TaskPicture';
 import { requestFor, useTaskList } from './useTasks';
 
@@ -89,6 +90,7 @@ export function TaskList({ householdId, refreshSignal = 0, onOpen, onAdd, onAddR
   ].filter(Boolean).join(' · ');
 
   return <>
+    {me && <QuickTask householdId={householdId} me={me} onAdded={() => setReload((value) => value + 1)} />}
     <Button label="할 일 추가" onPress={onAdd} />
     <View style={{ flexDirection: 'row', gap: 8 }}>
       <View style={{ flex: 1 }}><Button variant="outline" label="반복 할 일 추가" onPress={onAddRepeating} /></View>

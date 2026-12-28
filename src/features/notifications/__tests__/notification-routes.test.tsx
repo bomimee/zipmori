@@ -9,7 +9,7 @@ import NotificationsRoute from '../../../../app/notifications';
 import NotificationSettingsRoute from '../../../../app/notifications/settings';
 import { getInitialSession } from '@/features/auth/auth';
 import { AuthProvider } from '@/features/auth/AuthProvider';
-import { getHomeSummary, listHomeTasks, listUpcoming } from '@/features/home/home';
+import { getHomeSummary, listUpcoming } from '@/features/home/home';
 import { HouseholdProvider } from '@/features/household/HouseholdProvider';
 import { householdToday } from '@/shared/dates';
 import {
@@ -25,7 +25,7 @@ jest.mock('@/features/household/household', () => ({
   listHouseholds: jest.fn().mockResolvedValue([{ id: 'synthetic-home', name: '우리 가족', version: 1 }]),
 }));
 jest.mock('@/features/household/selectionStorage', () => ({ readHouseholdSelection: jest.fn().mockResolvedValue(null), writeHouseholdSelection: jest.fn().mockResolvedValue(undefined) }));
-jest.mock('@/features/home/home', () => ({ ...jest.requireActual('@/features/home/home'), getHomeSummary: jest.fn(), listHomeTasks: jest.fn(), listUpcoming: jest.fn() }));
+jest.mock('@/features/home/home', () => ({ ...jest.requireActual('@/features/home/home'), getHomeSummary: jest.fn(), listUpcoming: jest.fn() }));
 jest.mock('../notifications', () => ({
   ...jest.requireActual('../notifications'), countUnreadNotifications: jest.fn(), listNotifications: jest.fn(),
   markNotificationsRead: jest.fn(), getNotificationSettings: jest.fn(),
@@ -40,7 +40,6 @@ const done: InboxNotification = {
 beforeEach(() => {
   jest.mocked(getInitialSession).mockResolvedValue({ user: { id: 'synthetic-account' } } as never);
   jest.mocked(getHomeSummary).mockResolvedValue({ today_task_count: 0, overdue_task_count: 0, replace_count: 0, expiry_count: 0 });
-  jest.mocked(listHomeTasks).mockResolvedValue([]);
   jest.mocked(listUpcoming).mockResolvedValue({ entries: [], failed: [] });
   jest.mocked(countUnreadNotifications).mockResolvedValue(1);
   jest.mocked(listNotifications).mockResolvedValue({ rows: [done], next: null });

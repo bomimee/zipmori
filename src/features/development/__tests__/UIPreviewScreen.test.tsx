@@ -2,6 +2,9 @@ import { StyleSheet } from 'react-native';
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { UIPreviewScreen } from '../UIPreviewScreen';
 
+// The whole gallery is drawn for each test; the first one can take longer than the default five seconds.
+jest.setTimeout(30_000);
+
 test('validation preserves invalid input and recovers after correction', async () => {
   await render(<UIPreviewScreen />);
   await fireEvent.press(screen.getByRole('button', { name: '빈 상태 보기' }));

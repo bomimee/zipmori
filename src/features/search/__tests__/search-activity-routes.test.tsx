@@ -13,7 +13,7 @@ import { activityDetail, listFamilyActivity, type Activity } from '@/features/ac
 import { getInitialSession } from '@/features/auth/auth';
 import { AuthProvider } from '@/features/auth/AuthProvider';
 import { getDeadline } from '@/features/deadlines/deadlines';
-import { getHomeSummary, listHomeTasks, listUpcoming } from '@/features/home/home';
+import { getHomeSummary, listUpcoming } from '@/features/home/home';
 import { HouseholdProvider } from '@/features/household/HouseholdProvider';
 import { householdToday } from '@/shared/dates';
 import { listRecentSearches, searchHousehold, type SearchResult } from '../search';
@@ -27,7 +27,7 @@ jest.mock('@/features/household/household', () => ({
   listHouseholdMembers: jest.fn().mockResolvedValue([{ household_id: 'synthetic-home', user_id: 'synthetic-account', role: 'ADMIN', joined_at: '2026-01-01T00:00:00Z' }]),
 }));
 jest.mock('@/features/household/selectionStorage', () => ({ readHouseholdSelection: jest.fn().mockResolvedValue(null), writeHouseholdSelection: jest.fn().mockResolvedValue(undefined) }));
-jest.mock('@/features/home/home', () => ({ ...jest.requireActual('@/features/home/home'), getHomeSummary: jest.fn(), listHomeTasks: jest.fn(), listUpcoming: jest.fn() }));
+jest.mock('@/features/home/home', () => ({ ...jest.requireActual('@/features/home/home'), getHomeSummary: jest.fn(), listUpcoming: jest.fn() }));
 jest.mock('../search', () => ({ ...jest.requireActual('../search'), searchHousehold: jest.fn(), listRecentSearches: jest.fn() }));
 jest.mock('@/features/activity/activity', () => ({ ...jest.requireActual('@/features/activity/activity'), listFamilyActivity: jest.fn() }));
 jest.mock('@/features/deadlines/deadlines', () => ({
@@ -51,7 +51,6 @@ const activities = [done(2, { kind: 'CONSUMABLE', action: 'REPLACED', target_id:
 beforeEach(() => {
   jest.mocked(getInitialSession).mockResolvedValue({ user: { id: 'synthetic-account' } } as never);
   jest.mocked(getHomeSummary).mockResolvedValue({ today_task_count: 0, overdue_task_count: 0, replace_count: 0, expiry_count: 0 });
-  jest.mocked(listHomeTasks).mockResolvedValue([]);
   jest.mocked(listUpcoming).mockResolvedValue({ entries: [], failed: [] });
   jest.mocked(listRecentSearches).mockResolvedValue([]);
   jest.mocked(searchHousehold).mockResolvedValue(results);

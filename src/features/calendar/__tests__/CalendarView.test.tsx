@@ -119,16 +119,23 @@ test('CAL-001 moves by month or week, comes back to today, and reads each period
 test('CAL001_BTN_Filter narrows by kind (one at least) and by person; a failed read can be retried', async () => {
   await show(<CalendarView householdId="home" {...callbacks()} />);
   await screen.findByRole('button', { name: rowLabel(sameDay[1]) });
-  const kinds = within(screen.getByLabelText('일정 유형'));
-  await fireEvent.press(kinds.getByRole('checkbox', { name: '만료·생일' }));
+  // S24-A: folded until asked for; folded again while something is left out, the button says so.
+  expect(screen.queryByLabelText('일정 유형')).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: '필터' }));
+  const kinds = () => within(screen.getByLabelText('일정 유형'));
+  await fireEvent.press(kinds().getByRole('checkbox', { name: '만료·생일' }));
   await waitFor(() => expect(lastCall()?.filters).toEqual({ kinds: ['TASK', 'CONSUMABLE'], assignee: null }));
   expect(screen.queryByRole('button', { name: rowLabel(sameDay[1]) })).toBeNull();
   expect(await screen.findByRole('button', { name: dayCellLabel(today, today, { TASK: 1, CONSUMABLE: 1, DEADLINE: 0, BIRTHDAY: 0 }) })).toBeTruthy();
-  await fireEvent.press(kinds.getByRole('checkbox', { name: '교체' }));
-  await fireEvent.press(kinds.getByRole('checkbox', { name: '할 일' }));
+  await fireEvent.press(screen.getByRole('button', { name: '필터 닫기' }));
+  expect(screen.queryByLabelText('일정 유형')).toBeNull();
+  expect(screen.queryByRole('button', { name: rowLabel(sameDay[1]) })).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: '필터 (일부만 보는 중)' }));
+  await fireEvent.press(kinds().getByRole('checkbox', { name: '교체' }));
+  await fireEvent.press(kinds().getByRole('checkbox', { name: '할 일' }));
   expect(screen.getByText('일정 유형을 하나 이상 골라 주세요.')).toBeTruthy();
-  expect(kinds.getByRole('checkbox', { name: '할 일', checked: true })).toBeTruthy();
-  await fireEvent.press(kinds.getByRole('checkbox', { name: '만료·생일' }));
+  expect(kinds().getByRole('checkbox', { name: '할 일', checked: true })).toBeTruthy();
+  await fireEvent.press(kinds().getByRole('checkbox', { name: '만료·생일' }));
   expect(screen.queryByText('일정 유형을 하나 이상 골라 주세요.')).toBeNull();
   await waitFor(() => expect(lastCall()?.filters.kinds).toEqual(['TASK', 'DEADLINE']));
 
@@ -137,6 +144,14 @@ test('CAL001_BTN_Filter narrows by kind (one at least) and by person; a failed r
   await waitFor(() => expect(lastCall()?.filters).toEqual({ kinds: ['TASK', 'DEADLINE'], assignee: other }));
   await fireEvent.press(people.getByRole('radio', { name: '전체' }));
   await waitFor(() => expect(lastCall()?.filters.assignee).toBeNull());
+  // Every kind but one person's is narrowed as well; everything again is not.
+  await fireEvent.press(kinds().getByRole('checkbox', { name: '교체' }));
+  await fireEvent.press(people.getByRole('radio', { name: '나' }));
+  await fireEvent.press(screen.getByRole('button', { name: '필터 닫기' }));
+  await fireEvent.press(screen.getByRole('button', { name: '필터 (일부만 보는 중)' }));
+  await fireEvent.press(within(screen.getByLabelText('담당자')).getByRole('radio', { name: '전체' }));
+  await fireEvent.press(screen.getByRole('button', { name: '필터 닫기' }));
+  expect(screen.getByRole('button', { name: '필터' })).toBeTruthy();
 
   jest.mocked(listCalendarEvents).mockRejectedValueOnce(new Error('offline'));
   await fireEvent.press(screen.getByRole('button', { name: '다음 달' }));
@@ -185,6 +200,7 @@ test('S23-F a birthday has its own mark in the cell and its own row; the chosen 
   expect(on.onAddTask).not.toHaveBeenCalled();
 
   // The server reads a birthday with the deadlines, so one chip hides both.
+  await fireEvent.press(screen.getByRole('button', { name: '필터' }));
   await fireEvent.press(within(screen.getByLabelText('일정 유형')).getByRole('checkbox', { name: '만료·생일' }));
   await waitFor(() => expect(lastCall()?.filters.kinds).toEqual(['TASK', 'CONSUMABLE']));
   await waitFor(() => expect(screen.queryByRole('button', { name: /^하준 생일, / })).toBeNull());

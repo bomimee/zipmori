@@ -5,7 +5,6 @@ import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testi
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import TabLayout from '../../../../app/(tabs)/_layout';
 import Home from '../../../../app/(tabs)';
-import Calendar from '../../../../app/(tabs)/calendar';
 import Family from '../../../../app/(tabs)/family';
 import DeadlinesRoute from '../../../../app/deadlines';
 import NewDeadlineRoute from '../../../../app/deadlines/new';
@@ -76,15 +75,15 @@ function Providers({ children }: PropsWithChildren) {
 }
 const routes = {
   _layout: () => <Stack screenOptions={{ headerShown: false }} />,
-  '(tabs)/_layout': TabLayout, '(tabs)/index': Home, '(tabs)/calendar': Calendar, '(tabs)/family': Family,
+  '(tabs)/_layout': TabLayout, '(tabs)/index': Home, '(tabs)/family': Family,
   'deadlines/index': DeadlinesRoute, 'deadlines/new': NewDeadlineRoute, 'deadlines/edit': EditDeadlineRoute, 'deadlines/[id]': DeadlineDetailRoute,
   'tasks/new': NewTaskRoute, 'consumables/index': () => <Text>소모품 목록</Text>,
   start: () => <Text>시작 화면</Text>, households: () => <Text>가족 공간 선택</Text>,
 };
 
-test('the schedule tab opens EXP-001; a deadline is added, opened, edited, prepared for and deleted', async () => {
+test('the schedule on the home opens EXP-001; a deadline is added, opened, edited, prepared for and deleted', async () => {
   const expires = '2028-03-01';
-  await renderRouter(routes, { initialUrl: '/calendar', wrapper: Providers });
+  await renderRouter(routes, { initialUrl: '/', wrapper: Providers });
   await fireEvent.press(await screen.findByRole('button', { name: '만료일 관리' }));
   await waitFor(() => expect(screen).toHavePathname('/deadlines'));
   expect(await screen.findByText('아직 만료일이 없어요. 보험·검사처럼 놓치면 안 되는 날을 추가해 보세요.')).toBeTruthy();

@@ -15,7 +15,7 @@ import { supabase } from '@/lib/supabase';
 import { HouseholdProvider } from '../HouseholdProvider';
 import { createHousehold, createHouseholdRequestId, joinHousehold, listHouseholds, listHouseholdMembers, type Household } from '../household';
 import { readHouseholdSelection, writeHouseholdSelection } from '../selectionStorage';
-import { getHomeSummary, listHomeTasks, listUpcoming } from '@/features/home/home';
+import { getHomeSummary, listUpcoming } from '@/features/home/home';
 
 jest.setTimeout(30_000);
 jest.mock('@/lib/supabase', () => ({ supabase: { auth: { onAuthStateChange: jest.fn(), signInWithPassword: jest.fn() } } }));
@@ -27,7 +27,7 @@ jest.mock('../household', () => ({
 jest.mock('../selectionStorage', () => ({ readHouseholdSelection: jest.fn(), writeHouseholdSelection: jest.fn() }));
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn() }));
 jest.mock('@/features/home/home', () => ({
-  ...jest.requireActual('@/features/home/home'), getHomeSummary: jest.fn(), listHomeTasks: jest.fn(), listUpcoming: jest.fn(),
+  ...jest.requireActual('@/features/home/home'), getHomeSummary: jest.fn(), listUpcoming: jest.fn(),
 }));
 
 const session = { user: { id: 'account-a' } } as Session;
@@ -71,7 +71,6 @@ beforeEach(() => {
   jest.mocked(writeHouseholdSelection).mockResolvedValue(undefined);
   jest.mocked(createHouseholdRequestId).mockReturnValue('same-request');
   jest.mocked(getHomeSummary).mockResolvedValue({ today_task_count: 0, overdue_task_count: 0, replace_count: 0, expiry_count: 0 });
-  jest.mocked(listHomeTasks).mockResolvedValue([]);
   jest.mocked(listUpcoming).mockResolvedValue({ entries: [], failed: [] });
 });
 afterEach(() => { jest.restoreAllMocks(); });
@@ -109,7 +108,7 @@ test('TC-001 (COM-001): a normal login enters the home of the household in use',
   await fireEvent.changeText(screen.getByLabelText('비밀번호'), 'synthetic-test-value');
   await fireEvent.press(screen.getByRole('button', { name: '로그인' }));
   await screen.findByRole('header', { name: '집모리' });
-  expect(screen.getByRole('header', { name: '우리 가족' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '우리 가족, 내 프로필' })).toBeTruthy();
   expect(supabase!.auth.signInWithPassword).toHaveBeenCalledWith({ email: 'me@example.com', password: 'synthetic-test-value' });
   expect(screen).toHavePathname('/');
 });
@@ -136,7 +135,7 @@ test('an empty household session blocks duplicate creation and continues only to
   await screen.findByRole('button', { name: '선택됨 · 우리 가족' });
   await fireEvent.press(screen.getByRole('button', { name: '가족 공간으로 계속' }));
   await screen.findByRole('header', { name: '집모리' });
-  expect(screen.getByRole('header', { name: '우리 가족' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '우리 가족, 내 프로필' })).toBeTruthy();
   expect(screen.queryByText(/아직 연결된 가족 공간이 없어요/)).toBeNull();
 });
 
@@ -162,7 +161,7 @@ test('a pasted invite selects the joined household only after a fresh server lis
   await fireEvent.press(screen.getByRole('button', { name: '참여하기' }));
   await screen.findByRole('button', { name: '선택됨 · 다른 가족' });
   await fireEvent.press(screen.getByRole('button', { name: '가족 공간으로 계속' }));
-  await screen.findByRole('header', { name: '다른 가족' });
+  await screen.findByRole('button', { name: '다른 가족, 내 프로필' });
   expect(joinHousehold).toHaveBeenCalledWith('a'.repeat(64), 'same-request');
 });
 
@@ -174,12 +173,12 @@ test('multiple households require explicit selection and the family tab updates 
   await fireEvent.press(screen.getByRole('button', { name: '다른 가족' }));
   await fireEvent.press(next);
   await screen.findByRole('header', { name: '집모리' });
-  expect(screen.getByRole('header', { name: '다른 가족' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '다른 가족, 내 프로필' })).toBeTruthy();
   await fireEvent.press(screen.getByText('가족'));
   await screen.findByRole('button', { name: '선택됨 · 다른 가족' });
   await fireEvent.press(screen.getByRole('button', { name: '우리 가족' }));
   await fireEvent.press(screen.getByText('홈'));
-  await screen.findByRole('header', { name: '우리 가족' });
+  await screen.findByRole('button', { name: '우리 가족, 내 프로필' });
   await waitFor(() => expect(writeHouseholdSelection).toHaveBeenLastCalledWith(session.user.id, home.id));
 });
 
@@ -188,7 +187,7 @@ test('a remembered selection is scoped to its account and accepted only from the
   jest.mocked(listHouseholds).mockResolvedValue([home, other]);
   await open();
   await screen.findByRole('header', { name: '집모리' });
-  expect(screen.getByRole('header', { name: '다른 가족' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '다른 가족, 내 프로필' })).toBeTruthy();
   expect(readHouseholdSelection).toHaveBeenCalledWith(session.user.id);
   jest.mocked(listHouseholds).mockResolvedValue([home, { ...other, id: 'new-home' }]);
   await act(async () => { foreground('active'); });
@@ -213,7 +212,7 @@ test('foreground revalidation sends a removed member to onboarding and never kee
   await screen.findByRole('header', { name: '집모리' });
   await act(async () => { foreground('active'); });
   await screen.findByRole('header', { name: '가족 공간 시작' });
-  expect(screen.queryByRole('header', { name: '우리 가족' })).toBeNull();
+  expect(screen.queryByRole('button', { name: '우리 가족, 내 프로필' })).toBeNull();
 });
 
 test('account changes discard delayed household responses and never inherit another account selection', async () => {
@@ -224,8 +223,8 @@ test('account changes discard delayed household responses and never inherit anot
   await act(async () => { authChanged('SIGNED_IN', { user: { id: 'account-b' } } as Session); });
   await screen.findByRole('header', { name: '집모리' });
   await act(async () => { stale.resolve([home]); });
-  expect(screen.getByRole('header', { name: '다른 가족' })).toBeTruthy();
-  expect(screen.queryByRole('header', { name: '우리 가족' })).toBeNull();
+  expect(screen.getByRole('button', { name: '다른 가족, 내 프로필' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: '우리 가족, 내 프로필' })).toBeNull();
   expect(writeHouseholdSelection).not.toHaveBeenCalledWith('account-b', home.id);
 });
 
@@ -237,7 +236,7 @@ test('the newest query wins and unavailable device storage does not block a vali
   await open();
   await waitFor(() => expect(listHouseholds).toHaveBeenCalledTimes(1));
   await act(async () => { foreground('active'); });
-  await screen.findByRole('header', { name: '다른 가족' });
+  await screen.findByRole('button', { name: '다른 가족, 내 프로필' });
   await act(async () => { stale.resolve([home]); });
-  expect(screen.queryByRole('header', { name: '우리 가족' })).toBeNull();
+  expect(screen.queryByRole('button', { name: '우리 가족, 내 프로필' })).toBeNull();
 });

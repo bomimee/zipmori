@@ -9,10 +9,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { a11yState } from './a11y';
 import { colors, fonts, spacing } from './theme';
 
-// `belowHeader`: a native stack header already covers the top inset.
-export function Screen({ title, children, belowHeader = false }: { title: string; children: ReactNode; belowHeader?: boolean }) {
+// `belowHeader`: a native stack header already covers the top inset. `trailing` (S24-A) sits at the end of the title's line.
+export function Screen({ title, children, belowHeader = false, trailing }: { title: string; children: ReactNode; belowHeader?: boolean; trailing?: ReactNode }) {
   return <SafeAreaView style={styles.screen} edges={belowHeader ? ['left', 'right'] : ['top', 'left', 'right']}><ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-    <Text accessibilityRole="header" style={styles.title}>{title}</Text>{children}
+    {trailing ? <View style={styles.titleRow}><Text accessibilityRole="header" style={[styles.title, styles.titleWhole]}>{title}</Text>{trailing}</View>
+      : <Text accessibilityRole="header" style={styles.title}>{title}</Text>}{children}
   </ScrollView></SafeAreaView>;
 }
 /**
@@ -207,6 +208,9 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background }, content: { padding: spacing.large, gap: spacing.medium, maxWidth: 640, width: '100%', alignSelf: 'center' },
   // The heading font is bold itself; a fontWeight on a custom family can make Android fall back to the system font.
   title: { fontSize: 28, fontFamily: fonts.heading, color: colors.text, marginVertical: spacing.medium },
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.medium },
+  // What sits beside the title gives way, not the title: on the web a text shrinks and wraps unless told not to.
+  titleWhole: { flexShrink: 0 },
   pinned: { backgroundColor: colors.background, borderBottomWidth: 1, borderBottomColor: colors.border },
   pinnedContent: { paddingHorizontal: spacing.large, paddingBottom: spacing.medium, gap: spacing.small, maxWidth: 640, width: '100%', alignSelf: 'center' },
   pinnedTitle: { fontSize: 22, fontFamily: fonts.heading, color: colors.text, marginTop: spacing.small },

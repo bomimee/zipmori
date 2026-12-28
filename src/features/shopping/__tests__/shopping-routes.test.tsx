@@ -5,7 +5,7 @@ import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testi
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import TabLayout from '../../../../app/(tabs)/_layout';
 import Items from '../../../../app/(tabs)/items';
-import ShoppingRoute from '../../../../app/shopping';
+import Shopping from '../../../../app/(tabs)/shopping';
 import { getInitialSession } from '@/features/auth/auth';
 import { AuthProvider } from '@/features/auth/AuthProvider';
 import { listHouseholds } from '@/features/household/household';
@@ -68,19 +68,20 @@ function Providers({ children }: PropsWithChildren) {
 const stub = (text: string) => function Stub() { return <Text>{text}</Text>; };
 const routes = {
   _layout: () => <Stack screenOptions={{ headerShown: false }} />,
-  '(tabs)/_layout': TabLayout, '(tabs)/index': stub('홈'), '(tabs)/items': Items, '(tabs)/tasks': stub('할 일'), '(tabs)/calendar': stub('일정'),
-  '(tabs)/family': stub('가족'), shopping: ShoppingRoute,
+  '(tabs)/_layout': TabLayout, '(tabs)/index': stub('홈'), '(tabs)/items': Items, '(tabs)/tasks': stub('할 일'), '(tabs)/shopping': Shopping,
+  '(tabs)/family': stub('가족'),
   'consumables/index': stub('소모품 목록'), 'consumables/[id]': stub('소모품 상세'), start: stub('시작 화면'), households: stub('가족 공간 선택'),
 };
 
-test('S23-G the items tab leads to the list of the household in use; a part leads to its consumable, and coming back reads the list again', async () => {
+test('S23-G/S24-A the shopping tab, from the bottom bar and from the items tab, is the list of the household in use; a part leads to its consumable, and coming back reads the list again', async () => {
   await renderRouter(routes, { initialUrl: '/items', wrapper: Providers });
   expect(getShoppingList).not.toHaveBeenCalled();
   await fireEvent.press(await screen.findByRole('button', { name: '장보기 목록' }));
   await waitFor(() => expect(screen).toHavePathname('/shopping'));
-  // Under the stack's back header, with the screen's own title.
+  // The tab itself, with its own title and the bottom bar still there.
   expect(await screen.findByRole('header', { name: '살 것 2개' })).toBeTruthy();
-  expect(screen.getByText('장보기 목록')).toBeTruthy();
+  expect(screen.getByRole('header', { name: '장보기' })).toBeTruthy();
+  expect(router.canDismiss()).toBe(false);
   expect(jest.mocked(getShoppingList).mock.calls).toEqual([['synthetic-home']]);
   // Without nicknames a member is named by the start of the account id.
   expect(screen.getByRole('checkbox', { name: '우유 샀어요, 적은 사람: 구성원 other-sy', checked: false })).toBeTruthy();
@@ -103,6 +104,13 @@ test('S23-G the items tab leads to the list of the household in use; a part lead
   expect(screen.getByText('샀어요: 우유')).toBeTruthy();
   await waitFor(() => expect(jest.mocked(getShoppingList).mock.calls).toHaveLength(3));
   expect(screen.getByText('살 것이 없어요. 필요한 것이 생기면 위에 적어 주세요.')).toBeTruthy();
+
+  // Left for another tab and opened from the bottom bar, it is read again.
+  await fireEvent.press(screen.getByText('물건'));
+  await waitFor(() => expect(screen).toHavePathname('/items'));
+  await fireEvent.press(screen.getByText('장보기'));
+  await waitFor(() => expect(screen).toHavePathname('/shopping'));
+  await waitFor(() => expect(jest.mocked(getShoppingList).mock.calls).toHaveLength(4));
 });
 
 test('S23-G the list opened by its address needs a signed-in account with a household', async () => {
