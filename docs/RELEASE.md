@@ -533,7 +533,7 @@ S20의 선행 조건은 아직 충족되지 않았다. S19는 실기기·서버 
   - development build 프로필은 없다. `expo-dev-client`를 설치하면 `npm start`가 Expo Go 대신 development build로 열린다(Expo Go는 `--go`). 그래서 설치 여부는 기기 검증 방식과 함께 정한다. 실기기 확인은 `preview` 빌드로도 할 수 있다.
 - **SecureStore**: `expo-secure-store` 플러그인을 `faceIDPermission: false`로 넣었다.
   - 생체 인증을 쓰지 않으므로 iOS Face ID 문구가 없다.
-  - Android 자동 백업에서 SecureStore 값(로그인 세션, 고른 가구, 푸시 토큰)을 뺀다. 다른 기기로 복원된 암호화 값은 풀 수 없기 때문이다. 복원한 기기에서는 다시 로그인한다.
+  - Android 자동 백업에서 SecureStore 값(로그인 세션, 고른 가구, 푸시 토큰, 달력 점 색)을 뺀다. 다른 기기로 복원된 암호화 값은 풀 수 없기 때문이다. 복원한 기기에서는 다시 로그인한다.
 - **Android 권한**(2026-12-14 `expo config --type introspect`의 앱 manifest 기준):
   - INTERNET, VIBRATE, READ/WRITE_EXTERNAL_STORAGE(Android 12 이하), SYSTEM_ALERT_WINDOW가 있다. RECORD_AUDIO는 제거 표시(`tools:node="remove"`)다.
   - 라이브러리 manifest(알림 권한 등)는 빌드 때 합쳐진다. 최종 목록은 빌드 결과에서 확인한다.

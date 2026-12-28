@@ -46,9 +46,10 @@ test('S21-H: the design pieces show made-up people and hearts; faces stay decora
 test('S21-I: the example week, choices and password field; a day cell selects, and chips keep the 48 touch size', async () => {
   await render(<UIPreviewScreen />);
   expect(screen.getByRole('header', { name: '버튼 안 배치' })).toBeTruthy();
-  // S23-F: the fullest cell holds all four marks.
+  // S23-F: the fullest cell holds all four marks, a dot each (S24-D).
   const busy = screen.getByRole('button', { name: '12월 17일 목요일, 집안일 1개, 교체 1개, 만료 1개, 생일 1개' });
   expect(busy.props.accessibilityState.selected).toBe(true);
+  expect(within(busy).getByTestId('day-dots').children).toHaveLength(4);
   const today = screen.getByRole('button', { name: '12월 16일 수요일, 오늘, 일정 없음' });
   await fireEvent.press(today);
   expect(screen.getByRole('button', { name: '12월 16일 수요일, 오늘, 일정 없음' }).props.accessibilityState.selected).toBe(true);
