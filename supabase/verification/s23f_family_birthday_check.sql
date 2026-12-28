@@ -14,9 +14,9 @@ with category as (
     ('zipmori_private.check_deadline_fields(uuid,text,text,date,integer,text,integer[],text,text,uuid[])', 'void', false, 'i', false, false),
     ('public.list_deadlines(uuid,text,text,uuid,text,text,text,uuid,integer)',
       'TABLE(deadline_id uuid, category text, title text, expires_on date, status text, days_left integer, target_member_id uuid, assignee_id uuid, visibility text, owner_id uuid, can_edit boolean, reminder_to uuid, round integer, version integer, updated_at timestamp with time zone, sort_key text, total_count integer, due_count integer)',
-      true, 's', true, false),
+      true, 's', true, null),
     ('public.get_home_summary(uuid)',
-      'TABLE(today_task_count integer, overdue_task_count integer, replace_count integer, expiry_count integer)', false, 's', true, false),
+      'TABLE(today_task_count integer, overdue_task_count integer, replace_count integer, expiry_count integer)', false, 's', true, null),
     ('zipmori_private.birthday_reminder_to(uuid,uuid)', 'uuid[]', true, 's', false, false),
     ('zipmori_private.reminder_recipients(uuid,text,uuid)', 'uuid[]', true, 's', false, false),
     ('zipmori_private.notification_subject(uuid,text,uuid)', 'TABLE(title text, sensitive boolean)', true, 's', false, false),
@@ -28,8 +28,10 @@ with category as (
       'TABLE(id bigint, kind text, subject_id uuid, due_on date, days_before integer, shown_at timestamp with time zone, read_at timestamp with time zone, snoozed boolean, title text, source_state text, due_time time without time zone, activity_kind text, actor_id uuid, category text)',
       false, 's', true, false)
 ), function_checks as (
-  -- Made or made again here: the two lists for signed-in accounts only, the reminder step for the worker only, the
-  -- rest for nobody but the database's own functions. Never anon or PUBLIC; a pinned path everywhere.
+  -- Made or made again here: the lists and the home's counts for signed-in accounts, the reminder step for the worker
+  -- only, the rest for nobody but the database's own functions. Never anon or PUBLIC; a pinned path everywhere.
+  -- worker null: not judged. S13 and S14 made those two, and "create or replace" keeps their rights: Supabase gives
+  -- the server's own role new functions by default, and neither migration took that back.
   select f.signature,
     coalesce(p.oid is not null
       and p.prosecdef = f.security_definer
@@ -38,7 +40,7 @@ with category as (
       and pg_get_function_result(p.oid) = f.result
       and has_function_privilege('authenticated', p.oid, 'EXECUTE') = f.app
       and not has_function_privilege('anon', p.oid, 'EXECUTE')
-      and has_function_privilege('service_role', p.oid, 'EXECUTE') = f.worker
+      and (f.worker is null or has_function_privilege('service_role', p.oid, 'EXECUTE') = f.worker)
       and not exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
         where a.grantee = 0 and a.privilege_type = 'EXECUTE'), false) as ok
   from functions f left join pg_proc p on p.oid = to_regprocedure(f.signature)

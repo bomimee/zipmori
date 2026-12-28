@@ -84,4 +84,4 @@
 - DB: `scripts/thanks-db.test.mjs`(PGlite, 9개). 점검 SQL: [S23-D 점검](../supabase/verification/s23d_task_thanks_check.sql)(`s23d_catalog_ok`).
 - 앱: `src/features/thanks/__tests__/`(`thanks.test.ts`, `ThanksCard.test.tsx`, `TaskThanksCard.test.tsx`)와 홈·할 일 상세·알림 테스트의 S23-D 항목. 세로 버튼과 글에 맞춰 자라는 줄은 `src/shared/ui/__tests__/components.test.tsx`가 본다.
 - 눈으로 확인: 웹 390px 폭에서 내 PC의 대역 서버(지어낸 데이터)로 두 카드를 봤다([결정 기록](DECISIONS.md)의 S23-D '눈으로 확인').
-- 34번과 새 worker는 서버에 적용하지 않았다(승인 대기). 실제 서버에서 보내기, 실제 푸시, 실기기 모양은 미검증이다. 결과는 [상태 파일](../PROJECT_STATE.md)을 따른다.
+- 34번과 새 worker는 2026-12-28에 서버에 적용했다([배포 절차](RELEASE.md) 2·3절 기록). 실제 서버에서 보내기, 실제 푸시, 실기기 모양은 미검증이다. 결과는 [상태 파일](../PROJECT_STATE.md)을 따른다.

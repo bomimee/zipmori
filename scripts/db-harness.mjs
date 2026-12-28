@@ -24,11 +24,17 @@ export async function setup(t) {
 }
 
 // Applies the migrations before `stop` (a file name; null: none held back), then the synthetic users. `applyRest`
-// applies the others, so a test can make data that a later migration has to keep.
-export async function setupBefore(t, stop) {
+// applies the others, so a test can make data that a later migration has to keep. `hostedRights` gives the API roles
+// every new object in public before the first migration, as a Supabase project does and the platform stub does not.
+export async function setupBefore(t, stop, { hostedRights = false } = {}) {
   const db = new PGlite({ extensions: { pgcrypto } });
   t.after(() => db.close());
   await db.exec(await readFile(new URL('platform.sql', fixtures), 'utf8'));
+  if (hostedRights) {
+    for (const kind of ['functions', 'tables', 'sequences']) {
+      await db.exec(`alter default privileges in schema public grant all on ${kind} to anon, authenticated, service_role`);
+    }
+  }
   const files = await migrationFiles();
   const held = stop === null ? files.length : files.indexOf(stop);
   if (held < 0) throw new Error(`No migration ${stop}`);
