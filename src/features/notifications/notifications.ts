@@ -8,13 +8,14 @@ import type { Page } from '@/shared/data';
 import { addDays, formatDay, householdMoment, householdToday, isClockTime } from '@/shared/dates';
 import { commonErrorMessage, errorCode, errorText } from '@/shared/errors';
 
-export const notificationKinds = ['TASK', 'CONSUMABLE', 'DEADLINE', 'FAMILY', 'THANKS', 'NEWS'] as const;
+export const notificationKinds = ['TASK', 'CONSUMABLE', 'DEADLINE', 'FAMILY', 'THANKS', 'NEWS', 'FRIDGE'] as const;
 export type NotificationKind = (typeof notificationKinds)[number];
 export type NotificationFilter = 'ALL' | NotificationKind;
 export type ReadFilter = 'ALL' | 'UNREAD';
 export type SourceState = 'OPEN' | 'DONE' | 'DELETED';
 export const notificationKindLabels: Record<NotificationKind, string> = {
   TASK: '집안일', CONSUMABLE: '교체', DEADLINE: '만료·생일', FAMILY: '가족 활동', THANKS: '고마워요', NEWS: '가족 소식',
+  FRIDGE: '냉장고',
 };
 export const notificationFilterChoices: readonly { value: NotificationFilter; label: string }[] = [
   { value: 'ALL', label: '전체' }, ...notificationKinds.map((kind) => ({ value: kind, label: notificationKindLabels[kind] })),
@@ -30,6 +31,8 @@ export const notificationPageSize = 20;
  * so the reminder of a birthday is worded as one.
  * S23-J-B: a NEWS row is the household's week, told on its Sunday evening: `due_on` is the week's Monday, and it has
  * no subject, title, state or actor.
+ * S24-B-B: a FRIDGE row is about a use-by date (`due_on`), not one food, so it has no subject. Its title is what the
+ * fridge has with that date now ("우유 외 1개"); with nothing left the title is null and its `source_state` DONE.
  */
 export type InboxNotification = {
   id: number; kind: NotificationKind; subject_id: string | null; due_on: string | null; days_before: number | null;
@@ -40,7 +43,7 @@ export type InboxFilters = { kind: NotificationFilter; read: ReadFilter };
 export type InboxCursor = { at: string; id: number };
 
 /** The kinds that remind of something due. */
-type DueKind = Exclude<NotificationKind, 'FAMILY' | 'THANKS' | 'NEWS'>;
+type DueKind = Exclude<NotificationKind, 'FAMILY' | 'THANKS' | 'NEWS' | 'FRIDGE'>;
 const deletedTitles: Record<DueKind, string> = { TASK: '삭제된 집안일', CONSUMABLE: '삭제된 소모품', DEADLINE: '삭제된 만료일' };
 const doneLabels: Record<DueKind, string> = { TASK: '완료됨', CONSUMABLE: '교체됨', DEADLINE: '갱신됨' };
 const isBirthday = (row: Pick<InboxNotification, 'kind' | 'category'>) => row.kind === 'DEADLINE' && row.category === 'BIRTHDAY';
@@ -53,6 +56,7 @@ export function notificationTitle(row: InboxNotification, actorId: string | unde
   }
   if (row.kind === 'THANKS') return `${memberLabel(row.actor_id, actorId, names)}님이 고마워요를 보냈어요`;
   if (row.kind === 'NEWS') return '한 주 동안 가족이 함께 한 일을 모아 봤어요';
+  if (row.kind === 'FRIDGE') return row.title ?? '이 날짜의 음식이 이제 없어요';
   return row.source_state === 'DELETED' || !row.title ? (isBirthday(row) ? '삭제된 생일' : deletedTitles[row.kind]) : row.title;
 }
 
@@ -61,6 +65,7 @@ function dueWords(row: InboxNotification, today: string) {
   if (row.kind === 'NEWS' && row.due_on) return `${notificationKindLabels.NEWS} · ${weekRange({ from: row.due_on, to: addDays(row.due_on, 6) })}`;
   if (row.kind === 'FAMILY' || row.kind === 'THANKS' || !row.due_on) return notificationKindLabels[row.kind];
   const day = formatDay(row.due_on, today);
+  if (row.kind === 'FRIDGE') return `소비기한 ${day}`;
   if (row.kind === 'TASK') return `집안일 · ${day}${row.due_time ? ` ${row.due_time.slice(0, 5)}` : ''}까지`;
   return row.kind === 'CONSUMABLE' ? `교체일 ${day}` : isBirthday(row) ? `생일 ${day}` : `만료일 ${day}`;
 }
@@ -70,7 +75,7 @@ function dueWords(row: InboxNotification, today: string) {
  * names the task it is for there, since its first line says who sent it.
  */
 export function notificationDetail(row: InboxNotification, today = householdToday()) {
-  const state = row.kind === 'FAMILY' || row.kind === 'NEWS' ? null
+  const state = row.kind === 'FAMILY' || row.kind === 'NEWS' || row.kind === 'FRIDGE' ? null
     : row.kind === 'THANKS' ? (row.source_state === 'DELETED' || !row.title ? deletedTitles.TASK : row.title)
       // A birthday that has moved on to its next year is one that has passed, not one that was renewed.
       : row.source_state === 'DONE' ? (isBirthday(row) ? '지난 생일' : doneLabels[row.kind])
@@ -79,16 +84,17 @@ export function notificationDetail(row: InboxNotification, today = householdToda
     .filter(Boolean).join(' · ');
 }
 
-const detailRoots: Record<Exclude<NotificationKind, 'FAMILY' | 'NEWS'>, string> = {
+const detailRoots: Record<Exclude<NotificationKind, 'FAMILY' | 'NEWS' | 'FRIDGE'>, string> = {
   TASK: '/tasks', CONSUMABLE: '/consumables', DEADLINE: '/deadlines', THANKS: '/tasks',
 };
 /**
  * COM004_EVT_Open: the source's detail (family activity opens FAM-003, a thanks its task, the news the household's
- * weeks); none once the source is gone.
+ * weeks, a use-by date the fridge); none once the source is gone.
  */
 export function notificationPath(row: Pick<InboxNotification, 'kind' | 'subject_id' | 'source_state' | 'category'>) {
   if (row.kind === 'FAMILY') return '/activity';
   if (row.kind === 'NEWS') return '/news';
+  if (row.kind === 'FRIDGE') return '/fridge';
   if (row.source_state === 'DELETED' || !row.subject_id) return null;
   // A push carries no category, so the screen it opens names itself once the deadline is read.
   return `${detailRoots[row.kind]}/${row.subject_id}${isBirthday(row) ? '?category=BIRTHDAY' : ''}`;
@@ -97,9 +103,11 @@ export function notificationPath(row: Pick<InboxNotification, 'kind' | 'subject_
 /** COM004_BTN_Complete: an open task or replacement; a deadline needs its new date, so it opens instead. */
 export const canComplete = (row: Pick<InboxNotification, 'kind' | 'source_state'>) =>
   row.source_state === 'OPEN' && (row.kind === 'TASK' || row.kind === 'CONSUMABLE');
-/** COM004_BTN_Snooze: anything still open (D-12); family activity, a thanks and the news have nothing to come back to. */
+/** The kinds with nothing to come back to later: what happened, and a use-by date that would be another day's by then. */
+const notSnoozed: readonly NotificationKind[] = ['FAMILY', 'THANKS', 'NEWS', 'FRIDGE'];
+/** COM004_BTN_Snooze: anything still open (D-12). */
 export const canSnooze = (row: Pick<InboxNotification, 'kind' | 'source_state'>) =>
-  row.kind !== 'FAMILY' && row.kind !== 'THANKS' && row.kind !== 'NEWS' && row.source_state === 'OPEN';
+  !notSnoozed.includes(row.kind) && row.source_state === 'OPEN';
 
 export function notificationErrorMessage(error: unknown) {
   const code = errorCode(error);
@@ -196,7 +204,7 @@ type TypeKey = 'task_enabled' | 'consumable_enabled' | 'deadline_enabled' | 'fam
 export const typeToggles: readonly { key: TypeKey; label: string; detail: string }[] = [
   { key: 'task_enabled', label: '집안일 알림', detail: '기한이 다가온 내 집안일' },
   { key: 'consumable_enabled', label: '교체 알림', detail: '교체일이 다가온 소모품' },
-  { key: 'deadline_enabled', label: '만료·생일 알림', detail: '만료일이나 가족 생일이 다가올 때' },
+  { key: 'deadline_enabled', label: '만료·생일·소비기한 알림', detail: '만료일, 가족 생일, 냉장고 소비기한' },
   { key: 'family_activity_enabled', label: '가족 활동', detail: '구성원 참여와 관리자 변경' },
   { key: 'news_enabled', label: '주간 가족 소식', detail: '일요일 저녁 7시, 한 주 동안 가족이 함께 한 일' },
 ];

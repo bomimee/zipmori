@@ -1,11 +1,12 @@
 import { getConsumable, replaceConsumable } from '@/features/consumables/consumables';
 import { changeTaskStatus } from '@/features/tasks/tasks';
 import { supabase } from '@/lib/supabase';
+import { addDays, formatDay } from '@/shared/dates';
 import {
   canComplete, canSnooze, completeFromNotification, getNotificationSettings, listNotifications, markNotificationsRead,
   notificationDetail, notificationErrorMessage, notificationFilterChoices, notificationKinds, notificationPageSize, notificationPath,
   notificationTitle, quietWindowLabel,
-  resetSettings, saveNotificationSettings, settingsErrorMessage, snoozeNotification, validateQuietWindow, defaultNotificationSettings,
+  resetSettings, saveNotificationSettings, settingsErrorMessage, snoozeNotification, typeToggles, validateQuietWindow, defaultNotificationSettings,
   type InboxNotification,
 } from '../notifications';
 
@@ -71,7 +72,7 @@ test('S23-D a thanks names who sent it, then the task it is for; it opens that t
   expect(notificationFilterChoices).toEqual([
     { value: 'ALL', label: '전체' }, { value: 'TASK', label: '집안일' }, { value: 'CONSUMABLE', label: '교체' },
     { value: 'DEADLINE', label: '만료·생일' }, { value: 'FAMILY', label: '가족 활동' }, { value: 'THANKS', label: '고마워요' },
-    { value: 'NEWS', label: '가족 소식' },
+    { value: 'NEWS', label: '가족 소식' }, { value: 'FRIDGE', label: '냉장고' },
   ]);
 });
 
@@ -92,11 +93,30 @@ test('S23-J-B the week\'s news names its week, opens the household\'s weeks and 
     .toEqual([words, words]);
   expect([notificationPath(week), notificationPath(odd), notificationPath(row({ ...odd, source_state: 'DELETED' }))]).toEqual(['/news', '/news', '/news']);
   expect([canComplete(week), canSnooze(week), canComplete(odd), canSnooze(odd)]).toEqual([false, false, false, false]);
-  // Nor is a thanks put off, whatever state came with it.
-  expect(canSnooze(row({ kind: 'THANKS', source_state: 'OPEN' }))).toBe(false);
-  // COM-004 filters: the news has the last chip.
-  expect(notificationKinds).toEqual(['TASK', 'CONSUMABLE', 'DEADLINE', 'FAMILY', 'THANKS', 'NEWS']);
-  expect(notificationFilterChoices.at(-1)).toEqual({ value: 'NEWS', label: '가족 소식' });
+  // Nor is a thanks or family activity put off, whatever state came with it.
+  expect([canSnooze(row({ kind: 'THANKS', source_state: 'OPEN' })), canSnooze(row({ kind: 'FAMILY', source_state: 'OPEN' }))]).toEqual([false, false]);
+});
+
+test('S24-B-B a use-by date names what the fridge has with it now, opens the fridge and has nothing to complete or snooze', () => {
+  const soon = row({ kind: 'FRIDGE', subject_id: null, due_on: addDays(today, 3), days_before: 3, title: '우유 외 1개', source_state: 'OPEN', due_time: null });
+  expect([notificationTitle(soon, 'me'), notificationDetail(soon, today)])
+    .toEqual(['우유 외 1개', `소비기한 ${formatDay(addDays(today, 3), today)} · 안 읽음 · 12월 11일 09:30`]);
+  // The day itself, read; and the notice kept after its day, with the food still there.
+  expect(notificationDetail(row({ ...soon, due_on: today, days_before: 0, read_at: today }), today)).toBe('소비기한 오늘 · 읽음 · 12월 11일 09:30');
+  expect(notificationTitle(row({ ...soon, due_on: addDays(today, -4) }), 'me')).toBe('우유 외 1개');
+  // Eaten or given another date since: the row says so in its first line and nowhere else, and still opens the fridge.
+  const gone = row({ ...soon, title: null, source_state: 'DONE' });
+  expect([notificationTitle(gone, 'me'), notificationDetail(gone, today)])
+    .toEqual(['이 날짜의 음식이 이제 없어요', `소비기한 ${formatDay(addDays(today, 3), today)} · 안 읽음 · 12월 11일 09:30`]);
+  expect(notificationDetail(row({ ...soon, due_on: null }), today)).toBe('냉장고 · 안 읽음 · 12월 11일 09:30');
+  expect([notificationPath(soon), notificationPath(gone)]).toEqual(['/fridge', '/fridge']);
+  expect([canComplete(soon), canSnooze(soon), canComplete(gone), canSnooze(gone)]).toEqual([false, false, false, false]);
+  // Its switch is the one for expiry dates and birthdays, and says so.
+  expect(typeToggles.filter((toggle) => /소비기한/.test(toggle.label + toggle.detail)))
+    .toEqual([{ key: 'deadline_enabled', label: '만료·생일·소비기한 알림', detail: '만료일, 가족 생일, 냉장고 소비기한' }]);
+  // COM-004 filters: the fridge has the last chip.
+  expect(notificationKinds).toEqual(['TASK', 'CONSUMABLE', 'DEADLINE', 'FAMILY', 'THANKS', 'NEWS', 'FRIDGE']);
+  expect(notificationFilterChoices.at(-1)).toEqual({ value: 'FRIDGE', label: '냉장고' });
 });
 
 test('the list pages by the last row\'s time and id; reads, snoozes and errors pass through', async () => {

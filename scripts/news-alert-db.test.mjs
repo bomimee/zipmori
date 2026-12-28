@@ -433,11 +433,12 @@ test('a news row is about no one thing, falls on a Monday and comes once a week;
   assert.deepEqual((await db.query(`select conname as name, pg_get_constraintdef(oid) as definition from pg_constraint
     where conrelid = 'public.notifications'::regclass and conname in ('notifications_kind_check', 'notifications_source') order by conname`)).rows, [
     { name: 'notifications_kind_check',
-      definition: "CHECK ((kind = ANY (ARRAY['TASK'::text, 'CONSUMABLE'::text, 'DEADLINE'::text, 'FAMILY'::text, 'THANKS'::text, 'NEWS'::text])))" },
+      definition: "CHECK ((kind = ANY (ARRAY['TASK'::text, 'CONSUMABLE'::text, 'DEADLINE'::text, 'FAMILY'::text, 'THANKS'::text, 'NEWS'::text, 'FRIDGE'::text])))" },
     { name: 'notifications_source', definition: "CHECK ((((kind = 'FAMILY'::text) = (activity_id IS NOT NULL)) AND ((kind = 'THANKS'::text) = "
-      + "(thanks_id IS NOT NULL)) AND ((kind = ANY (ARRAY['FAMILY'::text, 'THANKS'::text, 'NEWS'::text])) = (reminder_id IS NULL)) AND ((kind = "
-      + "ANY (ARRAY['FAMILY'::text, 'NEWS'::text])) = (subject_id IS NULL)) AND ((kind <> 'NEWS'::text) OR ((due_on IS NOT NULL) AND "
-      + "(EXTRACT(isodow FROM due_on) = (1)::numeric) AND (days_before IS NULL)))))" },
+      + "(thanks_id IS NOT NULL)) AND ((kind = ANY (ARRAY['FAMILY'::text, 'THANKS'::text, 'FRIDGE'::text, 'NEWS'::text])) = (reminder_id IS NULL)) "
+      + "AND ((kind = ANY (ARRAY['FAMILY'::text, 'FRIDGE'::text, 'NEWS'::text])) = (subject_id IS NULL)) AND ((kind <> 'NEWS'::text) OR ((due_on IS "
+      + "NOT NULL) AND (EXTRACT(isodow FROM due_on) = (1)::numeric) AND (days_before IS NULL))) AND ((kind <> 'FRIDGE'::text) OR ((due_on IS NOT NULL) "
+      + "AND (days_before IS NOT NULL) AND (days_before = ANY (ARRAY[0, 3]))))))" },
   ]);
   assert.deepEqual((await db.query(`select indexdef from pg_indexes
     where schemaname = 'public' and tablename = 'notifications' and indexname = 'notifications_one_news_a_week'`)).rows,
