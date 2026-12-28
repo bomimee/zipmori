@@ -5,7 +5,7 @@ import TabLayout from '../../../app/(tabs)/_layout';
 import Home from '../../../app/(tabs)';
 import Items from '../../../app/(tabs)/items';
 import Tasks from '../../../app/(tabs)/tasks';
-import Calendar from '../../../app/(tabs)/calendar';
+import Shopping from '../../../app/(tabs)/shopping';
 import Family from '../../../app/(tabs)/family';
 import { AuthProvider } from '../../features/auth/AuthProvider';
 import { HouseholdProvider } from '../../features/household/HouseholdProvider';
@@ -33,7 +33,7 @@ test('the actual five-tab layout opens each screen and returns home', async () =
     '(tabs)/index': Home,
     '(tabs)/items': Items,
     '(tabs)/tasks': Tasks,
-    '(tabs)/calendar': Calendar,
+    '(tabs)/shopping': Shopping,
     '(tabs)/family': Family,
   }, { initialUrl: '/', wrapper: TestViewport });
 
@@ -42,7 +42,7 @@ test('the actual five-tab layout opens each screen and returns home', async () =
   const destinations = [
     ['물건', '/items', '물건'],
     ['할 일', '/tasks', '할 일'],
-    ['일정', '/calendar', '일정'],
+    ['장보기', '/shopping', '장보기'],
     ['가족', '/family', '가족'],
     ['홈', '/', '집모리'],
   ] as const;

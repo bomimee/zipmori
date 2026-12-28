@@ -40,7 +40,7 @@ const previewInside = [
 ];
 // S22-J: the bottom tabs as the app shows them, the first one open.
 const previewTabs: { name: TabIconName; label: string }[] = [
-  { name: 'home', label: '홈' }, { name: 'items', label: '물건' }, { name: 'tasks', label: '할 일' }, { name: 'calendar', label: '일정' }, { name: 'family', label: '가족' },
+  { name: 'home', label: '홈' }, { name: 'items', label: '물건' }, { name: 'tasks', label: '할 일' }, { name: 'shopping', label: '장보기' }, { name: 'family', label: '가족' },
 ];
 const previewItems = [{ emoji: '🎨', label: '예시 레고 ×3' }, { emoji: '🔌', label: '예시 건전지' }, { emoji: '📄', label: '예시 설명서' }];
 

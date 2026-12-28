@@ -115,6 +115,22 @@ test('TSK-001 lists in due order with status and assignees, and filters by view,
   expect(onAdd).toHaveBeenCalled();
 });
 
+test('S24-A the tasks tab starts with the quick line: a name typed there is my task for today and the list is read again', async () => {
+  jest.mocked(listTasks).mockResolvedValue({ rows: [summary('a', '분리수거')], next: null });
+  jest.mocked(createTask).mockResolvedValue({ household_id: 'home', task_id: 't-new', occurrence_id: 'o-new', version: 1 });
+  await show(<TaskList householdId="home" onOpen={jest.fn()} onAdd={jest.fn()} onAddRepeating={jest.fn()} onOpenStarter={jest.fn()} />);
+  await screen.findByRole('button', { name: /^분리수거, / });
+  // Above the button to the full form.
+  expect(screen.getAllByRole('button').slice(0, 2)).toEqual([screen.getByRole('button', { name: '오늘 내 할 일로 추가' }), screen.getByRole('button', { name: '할 일 추가' })]);
+  jest.mocked(listTasks).mockResolvedValue({ rows: [summary('a', '분리수거'), summary('n', '우유 사기')], next: null });
+  await fireEvent.changeText(screen.getByLabelText('오늘 내 할 일 빠르게 추가'), '우유 사기');
+  await fireEvent.press(screen.getByRole('button', { name: '오늘 내 할 일로 추가' }));
+  expect(await screen.findByText('오늘 내 할 일에 추가했어요: 우유 사기')).toBeTruthy();
+  expect(await screen.findByRole('button', { name: /^우유 사기, 오늘 · / })).toBeTruthy();
+  expect(jest.mocked(createTask).mock.calls).toEqual([[expect.objectContaining({ householdId: 'home', title: '우유 사기', dueDate: today, assignees: ['me-account'] }), 'request-1']]);
+  expect(listTasks).toHaveBeenCalledTimes(2);
+});
+
 test('TSK-001 explains empty views and pages on', async () => {
   jest.mocked(listTasks).mockImplementation(async ({ filters, after }) => {
     if (filters.view === 'SHARED') return { rows: [], next: null };

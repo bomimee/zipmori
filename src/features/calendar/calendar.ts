@@ -75,6 +75,8 @@ export function dayCellLabel(day: string, today: string, counts: Record<Calendar
     .filter(Boolean).join(', ');
 }
 
+/** S24-A: a task more than one person takes on, as the tasks tab's 공동 할 일. */
+const isShared = (event: CalendarEvent) => event.kind === 'TASK' && event.assignees.length > 1;
 const statusLabel = (event: CalendarEvent, today?: string) => {
   if (event.kind === 'TASK') return statusText({ status: event.status as TaskStatus, overdue: event.late });
   if (event.kind === 'CONSUMABLE') return consumableStatusLabels[event.status as ConsumableStatus];
@@ -86,7 +88,7 @@ export function eventDetail(event: CalendarEvent, actorId: string | undefined, n
     : event.assignees[0] ? `담당 ${memberLabel(event.assignees[0], actorId, names)}` : null;
   const mark = markOf(event);
   return [
-    calendarMarkLabels[mark], event.event_time?.slice(0, 5), statusLabel(event, today), who,
+    isShared(event) ? '공동 할 일' : calendarMarkLabels[mark], event.event_time?.slice(0, 5), statusLabel(event, today), who,
     event.item_name && `물건 ${event.item_name}`, mark !== 'BIRTHDAY' && event.category && deadlineCategoryLabels[event.category],
     event.visibility && visibilityBadge(event.visibility), event.repeating && '반복',
   ].filter(Boolean).join(' · ');

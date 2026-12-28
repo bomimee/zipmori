@@ -60,7 +60,12 @@ test('day counts and labels name each kind on a day; rows say kind, time, status
   expect(dayCellLabel('2026-12-10', '2026-12-11', counts.get('2026-12-10'))).toBe('12월 10일 목요일, 만료 1개');
   expect(dayCellLabel('2026-12-12', '2026-12-11', undefined)).toBe('12월 12일 토요일, 일정 없음');
 
-  expect(eventDetail(event({ event_time: '08:30:00', assignees: ['me', 'other-account'], repeating: true }), 'me')).toBe('할 일 · 08:30 · 예정 · 나 외 1명 · 반복');
+  expect(eventDetail(event({ event_time: '08:30:00', assignees: ['me', 'other-account'], repeating: true }), 'me')).toBe('공동 할 일 · 08:30 · 예정 · 나 외 1명 · 반복');
+  // S24-A: shared is a task with more than one assignee, mine or not; one person's task stays a plain one.
+  expect(eventDetail(event({ assignees: ['a-account', 'b-account'] }), 'me')).toMatch(/^공동 할 일 · /);
+  expect(eventDetail(event({ assignees: ['a-account'] }), 'me')).toMatch(/^할 일 · /);
+  // Only a task is ever called one.
+  expect(eventDetail(event({ kind: 'CONSUMABLE', status: 'DUE_SOON', assignees: ['a-account', 'b-account'] }), 'me')).toMatch(/^교체 · /);
   expect(eventDetail(event({ status: 'IN_PROGRESS', late: true }), 'me')).toBe('할 일 · 진행 중 · 기한 지남 · 담당자 없음');
   expect(eventDetail(event({ kind: 'CONSUMABLE', status: 'OVERDUE', late: true, assignees: ['other-account'], item_name: '공기청정기' }), 'me'))
     .toBe('교체 · 교체 지남 · 담당 구성원 other-ac · 물건 공기청정기');

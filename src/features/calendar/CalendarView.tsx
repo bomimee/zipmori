@@ -66,12 +66,15 @@ export function CalendarView({ householdId, refreshSignal = 0, onOpenEvent, onAd
   const [selected, setSelected] = useState(today);
   const [filters, setFilters] = useState<CalendarFilters>(defaultCalendarFilters);
   const [kindError, setKindError] = useState('');
+  const [showFilters, setShowFilters] = useState(false);
   const members = useHouseholdMembers(householdId);
   const { from, to } = calendarRange(mode, selected);
   const events = useLoaded(fetchEvents, { householdId, from, to, filters, today }, calendarErrorMessage, refreshSignal);
   const rows = events.value ?? [];
   const counts = dayCounts(rows);
   const dayEvents = rows.filter((event) => event.event_date === selected);
+  // S24-A: folded away, the filters still say that they leave something out.
+  const narrowed = filters.assignee !== null || filters.kinds.length < calendarKinds.length;
   const stepLabel = mode === 'MONTH' ? '달' : '주';
   const assigneeChoices = [
     { value: everyone, label: '전체' },
@@ -106,8 +109,9 @@ export function CalendarView({ householdId, refreshSignal = 0, onOpenEvent, onAd
       </>}
       {filters.kinds.includes('TASK') && to > addDays(today, repeatFillDays)
         && <Body>1년 뒤의 반복 할 일은 아직 만들어지지 않아 표시하지 않아요.</Body>}
+      <Button variant="outline" label={showFilters ? '필터 닫기' : narrowed ? '필터 (일부만 보는 중)' : '필터'} onPress={() => setShowFilters((value) => !value)} />
     </Card>
-    <Card>
+    {showFilters && <Card>
       <MultiChoiceGroup label="일정 유형" options={kindChoices} values={filters.kinds} error={kindError} onChange={(kinds) => {
         if (!kinds.length) { setKindError('일정 유형을 하나 이상 골라 주세요.'); return; }
         setKindError('');
@@ -115,7 +119,7 @@ export function CalendarView({ householdId, refreshSignal = 0, onOpenEvent, onAd
       }} />
       {members.status === 'ready' && <ChoiceGroup label="담당자" options={assigneeChoices} value={filters.assignee ?? everyone}
         onChange={(value) => setFilters((current) => ({ ...current, assignee: value === everyone ? null : value }))} />}
-    </Card>
+    </Card>}
     <Card>
       <Heading>{`${formatDay(selected, today)} 일정`}</Heading>
       {events.status === 'ready' && !dayEvents.length && <Body>이 날은 일정이 없어요.</Body>}

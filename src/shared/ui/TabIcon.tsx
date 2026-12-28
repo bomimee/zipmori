@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
 import { colors } from './theme';
 
-export type TabIconName = 'home' | 'items' | 'tasks' | 'calendar' | 'family';
+export type TabIconName = 'home' | 'items' | 'tasks' | 'shopping' | 'family';
 /** The tab bar gives its icons this box (`tabBarIconStyle`), so the pill fits above the label. */
 export const tabIconSize = { width: 48, height: 30 };
 
@@ -11,7 +11,7 @@ const ink = colors.softText;
 export const tabIconPaint = {
   roof: colors.accent, brick: colors.primary, wall: '#FFF3DC', door: '#8A5A3B', light: '#F2C14E',
   box: '#E3A869', lid: '#F0C08A', tape: '#9DBB95', paper: colors.surface, board: '#9DBB95', check: colors.primary,
-  page: colors.surface, band: colors.accent, day: '#E8D6C6', today: '#9DBB95',
+  basket: '#E3A869', rim: '#F0C08A', leaf: '#9DBB95', apple: colors.accent, bread: '#F2C14E',
   skin: '#F6D3B3', skinDeep: '#E2B48C', shirt: colors.accent, sweater: '#9DBB95', kid: '#F2C14E',
 };
 const line = { stroke: ink, strokeWidth: 1.6, strokeLinejoin: 'round' as const, strokeLinecap: 'round' as const };
@@ -39,16 +39,14 @@ function Drawing({ name }: { name: TabIconName }) {
       <Rect x={12} y={4} width={8} height={5} rx={1.5} fill={tabIconPaint.roof} {...line} />
       <Path d="M11.5 17.5 L14.8 20.8 L20.5 13.8" fill="none" stroke={tabIconPaint.check} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" />
     </G>;
-    case 'calendar': return <G>
-      <Rect x={5} y={7} width={22} height={21} rx={3} fill={tabIconPaint.page} />
-      <Rect x={5} y={7} width={22} height={7} rx={3} fill={tabIconPaint.band} />
-      <Rect x={5} y={11} width={22} height={3} fill={tabIconPaint.band} />
-      <Rect x={5} y={7} width={22} height={21} rx={3} fill="none" {...line} />
-      <Path d="M5 14 H27" {...line} />
-      <Rect x={9.5} y={4.5} width={3} height={5.5} rx={1.5} fill={ink} />
-      <Rect x={19.5} y={4.5} width={3} height={5.5} rx={1.5} fill={ink} />
-      {[[10.5, 18.5], [16, 18.5], [21.5, 18.5], [10.5, 23.5], [16, 23.5]].map(([cx, cy]) => <Circle key={`${cx}-${cy}`} cx={cx} cy={cy} r={1.8} fill={tabIconPaint.day} />)}
-      <Circle cx={21.5} cy={23.5} r={2.8} fill={tabIconPaint.today} {...line} />
+    case 'shopping': return <G>
+      <Path d="M9 15 Q9 4 16 4 Q23 4 23 15" fill="none" {...line} strokeWidth={2.2} />
+      <Path d="M8 16 Q6.5 9.5 12.5 8.5 Q14.5 12.5 12 16 Z" fill={tabIconPaint.leaf} {...line} />
+      <Rect x={18.5} y={8} width={5} height={9} rx={2.4} fill={tabIconPaint.bread} {...line} />
+      <Circle cx={15.5} cy={13.5} r={3.8} fill={tabIconPaint.apple} {...line} />
+      <Path d="M5.5 18 H26.5 L24.5 27 Q24.2 28.5 22.7 28.5 H9.3 Q7.8 28.5 7.5 27 Z" fill={tabIconPaint.basket} {...line} />
+      <Rect x={4} y={15.5} width={24} height={4.5} rx={1.8} fill={tabIconPaint.rim} {...line} />
+      <Path d="M12.5 22.5 V26 M16 22.5 V26 M19.5 22.5 V26" {...line} />
     </G>;
     case 'family': return <G>
       <Path d="M15 28 Q15 17.5 22 17.5 Q29 17.5 29 28 Z" fill={tabIconPaint.sweater} {...line} />

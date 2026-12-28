@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react-native';
 import { TabIcon, tabIconPaint, type TabIconName } from '../TabIcon';
 
-const names: TabIconName[] = ['home', 'items', 'tasks', 'calendar', 'family'];
+const names: TabIconName[] = ['home', 'items', 'tasks', 'shopping', 'family'];
 const hidden = { includeHiddenElements: true };
 
 // Hue in degrees and saturation 0–1 of a #RRGGBB color.
