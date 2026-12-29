@@ -27,6 +27,10 @@ test('a row names the source as it is now (TC-019): title, due words, done or de
   expect(notificationDetail(row({ due_on: '2026-12-12', due_time: null, read_at: today, snoozed: true }), today))
     .toBe('집안일 · 내일까지 · 미룬 알림 · 읽음 · 12월 11일 09:30');
   expect(notificationDetail(row({ source_state: 'DONE' }), today)).toContain('완료됨');
+  // S24-F: a chore passed over is neither done nor open; its detail still opens, where it can be put right.
+  const passed = row({ source_state: 'SKIPPED' });
+  expect(notificationDetail(passed, today)).toContain('까지 · 넘어감 · ');
+  expect([notificationPath(passed), canComplete(passed), canSnooze(passed)]).toEqual([`/tasks/${passed.subject_id}`, false, false]);
   expect([notificationTitle(row({ source_state: 'DELETED', title: null }), 'me'), notificationDetail(row({ source_state: 'DELETED', title: null }), today)])
     .toEqual(['삭제된 집안일', '집안일 · 오늘 18:30까지 · 삭제되어 열 수 없음 · 안 읽음 · 12월 11일 09:30']);
   expect(notificationDetail(row({ kind: 'CONSUMABLE', title: '정수기 필터', source_state: 'DONE', due_time: null }), today)).toBe('교체일 오늘 · 교체됨 · 안 읽음 · 12월 11일 09:30');

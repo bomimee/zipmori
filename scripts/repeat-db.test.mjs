@@ -335,7 +335,7 @@ test('repeat commands check input, version, membership, visibility and their rec
 });
 
 // S24-E: `cancelChore` in the app (src/features/starter/starter.ts) sends these same commands in this order.
-test('S24-E taking a registered chore out: stopping at the earliest one still to do and deleting the rest leaves only what was done, and no fill brings it back', async (t) => {
+test('S24-E taking a registered chore out: stopping at the earliest one still to do and deleting the rest leaves only the record, and no fill brings it back', async (t) => {
   const { db, home } = await family(t);
   const open = async () => (await db.query(
     `select occurrence_id as id, task_id, version, repeating, due_date::text as due from (
@@ -349,11 +349,11 @@ test('S24-E taking a registered chore out: stopping at the earliest one still to
   await asUser(db, owner, () => status(db, home, rows[0].id, 'COMPLETE'));
   await asUser(db, member, () => status(db, home, rows[2].id, 'START'));
   await asUser(db, member, () => status(db, home, rows[40].id, 'START'));
-  // Three days later two are late, one of them started; the family asks for it to go.
+  // Three days later the days not touched are passed over, the started one waits; the family asks for it to go.
   await setToday(db, '2027-01-08');
   await asUser(db, member, () => fill(db, home));
   const before = (await asUser(db, member, open)).filter((row) => row.task_id === task);
-  assert.deepEqual([before[0].due, before[0].repeating], ['2027-01-05', true]);
+  assert.deepEqual([before[0].due, before[0].repeating], ['2027-01-06', true]);
   const stopped = await asUser(db, member, () => repeat(db, home, before[0].id, before[0].version));
   assert.ok(stopped.removed > 80, 'the untouched ones after it go with the repeat');
   for (let round = 0; round < 5; round += 1) {
@@ -363,9 +363,10 @@ test('S24-E taking a registered chore out: stopping at the earliest one still to
     for (const row of left) await asUser(db, member, () => remove(db, home, row.id, row.version));
   }
   rows = await series(db, task);
-  assert.deepEqual(rows.map((row) => [row.slot, row.status]), [['2027-01-04', 'DONE']], 'what was finished stays');
+  const record = [['2027-01-04', 'DONE'], ['2027-01-05', 'SKIPPED'], ['2027-01-07', 'SKIPPED']];
+  assert.deepEqual(rows.map((row) => [row.slot, row.status]), record, 'what was finished and what was passed over stay');
   await setToday(db, '2027-03-01');
   assert.equal((await asUser(db, owner, () => fill(db, home))).generated, 0, 'nothing comes back');
-  assert.equal((await series(db, task)).length, 1);
+  assert.deepEqual((await series(db, task)).map((row) => [row.slot, row.status]), record);
   assert.equal((await asUser(db, owner, () => get(db, home, keep))).status, 'READY', 'a chore whose name only starts the same is left alone');
 });

@@ -1,7 +1,7 @@
 import { randomUUID } from 'expo-crypto';
 import { supabase } from '@/lib/supabase';
 import { commonErrorMessage, errorCode, errorText } from '@/shared/errors';
-import { formatDay, householdMoment, householdToday, isCalendarDate, isClockTime } from '@/shared/dates';
+import { formatDay, householdClock, householdMoment, householdToday, isCalendarDate, isClockTime, timeInWords } from '@/shared/dates';
 import { memberLabel } from '@/features/household/members';
 import { describeRepeat, type RepeatFrequency, type TaskRepeat } from './repeat';
 
@@ -12,13 +12,15 @@ export const taskViewLabels: Record<TaskView, string> = { MY: '내 집안일', S
 export const taskPeriods = ['TODAY', 'WEEK', 'ALL'] as const;
 export type TaskPeriod = (typeof taskPeriods)[number];
 export const taskPeriodLabels: Record<TaskPeriod, string> = { TODAY: '오늘', WEEK: '7일 안', ALL: '전체 기간' };
-export const taskStatusFilters = ['ALL', 'READY', 'IN_PROGRESS', 'DONE', 'OVERDUE'] as const;
+// S24-F: of what is still to do; what is behind the family is a list of its own (listTaskHistory).
+export const taskStatusFilters = ['ALL', 'READY', 'IN_PROGRESS', 'OVERDUE'] as const;
 export type TaskStatusFilter = (typeof taskStatusFilters)[number];
 export const taskStatusFilterLabels: Record<TaskStatusFilter, string> = {
-  ALL: '모든 상태', READY: '예정', IN_PROGRESS: '진행 중', DONE: '완료', OVERDUE: '기한 지남',
+  ALL: '모든 상태', READY: '예정', IN_PROGRESS: '진행 중', OVERDUE: '기한 지남',
 };
-export type TaskStatus = 'READY' | 'IN_PROGRESS' | 'DONE';
-export const taskStatusLabels: Record<TaskStatus, string> = { READY: '예정', IN_PROGRESS: '진행 중', DONE: '완료' };
+/** S24-F: SKIPPED was not done and is no longer to do: somebody passed it over, or its next turn came. */
+export type TaskStatus = 'READY' | 'IN_PROGRESS' | 'DONE' | 'SKIPPED';
+export const taskStatusLabels: Record<TaskStatus, string> = { READY: '예정', IN_PROGRESS: '진행 중', DONE: '완료', SKIPPED: '넘어감' };
 export const taskPriorities = ['LOW', 'NORMAL', 'HIGH'] as const;
 export type TaskPriority = (typeof taskPriorities)[number];
 export const taskPriorityLabels: Record<TaskPriority, string> = { LOW: '낮음', NORMAL: '보통', HIGH: '높음' };
@@ -51,13 +53,25 @@ export type ItemTask = Pick<TaskSummary, 'occurrence_id' | 'task_id' | 'title' |
 export const itemTaskLimit = 20;
 export type TaskEventKind = 'CREATED' | 'UPDATED' | 'STARTED' | 'COMPLETED' | 'REOPENED' | 'DELETED' | 'UNASSIGNED'
   | 'STEP_ADDED' | 'STEP_UPDATED' | 'STEP_COMPLETED' | 'STEP_REOPENED' | 'STEP_DELETED' | 'STEPS_REORDERED'
-  | 'REPEAT_SET' | 'REPEAT_STOPPED';
+  | 'REPEAT_SET' | 'REPEAT_STOPPED' | 'SKIPPED';
 export type TaskEvent = { id: number; actor_id: string | null; kind: TaskEventKind; detail: Record<string, unknown>; created_at: string };
 export type TaskFilters = { view: TaskView; period: TaskPeriod; status: TaskStatusFilter; assignee: string | null; query: string };
 export const defaultTaskFilters: TaskFilters = { view: 'ALL', period: 'ALL', status: 'ALL', assignee: null, query: '' };
 /** The list key of the last row: a missing date is 'infinity' and a missing time '24:00'. */
 export type TaskCursor = { dueDate: string; dueTime: string; id: string };
 export type TaskPage = { rows: TaskSummary[]; next: TaskCursor | null };
+export const taskHistoryKinds = ['ALL', 'DONE', 'SKIPPED'] as const;
+export type TaskHistoryKind = (typeof taskHistoryKinds)[number];
+export const taskHistoryKindLabels: Record<TaskHistoryKind, string> = { ALL: '모두', DONE: '한 일', SKIPPED: '넘어간 일' };
+/**
+ * S24-F '지난 기록': a chore that was done, on the day it was done, or one passed over, on the day it was for. `ended_by`
+ * is null when it was passed over by itself; `next_due_date` is the next turn of one passed over.
+ */
+export type TaskHistoryRow = {
+  occurrence_id: string; task_id: string; title: string; picture: string | null; status: 'DONE' | 'SKIPPED'; day: string;
+  ended_at: string; ended_by: string | null; next_due_date: string | null;
+};
+export type TaskHistoryCursor = { day: string; at: string; id: string };
 export type TaskItemLink = { id: string; name: string };
 /** TSK-002 DeadlineId (EXP003_BTN_CreateTask): only readers of the deadline may be assigned (D-10). */
 export type TaskDeadlineLink = {
@@ -78,7 +92,7 @@ export type TaskDraft = {
   picture?: string | null;
 };
 export type TaskFieldErrors = Partial<Record<'title' | 'description' | 'dueDate' | 'dueTime' | 'assignees', string>>;
-export type TaskAction = 'START' | 'COMPLETE' | 'REOPEN';
+export type TaskAction = 'START' | 'COMPLETE' | 'REOPEN' | 'SKIP';
 /** TSK-004: a step of one occurrence; no assignee means the parent's assignees. */
 export type TaskStep = {
   id: string; title: string; description: string | null; assignee_id: string | null; step_position: number;
@@ -149,17 +163,51 @@ export const progressText = (task: Pick<TaskSummary, 'step_count' | 'done_step_c
 /** P-03: the parent completes only when every live step is done. */
 export const stepsRemaining = (task: Pick<TaskSummary, 'step_count' | 'done_step_count'>) => task.step_count - task.done_step_count;
 
-/** TSK-001 row: due, status (with overdue), step progress, assignees and a high priority. */
+/** TSK-001 row of something to do: due, started or late, step progress, assignees and a high priority. */
 export const taskRowDetail = (task: TaskSummary, actorId: string | undefined, today: string, names?: ReadonlyMap<string, string>) => [
-  formatDue(task.due_date, task.due_time, today), statusText(task), task.repeating && '반복', progressText(task),
+  formatDue(task.due_date, task.due_time, today), task.status === 'IN_PROGRESS' && taskStatusLabels.IN_PROGRESS, task.overdue && '기한 지남',
+  task.repeating && '반복', progressText(task),
   task.assignees.length ? `담당 ${assigneeSummary(task.assignees, actorId, names)}` : '담당자 없음',
   task.priority === 'HIGH' && '우선순위 높음',
 ].filter(Boolean).join(' · ');
 
+export const openTaskGroups = ['PAST', 'TODAY', 'NEXT', 'UNDATED'] as const;
+export type OpenTaskGroup = (typeof openTaskGroups)[number];
+export const openTaskGroupLabels: Record<OpenTaskGroup, string> = { PAST: '지난 일', TODAY: '오늘', NEXT: '앞으로', UNDATED: '기한 없음' };
+/**
+ * S24-F: what is to do, in the list's own order (due day, time, id) under the group its day belongs to; a group without
+ * any is left out. A chore started between the two reads of a page (useOpenTasks) is in both: the later copy counts.
+ */
+export function groupOpenTasks(rows: readonly TaskSummary[], today: string): { group: OpenTaskGroup; tasks: TaskSummary[] }[] {
+  const latest = new Map<string, TaskSummary>();
+  for (const row of rows) {
+    const known = latest.get(row.occurrence_id);
+    if (!known || known.version < row.version) latest.set(row.occurrence_id, row);
+  }
+  const key = (task: TaskSummary) => `${task.due_date ?? 'infinity'} ${task.due_time ?? '24:00'} ${task.occurrence_id}`;
+  const sorted = [...latest.values()].sort((a, b) => (key(a) < key(b) ? -1 : 1));
+  const groupOf = ({ due_date: due }: TaskSummary): OpenTaskGroup => (!due ? 'UNDATED' : due < today ? 'PAST' : due === today ? 'TODAY' : 'NEXT');
+  return openTaskGroups.map((group) => ({ group, tasks: sorted.filter((task) => groupOf(task) === group) })).filter(({ tasks }) => tasks.length);
+}
+/** S24-F '지난 기록' row: when and by whom it was done, or that it was passed over (by somebody or by itself) and when it is next. */
+export const taskHistoryDetail = (row: TaskHistoryRow, actorId: string | undefined, today: string, names?: ReadonlyMap<string, string>) =>
+  (row.status === 'DONE' ? [timeInWords(householdClock(row.ended_at)), memberLabel(row.ended_by, actorId, names)]
+    : [row.ended_by ? `넘겼어요 · ${memberLabel(row.ended_by, actorId, names)}` : '넘어갔어요', row.next_due_date && `다음은 ${formatDay(row.next_due_date, today)}`])
+    .filter(Boolean).join(' · ');
+/** The rows of one day together, in the order they came (the latest day first). */
+export function groupTaskHistory(rows: readonly TaskHistoryRow[]): { day: string; rows: TaskHistoryRow[] }[] {
+  const days: { day: string; rows: TaskHistoryRow[] }[] = [];
+  for (const row of rows) {
+    if (days.at(-1)?.day !== row.day) days.push({ day: row.day, rows: [] });
+    days.at(-1)!.rows.push(row);
+  }
+  return days;
+}
+
 export const taskEventLabels: Record<TaskEventKind, string> = {
   CREATED: '등록', UPDATED: '수정', STARTED: '시작', COMPLETED: '완료', REOPENED: '완료 취소', DELETED: '삭제', UNASSIGNED: '담당 해제',
   STEP_ADDED: '단계 추가', STEP_UPDATED: '단계 수정', STEP_COMPLETED: '단계 완료', STEP_REOPENED: '단계 완료 취소', STEP_DELETED: '단계 삭제',
-  STEPS_REORDERED: '단계 순서 변경', REPEAT_SET: '반복 설정', REPEAT_STOPPED: '반복 중지',
+  STEPS_REORDERED: '단계 순서 변경', REPEAT_SET: '반복 설정', REPEAT_STOPPED: '반복 중지', SKIPPED: '이번엔 넘어가기',
 };
 const taskFieldLabels: Record<string, string> = {
   title: '이름', description: '설명', priority: '우선순위', notify: '알림', item: '관련 물건', due: '기한', assignees: '담당자', assignee: '담당',
@@ -168,6 +216,7 @@ const taskFieldLabels: Record<string, string> = {
 /** TSK003_History line: what happened, by whom and when (household time). */
 export function describeTaskEvent(event: TaskEvent, actorId: string | undefined, names?: ReadonlyMap<string, string>) {
   let what = taskEventLabels[event.kind];
+  if (event.kind === 'REOPENED' && event.detail.from === 'SKIPPED') what = '다시 할 것으로';
   const { fields, user_id: userId, title, step_id: stepId } = event.detail;
   if (typeof title === 'string' && event.kind.startsWith('STEP_')) what = `${what} '${title}'`;
   if ((event.kind === 'UPDATED' || event.kind === 'STEP_UPDATED') && Array.isArray(fields)) {
@@ -206,6 +255,8 @@ export function taskErrorMessage(error: unknown): string {
   if (message === 'ITEM_NOT_FOUND') return '연결한 물건이 삭제됐거나 접근할 수 없어요. 물건 연결을 해제하거나 다시 골라 주세요.';
   if (message === 'ALREADY_DONE') return '이미 완료된 집안일이에요. 최신 상태를 확인해 주세요.';
   if (message === 'ALREADY_STARTED') return '이미 시작된 집안일이에요. 최신 상태를 확인해 주세요.';
+  if (message === 'ALREADY_SKIPPED') return '이미 넘어간 집안일이에요. 최신 상태를 확인해 주세요.';
+  if (message === 'NEXT_TURN_CAME') return "다음 차례가 이미 와서 할 것으로 되돌릴 수 없어요. 했다면 '사실 했어요'를 눌러 주세요.";
   if (message === 'NOT_DONE') return '완료되지 않은 집안일이라 완료를 취소할 수 없어요. 최신 상태를 확인해 주세요.';
   if (message === 'STEPS_REMAINING') return '아직 끝나지 않은 단계가 있어요. 단계를 모두 끝낸 뒤 집안일을 완료해 주세요.';
   if (message === 'PARENT_DONE') return '완료된 집안일의 단계는 바꿀 수 없어요. 집안일의 완료를 취소한 뒤 다시 시도해 주세요.';
@@ -226,6 +277,12 @@ export function taskErrorMessage(error: unknown): string {
   if (code === '22023') return '입력값을 다시 확인해 주세요.';
   return '집안일 요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.';
 }
+/** S24-F: a server before migration 46 does not know SKIP and calls it a wrong value. */
+export const taskActionErrorMessage = (action: TaskAction, error: unknown) => (action === 'SKIP' && errorCode(error) === '22023'
+  ? "'이번엔 넘어가기'는 서버 업데이트 뒤에 쓸 수 있어요." : taskErrorMessage(error));
+/** S24-F: the history comes with migration 46 (PGRST202 before it); what is to do is read as before. */
+export const taskHistoryErrorMessage = (error: unknown) => (errorCode(error) === 'PGRST202'
+  ? "'지난 기록'은 서버 업데이트 뒤에 볼 수 있어요. '할 것'은 그대로 쓸 수 있어요." : taskErrorMessage(error));
 /** The stored copy is outdated or gone: reload before trying again. */
 /** ITM003_LinkedTasks: a missing target here is the item, not a task. */
 export const itemTaskErrorMessage = (error: unknown) =>
@@ -251,6 +308,21 @@ export async function listTasks({ householdId, filters, after = null }: {
     ? { dueDate: last.due_date ?? 'infinity', dueTime: last.due_time ?? '24:00', id: last.occurrence_id }
     : null;
   return { rows, next };
+}
+
+/** S24-F '지난 기록': done and passed-over chores, the latest day first, a page at a time. */
+export async function listTaskHistory({ householdId, kind, after = null }: {
+  householdId: string; kind: TaskHistoryKind; after?: TaskHistoryCursor | null;
+}): Promise<{ rows: TaskHistoryRow[]; next: TaskHistoryCursor | null }> {
+  const client = requireSupabase();
+  const { data, error } = await client.rpc('list_task_history', {
+    p_household_id: householdId, p_kind: kind, p_before_day: after?.day ?? null, p_before_at: after?.at ?? null,
+    p_before_id: after?.id ?? null, p_limit: taskPageSize,
+  });
+  if (error) throw error;
+  const rows = (data ?? []) as TaskHistoryRow[];
+  const last = rows.at(-1);
+  return { rows, next: rows.length === taskPageSize && last ? { day: last.day, at: last.ended_at, id: last.occurrence_id } : null };
 }
 
 export async function getTask(householdId: string, occurrenceId: string): Promise<Task> {

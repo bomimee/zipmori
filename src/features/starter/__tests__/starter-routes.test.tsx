@@ -79,7 +79,7 @@ const nameField = () => screen.findByLabelText('소모품 이름 (예: 정수기
 
 test('S23-C the tasks tab opens the starter kit; a chore registered there is in the tasks tab and cannot be picked again', async () => {
   await renderRouter(routes, { initialUrl: '/tasks', wrapper: Providers });
-  expect(await screen.findByText('아직 집안일이 없어요. 하나 추가해 보세요.')).toBeTruthy();
+  expect(await screen.findByText('지금 할 집안일이 없어요. 하나 추가해 보세요.')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: '생활 묶음: 자주 하는 일 고르기' }));
   await waitFor(() => expect(screen).toHavePathname('/starter'));
   await fireEvent.press(await screen.findByRole('switch', { name: '화분 물주기' }));

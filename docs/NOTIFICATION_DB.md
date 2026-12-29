@@ -100,7 +100,7 @@ select started_at, finished_at, stats, error from zipmori_private.notification_r
 
 | RPC | 동작 |
 | --- | --- |
-| `list_notifications(household, kind ALL·TASK·CONSUMABLE·DEADLINE·FAMILY, unread_only, before_at, before_id, limit 1~50)` | INVOKER. COM004_NotificationList·Filter·ReadStatus. 그 가구에서 내 행만, `shown_at`·ID 최신순, 커서는 마지막 행의 두 값(둘 다 또는 둘 다 없음). 반환: ID, 종류, 원본 ID, 기한, 일 전, 보인 시각, 읽은 시각, 미룬 적 있음, **지금 제목**, **원본 상태**(`OPEN`·`DONE` 완료/교체/갱신됨·`DELETED` 삭제/읽을 수 없음, 가족 활동은 없음), 할 일 시각, 활동 종류·행위자 ID(이름은 앱이 구성원 목록에서 찾음). 입력 오류 `22023`, 비구성원 `42501` |
+| `list_notifications(household, kind ALL·TASK·CONSUMABLE·DEADLINE·FAMILY, unread_only, before_at, before_id, limit 1~50)` | INVOKER. COM004_NotificationList·Filter·ReadStatus. 그 가구에서 내 행만, `shown_at`·ID 최신순, 커서는 마지막 행의 두 값(둘 다 또는 둘 다 없음). 반환: ID, 종류, 원본 ID, 기한, 일 전, 보인 시각, 읽은 시각, 미룬 적 있음, **지금 제목**, **원본 상태**(`OPEN`·`DONE` 완료/교체/갱신됨·`SKIPPED` 넘어간 집안일(S24-F, 46번)·`DELETED` 삭제/읽을 수 없음, 가족 활동은 없음), 할 일 시각, 활동 종류·행위자 ID(이름은 앱이 구성원 목록에서 찾음). 입력 오류 `22023`, 비구성원 `42501` |
 | `count_unread_notifications(household)` | INVOKER. COM004_UnreadCount: 그 가구에서 지금 보이는 내 안 읽은 행 수 |
 | `mark_notifications_read(household, ids[] 1~100 또는 null)` | COM004_EVT_Open(한 행)·BTN_ReadAll(null=그 가구의 안 읽은 행 전부). 지금 보이는 내 행만, 이미 읽은 행은 시각 유지. 바꾼 행 수를 돌려준다. 원본은 바꾸지 않는다(읽음과 완료는 별도 사건) |
 | `snooze_notification(notification, until 기본 하루 뒤, 30일 이내)` | COM004_BTN_Snooze(D-12). 내 행만 `snoozed_until`까지 알림함에서 빠졌다가 안 읽음으로 돌아온다(`shown_at`이 그 시각). 그 행의 푸시 작업을 그 시각으로 다시 대기시키고(시도 0, 이전 티켓·영수증은 지움) 보낼 때 S16의 재확인을 모두 거친다. 원본 기한과 다른 받는 사람은 그대로. 가족 활동 `22023 NOT_SNOOZABLE`, 완료·삭제된 원본 `PT409 SOURCE_CHANGED`, 남의 행·미룬 중·읽을 수 없음 `PT404` |

@@ -9,7 +9,7 @@
 | 테이블 | 내용 |
 | --- | --- |
 | `public.tasks` | 원본: `title`(1~100자), `description`(≤1000), `priority`(`LOW`·`NORMAL`·`HIGH`), `notify`(S16에서 사용), `item_id`(같은 가구 물건, 복합 FK), `picture`(S23-K 그림 이름, 아래 [그림](#그림-s23-k) 절), 작성·수정자, `deleted_at` |
-| `public.task_occurrences` | 회차: `due_date`(가구 날짜), `due_time`(가구 현지 시각, 날짜 없이 불가), `status`(`READY`·`IN_PROGRESS`·`DONE`), 시작·완료 시각과 사람, `version`, `deleted_at`. `DONE`과 `completed_at`은 항상 함께 있다 |
+| `public.task_occurrences` | 회차: `due_date`(가구 날짜), `due_time`(가구 현지 시각, 날짜 없이 불가), `status`(`READY`·`IN_PROGRESS`·`DONE`·`SKIPPED`), 시작·완료·넘어간 시각과 사람, `version`, `deleted_at`. `DONE`과 `completed_at`, `SKIPPED`와 `skipped_at`은 항상 함께 있다(S24-F, 아래 [넘어감과 지난 기록](#넘어감과-지난-기록-s24-f) 절) |
 | `public.task_assignees` | 회차별 담당자. `(household_id, user_id)` 복합 FK로 같은 가구 구성원만 들어간다 |
 | `public.task_events` | 상태 이력(TSK003_History): `CREATED`·`UPDATED`·`STARTED`·`COMPLETED`·`REOPENED`·`DELETED`·`UNASSIGNED`와 `detail`. S10이 단계 이력 6종을 더한다 |
 | `public.task_steps` | S10 세부 단계. 아래 [세부 단계](#세부-단계-s10) 절 |
@@ -17,7 +17,7 @@
 
 - RLS는 조회만 허용하며 직접 INSERT/UPDATE/DELETE 권한은 없다. 쓰기는 RPC만 사용한다. 삭제는 논리 삭제다(P-08).
 - **공개 범위 한 곳**: 원본·회차 정책과 모든 쓰기의 회차 잠금(`lock_task_occurrence`)은 `zipmori_private.task_visible(household, task)`만 거친다. 담당자·이력 정책은 보이는 회차를 통해 따라온다. 지금은 활성 구성원 전체가 본다(P-02). S13 민감 원본(D-10·D-11)은 이 함수만 좁히면 읽기·명령에 함께 적용된다. 테스트가 이 함수를 바꿔 숨긴 할 일의 조회·이력·상태 변경·수정·삭제가 모두 `PT404`인지 확인한다.
-- **기한 지남(OVERDUE)은 저장하지 않는다.** `task_overdue`가 가구 시간대(D-04, 기본 Asia/Seoul)로 계산한다. 완료가 아니고, 기한 날짜가 오늘 전이거나 오늘이면서 시각이 지난 경우다. 상태와 별도 표시로만 쓴다.
+- **기한 지남(OVERDUE)은 저장하지 않는다.** `task_overdue`가 가구 시간대(D-04, 기본 Asia/Seoul)로 계산한다. 완료도 넘어감도 아니고, 기한 날짜가 오늘 전이거나 오늘이면서 시각이 지난 경우다. 상태와 별도 표시로만 쓴다.
 
 ## RPC
 
@@ -25,7 +25,7 @@
 | --- | --- | --- |
 | `create_task(request, household, title, description, priority, due_date, due_time, assignees uuid[], item, notify)` | DEFINER | 담당자 중복 제거·정렬 후 원본·회차·담당자·`CREATED` 이력 저장. `{household_id, task_id, occurrence_id, version:1}` |
 | `update_task(request, household, occurrence, expected_version, …같은 필드)` | DEFINER | 버전 확인 후 전체 값 교체. `UPDATED` 이력에 바뀐 필드와 추가·제외 담당자 기록 |
-| `change_task_status(request, household, occurrence, START\|COMPLETE\|REOPEN)` | DEFINER | 버전이 아니라 현재 상태로 판단한다. 다른 곳의 수정이 완료를 막지 않고 버전은 올린다. 완료 취소는 시작 기록이 있으면 진행 중, 없으면 예정으로 돌린다. S10부터 삭제되지 않은 미완료 단계가 하나라도 있으면 완료를 `PT409 STEPS_REMAINING`으로 거절한다(P-03) |
+| `change_task_status(request, household, occurrence, START\|COMPLETE\|REOPEN\|SKIP)` | DEFINER | 버전이 아니라 현재 상태로 판단한다. 다른 곳의 수정이 완료를 막지 않고 버전은 올린다. 완료 취소는 시작 기록이 있으면 진행 중, 없으면 예정으로 돌린다. S10부터 삭제되지 않은 미완료 단계가 하나라도 있으면 완료를 `PT409 STEPS_REMAINING`으로 거절한다(P-03) |
 | `delete_task(request, household, occurrence, expected_version)` | DEFINER | 회차와 원본을 함께 논리 삭제하고 `DELETED` 이력을 남긴다. S11부터 반복 회차는 그 회차만 지우고 반복은 계속된다 |
 | `list_tasks(household, view, period, status, assignee, query, after_due_date, after_due_time, after_id, limit)` | INVOKER | 아래 목록 규칙 |
 | `get_task(household, occurrence)` | INVOKER | 상세 필드, 연결 물건 이름, 담당자, 기한 지남, 시작·완료 기록, 단계 수·완료 단계 수(S10), 반복 규칙 `repeat`(S11) |
@@ -59,7 +59,7 @@
 - API·검증: `src/features/tasks/tasks.ts`. 가구 날짜 계산은 `src/shared/dates.ts`(`householdToday`·`addDays`·`isCalendarDate`·`isClockTime`)를 물건과 함께 쓴다.
 - 입력 기본값(개발 채택): 기한 날짜는 오늘, 담당자는 작성자 본인이다. 시각은 비워 둘 수 있다.
 - 기한 표시: `오늘 09:30`·`내일`·`어제`·`12월 24일 (목)`, 다른 해는 연도를 붙인다. 기한 지남은 `예정 · 기한 지남`처럼 상태 옆에 붙인다.
-- 화면(S09-B): TSK-001 `TaskList`(할 일 탭): 목록 구분(내/공동/전체), 필터(기간·상태·담당자), 검색, 할 일 수, 더 보기, 행마다 기한·상태(기한 지남)·담당 요약·높은 우선순위와 완료되지 않은 할 일의 `바로 완료`. TSK-002 `TaskForm`: 이름, 담당자 여러 명 선택(활성 구성원, 나 먼저), 기한·시간, 우선순위, 관련 물건(ITM-001 선택 모드), 설명, 알림. 저장 실패 후 같은 입력은 같은 요청 UUID로 다시 보낸다. 서버가 탈퇴한 담당자를 거절하면 구성원 목록을 다시 읽고 그 사람을 `(가족 공간에서 나감)`으로 보여 줘 뺄 수 있게 한다. 수정 충돌은 최신 내용 다시 불러오기를 요구한다. TSK-003 `TaskDetail`: 상태·기한·우선순위·담당·시작/완료 기록, 상태에 맞는 시작·완료·완료 취소, 담당 변경(담당자만 바꾼 수정), 수정, 관련 물건 열기, 이력, 삭제 확인. 다른 곳에서 먼저 완료·삭제된 경우 안내 후 다시 읽는다.
+- 화면(S09-B, 목록은 S24-F에서 아래 '넘어감과 지난 기록' 절로 바뀌었다): TSK-001 `TaskList`(할 일 탭): 목록 구분(내/공동/전체), 필터(기간·상태·담당자), 검색, 할 일 수, 더 보기, 행마다 기한·상태(기한 지남)·담당 요약·높은 우선순위와 완료되지 않은 할 일의 `바로 완료`. TSK-002 `TaskForm`: 이름, 담당자 여러 명 선택(활성 구성원, 나 먼저), 기한·시간, 우선순위, 관련 물건(ITM-001 선택 모드), 설명, 알림. 저장 실패 후 같은 입력은 같은 요청 UUID로 다시 보낸다. 서버가 탈퇴한 담당자를 거절하면 구성원 목록을 다시 읽고 그 사람을 `(가족 공간에서 나감)`으로 보여 줘 뺄 수 있게 한다. 수정 충돌은 최신 내용 다시 불러오기를 요구한다. TSK-003 `TaskDetail`: 상태·기한·우선순위·담당·시작/완료 기록, 상태에 맞는 시작·완료·완료 취소, 담당 변경(담당자만 바꾼 수정), 수정, 관련 물건 열기, 이력, 삭제 확인. 다른 곳에서 먼저 완료·삭제된 경우 안내 후 다시 읽는다.
 - 구성원 표시는 프로필이 생길 때까지 `나` 또는 `구성원` + 계정 id 앞 8자다(`src/features/household/members.ts`, 물건 상세의 마지막 확인자와 공통). 이력 시각은 가구 시간대로 표시한다.
 - 경로: 할 일 탭(`/tasks`), `/tasks/[id]`(회차 id), `/tasks/new?item=`, `/tasks/edit?id=`. 물건 상세(ITM-003)의 `연관 할 일` 카드(`ItemTasks.tsx`, S19-D)가 그 물건의 할 일을 `상태 · 기한 · 담당 · 반복`으로 보여 주고 행을 누르면 TSK-003을 연다. 20개보다 많으면 나머지 수를 알리고 할 일 탭에서 찾게 한다. 카드의 `이 물건 관련 할 일 추가`가 물건을 미리 연결해 등록을 연다. 읽기 전에 `fill_task_occurrences`를 부르고(실패해도 목록은 보임), 상세를 다시 읽을 때(화면 복귀·위치 변경 등) 함께 다시 읽는다. 연결한 물건이 삭제되면 상세는 삭제됐다고 표시하고(물건 RLS가 삭제된 이름을 숨긴다), 수정·담당 변경 저장 시 연결이 풀린다.
 
@@ -161,6 +161,27 @@ TSK002_Picture다. 글을 아직 읽지 못하는 아이도 할 일을 그림으
 
 알고 남긴 것: 그림은 원본에 하나라 회차마다 다르게 할 수 없다. 사진이나 직접 그린 그림은 없다. 그림만 바꾼 수정도 회차 버전을 올린다(S09 수정과 같다). 달력·검색·물건 연관 할 일·알림에는 그림이 없다. 42번을 적용하기 전에는 그림을 고른 할 일이 저장되지 않는다(안내한 뒤 '없음'으로 저장).
 
+## 넘어감과 지난 기록 (S24-F)
+
+46번 마이그레이션이다. 전에는 회차가 열려 있거나 끝난 것 둘뿐이라, 아무도 하지 않은 회차가 계속 열려 있었다. `SKIPPED`는 하지 않았고 이제 할 것도 아니라는 뜻이다. 저절로 `DONE`이 되는 회차는 없다.
+
+- **칸**: `skipped_at`, `skipped_by`(누가 넘겼는지. 저절로 넘어간 것은 비어 있다. 계정이 지워지면 외래 키가 비운다). `SKIPPED`이면 `skipped_at`이 있고, 아니면 둘 다 비어 있다.
+- **저절로 넘어가기**: `fill_task_occurrences`가 회차를 채운 뒤 `pass_over_turns`를 부른다. 반복 회차이고, 아무도 시작하지 않았고(`READY`), 날짜가 지났고, 같은 집안일의 더 늦은 회차가 오늘까지 와 있으면(`next_turn_came`) 넘긴다. 다른 명령이 잡고 있는 회차는 건너뛴다(`skip locked`). 버전을 올리고 이력은 적지 않는다. 반복이 아닌 회차와 시작한 회차는 넘기지 않는다. 예약 실행이 아니라 누군가 목록·지난 기록을 열 때 일어난다. 그 전까지 `get_home_summary`는 곧 넘어갈 회차를 '지난 일'로 세지 않는다.
+
+| 명령 | 되는 상태 | 되지 않을 때 |
+| --- | --- | --- |
+| `SKIP` | `READY`·`IN_PROGRESS` → `SKIPPED`, 누른 사람과 `SKIPPED` 이력 | `ALREADY_DONE`·`ALREADY_SKIPPED` |
+| `COMPLETE`('사실 했어요') | `SKIPPED` → `DONE`. 지금 누른 사람이 지금 끝낸 것으로 적는다 | 단계가 남으면 `STEPS_REMAINING` |
+| `REOPEN`('다시 할 것으로') | `SKIPPED` → 시작 기록이 있으면 `IN_PROGRESS`, 없으면 `READY` | 다음 차례가 이미 왔으면 `PT409 NEXT_TURN_CAME`(바로 다시 넘어간다) |
+| `START` | 되지 않는다 | `ALREADY_SKIPPED` |
+
+- 넘어간 회차의 단계는 그대로 두고 완료·추가할 수 있다. 남은 단계를 끝내면 '사실 했어요'를 누를 수 있다. 단계를 끝내도 회차의 상태는 바뀌지 않는다.
+- **'아직 할 일'을 고르던 곳**: `status <> 'DONE'`을 쓰던 함수를 `READY`·`IN_PROGRESS`로 고쳤다. `task_overdue`, `task_reminder_slot`(알림을 만들지 않는다), `unassign_removed_member`(넘어간 회차의 담당은 기록으로 남는다), `get_home_summary`, `list_home_tasks`, `list_item_tasks`(열린 회차, 한 회차, 넘어간 회차 순으로 대표를 고른다), `search_household`, `list_deadline_tasks`, `notification_source_state`(새 값 `SKIPPED`). `list_tasks`는 바꾸지 않았다. `ALL`에는 넘어간 회차도 들어 있고, 앱은 `READY`와 `IN_PROGRESS`를 따로 읽는다.
+
+`list_task_history(household, kind ALL·DONE·SKIPPED, before_day, before_at, before_id, limit 1~50 기본 50)`: INVOKER·STABLE, authenticated만. 볼 수 없는 만료일의 준비 할 일은 행 정책이 감춘다. 반환은 회차·집안일 ID, 제목, 그림, 상태, `day`, `ended_at`, `ended_by`(저절로 넘어갔으면 빈 값), `next_due_date`(넘어간 것만, 다음 열린 회차의 날짜)다. `day`는 한 일이면 끝낸 날, 넘어간 일이면 기한 날짜(앞날의 것을 미리 넘겼으면 넘긴 날)이고 가구 시간대로 센다. 정렬은 `(day, ended_at, id)` 내림차순이고 커서도 같은 세 값이다(셋 다 또는 셋 다 없음). 입력 오류 `22023`, 비구성원 `42501`.
+
+앱: `TasksScreen`이 `할 것`과 `지난 기록`(`/tasks?view=history`)을 나눈다. `useOpenTasks`는 `READY`를 쪽마다 읽고 첫 쪽에서 `IN_PROGRESS`를 모두 읽어 합치므로 46번이 없는 서버에서도 그대로 돈다. `groupOpenTasks`가 지난 일·오늘·앞으로·기한 없음으로 묶는다. 46번이 없는 서버에서 `이번엔 넘어가기`는 `22023`, 지난 기록은 `PGRST202`를 받고, 둘 다 '서버 업데이트 뒤에 쓸 수 있어요'라고 알린다.
+
 ## 검증과 서버 적용 전 조건
 
 로컬: `scripts/{task-db,step-db,repeat-db,item-task-db}.test.mjs`(PGlite)와 `src/features/tasks/__tests__/`. 결과는 [상태 파일](../PROJECT_STATE.md)을 따른다. PGlite는 단일 세션이라 **별도 세션의 동시 완료 경쟁은 검증하지 않았다.** 두 번째 완료 거절(`ALREADY_DONE`)과 오래된 버전 수정 거절은 순차 실행으로 확인했다.
@@ -177,6 +198,8 @@ S23-H(38번)는 37번 적용·점검 뒤에 적용한다. S11의 `fill_task_rule
 
 S23-K(42번)는 41번 적용·점검 뒤에 적용하고 함수 재배포는 필요 없다. `tasks`에 `picture` 열과 검사 제약을 더하고, `create_task`·`update_task`에 인자 하나를 더한 명령을 두며(있던 명령은 껍데기가 된다), `list_tasks`·`get_task`·`list_home_tasks`를 지우고 다시 만든다. 적용 후 [S23-K 점검 SQL](../supabase/verification/s23k_task_pictures_check.sql)이 `s23k_catalog_ok=true`를 반환해야 하고, S09·S10·S11·S14·S19·S23-H 점검도 그대로 true여야 한다. 기준은 `picture` 열(text·NULL 허용·기본값 없음)과 검사 제약 정의, 함수 7개(새 두 명령은 DEFINER·`search_path=''`·authenticated만, 다시 만든 세 읽기는 INVOKER·STABLE·authenticated만, 보조 함수 둘은 실행 불가이고 anon·service_role·PUBLIC은 모두 불가)의 인자·반환, 껍데기 두 명령의 DEFINER·VOLATILE·`search_path`, 본문 표지 26개, 이력 1건·로컬 MD5 `7fddb33465125634356a18a4f9e7a7c6`·23344바이트(LF) 일치다. 로컬 PGlite에서 점검 SQL이 true이고 카탈로그를 115가지로 망가뜨리면 각각 false가 되는 것을 확인했다. 로컬 테스트는 `scripts/task-picture-db.test.mjs` 10개다(두 명령이 함께 쓰는 수정이 항목마다 쓰고 이력에 남기는 것, 다시 만든 세 읽기의 단계 수 포함. 권한 테스트는 S23-H처럼 Supabase 기본 권한을 먼저 깐다). 2026-12-28 서버 적용 뒤 로그인 없는 호출로 API가 인자 수가 다른 두 벌을 각각 찾는 것까지 봤다(모두 권한 없음으로 거절). 로그인한 계정의 실제 저장과 별도 세션의 동시 수정은 확인하지 못했다.
 
+S24-F(46번)는 45번 적용·점검 뒤에 적용하고 함수 재배포는 필요 없다. 있던 회차의 상태는 바꾸지 않는다. 적용한 뒤 누군가 목록을 처음 열 때, 다음 차례가 온 반복 회차가 한꺼번에 '넘어감'이 된다. 적용 후 [S24-F 점검 SQL](../supabase/verification/s24f_task_skips_check.sql)이 `s24f_catalog_ok=true`를 반환해야 하고, 앞의 점검도 그대로 true여야 한다. 이력은 로컬 MD5 `e62bb2edb94c3fa1051affec5ca6e36a`·28917바이트(LF)와 같아야 한다. 로컬 PGlite에서 점검 SQL이 true이고 카탈로그를 101가지로 망가뜨리면 각각 false가 되는 것을 확인했다. 로컬 테스트는 `scripts/skip-db.test.mjs` 7개다. 별도 세션 둘이 동시에 채우는 것, 채우는 중에 다른 사람이 완료하는 것(`skip locked`)은 PGlite로 검증하지 않았다.
+
 ### 생활 묶음의 등록 취소 (S24-E, 앱만)
 
-새 명령은 없다. `src/features/starter/starter.ts`의 `cancelChore`가 `list_tasks`로 그 집안일의 남은 회차(`READY`·`IN_PROGRESS`)를 읽고, 반복 중이면 가장 이른 회차에서 `set_task_repeat`을 규칙 없이 보내 반복을 멈춘다. 손대지 않은 뒤 회차는 그때 함께 지워진다. 그다음 남은 회차를 `delete_task`로 하나씩 지우고 다시 읽기를 빈 목록이 될 때까지 한다. 목록은 7일 안의 것을 먼저 보이므로 멀리 있는 회차는 나중에 나타난다. 완료한 회차와 이력은 남는다. 두 명령 사이에서 실패하면 다시 누를 때 처음부터 다시 읽어 남은 것만 보낸다.
+새 명령은 없다. `src/features/starter/starter.ts`의 `cancelChore`가 `list_tasks`로 그 집안일의 남은 회차(`READY`·`IN_PROGRESS`)를 읽고, 반복 중이면 가장 이른 회차에서 `set_task_repeat`을 규칙 없이 보내 반복을 멈춘다. 손대지 않은 뒤 회차는 그때 함께 지워진다. 그다음 남은 회차를 `delete_task`로 하나씩 지우고 다시 읽기를 빈 목록이 될 때까지 한다. 목록은 7일 안의 것을 먼저 보이므로 멀리 있는 회차는 나중에 나타난다. 완료한 회차, 넘어간 회차(S24-F)와 이력은 남는다. 두 명령 사이에서 실패하면 다시 누를 때 처음부터 다시 읽어 남은 것만 보낸다.

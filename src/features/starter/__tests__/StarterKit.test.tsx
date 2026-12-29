@@ -521,7 +521,7 @@ test('S24-E a registered chore is taken out after a question in its place: the r
   await show();
   await screen.findByLabelText('화분 물주기, 이미 반복 중이에요');
   await fireEvent.press(button('화분 물주기 등록 취소'));
-  expect(screen.getByText(/^'화분 물주기' 등록을 취소할까요\? .*가족 모두의 목록에서 사라져요\. 완료한 기록은 남아요\.$/)).toBeTruthy();
+  expect(screen.getByText(/^'화분 물주기' 등록을 취소할까요\? .*가족 모두의 목록에서 사라져요\. 지난 기록은 남아요\.$/)).toBeTruthy();
   // Kept after all: nothing is sent.
   await fireEvent.press(button('그대로 둘게요'));
   expect(screen.queryByText(/등록을 취소할까요/)).toBeNull();

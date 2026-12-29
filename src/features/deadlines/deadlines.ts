@@ -3,6 +3,7 @@ import { supabase } from '@/lib/supabase';
 import { commonErrorMessage, errorCode, errorText } from '@/shared/errors';
 import { addMonths, dDay, formatDay, isCalendarDate } from '@/shared/dates';
 import { memberLabel } from '@/features/household/members';
+import type { TaskStatus } from '@/features/tasks/tasks';
 
 // S13 (EXP-001~003, TC-015/016): expiry dates with a visibility (P-05, D-10, D-11), renewal history and prep tasks.
 // S23-F: a family birthday is a deadline of its own category, with its own form and words (birthdays.ts).
@@ -76,7 +77,7 @@ export type DeadlineRenewal = {
   renewal_id: string; round: number; previous_expires_on: string; expires_on: string; renewed_by: string | null; created_at: string;
 };
 export type DeadlineTask = {
-  occurrence_id: string; task_id: string; title: string; status: 'READY' | 'IN_PROGRESS' | 'DONE'; due_date: string | null;
+  occurrence_id: string; task_id: string; title: string; status: TaskStatus; due_date: string | null;
   due_time: string | null; assignees: string[]; completed_at: string | null;
 };
 export type DeadlineFilters = {

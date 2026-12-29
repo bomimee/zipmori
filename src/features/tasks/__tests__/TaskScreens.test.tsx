@@ -47,6 +47,11 @@ const task = (extra: Partial<Task> = {}): Task => ({
   item_name: null, started_at: null, started_by: null, completed_at: null, completed_by: null, created_by: 'me-account',
   created_at: '2026-12-11T00:00:00Z', step_count: 0, done_step_count: 0, repeating: false, repeat: null, ...extra,
 });
+// The server's lists by state (S24-F: what is to do is read as what waits and what was started).
+const listed = (rows: TaskSummary[]) => jest.mocked(listTasks).mockImplementation(async ({ filters }) => {
+  const shown = rows.filter((row) => (filters.status === 'ALL' ? true : filters.status === 'OVERDUE' ? row.overdue : row.status === filters.status));
+  return { rows: shown.map((row) => ({ ...row, total_count: shown.length })), next: null };
+});
 const wrap = (element: ReactElement) => <SafeAreaProvider initialMetrics={{
   frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, bottom: 0, left: 0, right: 0 },
 }}>{element}</SafeAreaProvider>;
@@ -78,25 +83,27 @@ afterEach(() => { jest.restoreAllMocks(); });
 test('TSK-001 lists in due order with status and assignees, and filters by view, period, status, assignee and keyword', async () => {
   const onOpen = jest.fn();
   const onAdd = jest.fn();
-  jest.mocked(listTasks).mockResolvedValue({ rows: [
-    summary('a', '분리수거', { due_time: '09:30:00', assignees: ['me-account', 'other-account-id'] }),
-    summary('b', '화분 물 주기', { status: 'DONE', due_date: null, assignees: ['other-account-id'] }),
-  ], next: null });
+  listed([
+    summary('a', '분리수거', { due_time: '09:30:00', assignees: ['me-account', 'other-account-id'], overdue: true }),
+    summary('b', '화분 물 주기', { status: 'IN_PROGRESS', due_date: null, assignees: ['other-account-id'] }),
+  ]);
   await show(<TaskList householdId="home" onOpen={onOpen} onAdd={onAdd} onOpenStarter={jest.fn()} />);
-  expect(await screen.findByRole('button', { name: '분리수거, 오늘 09:30 · 예정 · 담당 나 외 1명' })).toBeTruthy();
-  expect(screen.getByRole('button', { name: '화분 물 주기, 기한 없음 · 완료 · 담당 구성원 other-ac' })).toBeTruthy();
-  expect(screen.getByText('전체 · 집안일 2개')).toBeTruthy();
+  expect(await screen.findByRole('button', { name: '분리수거, 오늘 09:30 · 기한 지남 · 담당 나 외 1명' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '화분 물 주기, 기한 없음 · 진행 중 · 담당 구성원 other-ac' })).toBeTruthy();
+  expect(screen.getByText('전체 · 할 것 2개')).toBeTruthy();
   // S21-F: each row shows its assignees' faces, as decoration beside the names.
   expect(screen.getAllByTestId('assignee-faces', { includeHiddenElements: true })).toHaveLength(2);
-  expect(screen.getByRole('button', { name: '분리수거 바로 완료' })).toBeTruthy();
-  expect(screen.queryByRole('button', { name: '화분 물 주기 바로 완료' })).toBeNull();
-  expect(listTasks).toHaveBeenCalledWith({ householdId: 'home', filters: defaultTaskFilters, after: null });
+  expect(jest.mocked(listTasks).mock.calls.map(([input]) => input)).toEqual((['READY', 'IN_PROGRESS'] as const)
+    .map((status) => ({ householdId: 'home', filters: { ...defaultTaskFilters, status }, after: null })));
 
   await fireEvent.press(screen.getByRole('radio', { name: '내 집안일' }));
-  await fireEvent.press(screen.getByRole('button', { name: '필터' }));
+  expect(screen.queryByLabelText('집안일 검색')).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: '검색·필터' }));
   await fireEvent.press(screen.getByRole('radio', { name: '오늘' }));
   expect(screen.getByText('오늘·7일 안에는 지난 집안일도 보여요.')).toBeTruthy();
   await fireEvent.press(screen.getByRole('radio', { name: '기한 지남' }));
+  // What is done is behind the family, not a state of what is to do (S24-F).
+  expect(within(screen.getByLabelText('상태')).getAllByRole('radio').map((choice) => choice.props.accessibilityLabel)).toEqual(['모든 상태', '예정', '진행 중', '기한 지남']);
   const assigneeChoices = (await screen.findAllByRole('radio')).map((choice) => choice.props.accessibilityLabel);
   expect(assigneeChoices.slice(-3)).toEqual(['모든 담당자', '나', '구성원 other-ac']);
   await fireEvent.press(screen.getByRole('radio', { name: '구성원 other-ac' }));
@@ -104,12 +111,18 @@ test('TSK-001 lists in due order with status and assignees, and filters by view,
   await fireEvent.press(screen.getByRole('button', { name: '검색' }));
   const narrowed = { view: 'MY', period: 'TODAY', status: 'OVERDUE', assignee: 'other-account-id', query: '분리' };
   await waitFor(() => expect(listTasks).toHaveBeenLastCalledWith({ householdId: 'home', filters: narrowed, after: null }));
-  expect(await screen.findByText("내 집안일 · 오늘 · 기한 지남 · 담당 구성원 other-ac · '분리' 검색 · 집안일 2개")).toBeTruthy();
+  expect(await screen.findByText("내 집안일 · 오늘 · 기한 지남 · 담당 구성원 other-ac · '분리' 검색 · 할 것 1개")).toBeTruthy();
 
+  // Folded away, what is in effect is still said and can be cleared.
+  await fireEvent.press(screen.getByRole('button', { name: '검색·필터 닫기' }));
+  expect(screen.queryByLabelText('집안일 검색')).toBeNull();
+  expect(screen.getByText(/ · '분리' 검색 · 할 것 1개$/)).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: '검색·필터' }));
+  expect(screen.getByLabelText('집안일 검색').props.value).toBe(' 분리 ');
   await fireEvent.press(screen.getByRole('button', { name: '검색·필터 초기화' }));
-  await waitFor(() => expect(listTasks).toHaveBeenLastCalledWith({ householdId: 'home', filters: { ...defaultTaskFilters, view: 'MY' }, after: null }));
+  await waitFor(() => expect(listTasks).toHaveBeenLastCalledWith({ householdId: 'home', filters: { ...defaultTaskFilters, view: 'MY', status: 'IN_PROGRESS' }, after: null }));
   expect(screen.getByLabelText('집안일 검색').props.value).toBe('');
-  await fireEvent.press(await screen.findByRole('button', { name: '분리수거, 오늘 09:30 · 예정 · 담당 나 외 1명' }));
+  await fireEvent.press(await screen.findByRole('button', { name: '분리수거, 오늘 09:30 · 기한 지남 · 담당 나 외 1명' }));
   expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ occurrence_id: 'a' }));
   await fireEvent.press(screen.getByRole('button', { name: '집안일 추가' }));
   expect(onAdd).toHaveBeenCalled();
@@ -127,13 +140,14 @@ test('S24-A the tasks tab starts with the quick line: a name typed there is my t
   await fireEvent.press(screen.getByRole('button', { name: '오늘 내 집안일로 추가' }));
   expect(await screen.findByText('오늘 내 집안일에 추가했어요: 우유 사기')).toBeTruthy();
   expect(await screen.findByRole('button', { name: /^우유 사기, 오늘 · / })).toBeTruthy();
+  expect(screen.getByRole('button', { name: /^분리수거, / })).toBeTruthy();
   expect(jest.mocked(createTask).mock.calls).toEqual([[expect.objectContaining({ householdId: 'home', title: '우유 사기', dueDate: today, assignees: ['me-account'] }), 'request-1']]);
-  expect(listTasks).toHaveBeenCalledTimes(2);
+  expect(listTasks).toHaveBeenCalledTimes(4);
 });
 
 test('TSK-001 explains empty views and pages on', async () => {
   jest.mocked(listTasks).mockImplementation(async ({ filters, after }) => {
-    if (filters.view === 'SHARED') return { rows: [], next: null };
+    if (filters.view === 'SHARED' || filters.status === 'IN_PROGRESS') return { rows: [], next: null };
     return after
       ? { rows: [summary('b', '다음 장', { total_count: 51 })], next: null }
       : { rows: [summary('a', '첫 장', { total_count: 51 })], next: { dueDate: today, dueTime: '24:00', id: 'a' } };
@@ -141,34 +155,130 @@ test('TSK-001 explains empty views and pages on', async () => {
   await show(<TaskList householdId="home" onOpen={jest.fn()} onAdd={jest.fn()} onOpenStarter={jest.fn()} />);
   await fireEvent.press(await screen.findByRole('button', { name: '더 보기' }));
   expect(await screen.findByRole('button', { name: /^다음 장, / })).toBeTruthy();
-  expect(listTasks).toHaveBeenLastCalledWith({ householdId: 'home', filters: defaultTaskFilters, after: { dueDate: today, dueTime: '24:00', id: 'a' } });
+  expect(listTasks).toHaveBeenLastCalledWith({ householdId: 'home', filters: { ...defaultTaskFilters, status: 'READY' }, after: { dueDate: today, dueTime: '24:00', id: 'a' } });
   await fireEvent.press(screen.getByRole('radio', { name: '공동 집안일' }));
   expect(await screen.findByText('함께 맡은 집안일이 없어요.')).toBeTruthy();
 });
 
-test('TSK001_BTN_Complete completes from the list once, and a task completed elsewhere is reported and re-read', async () => {
-  jest.mocked(listTasks).mockResolvedValue({ rows: [summary('a', '분리수거')], next: null });
+test('S24-F what is to do stands under its day: 지난 일 asks how it went, the rest has an empty circle; started ones are among them', async () => {
+  const [yesterday, tomorrow] = [addDays(today, -1), addDays(today, 1)];
+  listed([
+    summary('late', '화장실 청소', { due_date: yesterday, overdue: true }), summary('steps', '대청소', { due_date: yesterday, overdue: true, step_count: 2 }),
+    summary('t', '설거지', { due_time: '19:00:00' }), summary('n', '분리수거', { due_date: tomorrow }), summary('u', '사진 정리', { due_date: null }),
+    // Started: read apart, and in its own place all the same.
+    summary('s', '빨래', { due_time: '08:00:00', status: 'IN_PROGRESS' }),
+  ]);
+  await show(<TaskList householdId="home" onOpen={jest.fn()} onAdd={jest.fn()} onOpenStarter={jest.fn()} />);
+  expect((await screen.findAllByRole('header')).map((header) => header.props.children)).toEqual(['지난 일', '오늘', '앞으로', '기한 없음']);
+  expect(screen.getByText('어떻게 됐는지 알려 주세요.')).toBeTruthy();
+  const names = screen.getAllByRole('button').map((button) => String(button.props.accessibilityLabel ?? ''));
+  expect(names.slice(names.indexOf('화장실 청소, 어제 · 기한 지남 · 담당 나'))).toEqual([
+    '화장실 청소, 어제 · 기한 지남 · 담당 나', '화장실 청소 했어요', '화장실 청소 이번엔 넘어가기',
+    // With steps it is finished from its detail; passing it over is still answered here.
+    '대청소, 어제 · 기한 지남 · 단계 0/2 · 담당 나', '대청소 이번엔 넘어가기',
+    '빨래 했어요', '빨래, 오늘 08:00 · 진행 중 · 담당 나', '설거지 했어요', '설거지, 오늘 19:00 · 담당 나',
+    '분리수거 했어요', '분리수거, 내일 · 담당 나', '사진 정리 했어요', '사진 정리, 기한 없음 · 담당 나',
+  ]);
+  // Nothing on the list says 완료 before it is.
+  expect(screen.queryByText('완료')).toBeNull();
+  expect(screen.getByText('전체 · 할 것 6개')).toBeTruthy();
+});
+
+test('S24-F pages of what was started are all read, and one started between the two reads shows once, as started', async () => {
+  jest.mocked(listTasks).mockImplementation(async ({ filters, after }) => {
+    if (filters.status === 'READY') return { rows: [summary('a', '분리수거', { total_count: 3 }), summary('b', '빨래', { total_count: 3 }), summary('c', '설거지', { total_count: 3 })], next: null };
+    return after ? { rows: [summary('d', '다림질', { status: 'IN_PROGRESS', total_count: 2 })], next: null }
+      : { rows: [summary('a', '분리수거', { status: 'IN_PROGRESS', version: 2, total_count: 2 })], next: { dueDate: today, dueTime: '24:00', id: 'a' } };
+  });
+  await show(<TaskList householdId="home" onOpen={jest.fn()} onAdd={jest.fn()} onOpenStarter={jest.fn()} />);
+  expect(await screen.findByRole('button', { name: '분리수거, 오늘 · 진행 중 · 담당 나' })).toBeTruthy();
+  expect(screen.getAllByRole('button', { name: /^분리수거, / })).toHaveLength(1);
+  expect(screen.getByRole('button', { name: /^다림질, / })).toBeTruthy();
+  // The state asked for is one read.
+  await fireEvent.press(screen.getByRole('button', { name: '검색·필터' }));
+  jest.mocked(listTasks).mockClear();
+  await fireEvent.press(screen.getByRole('radio', { name: '예정' }));
+  await waitFor(() => expect(jest.mocked(listTasks).mock.calls.map(([input]) => input.filters.status)).toEqual(['READY']));
+  expect(await screen.findByText('전체 · 예정 · 할 것 3개')).toBeTruthy();
+});
+
+test('TSK001_BTN_Complete answers for a chore once, in its own place, with the way back; the list is not read again', async () => {
+  listed([summary('a', '분리수거'), summary('b', '설거지')]);
   jest.mocked(getStickerBook).mockResolvedValue(hearts);
   let finish: (value: never) => void = () => undefined;
-  jest.mocked(changeTaskStatus)
-    .mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }))
-    .mockRejectedValueOnce({ code: 'PT409', message: 'ALREADY_DONE' });
+  jest.mocked(changeTaskStatus).mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
   await show(<TaskList householdId="home" onOpen={jest.fn()} onAdd={jest.fn()} onOpenStarter={jest.fn()} />);
-  const complete = await screen.findByRole('button', { name: '분리수거 바로 완료' });
+  const complete = await screen.findByRole('button', { name: '분리수거 했어요' });
   await fireEvent.press(complete);
   await fireEvent.press(complete);
-  expect(changeTaskStatus).toHaveBeenCalledTimes(1);
-  expect(changeTaskStatus).toHaveBeenCalledWith({ householdId: 'home', occurrenceId: 'a', action: 'COMPLETE' }, 'request-1');
+  expect(screen.getByRole('button', { name: '설거지 했어요' })).toBeDisabled();
+  expect(jest.mocked(changeTaskStatus).mock.calls).toEqual([[{ householdId: 'home', occurrenceId: 'a', action: 'COMPLETE' }, 'request-1']]);
   const reads = jest.mocked(listTasks).mock.calls.length;
-  finish({ status: 'DONE' } as never);
+  finish({ status: 'DONE', version: 2 } as never);
   // S21-C: the family hearts are added once the book is read after the completion.
   expect(await screen.findByText("'분리수거'을(를) 완료했어요. 가족 하트 +1 (오늘 3/10).")).toBeTruthy();
   expect(getStickerBook).toHaveBeenCalledWith('home');
-  await waitFor(() => expect(jest.mocked(listTasks).mock.calls.length).toBeGreaterThan(reads));
+  expect(screen.getByTestId('task-done', { includeHiddenElements: true })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /^분리수거, / })).toBeNull();
+  expect(screen.getByText('전체 · 할 것 1개')).toBeTruthy();
+  expect(listTasks).toHaveBeenCalledTimes(reads);
 
-  await fireEvent.press(await screen.findByRole('button', { name: '분리수거 바로 완료' }));
+  // A way back that fails says so in the same place, and the answer stays.
+  jest.mocked(changeTaskStatus).mockRejectedValueOnce(new Error('Network request failed')).mockResolvedValueOnce({ status: 'READY', version: 3 } as never);
+  await fireEvent.press(screen.getByRole('button', { name: '분리수거 되돌리기' }));
+  expect(await screen.findByText('네트워크를 확인하고 다시 시도해 주세요.')).toBeTruthy();
+  expect(screen.getByText(/^'분리수거'을\(를\) 완료했어요\./)).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: '분리수거 되돌리기' }));
+  expect(await screen.findByRole('button', { name: '분리수거, 오늘 · 담당 나' })).toBeTruthy();
+  expect(screen.queryByText('네트워크를 확인하고 다시 시도해 주세요.')).toBeNull();
+  expect(jest.mocked(changeTaskStatus).mock.calls.at(-1)).toEqual([{ householdId: 'home', occurrenceId: 'a', action: 'REOPEN' }, 'request-2']);
+  expect(screen.queryByText(/완료했어요/)).toBeNull();
+  expect(screen.getByText('전체 · 할 것 2개')).toBeTruthy();
+});
+
+test('S24-F 이번엔 넘어가기 passes a chore over in its place without hearts; a failure stays by its row and is sent again as the same request', async () => {
+  const late = { due_date: addDays(today, -1), overdue: true };
+  listed([summary('a', '분리수거', late), summary('b', '설거지', late)]);
+  jest.mocked(getStickerBook).mockResolvedValue(hearts);
+  jest.mocked(changeTaskStatus).mockRejectedValueOnce(new Error('Network request failed'))
+    // A server before migration 46 takes the action for a wrong value.
+    .mockRejectedValueOnce({ code: '22023', message: 'VALIDATION_ERROR' }).mockResolvedValueOnce({ status: 'SKIPPED', version: 2 } as never);
+  await show(<TaskList householdId="home" onOpen={jest.fn()} onAdd={jest.fn()} onOpenStarter={jest.fn()} />);
+  const pass = await screen.findByRole('button', { name: '분리수거 이번엔 넘어가기' });
+  const reads = jest.mocked(listTasks).mock.calls.length;
+  await fireEvent.press(pass);
+  expect(await screen.findByText('네트워크를 확인하고 다시 시도해 주세요.')).toBeTruthy();
+  await fireEvent.press(pass);
+  expect(await screen.findByText("'이번엔 넘어가기'는 서버 업데이트 뒤에 쓸 수 있어요.")).toBeTruthy();
+  expect(screen.getAllByRole('alert')).toHaveLength(1);
+  await fireEvent.press(pass);
+  expect(await screen.findByText("'분리수거'은(는) 이번엔 넘어갔어요.")).toBeTruthy();
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.getByTestId('task-skipped', { includeHiddenElements: true })).toBeTruthy();
+  expect(jest.mocked(changeTaskStatus).mock.calls).toEqual(Array(3).fill([{ householdId: 'home', occurrenceId: 'a', action: 'SKIP' }, 'request-1']));
+  expect(getStickerBook).not.toHaveBeenCalled();
+  expect(listTasks).toHaveBeenCalledTimes(reads);
+  // The other one is still asked about.
+  expect(screen.getByRole('button', { name: '설거지 이번엔 넘어가기' })).toBeEnabled();
+});
+
+test('S24-F an answer somebody else gave first is told and the list read again; one taken back elsewhere shows as it is now', async () => {
+  let rows = [summary('a', '분리수거'), summary('b', '설거지')];
+  jest.mocked(listTasks).mockImplementation(async ({ filters }) => ({ rows: rows.filter((row) => row.status === filters.status), next: null }));
+  jest.mocked(changeTaskStatus).mockImplementationOnce(async () => { rows = [rows[1]]; throw { code: 'PT409', message: 'ALREADY_DONE' }; });
+  const element = (signal: number) => wrap(<TaskList householdId="home" refreshSignal={signal} onOpen={jest.fn()} onAdd={jest.fn()} onOpenStarter={jest.fn()} />);
+  const view = await render(element(0));
+  await fireEvent.press(await screen.findByRole('button', { name: '분리수거 했어요' }));
   expect(await screen.findByText('이미 완료된 집안일이에요. 최신 상태를 확인해 주세요.')).toBeTruthy();
-  expect(changeTaskStatus).toHaveBeenLastCalledWith(expect.anything(), 'request-2');
+  await waitFor(() => expect(screen.queryByRole('button', { name: /^분리수거, / })).toBeNull());
+
+  jest.mocked(changeTaskStatus).mockResolvedValueOnce({ status: 'DONE', version: 2 } as never);
+  await fireEvent.press(await screen.findByRole('button', { name: '설거지 했어요' }));
+  expect(await screen.findByText("'설거지'을(를) 완료했어요.")).toBeTruthy();
+  rows = [{ ...rows[0], version: 3 }];
+  await view.rerender(element(1));
+  expect(await screen.findByRole('button', { name: '설거지, 오늘 · 담당 나' })).toBeTruthy();
+  expect(screen.queryByText("'설거지'을(를) 완료했어요.")).toBeNull();
 });
 
 test('TSK-002 starts due today with me assigned, requires a title and an assignee, and retries with the same request', async () => {
@@ -331,6 +441,54 @@ test('TSK-003 shows status, due date, assignees and history, then starts, comple
   expect(jest.mocked(listTaskEvents).mock.calls.length).toBeGreaterThanOrEqual(4);
 });
 
+test('S24-F TSK-003 a chore behind its day can be passed over; from there it was done after all, or is to do again', async () => {
+  let current = task({ due_date: addDays(today, -1), overdue: true });
+  jest.mocked(getTask).mockImplementation(async () => current);
+  jest.mocked(getStickerBook).mockResolvedValue(hearts);
+  jest.mocked(changeTaskStatus).mockImplementation(async ({ action }) => {
+    const status = action === 'SKIP' ? 'SKIPPED' : action === 'COMPLETE' ? 'DONE' : 'READY';
+    current = { ...current, status, overdue: status === 'READY', version: current.version + 1, completed_at: status === 'DONE' ? '2026-12-11T01:00:00Z' : null };
+    return { household_id: 'home', occurrence_id: 'occ', status, version: current.version };
+  });
+  const view = await render(detail(0));
+  await fireEvent.press(await screen.findByRole('button', { name: '이번엔 넘어가기' }));
+  expect(await screen.findByText('상태: 넘어감')).toBeTruthy();
+  expect(screen.getByText("'분리수거'을(를) 이번엔 넘겼어요.")).toBeTruthy();
+  expect(screen.getByText("하지 않고 지나간 집안일이에요. 했다면 '사실 했어요'를 눌러 주세요.")).toBeTruthy();
+  for (const gone of ['시작', '완료', '완료 취소', '이번엔 넘어가기']) expect(screen.queryByRole('button', { name: gone })).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: '다시 할 것으로' }));
+  expect(await screen.findByText('상태: 예정 · 기한 지남')).toBeTruthy();
+  expect(screen.getByText("'분리수거'을(를) 다시 할 것으로 옮겼어요.")).toBeTruthy();
+  expect(getStickerBook).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByRole('button', { name: '이번엔 넘어가기' }));
+  await fireEvent.press(await screen.findByRole('button', { name: '사실 했어요' }));
+  expect(await screen.findByText('상태: 완료')).toBeTruthy();
+  expect(await screen.findByText("'분리수거'을(를) 한 일로 바꿨어요. 가족 하트 +1 (오늘 3/10).")).toBeTruthy();
+  expect(jest.mocked(changeTaskStatus).mock.calls.map(([input]) => input.action)).toEqual(['SKIP', 'REOPEN', 'SKIP', 'COMPLETE']);
+  await view.unmount();
+
+  // Its next turn has come: it cannot be to do again, and an older server says when passing over comes.
+  current = task({ status: 'SKIPPED' });
+  jest.mocked(changeTaskStatus).mockRejectedValueOnce({ code: 'PT409', message: 'NEXT_TURN_CAME' }).mockRejectedValueOnce({ code: '22023', message: 'VALIDATION_ERROR' });
+  const again = await render(detail(0));
+  await fireEvent.press(await screen.findByRole('button', { name: '다시 할 것으로' }));
+  expect(await screen.findByText("다음 차례가 이미 와서 할 것으로 되돌릴 수 없어요. 했다면 '사실 했어요'를 눌러 주세요.")).toBeTruthy();
+  current = task({ due_date: addDays(today, -1), status: 'IN_PROGRESS' });
+  await again.rerender(detail(1));
+  await fireEvent.press(await screen.findByRole('button', { name: '이번엔 넘어가기' }));
+  expect(await screen.findByText("'이번엔 넘어가기'는 서버 업데이트 뒤에 쓸 수 있어요.")).toBeTruthy();
+  await again.unmount();
+
+  // One for today, for later or for no day is not asked about yet.
+  for (const due of [today, addDays(today, 1), null]) {
+    current = task({ due_date: due });
+    const shown = await render(detail(0));
+    expect(await screen.findByRole('button', { name: '완료' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '이번엔 넘어가기' })).toBeNull();
+    await shown.unmount();
+  }
+});
+
 test('TSK-003 reports a completion made elsewhere, re-reads it, and leaves a task deleted elsewhere', async () => {
   let current = task();
   jest.mocked(getTask).mockImplementation(async () => current);
@@ -489,8 +647,8 @@ test('TC-012 the list shows step progress and leaves a task with steps to its de
   ], next: null });
   await show(<TaskList householdId="home" onOpen={jest.fn()} onAdd={jest.fn()} onOpenStarter={jest.fn()} />);
   expect(await screen.findByRole('button', { name: '대청소, 오늘 · 진행 중 · 단계 1/3 · 담당 나' })).toBeTruthy();
-  expect(screen.queryByRole('button', { name: '대청소 바로 완료' })).toBeNull();
-  expect(screen.getByRole('button', { name: '분리수거 바로 완료' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: '대청소 했어요' })).toBeNull();
+  expect(screen.getByRole('button', { name: '분리수거 했어요' })).toBeTruthy();
 });
 
 test('TC-012 the detail shows step progress, keeps completion closed while steps remain, and opens the steps', async () => {
@@ -507,11 +665,11 @@ test('TC-012 the detail shows step progress, keeps completion closed while steps
 
 test('D-06 the list fills due repeat occurrences before its first page only, and still lists when the fill fails', async () => {
   jest.mocked(fillTaskOccurrences).mockRejectedValueOnce(new Error('Network request failed'));
-  jest.mocked(listTasks).mockImplementation(async ({ after }) => (after
+  jest.mocked(listTasks).mockImplementation(async ({ filters, after }) => (filters.status === 'IN_PROGRESS' ? { rows: [], next: null } : after
     ? { rows: [summary('b', '다음 장', { total_count: 51 })], next: null }
     : { rows: [summary('a', '분리수거', { repeating: true, total_count: 51 })], next: { dueDate: today, dueTime: '24:00', id: 'a' } }));
   await show(<TaskList householdId="home" onOpen={jest.fn()} onAdd={jest.fn()} onOpenStarter={jest.fn()} />);
-  expect(await screen.findByRole('button', { name: '분리수거, 오늘 · 예정 · 반복 · 담당 나' })).toBeTruthy();
+  expect(await screen.findByRole('button', { name: '분리수거, 오늘 · 반복 · 담당 나' })).toBeTruthy();
   expect(fillTaskOccurrences).toHaveBeenCalledWith('home');
   expect(jest.mocked(fillTaskOccurrences).mock.invocationCallOrder[0]).toBeLessThan(jest.mocked(listTasks).mock.invocationCallOrder[0]);
   await fireEvent.press(screen.getByRole('button', { name: '더 보기' }));
@@ -839,7 +997,7 @@ test('S23-K TSK-001 shows a known picture before the faces of a row, which reads
     summary('a', '설거지', { picture: 'DISHES' }), summary('b', '분리수거', { picture: null }), summary('c', '새 그림', { picture: 'UNICORN' }), summary('d', '예전 서버'),
   ], next: null });
   const view = await show(<TaskList householdId="home" onOpen={jest.fn()} onAdd={jest.fn()} onOpenStarter={jest.fn()} />);
-  const dishes = await screen.findByRole('button', { name: '설거지, 오늘 · 예정 · 담당 나' });
+  const dishes = await screen.findByRole('button', { name: '설거지, 오늘 · 담당 나' });
   const picture = within(dishes).getByTestId('task-picture', hidden);
   expect(within(picture).getByText('🍽️', hidden).props).toMatchObject({ 'aria-hidden': true });
   // First, then the faces.

@@ -460,9 +460,10 @@ test('what was kept before is left as it was, and the thanks sent before are cou
   const chore = await task(db, owner, home, '설거지');
   await finish(db, owner, home, chore);
   await thank(db, member, home, chore);
+  // Without the columns that a later migration (46, passed-over chores) adds, empty, to every round.
   const kept = async () => (await db.query(`select
     (select jsonb_agg(to_jsonb(k) order by k.id) from zipmori_private.task_thanks k) as thanks,
-    (select jsonb_agg(to_jsonb(o) order by o.id) from public.task_occurrences o) as rounds`)).rows[0];
+    (select jsonb_agg(to_jsonb(o) - 'skipped_at' - 'skipped_by' order by o.id) from public.task_occurrences o) as rounds`)).rows[0];
   const before = await kept();
   await applyRest();
   assert.deepEqual(await kept(), before);

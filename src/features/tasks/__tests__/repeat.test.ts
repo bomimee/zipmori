@@ -175,7 +175,7 @@ test('repeating rows, repeat history and repeat errors read as next steps', () =
     occurrence_id: 'o', task_id: 't', title: '분리수거', priority: 'NORMAL', due_date: '2026-12-11', due_time: null, status: 'READY', overdue: false,
     assignees: ['me'], item_id: null, version: 1, updated_at: '2026-12-11T00:00:00Z', total_count: 1, step_count: 0, done_step_count: 0, repeating: true,
   };
-  expect(taskRowDetail(row, 'me', '2026-12-11')).toBe('오늘 · 예정 · 반복 · 담당 나');
+  expect(taskRowDetail(row, 'me', '2026-12-11')).toBe('오늘 · 반복 · 담당 나');
   const at = '2026-12-11T00:30:00Z';
   expect(describeTaskEvent({
     id: 1, actor_id: 'me', kind: 'REPEAT_SET', created_at: at,

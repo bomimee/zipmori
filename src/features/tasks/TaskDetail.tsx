@@ -11,7 +11,7 @@ import { useCommand, type PendingRequest } from '@/shared/commands';
 import { householdMoment, householdToday } from '@/shared/dates';
 import { Body, Button, Card, Feedback, Heading, MultiChoiceGroup, StatusMessage } from '@/shared/ui/components';
 import {
-  changeTaskStatus, deleteTask, describeTaskEvent, draftOfTask, formatDue, isStaleTaskError, statusText, stepsRemaining, taskErrorMessage,
+  changeTaskStatus, deleteTask, describeTaskEvent, draftOfTask, formatDue, isStaleTaskError, statusText, stepsRemaining, taskActionErrorMessage, taskErrorMessage,
   taskPriorityLabels, updateTask, validateTaskDraft, type Task, type TaskAction,
 } from './tasks';
 import { TaskPictureTitle } from './TaskPicture';
@@ -32,13 +32,26 @@ type Props = {
   onClose: () => void;
 };
 
-const actionLabels: Record<TaskAction, { button: string; busy: string; done: string }> = {
+type ActionWords = { button: string; busy: string; done: string };
+const actionLabels: Record<TaskAction, ActionWords> = {
   START: { button: '시작', busy: '시작하는 중…', done: '시작했어요.' },
   COMPLETE: { button: '완료', busy: '완료하는 중…', done: '완료했어요.' },
   REOPEN: { button: '완료 취소', busy: '되돌리는 중…', done: '완료를 취소했어요.' },
+  SKIP: { button: '이번엔 넘어가기', busy: '넘기는 중…', done: '이번엔 넘겼어요.' },
 };
-const actionsFor = (task: Task): TaskAction[] =>
-  task.status === 'READY' ? ['START', 'COMPLETE'] : task.status === 'IN_PROGRESS' ? ['COMPLETE'] : ['REOPEN'];
+// S24-F: from passed over, the same two commands answer another question.
+const skippedLabels: Partial<Record<TaskAction, ActionWords>> = {
+  COMPLETE: { button: '사실 했어요', busy: '바꾸는 중…', done: '한 일로 바꿨어요.' },
+  REOPEN: { button: '다시 할 것으로', busy: '되돌리는 중…', done: '다시 할 것으로 옮겼어요.' },
+};
+const wordsFor = (task: Task, action: TaskAction) => (task.status === 'SKIPPED' ? skippedLabels[action] : undefined) ?? actionLabels[action];
+const actionsFor = (task: Task, today: string): TaskAction[] => {
+  if (task.status === 'DONE') return ['REOPEN'];
+  if (task.status === 'SKIPPED') return ['COMPLETE', 'REOPEN'];
+  const open: TaskAction[] = task.status === 'READY' ? ['START', 'COMPLETE'] : ['COMPLETE'];
+  // As in the list: only a chore whose day is behind is asked about.
+  return task.due_date && task.due_date < today ? [...open, 'SKIP'] : open;
+};
 
 /** TSK-003: status, due date and assignees, with start, complete, reopen, reassign, edit, history and delete. */
 export function TaskDetail({ householdId, occurrenceId, refreshSignal = 0, onEdit, onSteps, onOpenItem, onRepeat, onClose }: Props) {
@@ -67,8 +80,8 @@ export function TaskDetail({ householdId, occurrenceId, refreshSignal = 0, onEdi
   }
 
   const start = () => { setMessage(''); setError(''); };
-  const report = (nextError: unknown) => {
-    setError(taskErrorMessage(nextError));
+  const report = (action: TaskAction, nextError: unknown) => {
+    setError(taskActionErrorMessage(action, nextError));
     if (isStaleTaskError(nextError)) refresh();
   };
   const change = (action: TaskAction) => run(async () => {
@@ -78,12 +91,12 @@ export function TaskDetail({ householdId, occurrenceId, refreshSignal = 0, onEdi
     try {
       await changeTaskStatus(input, requestFor(pending, input));
       pending.current = null;
-      const done = `'${task.title}'을(를) ${actionLabels[action].done}`;
+      const done = `'${task.title}'을(를) ${wordsFor(task, action).done}`;
       setMessage(done);
       if (action === 'COMPLETE') addHeartNotice(householdId, done, 'TASK', setMessage);
       refresh();
     } catch (nextError) {
-      report(nextError);
+      report(action, nextError);
     } finally {
       setRunning(null);
     }
@@ -117,8 +130,10 @@ export function TaskDetail({ householdId, occurrenceId, refreshSignal = 0, onEdi
           <View style={{ flexShrink: 1 }}><Body>{fact}</Body></View>
         </View>
         : <Body key={fact}>{fact}</Body>)}
-      {actionsFor(task).map((action) => <Button key={action} variant={action === 'START' ? 'outline' : 'primary'}
-        label={running === action ? actionLabels[action].busy : actionLabels[action].button}
+      {task.status === 'SKIPPED' && <Body>{"하지 않고 지나간 집안일이에요. 했다면 '사실 했어요'를 눌러 주세요."}</Body>}
+      {actionsFor(task, householdToday()).map((action) => <Button key={action}
+        variant={action === 'COMPLETE' || (action === 'REOPEN' && task.status === 'DONE') ? 'primary' : 'outline'}
+        label={running === action ? wordsFor(task, action).busy : wordsFor(task, action).button}
         disabled={busy || (action === 'COMPLETE' && remaining > 0)} onPress={() => void change(action)} />)}
       {task.status !== 'DONE' && remaining > 0 && <Body>{`남은 단계 ${remaining}개를 모두 끝내야 집안일을 완료할 수 있어요.`}</Body>}
       <Button variant="outline" label="세부 단계" disabled={busy} onPress={() => onSteps(task)} />

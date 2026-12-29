@@ -211,7 +211,7 @@ export function StarterKit({ householdId, onViewTasks, onAddDeadline, onAddConsu
                   onPress={() => { clearMessages(); setConfirming(chore.id); }} />}
               </View> : <ToggleRow label={chore.title} detail={detailOf(chore)} value={on} onChange={(next) => toggle(chore, next)} disabled={busy} />}
               {there && confirming === chore.id && <View style={styles.confirm}>
-                <Body>{`'${chore.title}' 등록을 취소할까요? 반복이 멈추고, 아직 안 한 일은 가족 모두의 목록에서 사라져요. 완료한 기록은 남아요.`}</Body>
+                <Body>{`'${chore.title}' 등록을 취소할까요? 반복이 멈추고, 아직 안 한 일은 가족 모두의 목록에서 사라져요. 지난 기록은 남아요.`}</Body>
                 <View style={styles.buttons}>
                   <View style={styles.half}><Button variant="danger" label={cancelling === chore.id ? '취소하는 중…' : '취소할게요'} disabled={busy} onPress={() => cancel(chore)} /></View>
                   <View style={styles.half}><Button variant="outline" label="그대로 둘게요" disabled={busy} onPress={() => setConfirming(null)} /></View>
