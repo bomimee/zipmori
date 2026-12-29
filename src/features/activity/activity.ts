@@ -40,7 +40,8 @@ export function validateActivityRange(from: string, to: string) {
 
 const actionLabels: Record<ActivityKind, Record<string, string>> = {
   TASK: {
-    CREATED: '집안일 등록', UPDATED: '집안일 수정', STARTED: '집안일 시작', COMPLETED: '집안일 완료', REOPENED: '완료 취소',
+    // S24-F: the list does not say what a chore was before, so REOPENED fits one that was done and one passed over.
+    CREATED: '집안일 등록', UPDATED: '집안일 수정', STARTED: '집안일 시작', COMPLETED: '집안일 완료', SKIPPED: '집안일 넘기기', REOPENED: '다시 할 것으로',
     DELETED: '집안일 삭제', UNASSIGNED: '담당 해제', STEP_ADDED: '단계 추가', STEP_UPDATED: '단계 수정', STEP_COMPLETED: '단계 완료',
     STEP_REOPENED: '단계 완료 취소', STEP_DELETED: '단계 삭제', STEPS_REORDERED: '단계 순서 변경', REPEAT_SET: '반복 설정',
     REPEAT_STOPPED: '반복 중지',

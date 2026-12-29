@@ -3,7 +3,8 @@ import { householdMoment, householdToday } from '@/shared/dates';
 import {
   addTaskStep, assigneeSummary, changeTaskStatus, changeTaskStep, deleteTaskStep, describeTaskEvent, listTaskSteps, moveStep, progressText,
   reorderTaskSteps, stepsRemaining, taskRowDetail, updateTaskStep, validateStepDraft, createDeadlineTask, createTask, defaultTaskFilters, deleteTask, draftOfTask, formatDue, getTask, isStaleTaskError, listTaskEvents,
-  listTasks, newTaskDraft, statusText, taskErrorMessage, updateTask, validateTaskDraft, type Task, type TaskSummary,
+  groupOpenTasks, groupTaskHistory, listTaskHistory, listTasks, newTaskDraft, statusText, taskActionErrorMessage, taskErrorMessage, taskHistoryDetail,
+  taskHistoryErrorMessage, updateTask, validateTaskDraft, type Task, type TaskHistoryRow, type TaskSummary,
 } from '../tasks';
 
 jest.mock('@/lib/supabase', () => ({ supabase: { rpc: jest.fn() } }));
@@ -193,8 +194,8 @@ test('rows and history name me first and read in household time', () => {
   expect(assigneeSummary(['abcdefgh-1234'], 'me')).toBe('구성원 abcdefgh');
   expect(assigneeSummary([], 'me')).toBe('담당자 없음');
   expect(taskRowDetail(summary('o', { due_time: '09:30:00', overdue: true, assignees: ['b-account', 'me', 'c-account'], priority: 'HIGH' }), 'me', '2026-12-11'))
-    .toBe('오늘 09:30 · 예정 · 기한 지남 · 담당 나 외 2명 · 우선순위 높음');
-  expect(taskRowDetail(summary('o', { assignees: [], due_date: null, status: 'DONE' }), 'me', '2026-12-11')).toBe('기한 없음 · 완료 · 담당자 없음');
+    .toBe('오늘 09:30 · 기한 지남 · 담당 나 외 2명 · 우선순위 높음');
+  expect(taskRowDetail(summary('o', { assignees: [], due_date: null, status: 'IN_PROGRESS' }), 'me', '2026-12-11')).toBe('기한 없음 · 진행 중 · 담당자 없음');
   const at = '2026-12-11T00:30:00Z';
   expect(describeTaskEvent({ id: 1, actor_id: 'me', kind: 'CREATED', detail: {}, created_at: at }, 'me')).toBe('등록 · 나 · 12월 11일 09:30');
   expect(describeTaskEvent({ id: 2, actor_id: 'abcdefgh-x', kind: 'UPDATED', detail: { fields: ['title', 'due', 'assignees'] }, created_at: at }, 'me'))
@@ -213,6 +214,68 @@ test('rows and history name me first and read in household time', () => {
     .toBe('탈퇴한 구성원 담당 해제 (가족 공간에서 나감) · 탈퇴한 구성원 · 12월 11일 09:30');
   expect(describeTaskEvent({ id: 8, actor_id: 'me', kind: 'UNASSIGNED', detail: {}, created_at: at }, 'me')).toBe('담당 해제 · 나 · 12월 11일 09:30');
   expect(describeTaskEvent({ id: 5, actor_id: 'me', kind: 'REOPENED', detail: { from: 'DONE', to: 'READY' }, created_at: at }, 'me')).toBe('완료 취소 · 나 · 12월 11일 09:30');
+  // S24-F: taken back from passed over is not a completion undone.
+  expect(describeTaskEvent({ id: 10, actor_id: 'me', kind: 'SKIPPED', detail: { from: 'READY', to: 'SKIPPED' }, created_at: at }, 'me')).toBe('이번엔 넘어가기 · 나 · 12월 11일 09:30');
+  expect(describeTaskEvent({ id: 11, actor_id: 'me', kind: 'REOPENED', detail: { from: 'SKIPPED', to: 'READY' }, created_at: at }, 'me')).toBe('다시 할 것으로 · 나 · 12월 11일 09:30');
+});
+
+test('S24-F what is to do is grouped by its day in the list\'s order, each chore once in its latest copy', () => {
+  const rows = [
+    summary('b', { due_date: '2026-12-11', due_time: '09:00:00' }), summary('a', { due_date: '2026-12-11' }), summary('c', { due_date: null }),
+    summary('d', { due_date: '2026-12-10' }), summary('e', { due_date: '2026-12-12', due_time: '08:00:00' }), summary('g', { due_date: '2026-12-09' }),
+    summary('f', { due_date: '2026-12-11', due_time: '09:00:00', status: 'IN_PROGRESS', version: 2 }), summary('f', { due_date: '2026-12-11', due_time: '09:00:00' }),
+  ];
+  const grouped = groupOpenTasks(rows, '2026-12-11');
+  expect(grouped.map(({ group, tasks }) => [group, tasks.map((row) => row.occurrence_id)])).toEqual([
+    ['PAST', ['g', 'd']], ['TODAY', ['b', 'f', 'a']], ['NEXT', ['e']], ['UNDATED', ['c']],
+  ]);
+  expect(grouped[1].tasks[1].status).toBe('IN_PROGRESS');
+  expect(groupOpenTasks([], '2026-12-11')).toEqual([]);
+});
+
+const past = (extra: Partial<TaskHistoryRow> = {}): TaskHistoryRow => ({
+  occurrence_id: 'o', task_id: 't', title: '설거지', picture: null, status: 'DONE', day: '2026-12-10', ended_at: '2026-12-10T10:10:00.123456+00:00', ended_by: 'me',
+  next_due_date: null, ...extra,
+});
+test('S24-F a past chore says when and by whom it was done, or that it was passed over, by whom if anybody, and when it is next', () => {
+  const names = new Map([['mom', '엄마']]);
+  const today = '2026-12-11';
+  expect(taskHistoryDetail(past(), 'me', today, names)).toBe('오후 7시 10분 · 나');
+  // The clock of the household, not of the server: 23:05 there is the next morning here.
+  expect(taskHistoryDetail(past({ ended_at: '2026-12-10T23:05:00Z', ended_by: 'mom' }), 'me', today, names)).toBe('오전 8시 5분 · 엄마');
+  expect(taskHistoryDetail(past({ ended_by: null }), 'me', today, names)).toBe('오후 7시 10분 · 탈퇴한 구성원');
+  const passed = past({ status: 'SKIPPED', ended_by: null });
+  expect(taskHistoryDetail(passed, 'me', today, names)).toBe('넘어갔어요');
+  expect(taskHistoryDetail({ ...passed, next_due_date: '2026-12-11' }, 'me', today, names)).toBe('넘어갔어요 · 다음은 오늘');
+  expect(taskHistoryDetail({ ...passed, ended_by: 'mom', next_due_date: '2027-01-02' }, 'me', today, names)).toBe('넘겼어요 · 엄마 · 다음은 2027년 1월 2일 (토)');
+  expect(groupTaskHistory([past({ occurrence_id: '1' }), past({ occurrence_id: '2' }), past({ occurrence_id: '3', day: '2026-12-08' })])
+    .map(({ day, rows }) => [day, rows.map((row) => row.occurrence_id)])).toEqual([['2026-12-10', ['1', '2']], ['2026-12-08', ['3']]]);
+  expect(groupTaskHistory([])).toEqual([]);
+});
+
+test('S24-F the history is read a page at a time by day, moment and id as the server gave them; before migration 46 it says so', async () => {
+  const rows = Array.from({ length: 50 }, (_, i) => past({ occurrence_id: `o${i}` }));
+  rpc().mockResolvedValueOnce({ data: rows, error: null } as never);
+  const page = await listTaskHistory({ householdId: 'home', kind: 'ALL' });
+  expect(rpc()).toHaveBeenLastCalledWith('list_task_history', { p_household_id: 'home', p_kind: 'ALL', p_before_day: null, p_before_at: null, p_before_id: null, p_limit: 50 });
+  // The whole moment, to the microsecond: a shorter one would show a row twice or leave one out.
+  expect(page).toEqual({ rows, next: { day: '2026-12-10', at: '2026-12-10T10:10:00.123456+00:00', id: 'o49' } });
+  rpc().mockResolvedValueOnce({ data: rows.slice(1), error: null } as never);
+  expect((await listTaskHistory({ householdId: 'home', kind: 'SKIPPED', after: page.next })).next).toBeNull();
+  expect(rpc()).toHaveBeenLastCalledWith('list_task_history', { p_household_id: 'home', p_kind: 'SKIPPED', p_before_day: '2026-12-10', p_before_at: '2026-12-10T10:10:00.123456+00:00', p_before_id: 'o49', p_limit: 50 });
+  rpc().mockResolvedValueOnce({ data: null, error: { code: 'PGRST202', message: 'not found' } } as never);
+  const missing = await listTaskHistory({ householdId: 'home', kind: 'ALL' }).catch((error: unknown) => error);
+  expect(taskHistoryErrorMessage(missing)).toBe("'지난 기록'은 서버 업데이트 뒤에 볼 수 있어요. '할 것'은 그대로 쓸 수 있어요.");
+  expect(taskHistoryErrorMessage({ code: '42501' })).toBe(taskErrorMessage({ code: '42501' }));
+});
+
+test('S24-F passing over: the errors say what to do, and an older server that does not know it is told from a wrong value', () => {
+  const invalid = { code: '22023', message: 'VALIDATION_ERROR' };
+  expect(taskActionErrorMessage('SKIP', invalid)).toBe("'이번엔 넘어가기'는 서버 업데이트 뒤에 쓸 수 있어요.");
+  expect(taskActionErrorMessage('COMPLETE', invalid)).toBe('입력값을 다시 확인해 주세요.');
+  expect(taskActionErrorMessage('SKIP', { code: 'PT409', message: 'ALREADY_SKIPPED' })).toBe('이미 넘어간 집안일이에요. 최신 상태를 확인해 주세요.');
+  expect(taskErrorMessage({ code: 'PT409', message: 'NEXT_TURN_CAME' })).toBe("다음 차례가 이미 와서 할 것으로 되돌릴 수 없어요. 했다면 '사실 했어요'를 눌러 주세요.");
+  expect(statusText({ status: 'SKIPPED', overdue: false })).toBe('넘어감');
 });
 
 test('TC-012 progress: N/A without steps, done of total otherwise, and rows show it', () => {

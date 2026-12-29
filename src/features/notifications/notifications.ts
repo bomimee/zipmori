@@ -12,7 +12,8 @@ export const notificationKinds = ['TASK', 'CONSUMABLE', 'DEADLINE', 'FAMILY', 'T
 export type NotificationKind = (typeof notificationKinds)[number];
 export type NotificationFilter = 'ALL' | NotificationKind;
 export type ReadFilter = 'ALL' | 'UNREAD';
-export type SourceState = 'OPEN' | 'DONE' | 'DELETED';
+/** S24-F: SKIPPED is a chore that was passed over; only a chore is. */
+export type SourceState = 'OPEN' | 'DONE' | 'SKIPPED' | 'DELETED';
 export const notificationKindLabels: Record<NotificationKind, string> = {
   TASK: '집안일', CONSUMABLE: '교체', DEADLINE: '만료·생일', FAMILY: '가족 활동', THANKS: '고마워요', NEWS: '가족 소식',
   FRIDGE: '냉장고',
@@ -79,7 +80,7 @@ export function notificationDetail(row: InboxNotification, today = householdToda
     : row.kind === 'THANKS' ? (row.source_state === 'DELETED' || !row.title ? deletedTitles.TASK : row.title)
       // A birthday that has moved on to its next year is one that has passed, not one that was renewed.
       : row.source_state === 'DONE' ? (isBirthday(row) ? '지난 생일' : doneLabels[row.kind])
-        : row.source_state === 'DELETED' ? '삭제되어 열 수 없음' : null;
+        : row.source_state === 'SKIPPED' ? '넘어감' : row.source_state === 'DELETED' ? '삭제되어 열 수 없음' : null;
   return [dueWords(row, today), state, row.snoozed && '미룬 알림', row.read_at ? '읽음' : '안 읽음', householdMoment(row.shown_at)]
     .filter(Boolean).join(' · ');
 }

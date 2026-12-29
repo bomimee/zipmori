@@ -1,7 +1,7 @@
 import type { PropsWithChildren } from 'react';
 import { Text } from 'react-native';
-import { Stack } from 'expo-router';
-import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import { router, Stack } from 'expo-router';
+import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import TabLayout from '../../../../app/(tabs)/_layout';
 import Home from '../../../../app/(tabs)';
@@ -18,7 +18,7 @@ import { HouseholdProvider } from '@/features/household/HouseholdProvider';
 import { getItem, type Item } from '@/features/items/items';
 import { fillTaskOccurrences, setTaskRepeat } from '../repeat';
 import {
-  addTaskStep, changeTaskStatus, createTask, getTask, listItemTasks, listTaskSteps, listTasks, updateTask, type Task, type TaskStep,
+  addTaskStep, changeTaskStatus, createTask, getTask, listItemTasks, listTaskHistory, listTaskSteps, listTasks, updateTask, type Task, type TaskStep,
 } from '../tasks';
 
 jest.setTimeout(30_000);
@@ -43,7 +43,7 @@ jest.mock('../tasks', () => ({
   ...jest.requireActual('../tasks'),
   listTasks: jest.fn(), getTask: jest.fn(), listTaskEvents: jest.fn(async () => []), createTask: jest.fn(), updateTask: jest.fn(),
   changeTaskStatus: jest.fn(), createTaskRequestId: jest.fn(() => 'request'), listTaskSteps: jest.fn(), addTaskStep: jest.fn(),
-  listItemTasks: jest.fn(),
+  listItemTasks: jest.fn(), listTaskHistory: jest.fn(async () => ({ rows: [], next: null })),
 }));
 jest.mock('../repeat', () => ({
   ...jest.requireActual('../repeat'), fillTaskOccurrences: jest.fn(async () => ({ household_id: 'synthetic-home', through: '2027-03-11', generated: 0 })),
@@ -129,7 +129,7 @@ const routes = {
 
 test('the tasks tab adds a task, opens it, completes it and returns to it after an edit', async () => {
   await renderRouter(routes, { initialUrl: '/tasks', wrapper: Providers });
-  expect(await screen.findByText('아직 집안일이 없어요. 하나 추가해 보세요.')).toBeTruthy();
+  expect(await screen.findByText('지금 할 집안일이 없어요. 하나 추가해 보세요.')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: '집안일 추가' }));
   await waitFor(() => expect(screen).toHavePathname('/tasks/new'));
   await fireEvent.changeText(await screen.findByLabelText('집안일 이름'), '분리수거');
@@ -152,6 +152,33 @@ test('the tasks tab adds a task, opens it, completes it and returns to it after 
   await waitFor(() => expect(screen).toHavePathname('/tasks/occ-1'));
   expect(updateTask).toHaveBeenCalledWith(expect.objectContaining({ occurrenceId: 'occ-1', expectedVersion: 2, title: '분리수거 (화요일)' }), 'request');
   expect(await screen.findByRole('header', { name: '분리수거 (화요일)' })).toBeTruthy();
+});
+
+test('S24-F the tab has what is to do and what is behind, by its address too; a past chore opens its detail and coming back shows the history again', async () => {
+  const receipt = await createTask({ householdId: 'synthetic-home', title: '분리수거', description: '', priority: 'NORMAL', dueDate: '2026-12-11', dueTime: '', assignees: ['synthetic-account'], item: null, notify: true }, 'request');
+  stored = stored.map((row) => ({ ...row, status: 'SKIPPED' }));
+  jest.mocked(listTaskHistory).mockImplementation(async () => ({ next: null, rows: stored.map((row) => ({
+    occurrence_id: row.occurrence_id, task_id: row.task_id, title: row.title, picture: null, status: row.status as 'SKIPPED' | 'DONE', day: '2026-12-11',
+    ended_at: '2026-12-11T02:00:00Z', ended_by: row.completed_by, next_due_date: null,
+  })) }));
+  await renderRouter(routes, { initialUrl: '/tasks', wrapper: Providers });
+  const [open, history] = [await screen.findByRole('button', { name: '할 것 보기' }), screen.getByRole('button', { name: '지난 기록 보기' })];
+  expect([open, history].map((tab) => tab.props.accessibilityState.selected)).toEqual([true, false]);
+  expect(listTaskHistory).not.toHaveBeenCalled();
+  await fireEvent.press(history);
+  expect(screen).toHaveSearchParams({ view: 'history' });
+  await fireEvent.press(await screen.findByRole('button', { name: '분리수거, 넘어갔어요' }));
+  expect(screen.queryByRole('button', { name: '집안일 추가' })).toBeNull();
+  await waitFor(() => expect(screen).toHavePathname(`/tasks/${receipt.occurrence_id}`));
+  await fireEvent.press(await screen.findByRole('button', { name: '사실 했어요' }));
+  expect(await screen.findByText('상태: 완료')).toBeTruthy();
+  await act(async () => { router.back(); });
+  expect(await screen.findByRole('button', { name: '분리수거, 오전 11시 · 나' })).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: '할 것 보기' }));
+  expect(await screen.findByRole('button', { name: '집안일 추가' })).toBeTruthy();
+  await screen.unmount();
+  await renderRouter(routes, { initialUrl: '/tasks?view=history', wrapper: Providers });
+  expect(await screen.findByRole('button', { name: '분리수거, 오전 11시 · 나' })).toBeTruthy();
 });
 
 test('ITM003_BTN_AddTask opens a new task linked to the item, and ITM003_LinkedTasks lists and opens it', async () => {

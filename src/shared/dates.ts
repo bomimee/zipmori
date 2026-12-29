@@ -80,9 +80,10 @@ export function timeInWords(time: string) {
   return `${hour < 12 ? '오전' : '오후'} ${hour % 12 || 12}시${minute ? ` ${minute}분` : ''}`;
 }
 
+/** The clock of a moment in the household time zone, as HH:MM. */
+export const householdClock = (iso: string) => new Date(new Date(iso).getTime() + householdOffsetMs).toISOString().slice(11, 16);
 /** A moment in the household time zone, such as "12월 11일 09:30". */
 export function householdMoment(iso: string) {
   const local = new Date(new Date(iso).getTime() + householdOffsetMs);
-  const pad = (value: number) => String(value).padStart(2, '0');
-  return `${local.getUTCMonth() + 1}월 ${local.getUTCDate()}일 ${pad(local.getUTCHours())}:${pad(local.getUTCMinutes())}`;
+  return `${local.getUTCMonth() + 1}월 ${local.getUTCDate()}일 ${householdClock(iso)}`;
 }
