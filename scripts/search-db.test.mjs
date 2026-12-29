@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
+import { setTimeout } from 'node:timers/promises';
 import { addMember, asUser, code, createHousehold, guest, member, outsider, owner, rpc, setup } from './db-harness.mjs';
 
 const place = async (db, household, name, kind = 'ROOM', parent = null, description = null) =>
@@ -198,10 +199,11 @@ test('COM003_RecentKeywords: the caller\'s own ten, newest first, without repeat
   const { db, home, other } = await family(t);
   await addMember(db, other, owner, outsider);
   await asUser(db, owner, async () => {
-    for (let n = 1; n <= 12; n += 1) await search(db, home, `검색어 ${n}`);
-    await search(db, home, '  Filter  ');
-    await search(db, home, '검색어 5');
-    await search(db, home, 'FILTER');
+    // PGlite's clock moves in whole milliseconds: two searches within one would tie and be listed by their letters.
+    for (const keyword of [...Array.from({ length: 12 }, (_, n) => `검색어 ${n + 1}`), '  Filter  ', '검색어 5', 'FILTER']) {
+      await search(db, home, keyword);
+      await setTimeout(5);
+    }
     await search(db, other, '다른 집 검색');
     await assert.rejects(search(db, home, ' '), code('22023'));
   });
