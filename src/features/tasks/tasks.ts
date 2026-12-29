@@ -163,9 +163,9 @@ export const progressText = (task: Pick<TaskSummary, 'step_count' | 'done_step_c
 /** P-03: the parent completes only when every live step is done. */
 export const stepsRemaining = (task: Pick<TaskSummary, 'step_count' | 'done_step_count'>) => task.step_count - task.done_step_count;
 
-/** TSK-001 row of something to do: due, started or late, step progress, assignees and a high priority. */
+/** TSK-001 row of something to do: due, how it stands unless it only waits, late, step progress, assignees and a high priority. */
 export const taskRowDetail = (task: TaskSummary, actorId: string | undefined, today: string, names?: ReadonlyMap<string, string>) => [
-  formatDue(task.due_date, task.due_time, today), task.status === 'IN_PROGRESS' && taskStatusLabels.IN_PROGRESS, task.overdue && '기한 지남',
+  formatDue(task.due_date, task.due_time, today), task.status !== 'READY' && taskStatusLabels[task.status], task.overdue && '기한 지남',
   task.repeating && '반복', progressText(task),
   task.assignees.length ? `담당 ${assigneeSummary(task.assignees, actorId, names)}` : '담당자 없음',
   task.priority === 'HIGH' && '우선순위 높음',

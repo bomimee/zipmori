@@ -196,6 +196,8 @@ test('rows and history name me first and read in household time', () => {
   expect(taskRowDetail(summary('o', { due_time: '09:30:00', overdue: true, assignees: ['b-account', 'me', 'c-account'], priority: 'HIGH' }), 'me', '2026-12-11'))
     .toBe('오늘 09:30 · 기한 지남 · 담당 나 외 2명 · 우선순위 높음');
   expect(taskRowDetail(summary('o', { assignees: [], due_date: null, status: 'IN_PROGRESS' }), 'me', '2026-12-11')).toBe('기한 없음 · 진행 중 · 담당자 없음');
+  // S24-H: a row that was checked off stays on the list, so it says what became of it.
+  expect((['READY', 'DONE', 'SKIPPED'] as const).map((status) => taskRowDetail(summary('o', { status }), 'me', '2026-12-11'))).toEqual(['오늘 · 담당 나', '오늘 · 완료 · 담당 나', '오늘 · 넘어감 · 담당 나']);
   const at = '2026-12-11T00:30:00Z';
   expect(describeTaskEvent({ id: 1, actor_id: 'me', kind: 'CREATED', detail: {}, created_at: at }, 'me')).toBe('등록 · 나 · 12월 11일 09:30');
   expect(describeTaskEvent({ id: 2, actor_id: 'abcdefgh-x', kind: 'UPDATED', detail: { fields: ['title', 'due', 'assignees'] }, created_at: at }, 'me'))

@@ -77,7 +77,7 @@ const routes = {
 const titleField = () => screen.findByLabelText('기한 이름 (예: 자동차 보험)');
 const nameField = () => screen.findByLabelText('소모품 이름 (예: 정수기 필터)');
 
-test('S23-C the tasks tab opens the starter kit; a chore registered there is in the tasks tab and cannot be picked again', async () => {
+test('S23-C the tasks tab opens the starter kit; a chore registered there is in the tasks tab and is on when the kit is opened again', async () => {
   await renderRouter(routes, { initialUrl: '/tasks', wrapper: Providers });
   expect(await screen.findByText('지금 할 집안일이 없어요. 하나 추가해 보세요.')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: '생활 묶음: 자주 하는 일 고르기' }));
@@ -85,7 +85,7 @@ test('S23-C the tasks tab opens the starter kit; a chore registered there is in 
   await fireEvent.press(await screen.findByRole('switch', { name: '화분 물주기' }));
   await fireEvent.press(screen.getByRole('radio', { name: '매주' }));
   await fireEvent.press(screen.getByRole('checkbox', { name: '일' }));
-  await fireEvent.press(screen.getByRole('button', { name: '고른 1개 등록' }));
+  await fireEvent.press(screen.getByRole('button', { name: '새로 켠 1개 등록' }));
   expect(await screen.findByText('집안일 1개를 등록했어요.')).toBeTruthy();
   expect(createTask).toHaveBeenCalledWith(expect.objectContaining({ householdId: 'synthetic-home', title: '화분 물주기', assignees: ['synthetic-account'], picture: 'PLANT' }), 'request',
     { dropUnknownPicture: true });
@@ -99,9 +99,7 @@ test('S23-C the tasks tab opens the starter kit; a chore registered there is in 
 
   await fireEvent.press(screen.getByRole('button', { name: '생활 묶음: 자주 하는 일 고르기' }));
   await waitFor(() => expect(screen).toHavePathname('/starter'));
-  expect(await screen.findByLabelText('화분 물주기, 이미 반복 중이에요')).toBeTruthy();
-  expect(screen.queryByRole('switch', { name: /^화분 물주기/ })).toBeNull();
-  expect(screen.getByRole('button', { name: '화분 물주기 등록 취소' })).toBeEnabled();
+  expect(await screen.findByRole('switch', { name: '화분 물주기, 반복 중이에요', checked: true })).toBeEnabled();
   expect(screen.getByRole('switch', { name: '청소기 돌리기' })).toBeEnabled();
 });
 

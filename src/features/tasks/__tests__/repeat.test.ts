@@ -1,6 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import {
-  describeRepeat, describeRepeatDraft, describeTurns, fillTaskOccurrences, firstRepeatDay, isoWeekday, newRepeatDraft, oncePlan, openPlan, planDraft,
+  describeRepeat, describeRepeatDraft, describeTurns, fillTaskOccurrences, firstRepeatDay, isoWeekday, newRepeatDraft, oncePlan, openPlan, planDraft, planOfRepeat,
   previewTaskRepeat, repeatDraftOf, setTaskRepeat, turnsFrom, validateRepeatDraft, validateRepeatPlan, type RepeatDraft, type TaskRepeat,
 } from '../repeat';
 import { describeTaskEvent, isStaleTaskError, taskErrorMessage, taskRowDetail, type TaskSummary } from '../tasks';
@@ -219,6 +219,17 @@ test('S24-C a plan fills in the starting day only until something is chosen, and
   expect(validateRepeatPlan({ ...openPlan, every: 'MONTHLY' }, wednesday)).toEqual({ dayOfMonth: '반복할 날짜는 1~31일 사이로 입력해 주세요.' });
   expect(validateRepeatPlan({ ...openPlan, every: 'DAILY', interval: '' }, wednesday)).toEqual({ interval: '반복 간격은 1~365 사이의 숫자로 입력해 주세요.' });
   expect(validateRepeatPlan({ ...oncePlan, every: 'MONTHLY' }, wednesday)).toEqual({});
+});
+
+test('S24-H a rule that is there reads as the choices that made it; a stopped one, or none, as nothing', () => {
+  const rule = { rule_id: 'rule', frequency: 'WEEKLY' as const, interval: 2, weekdays: [3, 6], day_of_month: null, starts_on: '2026-12-01', end_date: null, notify_before: 0, active: true, scheduled_date: null };
+  const plan = planOfRepeat(rule)!;
+  expect(plan).toEqual({ every: 'WEEKLY', interval: '2', weekdays: [3, 6], dayOfMonth: '' });
+  expect(planDraft(plan, wednesday)).toMatchObject({ enabled: true, frequency: 'WEEKLY', interval: '2', weekdays: [3, 6] });
+  expect(planOfRepeat({ ...rule, frequency: 'MONTHLY', interval: 1, weekdays: null, day_of_month: 31 })).toEqual({ every: 'MONTHLY', interval: '1', weekdays: [], dayOfMonth: '31' });
+  expect(planOfRepeat({ ...rule, frequency: 'DAILY', interval: 3, weekdays: null })).toEqual({ every: 'DAILY', interval: '3', weekdays: [], dayOfMonth: '' });
+  expect(planOfRepeat({ ...rule, active: false })).toBeNull();
+  expect(planOfRepeat(null)).toBeNull();
 });
 
 test('S24-C the first day is the start or the nearest day after it that the rule names; a day the month lacks is its last day', () => {

@@ -78,6 +78,16 @@ test('S24-B the second line of a list row is in the warning color only when the 
   await view.rerender(<ListRow title="우유" detail="소비기한 오늘까지" urgent onPress={jest.fn()} />);
   expect(color()).toBe(colors.danger);
 });
+test('S24-H a list row whose thing is done is crossed out and muted, and still opens', async () => {
+  const onPress = jest.fn();
+  const style = () => StyleSheet.flatten(screen.getByText('설거지').props.style);
+  const view = await render(<ListRow title="설거지" detail="오늘" onPress={onPress} />);
+  expect(style().textDecorationLine).toBeUndefined();
+  await view.rerender(<ListRow title="설거지" detail="오늘 · 완료" done onPress={onPress} />);
+  expect(style()).toMatchObject({ textDecorationLine: 'line-through', color: colors.muted });
+  await fireEvent.press(screen.getByRole('button', { name: '설거지, 오늘 · 완료' }));
+  expect(onPress).toHaveBeenCalledTimes(1);
+});
 test('S23-D a stacked chip is narrow: the picture above its word, 48 or more each way, and the plain chip stays as it was', async () => {
   const onThank = jest.fn();
   const onOpen = jest.fn();
