@@ -27,7 +27,7 @@
 
 - `src/features/home/home.ts`·`useHome.ts`: 집계·다가오는 일정 조회와 문장. `list_home_tasks`는 S24-A부터 앱이 부르지 않는다(서버 함수는 그대로). 다가오는 일정은 CNS-001과 EXP-001 첫 페이지(둘 다 가까운 순)를 합쳐 날짜·만료 먼저·이름순으로 5개를 보여 준다. 한쪽이 실패하면 다른 쪽을 보여 주고 실패한 쪽만 다시 불러온다.
 - `HomeDashboard`(HOM-001 홈 탭): 오늘·기한 지난 할 일 수, 교체 예정·만료 임박 수, 할 일·물건·만료 추가, 일정(아래 CAL-001, S24-A), 장보기 목록 줄(S23-G: 살 것의 수와 앞의 두 이름. 읽지 못하면 보이지 않는다. [계약](SHOPPING_DB.md)), 다가오는 일정. 가구 이름과 내 모습은 제목 줄 오른쪽(`HomeProfile`)에 있다. 카드마다 따로 불러오고 실패하며 다시 시도한다. 탭을 다시 보거나 앱이 앞으로 오면 다시 읽는다.
-- `src/features/calendar/calendar.ts`·`CalendarView`·`CalendarSchedule`(CAL-001, S24-A부터 홈 안): 월·주 보기(월요일 시작), 이전·오늘·다음, 날짜 칸에 종류별 색 점과 건수를 읽는 라벨(S24-D, 점 색은 `markColors.ts`·`useMarkColors.ts`가 이 기기에 계정별로 저장), 일정 유형(하나 이상)·담당자 필터, 선택한 날 목록, 원본 상세 이동(`/tasks/[id]`·`/consumables/[id]`·`/deadlines/[id]`), 선택한 날로 할 일·만료 등록(`/tasks/new?due=`·`/deadlines/new?expires=`, 날짜가 아니면 무시), 만료일 관리·소모품 교체 관리. 할 일이 포함되면 범위 끝(오늘부터 1년까지)까지 반복 회차를 먼저 채우고, 1년 뒤 범위에는 안내를 보인다. EXP-001에는 `달력으로 보기`를 더했다.
+- `src/features/calendar/calendar.ts`·`CalendarView`·`CalendarSchedule`(CAL-001, S24-A부터 홈 안): 월·주 보기(월요일 시작), 이전·오늘·다음, 날짜 칸에 종류별 색 점과 건수를 읽는 라벨(S24-D, 점 색은 `markColors.ts`·`useMarkColors.ts`가 이 기기에 계정별로 저장하고 S24-E부터 계정 설정의 '달력 점 색' `/settings/calendar-colors`에서 고름), 일정 유형(하나 이상)·담당자 필터, 선택한 날 목록, 원본 상세 이동(`/tasks/[id]`·`/consumables/[id]`·`/deadlines/[id]`), 선택한 날로 할 일·만료 등록(`/tasks/new?due=`·`/deadlines/new?expires=`, 날짜가 아니면 무시), 만료일 관리·소모품 교체 관리. 할 일이 포함되면 범위 끝(오늘부터 1년까지)까지 반복 회차를 먼저 채우고, 1년 뒤 범위에는 안내를 보인다. EXP-001에는 `달력으로 보기`를 더했다.
 
 ## 검증과 서버 적용 전 조건
 

@@ -7,6 +7,7 @@ import TabLayout from '../../../../app/(tabs)/_layout';
 import Family from '../../../../app/(tabs)/family';
 import AccountSettingsRoute from '../../../../app/settings';
 import AvatarRoute from '../../../../app/settings/avatar';
+import CalendarColorsRoute from '../../../../app/settings/calendar-colors';
 import ProfileRoute from '../../../../app/settings/profile';
 import NotificationSettingsRoute from '../../../../app/notifications/settings';
 import OpenSourceListRoute from '../../../../app/settings/licenses';
@@ -59,7 +60,7 @@ const stub = (text: string) => function Stub() { return <Text>{text}</Text>; };
 const routes = {
   _layout: () => <Stack screenOptions={{ headerShown: false }} />,
   '(tabs)/_layout': TabLayout, '(tabs)/index': stub('홈'), '(tabs)/family': Family,
-  'settings/index': AccountSettingsRoute, 'settings/profile': ProfileRoute, 'settings/avatar': AvatarRoute, 'notifications/settings': NotificationSettingsRoute,
+  'settings/index': AccountSettingsRoute, 'settings/profile': ProfileRoute, 'settings/avatar': AvatarRoute, 'settings/calendar-colors': CalendarColorsRoute, 'notifications/settings': NotificationSettingsRoute,
   'settings/licenses/index': OpenSourceListRoute, 'settings/licenses/[id]': OpenSourceDetailRoute,
   start: stub('시작 화면'), households: stub('가족 공간 선택'),
 };
@@ -134,4 +135,14 @@ test('S21-B: the profile opens the avatar editor, and saving reads the household
   expect(await screen.findByText('저장했어요. 모든 가족 공간에서 이 모습으로 보여요.')).toBeTruthy();
   expect(jest.mocked(setMyAvatar).mock.calls[0][0]).toMatchObject({ accessory: 'flower' });
   await waitFor(() => expect(jest.mocked(listMemberAvatars).mock.calls.length).toBeGreaterThan(reads));
+});
+
+test('S24-E: SET-003 opens the colors of the calendar\'s dots, and back returns to the settings', async () => {
+  await renderRouter(routes, { initialUrl: '/settings', wrapper: Providers });
+  await fireEvent.press(await screen.findByRole('button', { name: '달력 점 색' }));
+  await waitFor(() => expect(screen).toHavePathname('/settings/calendar-colors'));
+  expect(await screen.findByRole('header', { name: '달력 점 색' })).toBeTruthy();
+  expect(screen.getByRole('radio', { name: '벽돌색', checked: true })).toBeTruthy();
+  await act(async () => { router.back(); });
+  await waitFor(() => expect(screen).toHavePathname('/settings'));
 });

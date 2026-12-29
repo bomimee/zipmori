@@ -15,6 +15,8 @@ type Props = {
   session: Session;
   onProfile: () => void;
   onNotifications: () => void;
+  /** S24-E: the colors of the calendar's dots. */
+  onCalendarColors: () => void;
   /** SET003_BTN_Household → FAM-002 (the family tab) */
   onHousehold: () => void;
   /** SET003_BTN_Withdraw (S18-D): the withdrawal screen. */
@@ -35,7 +37,7 @@ const openPolicyPage = (url: string) => openBrowserAsync(url);
 
 /** SET-003: app and account details, policy pages, password reset, sign-out and withdrawal. */
 export function AccountSettingsView({
-  session, onProfile, onNotifications, onHousehold, onWithdraw, onOpenSource, openUrl = openPolicyPage, links = policyLinks(),
+  session, onProfile, onNotifications, onCalendarColors, onHousehold, onWithdraw, onOpenSource, openUrl = openPolicyPage, links = policyLinks(),
   appVersion = Constants.expoConfig?.version ?? '확인할 수 없음', socialProviders, loginMethodsApi,
 }: Props) {
   const { selected } = useHousehold();
@@ -86,6 +88,7 @@ export function AccountSettingsView({
       <Body>{`앱 버전: ${appVersion}`}</Body>
       <Button variant="outline" label="프로필" onPress={onProfile} />
       <Button variant="outline" label="알림 설정" onPress={onNotifications} />
+      <Button variant="outline" label="달력 점 색" onPress={onCalendarColors} />
       <Button variant="outline" label="가족 설정" onPress={onHousehold} />
     </Card>
     <LoginMethods providers={socialProviders} api={loginMethodsApi} />

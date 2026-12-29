@@ -13,11 +13,11 @@ import { a11yState } from '@/shared/ui/a11y';
 import { colors } from '@/shared/ui/theme';
 import { Body, Button, Card, ChoiceGroup, Heading, ListRow, MultiChoiceGroup } from '@/shared/ui/components';
 import {
-  calendarErrorMessage, calendarKindLabels, calendarKinds, calendarMarkLabels, calendarMarks, calendarModeLabels, calendarModes, calendarRange, dayCellLabel, dayCounts,
+  calendarErrorMessage, calendarKindLabels, calendarKinds, calendarMarks, calendarModeLabels, calendarModes, calendarRange, dayCellLabel, dayCounts,
   defaultCalendarFilters, eventDetail, listCalendarEvents, monthWeeks, periodTitle, repeatFillDays, shiftDay, weekDays, weekdayLabels,
   type CalendarEvent, type CalendarFilters, type CalendarMark, type CalendarMode,
 } from './calendar';
-import { MarkColorPicker } from './MarkColorPicker';
+import { MarkLegend } from './MarkLegend';
 import { defaultMarkColors, markHex, type MarkColors } from './markColors';
 import { useMarkColors } from './useMarkColors';
 
@@ -70,10 +70,9 @@ export function CalendarView({ householdId, refreshSignal = 0, onOpenEvent, onAd
   const [selected, setSelected] = useState(today);
   const [filters, setFilters] = useState<CalendarFilters>(defaultCalendarFilters);
   const [kindError, setKindError] = useState('');
-  // One of the two folded parts at a time, so the calendar stays near.
-  const [panel, setPanel] = useState<'filters' | 'colors' | null>(null);
-  const togglePanel = (next: 'filters' | 'colors') => setPanel((current) => (current === next ? null : next));
-  const markColors = useMarkColors(me);
+  const [showFilters, setShowFilters] = useState(false);
+  // S24-E: chosen in the settings (SET-003).
+  const { colors: markColors } = useMarkColors(me);
   const members = useHouseholdMembers(householdId);
   const { from, to } = calendarRange(mode, selected);
   const events = useLoaded(fetchEvents, { householdId, from, to, filters, today }, calendarErrorMessage, refreshSignal);
@@ -91,7 +90,7 @@ export function CalendarView({ householdId, refreshSignal = 0, onOpenEvent, onAd
   ];
 
   const cell = (day: string | null, index: number) => (day
-    ? <DayCell key={day} day={day} today={today} count={counts.get(day)} selected={day === selected} markColors={markColors.colors} onSelect={setSelected} />
+    ? <DayCell key={day} day={day} today={today} count={counts.get(day)} selected={day === selected} markColors={markColors} onSelect={setSelected} />
     : <View key={`empty-${index}`} style={styles.cell} />);
   const weeks = mode === 'MONTH' ? monthWeeks(selected) : [weekDays(selected)];
 
@@ -110,12 +109,7 @@ export function CalendarView({ householdId, refreshSignal = 0, onOpenEvent, onAd
         </View>
         {weeks.map((week) => <View key={week.find(Boolean) ?? ''} style={styles.week}>{week.map(cell)}</View>)}
       </View>
-      <View style={styles.legend}>
-        {calendarMarks.map((mark) => <View key={mark} style={styles.legendItem}>
-          <View testID={`legend-${mark}`} style={[styles.legendDot, { backgroundColor: markHex(markColors.colors[mark]) }]} />
-          <Text style={styles.legendText}>{calendarMarkLabels[mark]}</Text>
-        </View>)}
-      </View>
+      <MarkLegend chosen={markColors} />
       {events.status === 'loading' && <Body>일정을 불러오고 있어요.</Body>}
       {events.status === 'error' && <>
         <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{events.error}</Text>
@@ -123,14 +117,9 @@ export function CalendarView({ householdId, refreshSignal = 0, onOpenEvent, onAd
       </>}
       {filters.kinds.includes('TASK') && to > addDays(today, repeatFillDays)
         && <Body>1년 뒤의 반복 집안일은 아직 만들어지지 않아 표시하지 않아요.</Body>}
-      <View style={styles.row}>
-        <View style={styles.grow}><Button variant="outline" label={panel === 'filters' ? '필터 닫기' : narrowed ? '필터 (일부만 보는 중)' : '필터'}
-          onPress={() => togglePanel('filters')} /></View>
-        <View style={styles.grow}><Button variant="outline" label={panel === 'colors' ? '점 색 닫기' : '점 색 바꾸기'} onPress={() => togglePanel('colors')} /></View>
-      </View>
+      <Button variant="outline" label={showFilters ? '필터 닫기' : narrowed ? '필터 (일부만 보는 중)' : '필터'} onPress={() => setShowFilters((value) => !value)} />
     </Card>
-    {panel === 'colors' && <MarkColorPicker chosen={markColors.colors} unsaved={markColors.unsaved} onChange={markColors.change} />}
-    {panel === 'filters' && <Card>
+    {showFilters && <Card>
       <MultiChoiceGroup label="일정 유형" options={kindChoices} values={filters.kinds} error={kindError} onChange={(kinds) => {
         if (!kinds.length) { setKindError('일정 유형을 하나 이상 골라 주세요.'); return; }
         setKindError('');
@@ -170,9 +159,5 @@ const styles = StyleSheet.create({
   dayNumber: { color: colors.text, fontSize: 15 },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 3, height: 7, marginTop: 3 },
   dot: { width: 7, height: 7, borderRadius: 3.5 },
-  legend: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 16, rowGap: 6 },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  legendDot: { width: 9, height: 9, borderRadius: 4.5 },
-  legendText: { color: colors.softText, fontSize: 14 },
   selectedText: { color: '#FFFFFF' },
 });

@@ -1,10 +1,11 @@
 import type { ReactElement } from 'react';
-import { AppState, StyleSheet } from 'react-native';
+import { AppState, StyleSheet, View } from 'react-native';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { listHouseholdMembers, type HouseholdMember } from '@/features/household/household';
 import { addDays, formatDay, householdToday } from '@/shared/dates';
 import { CalendarView } from '../CalendarView';
+import { MarkColorPicker } from '../MarkColorPicker';
 import {
   calendarRange, dayCellLabel, eventDetail, listCalendarEvents, monthStart, periodTitle, shiftDay, type CalendarEvent,
 } from '../calendar';
@@ -49,6 +50,10 @@ const fill = (element: { props: { style?: unknown } }) => (StyleSheet.flatten(el
 /** The dots of a day cell, in order, as their colors. */
 const dots = (cell: Parameters<typeof within>[0]) => within(cell).getByTestId('day-dots').children.map((dot) => fill(dot as never));
 const hexes = (...chosen: MarkColor[]) => chosen.map(markHex);
+/** The settings' colors above the home's calendar, as the app keeps the calendar mounted under them (S24-E). */
+const settings = () => within(screen.getByTestId('settings'));
+const both = () => <><View testID="settings"><MarkColorPicker actorId="me-account" /></View><View testID="home"><CalendarView householdId="home" {...callbacks()} /></View></>;
+const homeLegend = () => (['TASK', 'CONSUMABLE', 'DEADLINE', 'BIRTHDAY'] as const).map((mark) => fill(within(screen.getByTestId('home')).getByTestId(`legend-${mark}`)));
 const legend = () => (['TASK', 'CONSUMABLE', 'DEADLINE', 'BIRTHDAY'] as const).map((mark) => fill(screen.getByTestId(`legend-${mark}`)));
 
 beforeEach(() => {
@@ -241,14 +246,13 @@ test('S24-D a day has one dot for each kind whatever the count, the legend names
   for (const word of ['집안일', '교체', '만료', '생일']) expect(screen.getByText(word)).toBeTruthy();
 });
 
-test('S24-D I change a kind\'s color: the calendar follows at once, it is kept for me, and a color in use is swapped', async () => {
+test('S24-E the colors are chosen in the settings: the calendar has no such button and follows at once, it is kept for me, and a color in use is swapped', async () => {
   jest.mocked(listCalendarEvents).mockResolvedValue([elsewhere, { ...sameDay[2], event_date: otherDay }]);
-  await show(<CalendarView householdId="home" {...callbacks()} />);
+  await show(both());
   const cell = await screen.findByRole('button', { name: dayCellLabel(otherDay, today, { TASK: 1, CONSUMABLE: 1, DEADLINE: 0, BIRTHDAY: 0 }) });
   expect(readStoredMarkColors).toHaveBeenCalledWith('me-account');
-  expect(screen.queryByText('점 색 바꾸기', { exact: true })).toBeTruthy();
-  await fireEvent.press(screen.getByRole('button', { name: '점 색 바꾸기' }));
-  expect(screen.getByText('이 기기의 내 달력에만 적용돼요.')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /점 색/ })).toBeNull();
+  expect(screen.getByText('홈 달력의 점 색이에요. 고르면 바로 바뀌고, 이 기기의 내 달력에만 적용돼요.')).toBeTruthy();
   // Nothing to go back to yet.
   expect(screen.queryByRole('button', { name: '기본 색으로' })).toBeNull();
   const swatches = (kind: string) => within(screen.getByLabelText(`${kind} 색`));
@@ -256,7 +260,8 @@ test('S24-D I change a kind\'s color: the calendar follows at once, it is kept f
   await fireEvent.press(swatches('집안일').getByRole('radio', { name: '파랑' }));
   expect(swatches('집안일').getByRole('radio', { name: '파랑', checked: true })).toBeTruthy();
   expect(dots(cell)).toEqual(hexes('BLUE', 'GREEN'));
-  expect(legend()).toEqual(hexes('BLUE', 'GREEN', 'MUSTARD', 'BROWN'));
+  expect(homeLegend()).toEqual(hexes('BLUE', 'GREEN', 'MUSTARD', 'BROWN'));
+  expect(fill(settings().getByTestId('legend-TASK'))).toBe(markHex('BLUE'));
   await waitFor(() => expect(writeStoredMarkColors).toHaveBeenLastCalledWith('me-account', JSON.stringify({ ...defaultMarkColors, TASK: 'BLUE' })));
   expect(screen.queryByText(/서로 바꿨어요/)).toBeNull();
 
@@ -273,14 +278,6 @@ test('S24-D I change a kind\'s color: the calendar follows at once, it is kept f
   expect(screen.queryByRole('button', { name: '기본 색으로' })).toBeNull();
   // The colors do not touch what is read.
   expect(listCalendarEvents).toHaveBeenCalledTimes(1);
-
-  // One folded part at a time.
-  await fireEvent.press(screen.getByRole('button', { name: '필터' }));
-  expect(screen.queryByLabelText('바꿀 일정')).toBeNull();
-  await fireEvent.press(screen.getByRole('button', { name: '점 색 바꾸기' }));
-  expect(screen.queryByLabelText('일정 유형')).toBeNull();
-  await fireEvent.press(screen.getByRole('button', { name: '점 색 닫기' }));
-  expect(screen.queryByLabelText('바꿀 일정')).toBeNull();
 });
 
 test('S24-D my stored colors show when the calendar opens; another account starts from its own', async () => {
@@ -297,26 +294,42 @@ test('S24-D my stored colors show when the calendar opens; another account start
 });
 
 test('S24-D a stored choice read late does not undo what I just chose; colors that cannot be read or kept still work', async () => {
-  let arrive: (stored: string | null) => void = () => undefined;
-  jest.mocked(readStoredMarkColors).mockReturnValueOnce(new Promise((resolve) => { arrive = resolve; }));
-  const view = await show(<CalendarView householdId="home" {...callbacks()} />);
-  await fireEvent.press(await screen.findByRole('button', { name: '점 색 바꾸기' }));
+  const arrive: ((stored: string | null) => void)[] = [];
+  jest.mocked(readStoredMarkColors).mockImplementation(() => new Promise((resolve) => { arrive.push(resolve); }));
+  const view = await show(both());
+  // The settings and the calendar each read, and neither read comes back before the choice.
+  await waitFor(() => expect(arrive).toHaveLength(2));
   await fireEvent.press(within(screen.getByLabelText('집안일 색')).getByRole('radio', { name: '청록' }));
-  await act(async () => { arrive(JSON.stringify({ ...defaultMarkColors, TASK: 'PINK' })); });
-  expect(legend()[0]).toBe(markHex('TEAL'));
+  await act(async () => { for (const answer of arrive) answer(JSON.stringify({ ...defaultMarkColors, TASK: 'PINK' })); });
+  expect(fill(settings().getByTestId('legend-TASK'))).toBe(markHex('TEAL'));
+  expect(homeLegend()[0]).toBe(markHex('TEAL'));
   await view.unmount();
 
-  jest.mocked(readStoredMarkColors).mockRejectedValueOnce(new Error('locked'));
+  jest.mocked(readStoredMarkColors).mockRejectedValue(new Error('locked'));
   jest.mocked(writeStoredMarkColors).mockRejectedValueOnce(new Error('full'));
-  await show(<CalendarView householdId="home" {...callbacks()} />);
-  await fireEvent.press(await screen.findByRole('button', { name: '점 색 바꾸기' }));
-  expect(legend()[0]).toBe(markHex('BRICK'));
+  await show(both());
+  expect(homeLegend()[0]).toBe(markHex('BRICK'));
   await fireEvent.press(within(screen.getByLabelText('집안일 색')).getByRole('radio', { name: '파랑' }));
-  expect(legend()[0]).toBe(markHex('BLUE'));
+  expect(homeLegend()[0]).toBe(markHex('BLUE'));
   const unsaved = '색을 이 기기에 저장하지 못했어요. 앱을 다시 열면 전 색으로 보일 수 있어요.';
   expect(await screen.findByText(unsaved)).toBeTruthy();
   // The next one is kept, and the warning goes.
   await fireEvent.press(within(screen.getByLabelText('집안일 색')).getByRole('radio', { name: '회색' }));
   await waitFor(() => expect(writeStoredMarkColors).toHaveBeenLastCalledWith('me-account', JSON.stringify({ ...defaultMarkColors, TASK: 'GRAY' })));
   expect(screen.queryByText(unsaved)).toBeNull();
+});
+
+test('S24-E a calendar opened while a choice is still being written waits for it and shows that choice', async () => {
+  let stored: string | null = null;
+  let finish: () => void = () => undefined;
+  jest.mocked(readStoredMarkColors).mockImplementation(async () => stored);
+  jest.mocked(writeStoredMarkColors).mockImplementationOnce((_actor, value) => new Promise((resolve) => { finish = () => { stored = value; resolve(); }; }));
+  const view = await show(<MarkColorPicker actorId="me-account" />);
+  await fireEvent.press(within(screen.getByLabelText('집안일 색')).getByRole('radio', { name: '빨강' }));
+  await waitFor(() => expect(writeStoredMarkColors).toHaveBeenCalledTimes(1));
+  await view.unmount();
+  await show(<CalendarView householdId="home" {...callbacks()} />);
+  expect(legend()[0]).toBe(markHex('BRICK'));
+  await act(async () => { finish(); });
+  await waitFor(() => expect(legend()[0]).toBe(markHex('RED')));
 });
