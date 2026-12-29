@@ -161,7 +161,7 @@ test('a pasted invite selects the joined household only after a fresh server lis
   await fireEvent.press(screen.getByRole('button', { name: '참여하기' }));
   await screen.findByRole('button', { name: '선택됨 · 다른 가족' });
   await fireEvent.press(screen.getByRole('button', { name: '가족 공간으로 계속' }));
-  await screen.findByRole('button', { name: '다른 가족, 내 프로필' });
+  await screen.findByRole('button', { name: '다른 가족, 가족 공간 바꾸기' });
   expect(joinHousehold).toHaveBeenCalledWith('a'.repeat(64), 'same-request');
 });
 
@@ -173,12 +173,12 @@ test('multiple households require explicit selection and the family tab updates 
   await fireEvent.press(screen.getByRole('button', { name: '다른 가족' }));
   await fireEvent.press(next);
   await screen.findByRole('header', { name: '집모리' });
-  expect(screen.getByRole('button', { name: '다른 가족, 내 프로필' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '다른 가족, 가족 공간 바꾸기' })).toBeTruthy();
   await fireEvent.press(screen.getByText('가족'));
   await screen.findByRole('button', { name: '선택됨 · 다른 가족' });
   await fireEvent.press(screen.getByRole('button', { name: '우리 가족' }));
   await fireEvent.press(screen.getByText('홈'));
-  await screen.findByRole('button', { name: '우리 가족, 내 프로필' });
+  await screen.findByRole('button', { name: '우리 가족, 가족 공간 바꾸기' });
   await waitFor(() => expect(writeHouseholdSelection).toHaveBeenLastCalledWith(session.user.id, home.id));
 });
 
@@ -187,7 +187,7 @@ test('a remembered selection is scoped to its account and accepted only from the
   jest.mocked(listHouseholds).mockResolvedValue([home, other]);
   await open();
   await screen.findByRole('header', { name: '집모리' });
-  expect(screen.getByRole('button', { name: '다른 가족, 내 프로필' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '다른 가족, 가족 공간 바꾸기' })).toBeTruthy();
   expect(readHouseholdSelection).toHaveBeenCalledWith(session.user.id);
   jest.mocked(listHouseholds).mockResolvedValue([home, { ...other, id: 'new-home' }]);
   await act(async () => { foreground('active'); });

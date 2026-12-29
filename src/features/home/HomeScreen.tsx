@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { CalendarSchedule } from '@/features/calendar/CalendarSchedule';
@@ -6,16 +7,22 @@ import { useFocusSignal } from '@/navigation/useFocusSignal';
 import { Body, Card, Heading, Screen } from '@/shared/ui/components';
 import { HomeDashboard } from './HomeDashboard';
 import { HomeProfile } from './HomeProfile';
+import { HouseholdSheet } from './HouseholdSheet';
 
 /** Home tab (HOM-001, with CAL-001 on it since S24-A). The tab layout already requires a selected household; everything refreshes whenever the tab is shown. */
 export function HomeScreen() {
   const router = useRouter();
   const signal = useFocusSignal();
   const { session } = useAuth();
-  const { selected } = useHousehold();
+  const { selected, households, refreshing, select } = useHousehold();
+  const [switching, setSwitching] = useState(false);
   const me = session?.user.id;
   return <Screen title="집모리" trailing={selected && me
-    ? <HomeProfile householdName={selected.name} me={me} onPress={() => router.push('/settings/profile')} /> : undefined}>
+    ? <HomeProfile householdName={selected.name} me={me} onPress={() => router.push('/settings/profile')}
+      onSwitch={households.length > 1 ? () => setSwitching(true) : undefined} /> : undefined}>
+    {selected && switching && <HouseholdSheet households={households} selectedId={selected.id} disabled={refreshing} onClose={() => setSwitching(false)}
+      onSelect={(householdId) => { select(householdId); setSwitching(false); }}
+      onManage={() => { setSwitching(false); router.push('/family'); }} />}
     {selected ? <HomeDashboard key={selected.id} householdId={selected.id} refreshSignal={signal}
       schedule={<CalendarSchedule householdId={selected.id} refreshSignal={signal} />}
       onOpenTask={(occurrenceId) => router.push(`/tasks/${occurrenceId}`)}
