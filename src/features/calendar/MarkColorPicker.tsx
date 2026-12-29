@@ -3,20 +3,23 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Button as ReusableButton } from '@/components/ui/button';
 import { Text as ReusableText } from '@/components/ui/text';
 import { a11yState } from '@/shared/ui/a11y';
-import { Body, Button, Card, ChoiceGroup, Heading, StatusMessage } from '@/shared/ui/components';
+import { Body, Button, Card, ChoiceGroup, StatusMessage } from '@/shared/ui/components';
 import { colors } from '@/shared/ui/theme';
 import { calendarMarkLabels, calendarMarks, type CalendarMark } from './calendar';
-import { chooseMarkColor, defaultMarkColors, isDefaultMarkColors, markColorName, markPalette, type MarkColors } from './markColors';
+import { chooseMarkColor, defaultMarkColors, isDefaultMarkColors, markColorName, markPalette } from './markColors';
+import { MarkLegend } from './MarkLegend';
+import { useMarkColors } from './useMarkColors';
 
 const markChoices = calendarMarks.map((value) => ({ value, label: calendarMarkLabels[value] }));
 
-/** S24-D: which kind, then its color. The calendar above changes as a color is chosen; there is nothing to save. */
-export function MarkColorPicker({ chosen, unsaved, onChange }: { chosen: MarkColors; unsaved: boolean; onChange: (next: MarkColors) => void }) {
+/** S24-D: which kind, then its color. It applies as a color is chosen; there is nothing to save. S24-E: from SET-003. */
+export function MarkColorPicker({ actorId }: { actorId: string }) {
+  const { colors: chosen, unsaved, change } = useMarkColors(actorId);
   const [mark, setMark] = useState<CalendarMark>('TASK');
   const [notice, setNotice] = useState('');
   return <Card>
-    <Heading>점 색 바꾸기</Heading>
-    <Body>이 기기의 내 달력에만 적용돼요.</Body>
+    <Body>홈 달력의 점 색이에요. 고르면 바로 바뀌고, 이 기기의 내 달력에만 적용돼요.</Body>
+    <MarkLegend chosen={chosen} />
     <ChoiceGroup label="바꿀 일정" options={markChoices} value={mark} onChange={(next) => { setMark(next); setNotice(''); }} />
     <View role="radiogroup" accessibilityLabel={`${calendarMarkLabels[mark]} 색`} style={styles.swatches}>
       {markPalette.map((swatch) => {
@@ -25,7 +28,7 @@ export function MarkColorPicker({ chosen, unsaved, onChange }: { chosen: MarkCol
         return <ReusableButton key={swatch.id} variant="outline" role="radio" accessibilityLabel={swatch.name} {...a11yState({ checked })}
           className={`h-auto px-0.5 py-1.5 sm:h-auto ${checked ? 'border-2 border-primary bg-secondary' : 'border-2'}`} style={[styles.tile, checked && styles.checked]} onPress={() => {
             const { next, swapped } = chooseMarkColor(chosen, mark, swatch.id);
-            onChange(next);
+            change(next);
             setNotice(swapped ? `두 색을 서로 바꿨어요. ${[mark, swapped].map((one) => `${calendarMarkLabels[one]} ${markColorName(next[one])}`).join(', ')}` : '');
           }}>
           <View style={styles.inTile}>
@@ -37,7 +40,7 @@ export function MarkColorPicker({ chosen, unsaved, onChange }: { chosen: MarkCol
     </View>
     {!!notice && <StatusMessage>{notice}</StatusMessage>}
     {unsaved && <StatusMessage>색을 이 기기에 저장하지 못했어요. 앱을 다시 열면 전 색으로 보일 수 있어요.</StatusMessage>}
-    {!isDefaultMarkColors(chosen) && <Button variant="outline" label="기본 색으로" onPress={() => { onChange(defaultMarkColors); setNotice('기본 색으로 바꿨어요.'); }} />}
+    {!isDefaultMarkColors(chosen) && <Button variant="outline" label="기본 색으로" onPress={() => { change(defaultMarkColors); setNotice('기본 색으로 바꿨어요.'); }} />}
   </Card>;
 }
 

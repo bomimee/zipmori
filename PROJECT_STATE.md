@@ -1,12 +1,22 @@
 # 집모리 현재 작업 상태
 
-기준일: 2026-12-28 KST
+기준일: 2026-12-29 KST
 
 Git 반영 요청(2026-12-04): 사용자가 기존 원격 `bomimee/zipmori`의 `main`에 현재 프로젝트를 올리도록 요청했다. 앱·테스트·마이그레이션·설계/검증 문서·원본 기획 자료를 반영 대상으로 정리했고, `.env`·의존성·개발 캐시·검사 로그·빌드 결과물은 기존 ignore 규칙으로 제외한다. 텍스트 후보 99개 파일의 비밀키/토큰 패턴 검사에서 발견 사항은 없었다. README 말미의 혼합 인코딩 조각도 정리해 UTF-8 텍스트로 읽히도록 했다. 이번에는 앱 코드를 추가 변경하지 않아 직전 16:39 KST 전체 check와 전 플랫폼 export 통과 결과를 재사용한다. 아래 과거 기록의 ‘커밋 없음’은 해당 작업 당시의 상태다. 앱 외부 배포·DB 반영은 이번 요청 범위에 없다.
 
 ## 다음 작업
 
-- **최신 작업(2026-12-28): S24-B-B 냉장고 소비기한 알림**. 사용자가 "냉장고 제안대로 진행해"와 "다 하고 나면 남은 거 계속 이어서 진행하고 pr 생성해줘"라고 했다. 제안한 네 가지 가운데 마지막이다([개발 계획](DEVELOPMENT_PLAN.md) S24-B, [결정 기록](docs/DECISIONS.md) S24, [냉장고 계약](docs/FRIDGE_DB.md)의 '소비기한 알림' 절). 브랜치 `feat/s24bb-fridge-alerts`(`feat/s24b-fridge` `77a2048`에서 땄다. PR #97이 아직 열려 있어서다). 의존성 변경 없음. **45번 마이그레이션과 `notification-worker` 재배포가 필요하고 서버에는 하지 않았다(각각 승인 필요, 45번은 44번 다음).**
+- **최신 작업(2026-12-29): S24-E 점 색은 설정에서, 생활 묶음 등록 취소**. 사용자가 PR #97과 #98을 병합하고 폰에서 써 본 뒤 여섯 가지를 말했다. 1번(점 색을 설정으로)과 2번(생활 묶음 등록 취소)은 만들었고, 3·4·6번은 구상만 부탁한 것이라 제안을 적었다([개발 계획](DEVELOPMENT_PLAN.md) S24-E~S24-G, [결정 기록](docs/DECISIONS.md) S24). 브랜치 `feat/s24e-settings-and-kit`(`main` `151f21b`에서 땄다). 의존성·마이그레이션·함수 변경 없음.
+  - **한 일**: 달력의 '점 색 바꾸기'를 빼고 가족 탭 → 계정 설정 → '달력 점 색'으로 옮겼다. 고르면 홈의 달력에 바로 보인다. 생활 묶음에서 이미 등록한 일은 '등록 취소'로 그 자리에서 뺀다. 반복이 멈추고 아직 안 한 회차가 가족 모두의 목록에서 사라지며 완료한 기록은 남는다. 누르면 먼저 묻고, 중간에 실패하면 이어서 할 수 있다. 정한 값은 제안이라 결정 기록에 적었다.
+  - **3번에서 찾은 것**: 기한이 지났다고 완료로 바꾸는 코드는 없다. 서버를 개수만 읽었다(제목·이름 없이). 완료 2건은 모두 기한 안에 사람이 완료한 기록이 있고, 기한이 지난 5건은 모두 미완료다. 안 한 일 옆의 '완료' 버튼이 상태로 읽힌 것으로 본다(추정).
+  - **5번**: 냉장고가 서버에 없다고 나오는 것은 44번이 아직 적용되지 않아서다.
+  - **변경 파일**: 새 `app/settings/calendar-colors.tsx`, `src/features/calendar/MarkLegend.tsx`. 고친 것: `app/settings/index.tsx`, `src/features/calendar/`(`CalendarView.tsx`, `MarkColorPicker.tsx`, `useMarkColors.ts`), `src/features/profile/AccountSettingsView.tsx`, `src/features/starter/`(`StarterKit.tsx`, `starter.ts`), 테스트 여섯과 `scripts/repeat-db.test.mjs`, 문서(계획, 결정, 하네스, 달력·집안일 계약, 이 파일).
+  - **테스트**: `check`의 다섯 단계를 한 명령 대신 나누어 함께 돌렸다(2026-12-29 KST). 앱 123 suites/817 tests(08:44~08:49, `--runInBand` 대신 `--maxWorkers=4`), DB 268/268(08:44~08:57, `--test-concurrency=3`), 타입·린트 종료 코드 0, 하네스 54/54. `npm.cmd run export:all` 08:56 종료 코드 0(웹·iOS·Android). 그 뒤 변이가 두 군데를 통과해 테스트 둘을 더 엄하게 고쳤고(앱 코드는 그대로), 생활 묶음 테스트 40개와 타입·린트를 다시 돌려 통과했다. 변이는 [하네스](docs/DEVELOPMENT_HARNESS.md) S24-E에 있다.
+  - **눈으로 확인**: 웹에서 내 PC의 대역 서버와 지어낸 자료로 411px·360px 폭의 계정 설정, 달력 점 색, 바뀐 색이 보이는 홈 달력, 등록 취소의 물음·실패·이어 하기·성공을 봤다. 가로로 넘치는 곳은 없었다.
+  - **서버**: 이 작업에 적용할 것은 없다. 44번·45번 미적용, `notification-worker`는 S24-B-B 이전 판이다(각각 승인 필요).
+  - **실기기**: 미검증.
+  - **남은 일**: 이 작업의 PR(병합은 사용자). 44번, 45번 적용과 worker 재배포(각각 승인 필요). S24-F(지난 집안일과 목록 나누기)와 S24-G(가족 공간 여러 곳)는 사용자가 제안을 고른 뒤 시작한다. 다음에 읽을 파일: 결정 기록의 S24-F·S24-G, `src/features/tasks/`, `src/features/household/`.
+- **이전 작업(2026-12-28): S24-B-B 냉장고 소비기한 알림**. 사용자가 "냉장고 제안대로 진행해"와 "다 하고 나면 남은 거 계속 이어서 진행하고 pr 생성해줘"라고 했다. 제안한 네 가지 가운데 마지막이다([개발 계획](DEVELOPMENT_PLAN.md) S24-B, [결정 기록](docs/DECISIONS.md) S24, [냉장고 계약](docs/FRIDGE_DB.md)의 '소비기한 알림' 절). 브랜치 `feat/s24bb-fridge-alerts`(`feat/s24b-fridge` `77a2048`에서 땄다. PR #97이 아직 열려 있어서다). 의존성 변경 없음. **45번 마이그레이션과 `notification-worker` 재배포가 필요하고 서버에는 하지 않았다(각각 승인 필요, 45번은 44번 다음).**
   - **한 일**: 가족 공간의 시계로 매일 오전 9시가 지나면 냉장고를 한 번 보고, 소비기한이 오늘인 것과 3일 뒤인 것을 가족 모두에게 알린다. 날짜가 같은 것은 '우유 외 1개'로 묶어 하루에 많아야 두 번이다. 알림함과 푸시로 오고, 누르면 냉장고 화면이 열린다. 다 먹었거나 날짜를 바꿨으면 푸시를 보내지 않는다. 스위치는 만료·생일과 함께 쓰고 이름을 '만료·생일·소비기한 알림'으로 바꿨다. 정한 값은 제안이라 결정 기록에 적었다.
   - **만들면서 찾은 것**: 알림함에서 장보기 탭을 바로 열면 탭 묶음이 하나 더 쌓여, 뒤로 가면 알림함이 아니라 두 번째 홈이 나왔다. 그래서 냉장고를 따로 쌓이는 화면(`/fridge`)으로 연다.
   - **변경 파일**: 새 `supabase/migrations/20261228000300_fridge_alerts.sql`, `supabase/verification/s24bb_fridge_alerts_check.sql`, `scripts/fridge-alert-db.test.mjs`, `app/fridge.tsx`. 고친 것: `supabase/functions/notification-worker/worker.mts`, `src/features/notifications/`(`notifications.ts`, `NotificationSettingsView.tsx`, 테스트 다섯), `scripts/news-alert-db.test.mjs`, `package.json`(`test:db`), 문서(계획, 결정, 하네스, 배포 절차, 냉장고·알림·탈퇴 계약, 처리방침 초안, 이 파일).
@@ -15,7 +25,7 @@ Git 반영 요청(2026-12-04): 사용자가 기존 원격 `bomimee/zipmori`의 `
   - **서버**: 45번 미적용, worker 미배포. 둘의 순서는 어느 쪽이 먼저여도 된다. 적용 전까지 알림은 만들어지지 않고 나머지는 그대로다.
   - **미검증**: 실제 서버의 오전 9시 발송, 실기기 푸시, worker 둘이 같은 가구를 동시에 잡는 것.
   - **사용자가 볼 것**: 처리방침 초안의 알림 항목에 '냉장고 소비기한'을 더했다. 아직 게시 전이다.
-  - **남은 일**: 이 작업의 PR(병합은 사용자, #97 다음). 병합 뒤 44번과 45번 적용, `notification-worker` 재배포(각각 승인 필요). 폰에서 냉장고와 알림 확인.
+  - **남은 일**: PR #98은 병합됐다. 44번과 45번 적용, `notification-worker` 재배포(각각 승인 필요). 폰에서 냉장고와 알림 확인.
 - **이전 작업(2026-12-28): S24-B-A 냉장고 목록과 장보기 연결**. 사용자가 PR #96을 병합하고 "병합했어, 43번 적용하고 냉장고 제안대로 진행해"라고 했다. 43번은 적용했고(아래 S18-O 항목), 냉장고는 제안한 네 가지 가운데 앞의 셋을 만들었다. 소비기한 알림은 S24-B-B다([개발 계획](DEVELOPMENT_PLAN.md) S24-B, [결정 기록](docs/DECISIONS.md) S24, [냉장고 계약](docs/FRIDGE_DB.md)). 브랜치 `feat/s24b-fridge`(`main` `ec3b4f4`에서 땄다). 의존성·함수 변경 없음. **44번 마이그레이션이 필요하고 서버에 적용하지 않았다(승인 필요, 43번 다음).**
   - **한 일**: 장보기 탭 위쪽을 '살 것'과 '냉장고'로 나눴다. 냉장고에는 이름과 칸(냉장·냉동·실온)을 적고 소비기한은 원할 때만 넣는다. 소비기한이 가까운 것이 위이고 3일 앞부터 경고색이다. 장보기의 산 것은 '냉장고에 넣기'로 옮기고, '다 먹었어요'는 장보기에 다시 적을지 묻는다. 누가 넣었는지는 적지 않는다.
   - **변경 파일**: 새 `supabase/migrations/20261228000200_fridge.sql`, `supabase/verification/s24ba_fridge_check.sql`, `scripts/fridge-db.test.mjs`, `src/features/fridge/`(`fridge.ts`, `useFridge.ts`, `FridgeForm.tsx`, `FridgeView.tsx`, 테스트 둘), `src/shared/rowCommands.ts`(장보기 목록에서 떼어 함께 쓰는 줄 명령), `docs/FRIDGE_DB.md`. 고친 것: 장보기(`shopping.ts`, `ShoppingListView.tsx`, `ShoppingScreen.tsx`, 테스트 셋), 공통 `errors.ts`(`isStaleError`)·`ListRow`(`urgent`), `scripts/shopping-db.test.mjs`, `package.json`(`test:db`), 문서(계획, 결정, 하네스, 배포 절차, 장보기·탈퇴 계약, 처리방침 초안, 이 파일).
@@ -24,7 +34,7 @@ Git 반영 요청(2026-12-04): 사용자가 기존 원격 `bomimee/zipmori`의 `
   - **서버**: 44번 미적용. 적용 전까지 장보기는 그대로 쓰고, 냉장고는 준비되지 않았다고 알린다. 함수 재배포는 필요 없다.
   - **사용자가 볼 것**: 처리방침 초안의 항목 표에 '냉장고에 있는 것(이름·보관 칸·소비기한)'을 더했다. 아직 게시 전이다.
   - **실기기**: 미검증.
-  - **남은 일**: 이 작업의 PR #97(병합은 사용자), 병합 뒤 44번 적용(승인 필요).
+  - **남은 일**: PR #97은 병합됐다. 44번 적용(승인 필요).
 - **이전 작업(2026-12-28): S18-O 다른 사람의 요청 기록에 남는 탈퇴한 사람의 ID**. 사용자가 PR #95를 병합하고 "병합했어, 다음작업진행"이라고 했다. 계획에 남은 S24-B(냉장고 관리)는 사용자가 내용을 정한 뒤 시작하기로 한 일이라, S23-I에서 찾아 적어 둔 문제를 골랐다([개발 계획](DEVELOPMENT_PLAN.md) S18-O, [결정 기록](docs/DECISIONS.md) S18-O, [탈퇴 계약](docs/ACCOUNT_DELETION.md)). 브랜치 `feat/s18o-receipt-ids`(`main` `8812cce`에서 땄다). 앱 코드·의존성·함수 변경 없음. 43번 마이그레이션은 병합 뒤 같은 날 서버에 적용했다.
   - **한 일**: 계정을 정리할 때, 다른 사람이 보낸 요청의 답에 적힌 그 계정의 ID를 비운다. 명령을 모두 훑어 셋을 찾았다: 구성원 내보내기(S23-I에서 찾은 것), 관리자 넘기기, 고마워요. 답의 나머지는 남아 같은 요청을 다시 보내도 같은 답을 준다. 이미 지워진 계정의 ID가 남은 기록은 43번이 적용될 때 한 번 비운다.
   - **변경 파일**: 새 `supabase/migrations/20261228000100_receipt_account_ids.sql`, `supabase/verification/s18o_receipt_ids_check.sql`. 고친 것: `scripts/account-deletion-db.test.mjs`, 문서(계획, 결정, 하네스, 배포 절차 43번 행·순서·개수, 탈퇴 계약, 이 파일).

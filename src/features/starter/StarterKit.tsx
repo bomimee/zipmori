@@ -17,7 +17,8 @@ import { householdToday } from '@/shared/dates';
 import { Body, Button, Card, ChipButton, Emoji, Feedback, Heading, MultiChoiceGroup, StatusMessage, ToggleRow } from '@/shared/ui/components';
 import { colors, spacing } from '@/shared/ui/theme';
 import {
-  listRepeatingTitles, starterChores, starterConsumables, starterDeadlines, starterGroups, titleKey, type StarterChore, type StarterConsumable, type StarterDeadline,
+  cancelChore, listRepeatingChores, starterChores, starterConsumables, starterDeadlines, starterGroups, titleKey,
+  type RepeatingChore, type StarterChore, type StarterConsumable, type StarterDeadline,
 } from './starter';
 
 type Props = {
@@ -32,15 +33,16 @@ type Props = {
 type Outcome = { state: 'done' } | { state: 'failed'; half: boolean };
 type Slot = {
   create: RefObject<PendingRequest>; repeat: RefObject<PendingRequest>;
-  receipt: { occurrence_id: string; version: number } | null;
+  receipt: { task_id: string; occurrence_id: string; version: number } | null;
 };
 
-const fetchTitles = ({ householdId }: { householdId: string }) => listRepeatingTitles(householdId);
+const fetchChores = ({ householdId }: { householdId: string }) => listRepeatingChores(householdId);
+const without = <Value,>(record: Record<string, Value>, id: string) => Object.fromEntries(Object.entries(record).filter(([key]) => key !== id));
 
 /**
  * S23-C: common chores to pick and register in one go, and shortcuts for what needs a date or an item. How often each
  * chore comes back is asked when it is picked and nothing is filled in for the household (S24-C). A chore it already
- * repeats cannot be picked again.
+ * repeats cannot be picked again; it can be taken out (S24-E).
  */
 export function StarterKit({ householdId, onViewTasks, onAddDeadline, onAddConsumable }: Props) {
   const { session } = useAuth();
@@ -48,7 +50,7 @@ export function StarterKit({ householdId, onViewTasks, onAddDeadline, onAddConsu
   const names = useMemberNames();
   const members = useHouseholdMembers(householdId);
   const [reload, setReload] = useState(0);
-  const existing = useLoaded(fetchTitles, { householdId }, taskErrorMessage, reload);
+  const existing = useLoaded(fetchChores, { householdId }, taskErrorMessage, reload);
   const [picked, setPicked] = useState<string[]>([]);
   const [plans, setPlans] = useState<Record<string, RepeatPlan>>({});
   const [assignees, setAssignees] = useState<string[]>(me ? [me] : []);
@@ -58,15 +60,21 @@ export function StarterKit({ householdId, onViewTasks, onAddDeadline, onAddConsu
   const [saving, setSaving] = useState<{ at: number; of: number } | null>(null);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
+  // S24-E: taking a chore out is asked and told in its own place, as the list is long. `unfinished`: what a
+  // failure may have left, so the chore is not offered again before it is gone.
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState<string | null>(null);
+  const [unfinished, setUnfinished] = useState<Record<string, RepeatingChore[]>>({});
+  const [told, setTold] = useState<{ id: string; text: string; failed: boolean } | null>(null);
   const [busy, run] = useCommand();
   // Per chore, so each keeps its request UUIDs across tries and a made task is never made twice.
   const slots = useRef<Record<string, Slot>>({});
 
-  const taken = new Set((existing.value ?? []).map(titleKey));
+  const taken = new Set((existing.value ?? []).map((row) => titleKey(row.title)));
   const planOf = (chore: StarterChore) => plans[chore.id] ?? openPlan;
   const isHalf = (chore: StarterChore) => { const outcome = outcomes[chore.id]; return outcome?.state === 'failed' && outcome.half; };
   const isDone = (chore: StarterChore) => outcomes[chore.id]?.state === 'done';
-  const isThere = (chore: StarterChore) => isDone(chore) || taken.has(titleKey(chore.title));
+  const isThere = (chore: StarterChore) => isDone(chore) || !!unfinished[chore.id] || taken.has(titleKey(chore.title));
   const chosen = starterChores.filter((chore) => picked.includes(chore.id) && !isThere(chore));
   const doneCount = starterChores.filter(isDone).length;
   const assigneeChoices = orderMembers(members.members, me).map((member) => ({ value: member.user_id, label: memberLabel(member.user_id, me, names) }));
@@ -76,6 +84,7 @@ export function StarterKit({ householdId, onViewTasks, onAddDeadline, onAddConsu
   const clearMessages = () => {
     setNotice('');
     setError('');
+    setTold(null);
   };
   const forgetErrors = (chore: StarterChore) => {
     setPlanErrors((current) => ({ ...current, [chore.id]: {} }));
@@ -86,6 +95,7 @@ export function StarterKit({ householdId, onViewTasks, onAddDeadline, onAddConsu
     forgetErrors(chore);
   };
   const detailOf = (chore: StarterChore) => {
+    if (unfinished[chore.id]) return '취소가 덜 끝났어요';
     if (isDone(chore)) return '등록했어요';
     if (isThere(chore)) return '이미 반복 중이에요';
     // Only what was chosen is told; the choices themselves are right below.
@@ -146,6 +156,38 @@ export function StarterKit({ householdId, onViewTasks, onAddDeadline, onAddConsu
     if (reasons.length) setError(`${reasons.length}개를 등록하지 못했어요. ${reasons[0]} 다시 누르면 남은 것만 보내요.`);
   });
 
+  // Every repeating task of this name, and the one just made here even if it is for once.
+  const registeredAs = (chore: StarterChore): RepeatingChore[] => {
+    const made = isDone(chore) ? slots.current[chore.id]?.receipt : null;
+    const rows = [
+      ...unfinished[chore.id] ?? [], ...(made ? [{ taskId: made.task_id, title: chore.title }] : []),
+      ...(existing.value ?? []).filter((row) => titleKey(row.title) === titleKey(chore.title)),
+    ];
+    return rows.filter((row, index) => rows.findIndex((other) => other.taskId === row.taskId) === index);
+  };
+  const cancel = (chore: StarterChore) => void run(async () => {
+    const rows = registeredAs(chore);
+    clearMessages();
+    setCancelling(chore.id);
+    try {
+      for (const row of rows) await cancelChore(householdId, row);
+      // As it was before it was picked: registering it again is a new request.
+      delete slots.current[chore.id];
+      setUnfinished((current) => without(current, chore.id));
+      setOutcomes((current) => without(current, chore.id));
+      setPlans((current) => without(current, chore.id));
+      setPicked((current) => current.filter((id) => id !== chore.id));
+      existing.change((current) => current.filter((row) => !rows.some((gone) => gone.taskId === row.taskId)));
+      setTold({ id: chore.id, text: '등록을 취소했어요.', failed: false });
+    } catch (nextError) {
+      setUnfinished((current) => ({ ...current, [chore.id]: rows }));
+      setTold({ id: chore.id, text: `${taskErrorMessage(nextError)} 다시 누르면 남은 것만 취소해요.`, failed: true });
+    }
+    setConfirming(null);
+    setCancelling(null);
+    setReload((value) => value + 1);
+  });
+
   const registerLabel = saving ? `등록하는 중… (${saving.at}/${saving.of})` : chosen.length ? `고른 ${chosen.length}개 등록` : '등록할 일을 골라 주세요';
 
   return <>
@@ -163,7 +205,21 @@ export function StarterKit({ householdId, onViewTasks, onAddDeadline, onAddConsu
             const there = isThere(chore);
             const on = !there && picked.includes(chore.id);
             return <View key={chore.id} style={styles.chore}>
-              <ToggleRow label={chore.title} detail={detailOf(chore)} value={on} onChange={(next) => toggle(chore, next)} disabled={busy || there} />
+              {there ? <View style={styles.registered}>
+                <View accessible accessibilityLabel={`${chore.title}, ${detailOf(chore)}`} style={styles.registeredText}><Text style={styles.label}>{chore.title}</Text><Text style={styles.detail}>{detailOf(chore)}</Text></View>
+                {confirming !== chore.id && <Button variant="outline" label="등록 취소" accessibilityLabel={`${chore.title} 등록 취소`} disabled={busy}
+                  onPress={() => { clearMessages(); setConfirming(chore.id); }} />}
+              </View> : <ToggleRow label={chore.title} detail={detailOf(chore)} value={on} onChange={(next) => toggle(chore, next)} disabled={busy} />}
+              {there && confirming === chore.id && <View style={styles.confirm}>
+                <Body>{`'${chore.title}' 등록을 취소할까요? 반복이 멈추고, 아직 안 한 일은 가족 모두의 목록에서 사라져요. 완료한 기록은 남아요.`}</Body>
+                <View style={styles.buttons}>
+                  <View style={styles.half}><Button variant="danger" label={cancelling === chore.id ? '취소하는 중…' : '취소할게요'} disabled={busy} onPress={() => cancel(chore)} /></View>
+                  <View style={styles.half}><Button variant="outline" label="그대로 둘게요" disabled={busy} onPress={() => setConfirming(null)} /></View>
+                </View>
+              </View>}
+              {told?.id === chore.id && (told.failed
+                ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>{told.text}</Text>
+                : <StatusMessage>{told.text}</StatusMessage>)}
               {/* A task already made keeps the days it was made with: its first day came from them. */}
               {on && <RepeatPlanFields name={chore.title} plan={planOf(chore)} draft={planDraft(planOf(chore), householdToday())}
                 errors={planErrors[chore.id] ?? {}} disabled={busy || isHalf(chore)}
@@ -203,6 +259,12 @@ const styles = StyleSheet.create({
   groupTitle: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   groupName: { fontSize: 16, fontWeight: '700', color: colors.text },
   chore: { gap: spacing.small },
+  registered: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  registeredText: { flex: 1, gap: 2 },
+  detail: { fontSize: 14, color: colors.muted },
+  confirm: { gap: spacing.small, padding: 12, borderRadius: 16, backgroundColor: colors.soft },
+  buttons: { flexDirection: 'row', gap: spacing.small },
+  half: { flex: 1 },
   label: { fontSize: 15, fontWeight: '600', color: colors.text },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.small },
   error: { color: colors.danger, fontSize: 14 },

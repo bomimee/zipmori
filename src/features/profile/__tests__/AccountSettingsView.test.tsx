@@ -20,7 +20,7 @@ type Props = ComponentProps<typeof AccountSettingsView>;
 
 async function show(extra: Partial<Props> = {}) {
   const props = {
-    session, onProfile: jest.fn(), onNotifications: jest.fn(), onHousehold: jest.fn(), openUrl: jest.fn().mockResolvedValue(true),
+    session, onProfile: jest.fn(), onNotifications: jest.fn(), onCalendarColors: jest.fn(), onHousehold: jest.fn(), openUrl: jest.fn().mockResolvedValue(true),
     links, appVersion: '1.2.3', ...extra,
   };
   await render(<SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, bottom: 0, left: 0, right: 0 } }}>
@@ -44,9 +44,11 @@ test('SET-003 shows the account, household and app version and opens the other s
   expect(screen.getByText('앱 버전: 1.2.3')).toBeTruthy();
   await press('프로필');
   await press('알림 설정');
+  await press('달력 점 색');
   await press('가족 설정');
   expect(props.onProfile).toHaveBeenCalledTimes(1);
   expect(props.onNotifications).toHaveBeenCalledTimes(1);
+  expect(props.onCalendarColors).toHaveBeenCalledTimes(1);
   expect(props.onHousehold).toHaveBeenCalledTimes(1);
   // Withdrawal waits for D-08 and appears only when a flow is given.
   expect(screen.queryByRole('button', { name: '탈퇴' })).toBeNull();

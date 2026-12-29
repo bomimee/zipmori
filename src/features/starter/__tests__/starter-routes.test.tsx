@@ -99,7 +99,9 @@ test('S23-C the tasks tab opens the starter kit; a chore registered there is in 
 
   await fireEvent.press(screen.getByRole('button', { name: '생활 묶음: 자주 하는 일 고르기' }));
   await waitFor(() => expect(screen).toHavePathname('/starter'));
-  expect(await screen.findByRole('switch', { name: '화분 물주기, 이미 반복 중이에요' })).toBeDisabled();
+  expect(await screen.findByLabelText('화분 물주기, 이미 반복 중이에요')).toBeTruthy();
+  expect(screen.queryByRole('switch', { name: /^화분 물주기/ })).toBeNull();
+  expect(screen.getByRole('button', { name: '화분 물주기 등록 취소' })).toBeEnabled();
   expect(screen.getByRole('switch', { name: '청소기 돌리기' })).toBeEnabled();
 });
 

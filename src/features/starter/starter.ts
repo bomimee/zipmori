@@ -1,8 +1,9 @@
 import type { CycleUnit } from '@/features/consumables/consumables';
 import type { DeadlineCategory } from '@/features/deadlines/deadlines';
 import type { TaskPicture } from '@/features/tasks/pictures';
-import { fillTaskOccurrences } from '@/features/tasks/repeat';
-import { defaultTaskFilters, listTasks, type TaskCursor } from '@/features/tasks/tasks';
+import { fillTaskOccurrences, newRepeatDraft, setTaskRepeat } from '@/features/tasks/repeat';
+import { createTaskRequestId, defaultTaskFilters, deleteTask, listTasks, type TaskCursor, type TaskSummary } from '@/features/tasks/tasks';
+import { householdToday } from '@/shared/dates';
 
 // S23-C: ready-made household routines. Chores become tasks in one go, each as often as the household says (TSK-002
 // then TSK-005, the same commands as the forms); what needs a date or an item opens its own form with the name filled in.
@@ -55,24 +56,66 @@ export const starterConsumables: readonly StarterConsumable[] = [
 export const titleKey = (title: string) => title.trim().replace(/\s+/g, ' ').toLowerCase();
 
 const titlePages = 4;
+/** A task of the household that repeats, by its name. */
+export type RepeatingChore = { taskId: string; title: string };
 /**
- * The names of the household's tasks that already repeat, so a chore is not set up twice. A repeating task shows its
+ * The household's tasks that already repeat, so a chore is not set up twice and can be taken out again. A repeating task shows its
  * next occurrence still to do (TSK-001), so those are what is read, after the occurrences are filled as the tasks
  * tab does (D-06; a failed fill still lists). A one-off task of the same name is not in the way. At most four pages.
  */
-export async function listRepeatingTitles(householdId: string): Promise<string[]> {
+export async function listRepeatingChores(householdId: string): Promise<RepeatingChore[]> {
   try {
     await fillTaskOccurrences(householdId);
   } catch {
     // Listed anyway; nothing is lost.
   }
-  const titles: string[] = [];
+  const titles = new Map<string, string>();
   let after: TaskCursor | null = null;
   for (let page = 0; page < titlePages; page += 1) {
     const result = await listTasks({ householdId, filters: { ...defaultTaskFilters, status: 'READY' }, after });
-    titles.push(...result.rows.filter((row) => row.repeating).map((row) => row.title));
+    for (const row of result.rows) if (row.repeating) titles.set(row.task_id, row.title);
     if (!result.next) break;
     after = result.next;
   }
-  return titles;
+  return [...titles].map(([taskId, title]) => ({ taskId, title }));
+}
+
+/** What of a task is still to do (TSK-001 rows, whoever has them), the earliest first. */
+async function openOccurrences(householdId: string, { taskId, title }: RepeatingChore): Promise<TaskSummary[]> {
+  const found: TaskSummary[] = [];
+  for (const status of ['READY', 'IN_PROGRESS'] as const) {
+    let after: TaskCursor | null = null;
+    do {
+      const result = await listTasks({ householdId, filters: { ...defaultTaskFilters, status, query: title.slice(0, 100) }, after });
+      found.push(...result.rows.filter((row) => row.task_id === taskId));
+      after = result.next;
+    } while (after);
+  }
+  const due = (row: TaskSummary) => `${row.due_date ?? '9999-12-31'} ${row.due_time ?? '24:00'}`;
+  return found.sort((a, b) => due(a).localeCompare(due(b)));
+}
+
+const cancelRounds = 100;
+/**
+ * S24-E: takes a registered chore out again, with the commands there already are. The repeat stops at the earliest
+ * occurrence still to do, which takes the untouched ones after it along (TSK-005), and what is left to do is deleted
+ * one by one. What was finished stays as history. Everything is read again first, so doing it once more after a
+ * failure goes on from where it stopped.
+ */
+export async function cancelChore(householdId: string, chore: RepeatingChore, newRequestId: () => string = createTaskRequestId): Promise<void> {
+  const [first] = await openOccurrences(householdId, chore);
+  if (first?.repeating) {
+    await setTaskRepeat({
+      householdId, occurrenceId: first.occurrence_id, expectedVersion: first.version, draft: newRepeatDraft(householdToday()),
+    }, newRequestId());
+  }
+  // The list keeps a series to its next days, so later ones may show only once the earlier ones are gone.
+  for (let round = 0; round < cancelRounds; round += 1) {
+    const left = await openOccurrences(householdId, chore);
+    if (!left.length) return;
+    for (const row of left) {
+      await deleteTask({ householdId, occurrenceId: row.occurrence_id, expectedVersion: row.version }, newRequestId());
+    }
+  }
+  throw new Error('occurrences are left');
 }
