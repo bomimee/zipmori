@@ -37,7 +37,8 @@ export type RepeatFieldErrors = Partial<Record<'interval' | 'weekdays' | 'dayOfM
 export type RepeatReceipt = {
   household_id: string; occurrence_id: string; task_id: string; rule_id: string | null; version: number; generated: number; removed: number;
 };
-type RuleShape = { frequency: RepeatFrequency; interval: number; weekdays?: readonly number[] | null; day_of_month?: number | null; end_date?: string | null };
+/** How often a rule comes back, without who does it. */
+export type RuleShape = { frequency: RepeatFrequency; interval: number; weekdays?: readonly number[] | null; day_of_month?: number | null; end_date?: string | null };
 
 export const isoWeekday = (date: string) => {
   const day = new Date(`${date}T00:00:00Z`).getUTCDay();

@@ -13,7 +13,7 @@ import { TaskForm } from '../TaskForm';
 import { TaskList } from '../TaskList';
 import { fillTaskOccurrences, isoWeekday, isoWeekdayLabels, setTaskRepeat, type RepeatDraft, type TaskRepeat } from '../repeat';
 import {
-  changeTaskStatus, createTask, createTaskRequestId, defaultTaskFilters, deleteTask, getTask, listTaskEvents, listTasks, updateTask,
+  changeTaskStatus, createTask, createTaskRequestId, defaultTaskFilters, deleteTask, formatDue, getTask, listTaskEvents, listTasks, updateTask,
   type Task, type TaskSummary,
 } from '../tasks';
 
@@ -153,8 +153,11 @@ test('TSK-001 explains empty views and pages on', async () => {
       : { rows: [summary('a', '첫 장', { total_count: 51 })], next: { dueDate: today, dueTime: '24:00', id: 'a' } };
   });
   await show(<TaskList householdId="home" onOpen={jest.fn()} onAdd={jest.fn()} onOpenStarter={jest.fn()} />);
-  await fireEvent.press(await screen.findByRole('button', { name: '더 보기' }));
+  // S24-I: what is not read yet counts too.
+  expect(await screen.findByText('전체 · 할 것 51개')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: '더 보기' }));
   expect(await screen.findByRole('button', { name: /^다음 장, / })).toBeTruthy();
+  expect(screen.getByText('전체 · 할 것 51개')).toBeTruthy();
   expect(listTasks).toHaveBeenLastCalledWith({ householdId: 'home', filters: { ...defaultTaskFilters, status: 'READY' }, after: { dueDate: today, dueTime: '24:00', id: 'a' } });
   await fireEvent.press(screen.getByRole('radio', { name: '공동 집안일' }));
   expect(await screen.findByText('함께 맡은 집안일이 없어요.')).toBeTruthy();
@@ -184,6 +187,31 @@ test('S24-F what is to do stands under its day, each with a checkbox (S24-H); �
   expect(screen.getAllByRole('checkbox', { checked: false })).toHaveLength(7);
   expect(screen.queryByText('완료')).toBeNull();
   expect(screen.getByText('전체 · 할 것 6개')).toBeTruthy();
+});
+
+test('S24-I a repeating chore is a line of today and one line of what repeats, which opens its next turn and has no checkbox', async () => {
+  const onOpen = jest.fn();
+  const daily = { task_id: 'dishes', repeating: true, rhythm: { frequency: 'DAILY' as const, interval: 1, weekdays: null, day_of_month: null, end_date: null } };
+  const [tomorrow, later] = [addDays(today, 1), addDays(today, 2)];
+  listed([
+    summary('d0', '설거지', daily), summary('d1', '설거지', { ...daily, due_date: tomorrow }), summary('m', '장보기', { due_date: later }),
+    // As a server before migration 47 gives it: every day of the week, and no rhythm.
+    ...[1, 2, 3].map((days) => summary(`t${days}`, '분리수거', { task_id: 'trash', repeating: true, due_date: addDays(today, days) })),
+  ]);
+  jest.mocked(changeTaskStatus).mockResolvedValue({ status: 'DONE', version: 2 } as never);
+  await show(<TaskList householdId="home" onOpen={onOpen} onAdd={jest.fn()} onOpenStarter={jest.fn()} />);
+  expect((await screen.findAllByRole('header')).map((header) => header.props.children)).toEqual(['오늘', '앞으로', '반복하는 집안일']);
+  expect(screen.getAllByRole('button', { name: /^(설거지|분리수거|장보기), / }).map((row) => row.props.accessibilityLabel)).toEqual([
+    '설거지, 오늘 · 반복 · 담당 나', `장보기, ${formatDue(later, null)} · 담당 나`, '설거지, 매일 · 다음 내일 · 담당 나', '분리수거, 반복 · 다음 내일 · 담당 나',
+  ]);
+  expect(screen.getAllByRole('checkbox').map((entry) => entry.props.accessibilityLabel)).toEqual(['설거지 했어요', '장보기 했어요']);
+  // Counted as listed, before and after today's is checked off.
+  expect(screen.getByText('전체 · 할 것 4개')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('checkbox', { name: '설거지 했어요' }));
+  expect(await screen.findByText('전체 · 할 것 3개')).toBeTruthy();
+  expect(screen.getByRole('button', { name: '설거지, 매일 · 다음 내일 · 담당 나' })).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: '분리수거, 반복 · 다음 내일 · 담당 나' }));
+  expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ occurrence_id: 't1' }));
 });
 
 test('S24-F pages of what was started are all read, and one started between the two reads shows once, as started', async () => {

@@ -347,7 +347,7 @@ test('only signed-in members of the household; the new commands and the reads ma
   });
 });
 
-test('the column and its rule, and what the reads give: their columns as before, then the picture', async (t) => {
+test('the column and its rule, and what the reads give: their columns as before, then the picture (and the rhythm of S24-I)', async (t) => {
   const { db } = await family(t);
   const column = (await db.query(`select format_type(a.atttypid, a.atttypmod) as type, a.attnotnull as required, a.atthasdef as defaulted
     from pg_attribute a where a.attrelid = 'public.tasks'::regclass and a.attname = 'picture' and not a.attisdropped`)).rows;
@@ -369,7 +369,7 @@ test('the column and its rule, and what the reads give: their columns as before,
       + 'repeating boolean, total_count integer, picture text)' },
     { name: 'list_tasks', result: 'TABLE(occurrence_id uuid, task_id uuid, title text, priority text, due_date date, '
       + 'due_time time without time zone, status text, overdue boolean, assignees uuid[], item_id uuid, version integer, '
-      + 'updated_at timestamp with time zone, total_count integer, step_count integer, done_step_count integer, repeating boolean, picture text)' },
+      + 'updated_at timestamp with time zone, total_count integer, step_count integer, done_step_count integer, repeating boolean, picture text, rhythm jsonb)' },
   ]);
   // The arguments of the reads and their defaults are as they were.
   const args = (await db.query(`select p.proname as name, pg_get_function_arguments(p.oid) as args from pg_proc p
@@ -401,7 +401,7 @@ test('what was there stays: the tasks made before have none and read as before',
     const listed = (await db.query("select * from public.list_tasks($1, 'ALL', 'ALL', 'ALL', null, null, null, null, null, 50)", [older])).rows;
     const homed = (await db.query('select * from public.list_home_tasks($1, $2, 5)', [older, 'SHARED'])).rows;
     assert.deepEqual(shown, earlier.shown.map((row) => ({ ...row, picture: null })));
-    assert.deepEqual(listed, earlier.listed.map((row) => ({ ...row, picture: null })));
+    assert.deepEqual(listed, earlier.listed.map((row) => ({ ...row, picture: null, rhythm: null })));
     assert.deepEqual(homed, earlier.homed.map((row) => ({ ...row, picture: null })));
   });
   assert.deepEqual(await stored(db), [{ title: '장보기', picture: null }]);

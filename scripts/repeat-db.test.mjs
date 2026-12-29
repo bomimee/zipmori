@@ -238,7 +238,7 @@ test('a change from one occurrence on keeps done and touched occurrences, replac
   });
 });
 
-test('the whole-period list keeps a series to its next week, assignees and steps follow the rule, and members leave it', async (t) => {
+test('the list keeps a series to today and its next turn (S24-I), assignees and steps follow the rule, and members leave it', async (t) => {
   const { db, home } = await family(t);
   const daily = await asUser(db, owner, () => createTask(db, home, '설거지', [owner, guest], '2027-01-04'));
   await asUser(db, owner, () => rpc(db, 'select public.add_task_step($1, $2, $3, $4, null, $5) as result', [randomUUID(), home, daily.occurrence_id, '헹구기', guest]));
@@ -251,11 +251,12 @@ test('the whole-period list keeps a series to its next week, assignees and steps
   await asUser(db, member, async () => {
     const all = await list(db, home);
     assert.deepEqual(all.map((row) => [row.title, row.due, row.repeating]), [
-      ...days('2027-01-04', '2027-01-10').map((day) => ['설거지', day, true]),
+      ['설거지', '2027-01-04', true], ['설거지', '2027-01-05', true],
       ['관리비', '2027-01-20', true], ['한 번만', '2027-02-01', false],
-    ], 'a daily series shows its next 7 days, a monthly one its next date, not all 94 generated dates');
-    assert.equal(all[0].total_count, 9);
-    assert.deepEqual((await list(db, home, 'WEEK')).map((row) => row.title), Array(7).fill('설거지'));
+    ], 'a daily series shows today and its next turn, a monthly one its next date, not all 94 generated dates');
+    assert.equal(all[0].total_count, 4);
+    assert.deepEqual((await list(db, home, 'WEEK')).map((row) => [row.title, row.due, row.total_count]),
+      [['설거지', '2027-01-04', 2], ['설거지', '2027-01-05', 2]]);
     assert.equal((await db.query('select count(*)::integer as n from public.task_occurrences')).rows[0].n, 91 + 3 + 1);
     const generated = (await series(db, daily.task_id))[5];
     const steps = await db.query('select title, description, assignee_id, step_position, completed_at from public.list_task_steps($1, $2)', [home, generated.id]);
@@ -332,6 +333,91 @@ test('repeat commands check input, version, membership, visibility and their rec
     await assert.rejects(repeat(db, home, occurrence, saved.version, {}), code('PT404', 'NOT_FOUND'));
     assert.deepEqual(await list(db, home), []);
   });
+});
+
+// S24-I: a repeating chore is one line of what is ahead.
+const lines = async (db, household, { view = 'ALL', period = 'ALL', state = 'READY', who = null, words = null, after = null, limit = 50 } = {}) => (await db.query(
+  `select occurrence_id as id, title, due_date::text as due, due_time::text as time, status, rhythm, total_count as total
+   from public.list_tasks($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+  [household, view, period, state, who, words, after?.due ?? null, after ? after.time ?? '24:00' : null, after?.id ?? null, limit],
+)).rows;
+const seen = (rows) => rows.map((row) => `${row.title} ${row.due}`);
+
+test('S24-I of the turns ahead the next one alone is listed, with how often it comes back; what is behind, today or started is as it was', async (t) => {
+  const { db, home } = await family(t);
+  await asUser(db, owner, async () => {
+    const dishes = await createTask(db, home, '설거지', [owner], '2027-01-04');
+    await repeat(db, home, dishes.occurrence_id, 1, { frequency: 'DAILY' });
+    const trash = await createTask(db, home, '분리수거', [owner], '2027-01-06');
+    await repeat(db, home, trash.occurrence_id, 1, { frequency: 'WEEKLY', interval: 2, weekdays: [3, 6], end: '2027-03-31' });
+    const bills = await createTask(db, home, '관리비', [owner], '2027-01-31');
+    await repeat(db, home, bills.occurrence_id, 1, { frequency: 'MONTHLY', day: 31 });
+    await createTask(db, home, '장보기', [owner], '2027-01-07');
+    await createTask(db, home, '사진 정리', [owner], null);
+    const rows = await lines(db, home);
+    assert.deepEqual(rows.map(({ title, due, rhythm, total }) => [title, due, rhythm, total]), [
+      ['설거지', '2027-01-04', { frequency: 'DAILY', interval: 1, weekdays: null, day_of_month: null, end_date: null }, 6],
+      ['설거지', '2027-01-05', { frequency: 'DAILY', interval: 1, weekdays: null, day_of_month: null, end_date: null }, 6],
+      ['분리수거', '2027-01-06', { frequency: 'WEEKLY', interval: 2, weekdays: [3, 6], day_of_month: null, end_date: '2027-03-31' }, 6],
+      ['장보기', '2027-01-07', null, 6],
+      ['관리비', '2027-01-31', { frequency: 'MONTHLY', interval: 1, weekdays: null, day_of_month: 31, end_date: null }, 6],
+      ['사진 정리', null, null, 6],
+    ]);
+    // Page by page the same lines come, each once, and every page knows how many there are.
+    const pages = [];
+    for (let after = null; ;) {
+      const page = await lines(db, home, { after, limit: 2 });
+      if (!page.length) break;
+      assert.ok(page.every((row) => row.total === 6));
+      pages.push(...page);
+      after = page.at(-1).due ? page.at(-1) : { ...page.at(-1), due: 'infinity' };
+    }
+    assert.deepEqual(seen(pages), seen(rows));
+
+    // Done ahead of its day, the turn after it is next; one started ahead is a line of its own.
+    const made = await series(db, dishes.task_id);
+    await status(db, home, made[1].id, 'COMPLETE');
+    assert.deepEqual(seen(await lines(db, home, { words: '설거지' })), ['설거지 2027-01-04', '설거지 2027-01-06']);
+    await status(db, home, made[4].id, 'START');
+    assert.deepEqual(seen(await lines(db, home, { state: 'IN_PROGRESS' })), ['설거지 2027-01-08']);
+    assert.deepEqual(seen(await lines(db, home, { state: 'ALL', words: '설거지' })), ['설거지 2027-01-04', '설거지 2027-01-05', '설거지 2027-01-06', '설거지 2027-01-08']);
+  });
+
+  // Two days on nobody has read the list yet: both days behind are still there, then today, then the next.
+  await setToday(db, '2027-01-07');
+  await asUser(db, owner, async () => {
+    assert.deepEqual(seen(await lines(db, home, { words: '설거지' })), ['설거지 2027-01-04', '설거지 2027-01-06', '설거지 2027-01-07', '설거지 2027-01-09']);
+    assert.deepEqual(seen(await lines(db, home, { state: 'OVERDUE', words: '설거지' })), ['설거지 2027-01-04', '설거지 2027-01-06']);
+    assert.deepEqual(seen(await lines(db, home, { period: 'TODAY', words: '설거지' })), ['설거지 2027-01-04', '설거지 2027-01-06', '설거지 2027-01-07']);
+    // Chores of one day have no order of their own.
+    assert.deepEqual(seen(await lines(db, home, { period: 'WEEK' })).sort(),
+      ['분리수거 2027-01-06', '분리수거 2027-01-09', '설거지 2027-01-04', '설거지 2027-01-06', '설거지 2027-01-07', '설거지 2027-01-09', '장보기 2027-01-07']);
+  });
+});
+
+test('S24-I whose next turn it is: mine and the asked member\'s are the next of their own when the family takes turns; a stopped repeat is listed turn by turn', async (t) => {
+  const { db, home } = await family(t);
+  const { occurrence_id: first, task_id: task } = await asUser(db, owner, () => createTask(db, home, '설거지', [owner], '2027-01-04'));
+  await asUser(db, owner, () => rpc(db, 'select public.set_task_repeat($1, $2, $3, 1, $4, 1, null, null, null, 0, $5::uuid[]) as result',
+    [randomUUID(), home, first, 'DAILY', [owner, member, guest]]));
+  await asUser(db, guest, async () => {
+    assert.deepEqual(seen(await lines(db, home)), ['설거지 2027-01-04', '설거지 2027-01-05']);
+    assert.deepEqual(seen(await lines(db, home, { view: 'MY' })), ['설거지 2027-01-06']);
+    assert.deepEqual(seen(await lines(db, home, { who: member })), ['설거지 2027-01-05']);
+    assert.deepEqual(seen(await lines(db, home, { who: owner })), ['설거지 2027-01-04', '설거지 2027-01-07']);
+    assert.deepEqual(seen(await lines(db, home, { view: 'SHARED' })), []);
+  });
+  // Three later turns were changed by hand; once the repeat stops they are all there is, and all of them are listed.
+  const made = await series(db, task);
+  for (const turn of [made[3], made[10], made[40]]) await asUser(db, owner, () => status(db, home, turn.id, 'COMPLETE'));
+  for (const turn of [made[3], made[10], made[40]]) await asUser(db, owner, () => status(db, home, turn.id, 'REOPEN'));
+  assert.deepEqual(seen(await asUser(db, owner, () => lines(db, home))), ['설거지 2027-01-04', '설거지 2027-01-05']);
+  await asUser(db, owner, () => repeat(db, home, first, 2, {}));
+  const left = await asUser(db, owner, () => lines(db, home));
+  assert.deepEqual(seen(left), ['설거지 2027-01-04', '설거지 2027-01-07', '설거지 2027-01-14', '설거지 2027-02-13']);
+  assert.deepEqual(left.map((row) => row.rhythm), [null, null, null, null]);
+  // Only for the family.
+  await assert.rejects(asUser(db, outsider, () => lines(db, home)), code('42501', 'FORBIDDEN'));
 });
 
 // S24-E: `cancelChore` in the app (src/features/starter/starter.ts) sends these same commands in this order.
