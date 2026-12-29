@@ -14,14 +14,14 @@ const options: ImagePicker.ImagePickerOptions = {
   preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
 };
 
-/** One image from the album (system picker, no permission needed) or the camera (asks first). */
-export async function pickPhoto(source: PhotoSource): Promise<PickResult> {
+/** One image from the album (system picker, no permission needed) or the camera (asks first). `quality`: another than the usual. */
+export async function pickPhoto(source: PhotoSource, { quality = options.quality }: { quality?: number } = {}): Promise<PickResult> {
   if (source === 'camera') {
     const permission = await ImagePicker.requestCameraPermissionsAsync();
     if (!permission.granted) return { kind: 'denied' };
   }
-  const result = source === 'camera' ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
+  const result = source === 'camera' ? await ImagePicker.launchCameraAsync({ ...options, quality }) : await ImagePicker.launchImageLibraryAsync({ ...options, quality });
   const asset = result.canceled ? undefined : result.assets[0];
   if (!asset) return { kind: 'canceled' };
-  return { kind: 'picked', photo: { uri: asset.uri, mimeType: asset.mimeType, fileSize: asset.fileSize, fileName: asset.fileName } };
+  return { kind: 'picked', photo: { uri: asset.uri, mimeType: asset.mimeType, fileSize: asset.fileSize, fileName: asset.fileName, width: asset.width, height: asset.height } };
 }

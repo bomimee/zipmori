@@ -22,7 +22,11 @@ type Panel = { id: string; kind: 'EDIT' | 'FINISH' };
  * the place starts as the one chosen last and a date is given only when wanted. Finishing something asks whether to
  * buy it again. One command runs at a time, as on the shopping list.
  */
-export function FridgeView({ householdId, refreshSignal = 0 }: { householdId: string; refreshSignal?: number }) {
+export function FridgeView({ householdId, refreshSignal = 0, onReadReceipt }: {
+  householdId: string; refreshSignal?: number;
+  /** Opens the screen that fills the fridge from a photo of a receipt (S24-J-B); without it none is offered. */
+  onReadReceipt?: () => void;
+}) {
   const today = householdToday();
   const { asked, busy, run, said, say, hush, request, settle } = useRowCommands(refreshSignal, fridgeErrorMessage, createFridgeRequestId);
   const state = useFridge(householdId, refreshSignal + asked);
@@ -104,6 +108,7 @@ export function FridgeView({ householdId, refreshSignal = 0 }: { householdId: st
       maxLength={shoppingTitleLimit} />
     {/* Asked once there is something to put in, so the list stays near the top and the next thing starts without a date. */}
     {!!draft.title.trim() && <FridgeFields draft={draft} onChange={edit} suggestion={suggest(draft)} error={dateError} disabled={busy} />}
+    {!!onReadReceipt && !draft.title.trim() && <Button variant="outline" label="🧾 영수증으로 채우기" accessibilityLabel="영수증으로 채우기" disabled={busy} onPress={onReadReceipt} />}
     {answered}
     <Card>
       <Heading>{items.length ? `냉장고에 있는 것 ${items.length}개` : '냉장고에 있는 것'}</Heading>

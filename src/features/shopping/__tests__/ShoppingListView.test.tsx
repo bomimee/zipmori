@@ -73,9 +73,9 @@ const wrap = (element: ReactElement) => <SafeAreaProvider initialMetrics={{
   frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, bottom: 0, left: 0, right: 0 },
 }}>{element}</SafeAreaProvider>;
 const show = (element: ReactElement) => render(wrap(element));
-const view = (extra: { refreshSignal?: number; onOpenConsumable?: (id: string) => void; onPutAway?: () => void; householdId?: string } = {}) =>
+const view = (extra: { refreshSignal?: number; onOpenConsumable?: (id: string) => void; onPutAway?: () => void; onReadReceipt?: () => void; householdId?: string } = {}) =>
   <ShoppingListView householdId={extra.householdId ?? 'home'} refreshSignal={extra.refreshSignal} onOpenConsumable={extra.onOpenConsumable ?? jest.fn()}
-    onPutAway={extra.onPutAway ?? jest.fn()} />;
+    onPutAway={extra.onPutAway ?? jest.fn()} onReadReceipt={extra.onReadReceipt ?? jest.fn()} />;
 
 type Host = ReturnType<typeof screen.getByRole>;
 const isBox = (node: Host) => node.props.role === 'checkbox';
@@ -995,4 +995,12 @@ test('S24-J-A one vegetable put in from its row has its place and its recommende
   await fireEvent.press(await screen.findByRole('button', { name: '냉장고에 넣기: 감자' }));
   await fireEvent.press(chip('냉장고에 넣기'));
   await waitFor(() => expect(said()).toEqual(['냉장고에 넣었어요: 감자. 권장 날짜는 서버를 업데이트한 뒤부터 저장돼요.']));
+});
+
+test('S24-J-B a receipt can be read whatever is on the list, also when nothing was bought', async () => {
+  const onReadReceipt = jest.fn();
+  jest.mocked(getShoppingList).mockResolvedValue({ supplies: [], items: [], bought: [] });
+  await show(view({ onReadReceipt }));
+  await fireEvent.press(await screen.findByRole('button', { name: '영수증으로 냉장고 채우기' }));
+  expect(onReadReceipt).toHaveBeenCalledTimes(1);
 });

@@ -17,14 +17,15 @@ export function ShoppingScreen() {
   const { selected } = useHousehold();
   const { view } = useLocalSearchParams<{ view?: string }>();
   const fridge = view === 'fridge';
+  const readReceipt = () => router.push('/put-away?receipt=1');
   return <Screen title="장보기">
     <View style={styles.views}>
       <PillButton label="🛒 살 것" accessibilityLabel="살 것 보기" selected={!fridge} onPress={() => router.setParams({ view: undefined })} />
       <PillButton label="🧊 냉장고" accessibilityLabel="냉장고 보기" selected={fridge} onPress={() => router.setParams({ view: 'fridge' })} />
     </View>
-    {selected && (fridge ? <FridgeView key={selected.id} householdId={selected.id} refreshSignal={signal} />
+    {selected && (fridge ? <FridgeView key={selected.id} householdId={selected.id} refreshSignal={signal} onReadReceipt={readReceipt} />
       : <ShoppingListView key={selected.id} householdId={selected.id} refreshSignal={signal}
-        onOpenConsumable={(consumableId) => router.push(`/consumables/${consumableId}`)} onPutAway={() => router.push('/put-away')} />)}
+        onOpenConsumable={(consumableId) => router.push(`/consumables/${consumableId}`)} onPutAway={() => router.push('/put-away')} onReadReceipt={readReceipt} />)}
   </Screen>;
 }
 
