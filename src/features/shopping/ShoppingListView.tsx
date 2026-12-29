@@ -11,6 +11,7 @@ import { householdToday } from '@/shared/dates';
 import { FIELD, useRowCommands, type Done as DoneWith } from '@/shared/rowCommands';
 import { a11yState } from '@/shared/ui/a11y';
 import { Body, Button, Card, ChipButton, EmptyState, Heading, StatusMessage } from '@/shared/ui/components';
+import { CheckMark } from '@/shared/ui/CheckMark';
 import { QuickAddField } from '@/shared/ui/QuickAddField';
 import { colors } from '@/shared/ui/theme';
 import {
@@ -38,7 +39,7 @@ function CheckRow({ title, detail, checked, disabled, onPress }: { title: string
   return <ReusableButton variant="outline" className="h-auto sm:h-auto" role="checkbox" accessibilityLabel={detail ? `${title} 샀어요, ${detail}` : `${title} 샀어요`}
     {...a11yState({ checked })} disabled={disabled} onPress={onPress} style={[styles.row, disabled && { opacity: 0.45 }]}>
     <View style={styles.rowContent}>
-      <View style={[styles.box, checked && styles.boxOn]}>{checked && <Text style={styles.tick}>✓</Text>}</View>
+      <CheckMark checked={checked} />
       <View style={styles.rowText}>
         <ReusableText style={[styles.rowTitle, checked && styles.rowTitleOn]}>{title}</ReusableText>
         {!!detail && <ReusableText style={styles.rowDetail}>{detail}</ReusableText>}
@@ -240,12 +241,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
   },
   rowContent: { flexDirection: 'row', alignItems: 'center', gap: 12, flexGrow: 1, flexShrink: 1 },
-  box: {
-    width: 26, height: 26, borderRadius: 8, borderWidth: 2, borderColor: colors.primary, backgroundColor: colors.surface,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  boxOn: { borderColor: colors.sageText, backgroundColor: colors.sage },
-  tick: { fontSize: 16, lineHeight: 20, fontWeight: '700', color: colors.sageText },
   rowText: { flexShrink: 1, gap: 2 },
   rowTitle: { fontSize: 16, fontWeight: '600', color: colors.text },
   rowTitleOn: { color: colors.muted, textDecorationLine: 'line-through' },

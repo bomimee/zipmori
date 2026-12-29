@@ -2,10 +2,10 @@ import { cycleUnits, maxCycleValue } from '@/features/consumables/consumables';
 import { deadlineCategories } from '@/features/deadlines/deadlines';
 import { isTaskPicture } from '@/features/tasks/pictures';
 import { fillTaskOccurrences, setTaskRepeat } from '@/features/tasks/repeat';
-import { defaultTaskFilters, deleteTask, listTasks, type TaskSummary } from '@/features/tasks/tasks';
+import { defaultTaskFilters, deleteTask, getTask, listTasks, type Task, type TaskSummary } from '@/features/tasks/tasks';
 import { cancelChore, listRepeatingChores, starterChores, starterConsumables, starterDeadlines, starterGroups, titleKey } from '../starter';
 
-jest.mock('@/features/tasks/tasks', () => ({ ...jest.requireActual('@/features/tasks/tasks'), listTasks: jest.fn(), deleteTask: jest.fn() }));
+jest.mock('@/features/tasks/tasks', () => ({ ...jest.requireActual('@/features/tasks/tasks'), listTasks: jest.fn(), deleteTask: jest.fn(), getTask: jest.fn() }));
 jest.mock('@/features/tasks/repeat', () => ({ ...jest.requireActual('@/features/tasks/repeat'), fillTaskOccurrences: jest.fn(), setTaskRepeat: jest.fn() }));
 
 const row = (title: string, repeating = true) => ({ occurrence_id: `o-${title}`, task_id: `t-${title}`, title, repeating }) as TaskSummary;
@@ -87,6 +87,8 @@ describe('S24-E taking a chore out', () => {
   let sent: string[];
   const chore = { taskId: 'laundry', title: '빨래 돌리기' };
   let request = 0;
+  const told = jest.fn();
+  const weekly = { rule_id: 'rule', frequency: 'WEEKLY', interval: 2, weekdays: [1, 4], day_of_month: null, starts_on: '2026-12-01', end_date: null, notify_before: 0, active: true, scheduled_date: null };
   const newId = () => `request-${++request}`;
   const serve = (list: Row[], repeating = true, untouched: string[] = []) => {
     rows = list.map(({ id, due, status = 'READY', task = 'laundry', time, far = false }) => ({
@@ -112,7 +114,35 @@ describe('S24-E taking a chore out', () => {
       return {} as never;
     });
   };
-  beforeEach(() => { sent = []; request = 0; });
+  beforeEach(() => {
+    sent = [];
+    request = 0;
+    jest.mocked(getTask).mockResolvedValue({ repeat: weekly } as Task);
+  });
+
+  test('S24-H how often it came back is read before the repeat is stopped, and told', async () => {
+    serve([{ id: 'today', due: '2026-12-23' }]);
+    jest.mocked(getTask).mockImplementation(async (household, id) => {
+      sent.push(`read ${household} ${id}`);
+      return { repeat: weekly } as Task;
+    });
+    told.mockImplementation(() => { sent.push('told'); });
+    await cancelChore('home', chore, told, newId);
+    expect(sent).toEqual(['read home today', 'told', 'stop today v1 false request-1', 'delete today v2 request-2']);
+    expect(told.mock.calls).toEqual([[{ every: 'WEEKLY', interval: '2', weekdays: [1, 4], dayOfMonth: '' }]]);
+  });
+
+  test('S24-H a rhythm that cannot be read, or a task that does not repeat, tells nothing and is taken out all the same', async () => {
+    serve([{ id: 'today', due: '2026-12-23' }]);
+    jest.mocked(getTask).mockRejectedValueOnce(new Error('offline'));
+    await cancelChore('home', chore, told, newId);
+    expect(rows).toEqual([]);
+    serve([{ id: 'once', due: '2026-12-23' }], false);
+    await cancelChore('home', chore, told, newId);
+    expect(rows).toEqual([]);
+    expect(told).not.toHaveBeenCalled();
+    expect(getTask).toHaveBeenCalledTimes(1);
+  });
 
   test('stops at the earliest one still to do, started or not, then deletes what is left, near and far; another task of the name stays', async () => {
     serve([
@@ -120,14 +150,14 @@ describe('S24-E taking a chore out', () => {
       { id: 'other', due: '2026-12-01', task: 'other-laundry' }, { id: 'other-2', due: '2026-12-02', task: 'other-laundry' }, { id: 'late', due: '2026-12-21' }, { id: 'today', due: '2026-12-23' }, { id: 'next', due: '2026-12-26' },
       { id: 'moved', due: '2027-02-01', far: true }, { id: 'started', due: '2026-12-20', status: 'IN_PROGRESS' },
     ], true, ['today', 'next']);
-    await cancelChore('home', chore, newId);
+    await cancelChore('home', chore, told, newId);
     expect(sent).toEqual(['stop started v1 false request-1', 'delete started v2 request-2', 'delete late v1 request-3', 'delete moved v1 request-4']);
     expect(rows.map((entry) => entry.occurrence_id)).toEqual(['other', 'other-2']);
   });
 
   test('a far one that was changed is deleted once nothing nearer hides it', async () => {
     serve([{ id: 'today', due: '2026-12-23', time: '09:00:00' }, { id: 'early', due: '2026-12-23', time: '08:00:00' }, { id: 'moved', due: '2027-02-01', far: true }]);
-    await cancelChore('home', chore, newId);
+    await cancelChore('home', chore, told, newId);
     expect(sent).toEqual(['stop early v1 false request-1', 'delete early v2 request-2', 'delete today v1 request-3', 'delete moved v1 request-4']);
     expect(rows).toEqual([]);
     expect(jest.mocked(listTasks).mock.calls.every(([input]) => input.householdId === 'home' && input.filters.query === '빨래 돌리기' && input.filters.period === 'ALL' && input.filters.view === 'ALL')).toBe(true);
@@ -135,17 +165,17 @@ describe('S24-E taking a chore out', () => {
 
   test('what does not repeat is only deleted, what is already gone sends nothing, and a refusal is the caller\'s to tell', async () => {
     serve([{ id: 'once', due: '2026-12-23' }], false);
-    await cancelChore('home', chore, newId);
+    await cancelChore('home', chore, told, newId);
     expect(sent).toEqual(['delete once v1 request-1']);
-    await cancelChore('home', chore, newId);
+    await cancelChore('home', chore, told, newId);
     expect(sent).toHaveLength(1);
 
     serve([{ id: 'today', due: '2026-12-23' }]);
     jest.mocked(setTaskRepeat).mockRejectedValueOnce({ code: 'PT409', message: 'TASK_CHANGED' });
-    await expect(cancelChore('home', chore, newId)).rejects.toMatchObject({ message: 'TASK_CHANGED' });
+    await expect(cancelChore('home', chore, told, newId)).rejects.toMatchObject({ message: 'TASK_CHANGED' });
     expect(rows).toHaveLength(1);
     // A server that never lets go does not keep the screen waiting for ever.
     jest.mocked(deleteTask).mockResolvedValue({} as never);
-    await expect(cancelChore('home', chore, newId)).rejects.toThrow('occurrences are left');
+    await expect(cancelChore('home', chore, told, newId)).rejects.toThrow('occurrences are left');
   });
 });

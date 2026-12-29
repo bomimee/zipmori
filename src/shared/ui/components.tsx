@@ -84,17 +84,18 @@ export function Button({ label, onPress, disabled = false, variant = 'primary', 
 // A tappable list entry: a title with an optional secondary line, read as one label.
 /**
  * `leading` sits before the text, as decoration: the row is still read as its title and detail. `urgent` (S24-B) gives
- * the second line the color of a warning; its words say why.
+ * the second line the color of a warning; its words say why. `done` (S24-H) crosses the title out, as on the shopping
+ * list; the checkbox beside the row and its words say so too.
  */
-export function ListRow({ title, detail, onPress, disabled = false, leading, urgent = false }: {
-  title: string; detail?: string; onPress: () => void; disabled?: boolean; leading?: ReactNode; urgent?: boolean;
+export function ListRow({ title, detail, onPress, disabled = false, leading, urgent = false, done = false }: {
+  title: string; detail?: string; onPress: () => void; disabled?: boolean; leading?: ReactNode; urgent?: boolean; done?: boolean;
 }) {
   // h-auto: on the web the Reusables size classes (h-10, sm:h-9) come after React Native Web's own and beat the
   // `height: 'auto'` of the row style, so a row whose text wraps past its 56px spilled over its neighbours (S23-D).
   return <ReusableButton variant="outline" className="h-auto sm:h-auto" accessibilityRole="button" accessibilityLabel={detail ? `${title}, ${detail}` : title} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={[styles.row, disabled && { opacity: 0.45 }]}>
     <View style={styles.rowContent}>
       {leading}
-      <View style={styles.rowText}><ReusableText style={styles.rowTitle}>{title}</ReusableText>{!!detail && <ReusableText style={[styles.rowDetail, urgent && { color: colors.danger }]}>{detail}</ReusableText>}</View>
+      <View style={styles.rowText}><ReusableText style={[styles.rowTitle, done && styles.rowTitleDone]}>{title}</ReusableText>{!!detail && <ReusableText style={[styles.rowDetail, urgent && { color: colors.danger }]}>{detail}</ReusableText>}</View>
     </View>
   </ReusableButton>;
 }
@@ -230,7 +231,8 @@ const styles = StyleSheet.create({
   // flexGrow: the web Reusables button centers its content with a class that beats justifyContent; filling the row keeps
   // the text at the start, as on native.
   rowContent: { flexDirection: 'row', alignItems: 'center', gap: 12, flexGrow: 1, flexShrink: 1 },
-  rowText: { flexShrink: 1, gap: 2 }, rowTitle: { fontSize: 16, fontWeight: '600', color: colors.text }, rowDetail: { fontSize: 14, color: colors.muted },
+  rowText: { flexShrink: 1, gap: 2 }, rowTitle: { fontSize: 16, fontWeight: '600', color: colors.text },
+  rowTitleDone: { color: colors.muted, textDecorationLine: 'line-through' }, rowDetail: { fontSize: 14, color: colors.muted },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.small },
   empty: { flexDirection: 'row', alignItems: 'center', gap: spacing.small },
   chip: { paddingHorizontal: 12, maxWidth: '100%' },

@@ -1,5 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { Button, StatusMessage } from '@/shared/ui/components';
+import { StatusMessage } from '@/shared/ui/components';
 import { colors } from '@/shared/ui/theme';
 
 /** S24-F: ✓ for what was done, a broken circle with a line for what was passed over. The words beside it say the same. */
@@ -10,17 +10,11 @@ export function TaskMark({ done }: { done: boolean }) {
   </View>;
 }
 
-/** What became of a chore, in the place its row had, with a way back when there is one. */
-export function AnsweredTask({ done, text, problem = '', undo }: {
-  done: boolean; text: string; problem?: string; undo?: { label: string; disabled: boolean; onPress: () => void };
-}) {
+/** A passed-over chore that was done after all, in the place its row had in '지난 기록'. */
+export function AnsweredTask({ text }: { text: string }) {
   return <View style={styles.answered}>
-    <View style={styles.line}>
-      <TaskMark done={done} />
-      <View style={styles.text}><StatusMessage>{text}</StatusMessage></View>
-      {undo && <Button variant="outline" label="되돌리기" accessibilityLabel={undo.label} disabled={undo.disabled} onPress={undo.onPress} />}
-    </View>
-    {!!problem && <Text accessibilityRole="alert" accessibilityLiveRegion="polite">{problem}</Text>}
+    <TaskMark done />
+    <View style={styles.text}><StatusMessage>{text}</StatusMessage></View>
   </View>;
 }
 
@@ -30,7 +24,9 @@ const styles = StyleSheet.create({
   tick: { fontSize: 16, lineHeight: 20, fontWeight: '700', color: colors.sageText },
   skipped: { borderWidth: 2, borderStyle: 'dashed', borderColor: colors.muted },
   dash: { width: 10, height: 2.5, backgroundColor: colors.muted },
-  answered: { gap: 8, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.background },
-  line: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  answered: {
+    flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1,
+    borderColor: colors.border, backgroundColor: colors.background,
+  },
   text: { flex: 1 },
 });

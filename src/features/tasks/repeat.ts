@@ -71,6 +71,10 @@ export type RepeatPlanErrors = Pick<RepeatFieldErrors, 'interval' | 'weekdays' |
 export const oncePlan: RepeatPlan = { every: 'ONCE', interval: '1', weekdays: null, dayOfMonth: null };
 /** A common chore (S23-C): how often is the household's to say, so nothing is filled in. */
 export const openPlan: RepeatPlan = { every: '', interval: '1', weekdays: [], dayOfMonth: '' };
+/** How often a rule that is there comes back, as choices to make again (S24-H); null when nothing repeats. */
+export const planOfRepeat = (repeat: TaskRepeat | null): RepeatPlan | null => (repeat?.active ? {
+  every: repeat.frequency, interval: String(repeat.interval), weekdays: repeat.weekdays ?? [], dayOfMonth: repeat.day_of_month ? String(repeat.day_of_month) : '',
+} : null);
 /** The plan as TSK-005's form values: no end date, no early reminder and the same people every time. */
 export const planDraft = (plan: RepeatPlan, start: string): RepeatDraft => {
   const base = newRepeatDraft(start);

@@ -41,8 +41,8 @@ const without = <Value,>(record: Record<string, Value>, id: string) => Object.fr
 
 /**
  * S23-C: common chores to pick and register in one go, and shortcuts for what needs a date or an item. How often each
- * chore comes back is asked when it is picked and nothing is filled in for the household (S24-C). A chore it already
- * repeats cannot be picked again; it can be taken out (S24-E).
+ * chore comes back is asked when it is turned on and nothing is filled in for the household (S24-C). Every chore is a
+ * switch (S24-H): on for one that is registered or about to be, and turning a registered one off takes it out (S24-E).
  */
 export function StarterKit({ householdId, onViewTasks, onAddDeadline, onAddConsumable }: Props) {
   const { session } = useAuth();
@@ -60,8 +60,8 @@ export function StarterKit({ householdId, onViewTasks, onAddDeadline, onAddConsu
   const [saving, setSaving] = useState<{ at: number; of: number } | null>(null);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
-  // S24-E: taking a chore out is asked and told in its own place, as the list is long. `unfinished`: what a
-  // failure may have left, so the chore is not offered again before it is gone.
+  // S24-E: turning a registered chore off is asked and told in its own place, as the list is long. `unfinished`: what
+  // a failure may have left, so the chore stays on until it is gone.
   const [confirming, setConfirming] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState<string | null>(null);
   const [unfinished, setUnfinished] = useState<Record<string, RepeatingChore[]>>({});
@@ -95,16 +95,19 @@ export function StarterKit({ householdId, onViewTasks, onAddDeadline, onAddConsu
     forgetErrors(chore);
   };
   const detailOf = (chore: StarterChore) => {
-    if (unfinished[chore.id]) return '취소가 덜 끝났어요';
+    if (unfinished[chore.id]) return '아직 다 꺼지지 않았어요';
     if (isDone(chore)) return '등록했어요';
-    if (isThere(chore)) return '이미 반복 중이에요';
+    if (isThere(chore)) return '반복 중이에요';
     // Only what was chosen is told; the choices themselves are right below.
     const plan = planOf(chore);
     const today = householdToday();
-    const chosenRhythm = picked.includes(chore.id) && !Object.keys(validateRepeatPlan(plan, today)).length
+    const on = picked.includes(chore.id);
+    const chosenRhythm = on && !Object.keys(validateRepeatPlan(plan, today)).length
       && (plan.every === 'ONCE' ? '오늘 한 번만' : describeRepeatDraft(planDraft(plan, today)));
     const outcome = outcomes[chore.id];
-    return [chosenRhythm, outcome?.state === 'failed' && (outcome.half ? '반복 설정이 남았어요' : '등록하지 못했어요')].filter(Boolean).join(' · ') || undefined;
+    // The switch of a registered chore is on as well, so one that is not yet says so.
+    const state = outcome?.state === 'failed' ? (outcome.half ? '반복 설정이 남았어요' : '등록하지 못했어요') : on && '등록 전';
+    return [chosenRhythm, state].filter(Boolean).join(' · ') || undefined;
   };
 
   const register = () => void run(async () => {
@@ -156,9 +159,9 @@ export function StarterKit({ householdId, onViewTasks, onAddDeadline, onAddConsu
     if (reasons.length) setError(`${reasons.length}개를 등록하지 못했어요. ${reasons[0]} 다시 누르면 남은 것만 보내요.`);
   });
 
-  // Every repeating task of this name, and the one just made here even if it is for once.
+  // Every repeating task of this name, and the one just made here even if it is for once or its repeat failed.
   const registeredAs = (chore: StarterChore): RepeatingChore[] => {
-    const made = isDone(chore) ? slots.current[chore.id]?.receipt : null;
+    const made = isDone(chore) || isHalf(chore) ? slots.current[chore.id]?.receipt : null;
     const rows = [
       ...unfinished[chore.id] ?? [], ...(made ? [{ taskId: made.task_id, title: chore.title }] : []),
       ...(existing.value ?? []).filter((row) => titleKey(row.title) === titleKey(chore.title)),
@@ -170,30 +173,30 @@ export function StarterKit({ householdId, onViewTasks, onAddDeadline, onAddConsu
     clearMessages();
     setCancelling(chore.id);
     try {
-      for (const row of rows) await cancelChore(householdId, row);
-      // As it was before it was picked: registering it again is a new request.
+      // How often it came back is kept for turning it on again.
+      for (const row of rows) await cancelChore(householdId, row, (plan) => setPlans((current) => ({ ...current, [chore.id]: plan })));
+      // Registering it again is a new request.
       delete slots.current[chore.id];
       setUnfinished((current) => without(current, chore.id));
       setOutcomes((current) => without(current, chore.id));
-      setPlans((current) => without(current, chore.id));
       setPicked((current) => current.filter((id) => id !== chore.id));
       existing.change((current) => current.filter((row) => !rows.some((gone) => gone.taskId === row.taskId)));
-      setTold({ id: chore.id, text: '등록을 취소했어요.', failed: false });
+      setTold({ id: chore.id, text: '껐어요.', failed: false });
     } catch (nextError) {
       setUnfinished((current) => ({ ...current, [chore.id]: rows }));
-      setTold({ id: chore.id, text: `${taskErrorMessage(nextError)} 다시 누르면 남은 것만 취소해요.`, failed: true });
+      setTold({ id: chore.id, text: `${taskErrorMessage(nextError)} 다시 끄면 남은 것만 지워요.`, failed: true });
     }
     setConfirming(null);
     setCancelling(null);
     setReload((value) => value + 1);
   });
 
-  const registerLabel = saving ? `등록하는 중… (${saving.at}/${saving.of})` : chosen.length ? `고른 ${chosen.length}개 등록` : '등록할 일을 골라 주세요';
+  const registerLabel = saving ? `등록하는 중… (${saving.at}/${saving.of})` : chosen.length ? `새로 켠 ${chosen.length}개 등록` : '새로 할 일을 켜 주세요';
 
   return <>
     <Card>
       <Heading>자주 하는 집안일</Heading>
-      <Body>고른 일마다 얼마나 자주 할지 정해서 한 번에 등록해요.</Body>
+      <Body>켠 일마다 얼마나 자주 할지 골라서 한 번에 등록해요. 끄면 반복이 멈춰요.</Body>
       {existing.status === 'loading' ? <Feedback state="loading" /> : <>
         {existing.status === 'error' && <>
           <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>이미 반복 중인 집안일을 확인하지 못했어요. 같은 일이 두 번 등록될 수 있어요.</Text>
@@ -204,16 +207,20 @@ export function StarterKit({ householdId, onViewTasks, onAddDeadline, onAddConsu
           {group.chores.map((chore) => {
             const there = isThere(chore);
             const on = !there && picked.includes(chore.id);
+            // One whose repeat failed is on the family's list already, so turning it off takes it out as well.
+            const listed = there || (on && isHalf(chore));
             return <View key={chore.id} style={styles.chore}>
-              {there ? <View style={styles.registered}>
-                <View accessible accessibilityLabel={`${chore.title}, ${detailOf(chore)}`} style={styles.registeredText}><Text style={styles.label}>{chore.title}</Text><Text style={styles.detail}>{detailOf(chore)}</Text></View>
-                {confirming !== chore.id && <Button variant="outline" label="등록 취소" accessibilityLabel={`${chore.title} 등록 취소`} disabled={busy}
-                  onPress={() => { clearMessages(); setConfirming(chore.id); }} />}
-              </View> : <ToggleRow label={chore.title} detail={detailOf(chore)} value={on} onChange={(next) => toggle(chore, next)} disabled={busy} />}
-              {there && confirming === chore.id && <View style={styles.confirm}>
-                <Body>{`'${chore.title}' 등록을 취소할까요? 반복이 멈추고, 아직 안 한 일은 가족 모두의 목록에서 사라져요. 지난 기록은 남아요.`}</Body>
+              <ToggleRow label={chore.title} detail={detailOf(chore)} value={there || on} disabled={busy}
+                onChange={(next) => {
+                  if (!listed) { toggle(chore, next); return; }
+                  // On until it is really off; pressed again while it asks, it stays on.
+                  clearMessages();
+                  setConfirming(confirming === chore.id ? null : chore.id);
+                }} />
+              {listed && confirming === chore.id && <View style={styles.confirm}>
+                <Body>{`'${chore.title}'을(를) 끌까요? 반복이 멈추고, 아직 안 한 일은 가족 모두의 목록에서 사라져요. 지난 기록은 남아요.`}</Body>
                 <View style={styles.buttons}>
-                  <View style={styles.half}><Button variant="danger" label={cancelling === chore.id ? '취소하는 중…' : '취소할게요'} disabled={busy} onPress={() => cancel(chore)} /></View>
+                  <View style={styles.half}><Button variant="danger" label={cancelling === chore.id ? '끄는 중…' : '끌게요'} disabled={busy} onPress={() => cancel(chore)} /></View>
                   <View style={styles.half}><Button variant="outline" label="그대로 둘게요" disabled={busy} onPress={() => setConfirming(null)} /></View>
                 </View>
               </View>}
@@ -227,7 +234,7 @@ export function StarterKit({ householdId, onViewTasks, onAddDeadline, onAddConsu
             </View>;
           })}
         </View>)}
-        {members.status === 'ready' && <MultiChoiceGroup label="담당자 (고른 일 모두)" options={assigneeChoices} values={assignees} error={assigneeError || undefined}
+        {members.status === 'ready' && <MultiChoiceGroup label="담당자 (새로 켠 일 모두)" options={assigneeChoices} values={assignees} error={assigneeError || undefined}
           disabled={busy} onChange={(next) => { setAssignees(next); setAssigneeError(''); clearMessages(); }} />}
         {members.status === 'loading' && <Body>가족 목록을 불러오고 있어요.</Body>}
         {members.status === 'error' && <>
@@ -259,9 +266,6 @@ const styles = StyleSheet.create({
   groupTitle: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   groupName: { fontSize: 16, fontWeight: '700', color: colors.text },
   chore: { gap: spacing.small },
-  registered: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  registeredText: { flex: 1, gap: 2 },
-  detail: { fontSize: 14, color: colors.muted },
   confirm: { gap: spacing.small, padding: 12, borderRadius: 16, backgroundColor: colors.soft },
   buttons: { flexDirection: 'row', gap: spacing.small },
   half: { flex: 1 },

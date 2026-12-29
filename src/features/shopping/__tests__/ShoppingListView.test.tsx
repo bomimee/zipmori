@@ -215,15 +215,15 @@ test('the list shows what waits (the due consumables first, then the written lin
   for (const sender of senders()) expect(sender).not.toBeDisabled();
 
   // The box is drawn checked only for what was bought, and a bought name is struck through.
-  expect(within(box(labels.rice, true)).getByText('✓')).toBeTruthy();
-  expect(within(box(labels.milk)).queryByText('✓')).toBeNull();
+  expect(within(box(labels.rice, true)).getByText('✓', { includeHiddenElements: true })).toBeTruthy();
+  expect(within(box(labels.milk)).queryByText('✓', { includeHiddenElements: true })).toBeNull();
   expect(StyleSheet.flatten(within(box(labels.rice, true)).getByText('쌀').props.style)).toMatchObject({ textDecorationLine: 'line-through' });
   expect(StyleSheet.flatten(within(box(labels.milk)).getByText('우유').props.style).textDecorationLine).toBeUndefined();
   expect(square(box(labels.rice, true), '쌀')).toMatchObject({ backgroundColor: colors.sage, borderColor: colors.sageText });
   expect(square(box(labels.milk), '우유')).toMatchObject({ backgroundColor: colors.surface, borderColor: colors.primary });
   expect(texts(box(labels.milk))).toEqual(['우유', '적은 사람: 아빠']);
-  expect(texts(box(labels.rice, true))).toEqual(['✓', '쌀', '산 사람: 엄마 · 어제']);
-  expect(texts(box(labels.bulb, true))).toEqual(['✓', '전구', '어제']);
+  expect(texts(box(labels.rice, true))).toEqual(['쌀', '산 사람: 엄마 · 어제']);
+  expect(texts(box(labels.bulb, true))).toEqual(['전구', '어제']);
   // Each row is as tall as a touch needs, and so is the chip beside it.
   expect(StyleSheet.flatten(box(labels.milk).props.style)).toMatchObject({ minHeight: 56 });
   expect(StyleSheet.flatten(chip('목록에서 지우기: 우유').props.style)).toMatchObject({ minHeight: 48 });

@@ -1,8 +1,8 @@
 import type { CycleUnit } from '@/features/consumables/consumables';
 import type { DeadlineCategory } from '@/features/deadlines/deadlines';
 import type { TaskPicture } from '@/features/tasks/pictures';
-import { fillTaskOccurrences, newRepeatDraft, setTaskRepeat } from '@/features/tasks/repeat';
-import { createTaskRequestId, defaultTaskFilters, deleteTask, listTasks, type TaskCursor, type TaskSummary } from '@/features/tasks/tasks';
+import { fillTaskOccurrences, newRepeatDraft, planOfRepeat, setTaskRepeat, type RepeatPlan } from '@/features/tasks/repeat';
+import { createTaskRequestId, defaultTaskFilters, deleteTask, getTask, listTasks, type TaskCursor, type TaskSummary } from '@/features/tasks/tasks';
 import { householdToday } from '@/shared/dates';
 
 // S23-C: ready-made household routines. Chores become tasks in one go, each as often as the household says (TSK-002
@@ -100,11 +100,16 @@ const cancelRounds = 100;
  * S24-E: takes a registered chore out again, with the commands there already are. The repeat stops at the earliest
  * occurrence still to do, which takes the untouched ones after it along (TSK-005), and what is left to do is deleted
  * one by one. What was finished stays as history. Everything is read again first, so doing it once more after a
- * failure goes on from where it stopped.
+ * failure goes on from where it stopped. S24-H: `onStop` gets how often it came back before that is gone, so turning
+ * it on again need not ask; when that cannot be read the chore is taken out all the same.
  */
-export async function cancelChore(householdId: string, chore: RepeatingChore, newRequestId: () => string = createTaskRequestId): Promise<void> {
+export async function cancelChore(
+  householdId: string, chore: RepeatingChore, onStop: (plan: RepeatPlan) => void = () => undefined, newRequestId: () => string = createTaskRequestId,
+): Promise<void> {
   const [first] = await openOccurrences(householdId, chore);
   if (first?.repeating) {
+    const plan = await getTask(householdId, first.occurrence_id).then((task) => planOfRepeat(task.repeat), () => null);
+    if (plan) onStop(plan);
     await setTaskRepeat({
       householdId, occurrenceId: first.occurrence_id, expectedVersion: first.version, draft: newRepeatDraft(householdToday()),
     }, newRequestId());

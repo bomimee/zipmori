@@ -71,7 +71,7 @@ export function TaskHistory({ householdId, refreshSignal = 0, onOpen }: { househ
       <Heading>{formatDay(day, today)}</Heading>
       {rows.map((row) => {
         // Read again since then, it is a done one with a mark of its own.
-        if (row.status === 'SKIPPED' && righted[row.occurrence_id]) return <AnsweredTask key={row.occurrence_id} done text={righted[row.occurrence_id]} />;
+        if (row.status === 'SKIPPED' && righted[row.occurrence_id]) return <AnsweredTask key={row.occurrence_id} text={righted[row.occurrence_id]} />;
         const done = row.status === 'DONE';
         // Beside its button a passed-over one has room for the picture or the face, and its words say who.
         return <View key={row.occurrence_id} style={styles.entry}>
