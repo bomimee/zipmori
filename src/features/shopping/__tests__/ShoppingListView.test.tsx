@@ -3,6 +3,7 @@ import { AppState, Linking, StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { addFridgeItem } from '@/features/fridge/fridge';
+import { addDays, formatDay, householdToday } from '@/shared/dates';
 import { colors } from '@/shared/ui/theme';
 import { ShoppingListView } from '../ShoppingListView';
 import {
@@ -72,8 +73,9 @@ const wrap = (element: ReactElement) => <SafeAreaProvider initialMetrics={{
   frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, bottom: 0, left: 0, right: 0 },
 }}>{element}</SafeAreaProvider>;
 const show = (element: ReactElement) => render(wrap(element));
-const view = (extra: { refreshSignal?: number; onOpenConsumable?: (id: string) => void; householdId?: string } = {}) =>
-  <ShoppingListView householdId={extra.householdId ?? 'home'} refreshSignal={extra.refreshSignal} onOpenConsumable={extra.onOpenConsumable ?? jest.fn()} />;
+const view = (extra: { refreshSignal?: number; onOpenConsumable?: (id: string) => void; onPutAway?: () => void; householdId?: string } = {}) =>
+  <ShoppingListView householdId={extra.householdId ?? 'home'} refreshSignal={extra.refreshSignal} onOpenConsumable={extra.onOpenConsumable ?? jest.fn()}
+    onPutAway={extra.onPutAway ?? jest.fn()} />;
 
 type Host = ReturnType<typeof screen.getByRole>;
 const isBox = (node: Host) => node.props.role === 'checkbox';
@@ -650,14 +652,15 @@ test('S24-B food that was bought goes in the fridge from its row, once, without 
   await fireEvent.press(chip('냉장고에 넣기: 쌀'));
   const form = () => within(screen.getByLabelText('쌀 냉장고에 넣기'));
   expect(form().getByLabelText('이름').props.value).toBe('쌀');
-  expect(form().getByRole('radio', { name: '🥬 냉장' }).props.accessibilityState).toMatchObject({ checked: true });
+  // S24-J-A: where its name says it goes.
+  expect(form().getByRole('radio', { name: '🥫 실온' }).props.accessibilityState).toMatchObject({ checked: true });
   await fireEvent.press(chip('쌀 냉장고에 넣기 취소'));
   expect(screen.queryByLabelText('쌀 냉장고에 넣기')).toBeNull();
   expect(addFridgeItem).not.toHaveBeenCalled();
 
   await fireEvent.press(chip('냉장고에 넣기: 쌀'));
   await fireEvent.changeText(form().getByLabelText('이름'), '햅쌀');
-  await fireEvent.press(form().getByRole('radio', { name: '🥫 실온' }));
+  await fireEvent.press(form().getByRole('radio', { name: '❄️ 냉동' }));
   // Failed on the way: said under the row, the form stays, and the same request goes again.
   jest.mocked(addFridgeItem).mockRejectedValueOnce(offline());
   await fireEvent.press(chip('냉장고에 넣기'));
@@ -669,7 +672,7 @@ test('S24-B food that was bought goes in the fridge from its row, once, without 
   // Shown at once, before the list is read again.
   expect(controls('산 것')?.[0]).toBe(`[x] ${labels.rice} · 냉장고에 넣음`);
   await releaseReads();
-  const input = { householdId: 'home', shoppingItemId: 's3', title: '햅쌀', place: 'PANTRY', useBy: null };
+  const input = { householdId: 'home', shoppingItemId: 's3', title: '햅쌀', place: 'FREEZER', useBy: null, suggested: false };
   expect(jest.mocked(addFridgeItem).mock.calls).toEqual([[input, 'request-1'], [input, 'request-1']]);
   // The line keeps the name it was bought under and says where it went.
   expect(screen.queryByLabelText('쌀 냉장고에 넣기')).toBeNull();
@@ -944,4 +947,52 @@ test('another household is another list: it is asked for by its own id and the f
   await fireEvent.press(box(labels.eggs));
   await waitFor(() => expect(said()).toEqual(['샀어요: 달걀']));
   expect(buyShoppingItem).toHaveBeenCalledWith({ householdId: 'other-home', itemId: 's2' }, 'request-1');
+});
+
+test('S24-J-A several things bought can be put in the fridge in one go; for one, or for what does not go there, its row is enough', async () => {
+  const onPutAway = jest.fn();
+  const bought = (id: string, title: string, rest: Partial<BoughtItem> = {}): BoughtItem => ({ ...rice(), id, title, stored: false, ...rest });
+  const all = () => screen.queryByRole('button', { name: /한꺼번에 냉장고에 넣기$/ })?.props.accessibilityLabel ?? null;
+  server = list({ bought: [bought('b1', '시금치'), bought('b2', '처음 보는 것'), bought('b3', '휴지'), bought('b4', '두부', { stored: true }), bulb()] });
+  await show(view({ onPutAway }));
+  // What the app does not know may go in; paper towels do not, and what is in already is not counted.
+  await waitFor(() => expect(all()).toBe('산 것 2개 한꺼번에 냉장고에 넣기'));
+  expect(screen.getByText('🧊 2개 한꺼번에 냉장고에 넣기')).toBeTruthy();
+  await fireEvent.press(chip('산 것 2개 한꺼번에 냉장고에 넣기'));
+  expect(onPutAway).toHaveBeenCalledTimes(1);
+  // While a command is on its way it waits with the others.
+  const letThrough = pause(returnShoppingItem);
+  await fireEvent.press(screen.getByRole('checkbox', { name: /^두부 샀어요/, checked: true }));
+  expect(chip('산 것 2개 한꺼번에 냉장고에 넣기')).toBeDisabled();
+  await letThrough();
+  await waitFor(() => expect(chip('산 것 2개 한꺼번에 냉장고에 넣기')).toBeEnabled());
+  server = list({ bought: [bought('b1', '시금치'), bought('b3', '휴지')] });
+  await screen.rerender(wrap(view({ onPutAway, refreshSignal: 1 })));
+  await waitFor(() => expect(all()).toBeNull());
+  expect(chip('냉장고에 넣기: 시금치')).toBeTruthy();
+});
+
+test('S24-J-A one vegetable put in from its row has its place and its recommended date, counted from the day it was bought', async () => {
+  const today = householdToday();
+  server = list({ bought: [{ ...rice(), id: 'b1', title: '감자', bought_at: `${addDays(today, -2)}T03:00:00Z`, stored: false }] });
+  jest.mocked(addFridgeItem).mockResolvedValue(null);
+  await show(view());
+  await fireEvent.press(await screen.findByRole('button', { name: '냉장고에 넣기: 감자' }));
+  const form = () => within(screen.getByLabelText('감자 냉장고에 넣기'));
+  expect(form().getByRole('radio', { name: '🥫 실온' }).props.accessibilityState).toMatchObject({ checked: true });
+  const best = (days: number) => form().queryByText(new RegExp(`^권장 날짜는 ${formatDay(addDays(today, days), today).replace(/[()]/g, '\\$&')}까지예요`));
+  expect(best(12)).toBeTruthy();
+  await fireEvent.press(form().getByRole('radio', { name: '🥬 냉장' }));
+  expect(best(8)).toBeTruthy();
+  await fireEvent.press(chip('냉장고에 넣기'));
+  await waitFor(() => expect(said()).toEqual(['냉장고에 넣었어요: 감자']));
+  expect(jest.mocked(addFridgeItem).mock.calls).toEqual([[{ householdId: 'home', shoppingItemId: 'b1', title: '감자', place: 'FRIDGE', useBy: addDays(today, 8), suggested: true }, 'request-1']]);
+
+  // A server that could not keep it: said.
+  server = list({ bought: [{ ...rice(), id: 'b2', title: '감자', stored: false }] });
+  await screen.rerender(wrap(view({ refreshSignal: 1 })));
+  jest.mocked(addFridgeItem).mockResolvedValueOnce({ id: 'f1', title: '감자', place: 'PANTRY', use_by: null, days_left: null, version: 1, suggested: false, days_kept: null });
+  await fireEvent.press(await screen.findByRole('button', { name: '냉장고에 넣기: 감자' }));
+  await fireEvent.press(chip('냉장고에 넣기'));
+  await waitFor(() => expect(said()).toEqual(['냉장고에 넣었어요: 감자. 권장 날짜는 서버를 업데이트한 뒤부터 저장돼요.']));
 });

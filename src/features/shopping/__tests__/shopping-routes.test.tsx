@@ -6,10 +6,12 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import TabLayout from '../../../../app/(tabs)/_layout';
 import Items from '../../../../app/(tabs)/items';
 import Shopping from '../../../../app/(tabs)/shopping';
+import Fridge from '../../../../app/fridge';
+import PutAway from '../../../../app/put-away';
 import { getInitialSession } from '@/features/auth/auth';
 import { AuthProvider } from '@/features/auth/AuthProvider';
 import { listHouseholds } from '@/features/household/household';
-import { getFridge, type FridgeItem } from '@/features/fridge/fridge';
+import { getFridge, putFridgeItems, type FridgeItem } from '@/features/fridge/fridge';
 import { HouseholdProvider } from '@/features/household/HouseholdProvider';
 import { readHouseholdSelection } from '@/features/household/selectionStorage';
 import { listItems } from '@/features/items/items';
@@ -26,7 +28,7 @@ jest.mock('@/features/household/household', () => ({
 }));
 jest.mock('@/features/household/selectionStorage', () => ({ readHouseholdSelection: jest.fn().mockResolvedValue(null), writeHouseholdSelection: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('@/features/items/items', () => ({ ...jest.requireActual('@/features/items/items'), listItems: jest.fn() }));
-jest.mock('@/features/fridge/fridge', () => ({ ...jest.requireActual('@/features/fridge/fridge'), getFridge: jest.fn() }));
+jest.mock('@/features/fridge/fridge', () => ({ ...jest.requireActual('@/features/fridge/fridge'), getFridge: jest.fn(), putFridgeItems: jest.fn() }));
 jest.mock('../shopping', () => ({
   ...jest.requireActual('../shopping'), getShoppingList: jest.fn(), buyShoppingItem: jest.fn(), createShoppingRequestId: jest.fn(),
 }));
@@ -73,7 +75,7 @@ const routes = {
   _layout: () => <Stack screenOptions={{ headerShown: false }} />,
   '(tabs)/_layout': TabLayout, '(tabs)/index': stub('홈'), '(tabs)/items': Items, '(tabs)/tasks': stub('집안일'), '(tabs)/shopping': Shopping,
   '(tabs)/family': stub('가족'),
-  'consumables/index': stub('소모품 목록'), 'consumables/[id]': stub('소모품 상세'), start: stub('시작 화면'), households: stub('가족 공간 선택'),
+  'consumables/index': stub('소모품 목록'), 'consumables/[id]': stub('소모품 상세'), 'put-away': PutAway, fridge: Fridge, start: stub('시작 화면'), households: stub('가족 공간 선택'),
 };
 
 test('S23-G/S24-A the shopping tab, from the bottom bar and from the items tab, is the list of the household in use; a part leads to its consumable, and coming back reads the list again', async () => {
@@ -148,7 +150,7 @@ test('S23-G when the household in use changes under the open list, the list star
 });
 
 test('S24-B the tab shows what to buy or the fridge: which one is in the address, and each is read when it is shown', async () => {
-  const milk: FridgeItem = { id: 'f1', title: '우유', place: 'FRIDGE', use_by: null, days_left: null, version: 1 };
+  const milk: FridgeItem = { id: 'f1', title: '우유', place: 'FRIDGE', use_by: null, days_left: null, version: 1, suggested: false, days_kept: 0 };
   const kimchi: FridgeItem = { ...milk, id: 'f2', title: '김치' };
   jest.mocked(getFridge).mockImplementation(async (householdId) => [householdId === other.id ? kimchi : milk]);
   jest.mocked(listHouseholds).mockResolvedValue([home, other]);
@@ -184,4 +186,35 @@ test('S24-B a link opens the fridge itself', async () => {
   expect(await screen.findByText(/^아직 적은 것이 없어요/)).toBeTruthy();
   expect(getFridge).toHaveBeenCalledTimes(1);
   expect(getShoppingList).not.toHaveBeenCalled();
+});
+
+test('S24-J-A what was bought is put away on a screen of its own; from there the fridge opens in its place, and going back leads to the list', async () => {
+  const line = (id: string, title: string) => ({ id, title, consumable_id: null, bought_by: 'synthetic-account', bought_at: new Date().toISOString(), stored: false });
+  stored = { supplies: [], items: [], bought: [line('b1', '우유'), line('b2', '만두')] };
+  jest.mocked(putFridgeItems).mockImplementation(async ({ foods }) => {
+    stored.bought = stored.bought.map((entry) => ({ ...entry, stored: true }));
+    return foods.map((food) => ({ shoppingItemId: food.shoppingItemId!, outcome: 'PUT' as const, item: null }));
+  });
+  await renderRouter(routes, { initialUrl: '/shopping', wrapper: Providers });
+  await fireEvent.press(await screen.findByRole('button', { name: '산 것 2개 한꺼번에 냉장고에 넣기' }));
+  await waitFor(() => expect(screen).toHavePathname('/put-away'));
+  expect(screen.getByRole('header', { name: '산 것 냉장고에 넣기' })).toBeTruthy();
+  await fireEvent.press(await screen.findByRole('button', { name: '2개 냉장고에 넣기' }));
+  expect(await screen.findByText('냉장고에 2개를 넣었어요.')).toBeTruthy();
+  expect(jest.mocked(putFridgeItems).mock.calls[0][0].householdId).toBe('synthetic-home');
+  await fireEvent.press(screen.getByRole('button', { name: '냉장고 보기' }));
+  await waitFor(() => expect(screen).toHavePathname('/fridge'));
+  await act(async () => { router.back(); });
+  await waitFor(() => expect(screen).toHavePathname('/shopping'));
+  // Read again: both are in the fridge, and nothing is left to put away.
+  await waitFor(() => expect(screen.queryByRole('button', { name: /한꺼번에 냉장고에 넣기$/ })).toBeNull());
+  expect(await screen.findByRole('checkbox', { name: /^우유 샀어요.*냉장고에 넣음$/ })).toBeTruthy();
+
+  // Or straight back to the list.
+  stored.bought = [line('b3', '두부'), line('b4', '김치')];
+  await act(async () => { router.push('/put-away'); });
+  await fireEvent.press(await screen.findByRole('button', { name: '2개 냉장고에 넣기' }));
+  await fireEvent.press(await screen.findByRole('button', { name: '장보기로 가기' }));
+  await waitFor(() => expect(screen).toHavePathname('/shopping'));
+  expect(router.canDismiss()).toBe(false);
 });

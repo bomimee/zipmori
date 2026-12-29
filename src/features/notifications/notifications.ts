@@ -66,7 +66,8 @@ function dueWords(row: InboxNotification, today: string) {
   if (row.kind === 'NEWS' && row.due_on) return `${notificationKindLabels.NEWS} · ${weekRange({ from: row.due_on, to: addDays(row.due_on, 6) })}`;
   if (row.kind === 'FAMILY' || row.kind === 'THANKS' || !row.due_on) return notificationKindLabels[row.kind];
   const day = formatDay(row.due_on, today);
-  if (row.kind === 'FRIDGE') return `소비기한 ${day}`;
+  // S24-J-A: the date can be a printed one or a recommended one, and what shares it shares the notice.
+  if (row.kind === 'FRIDGE') return `냉장고 · ${day}까지`;
   if (row.kind === 'TASK') return `집안일 · ${day}${row.due_time ? ` ${row.due_time.slice(0, 5)}` : ''}까지`;
   return row.kind === 'CONSUMABLE' ? `교체일 ${day}` : isBirthday(row) ? `생일 ${day}` : `만료일 ${day}`;
 }

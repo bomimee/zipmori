@@ -210,9 +210,9 @@ test('the push says what is there when it goes; what was eaten, given another da
   assert.deepEqual(rest, []);
   assert.deepEqual([job.kind, job.subject_id, job.title, job.sensitive, job.days_before, job.due_time, job.activity_kind, job.actor_name, job.tokens],
     ['FRIDGE', null, '두부 외 1개', false, 0, null, null, null, [token(owner)]]);
-  assert.deepEqual(composePush(job), { title: '소비기한 알림', body: '오늘이 소비기한이에요: 두부 외 1개' });
-  assert.deepEqual(composePush({ ...job, title: '김치', days_before: 3 }), { title: '소비기한 알림', body: '소비기한이 3일 남았어요: 김치' });
-  assert.deepEqual(composePush({ ...job, title: null }), { title: '소비기한 알림', body: '소비기한을 확인할 음식이 있어요.' });
+  assert.deepEqual(composePush(job), { title: '냉장고 알림', body: '오늘까지 먹는 게 좋아요: 두부 외 1개' });
+  assert.deepEqual(composePush({ ...job, title: '김치', days_before: 3 }), { title: '냉장고 알림', body: '3일 안에 먹는 게 좋아요: 김치' });
+  assert.deepEqual(composePush({ ...job, title: null }), { title: '냉장고 알림', body: '냉장고에 확인할 음식이 있어요.' });
   assert.deepEqual(pushData(job), { notificationId: String(job.notification_id), householdId: home, kind: 'FRIDGE' });
   await service(db, "select public.finish_push_job($1, $2, 'SENT', $3::jsonb, null, '{}', $4)", [job.job_id, job.lease_id, '[]', kst(0)]);
   // The member's quiet hours end the next morning: "today" would no longer be true, and the kimchi is gone.
@@ -333,8 +333,8 @@ test('the worker looks at the fridges after its other work and sends the notices
   const next = await run(db, kst(0, '09:01:00'), { expo });
   assert.deepEqual([next.fridge, next.pushes.sent], [none, 6]);
   assert.deepEqual(expo.sent.map((message) => [message.to, message.title, message.body]), [
-    ...[owner, member, guest].map((user) => [token(user), '소비기한 알림', '오늘이 소비기한이에요: 우유']),
-    ...[owner, member, guest].map((user) => [token(user), '소비기한 알림', '소비기한이 3일 남았어요: 김치'])]);
+    ...[owner, member, guest].map((user) => [token(user), '냉장고 알림', '오늘까지 먹는 게 좋아요: 우유']),
+    ...[owner, member, guest].map((user) => [token(user), '냉장고 알림', '3일 안에 먹는 게 좋아요: 김치'])]);
   // A failing step is logged and rethrown after the run's other work.
   await assert.rejects(run(db, kst(1), { fail: 'queue_fridge_alerts' }), /queue_fridge_alerts: database unavailable/);
   const runs = (await db.query('select stats, error, finished_at is not null as closed from zipmori_private.notification_runs order by id')).rows;

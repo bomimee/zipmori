@@ -126,7 +126,7 @@ test('S24-B-B a use-by date is a row that names the food there now, opens the fr
   const on = handlers();
   await show(<NotificationInbox householdId="home" {...on} />);
   const row = await screen.findByRole('button', { name: label('우유 외 1개', milk) });
-  expect(notificationDetail(milk, today)).toContain('소비기한 오늘 · 안 읽음');
+  expect(notificationDetail(milk, today)).toContain('냉장고 · 오늘까지 · 안 읽음');
   const old = () => screen.getByRole('button', { name: label('이 날짜의 음식이 이제 없어요', eaten) });
   expect(old()).toBeTruthy();
   expect(screen.queryByRole('button', { name: /바로 완료$|교체 완료$|알림 내일로 미루기$/ })).toBeNull();

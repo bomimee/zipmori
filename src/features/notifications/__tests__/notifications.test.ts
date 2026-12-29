@@ -104,14 +104,14 @@ test('S23-J-B the week\'s news names its week, opens the household\'s weeks and 
 test('S24-B-B a use-by date names what the fridge has with it now, opens the fridge and has nothing to complete or snooze', () => {
   const soon = row({ kind: 'FRIDGE', subject_id: null, due_on: addDays(today, 3), days_before: 3, title: '우유 외 1개', source_state: 'OPEN', due_time: null });
   expect([notificationTitle(soon, 'me'), notificationDetail(soon, today)])
-    .toEqual(['우유 외 1개', `소비기한 ${formatDay(addDays(today, 3), today)} · 안 읽음 · 12월 11일 09:30`]);
+    .toEqual(['우유 외 1개', `냉장고 · ${formatDay(addDays(today, 3), today)}까지 · 안 읽음 · 12월 11일 09:30`]);
   // The day itself, read; and the notice kept after its day, with the food still there.
-  expect(notificationDetail(row({ ...soon, due_on: today, days_before: 0, read_at: today }), today)).toBe('소비기한 오늘 · 읽음 · 12월 11일 09:30');
+  expect(notificationDetail(row({ ...soon, due_on: today, days_before: 0, read_at: today }), today)).toBe('냉장고 · 오늘까지 · 읽음 · 12월 11일 09:30');
   expect(notificationTitle(row({ ...soon, due_on: addDays(today, -4) }), 'me')).toBe('우유 외 1개');
   // Eaten or given another date since: the row says so in its first line and nowhere else, and still opens the fridge.
   const gone = row({ ...soon, title: null, source_state: 'DONE' });
   expect([notificationTitle(gone, 'me'), notificationDetail(gone, today)])
-    .toEqual(['이 날짜의 음식이 이제 없어요', `소비기한 ${formatDay(addDays(today, 3), today)} · 안 읽음 · 12월 11일 09:30`]);
+    .toEqual(['이 날짜의 음식이 이제 없어요', `냉장고 · ${formatDay(addDays(today, 3), today)}까지 · 안 읽음 · 12월 11일 09:30`]);
   expect(notificationDetail(row({ ...soon, due_on: null }), today)).toBe('냉장고 · 안 읽음 · 12월 11일 09:30');
   expect([notificationPath(soon), notificationPath(gone)]).toEqual(['/fridge', '/fridge']);
   expect([canComplete(soon), canSnooze(soon), canComplete(gone), canSnooze(gone)]).toEqual([false, false, false, false]);
