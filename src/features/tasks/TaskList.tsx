@@ -14,7 +14,7 @@ import { CheckMark } from '@/shared/ui/CheckMark';
 import { Body, Button, Card, ChoiceGroup, EmptyState, Feedback, Field, Heading, ListRow, StatusMessage } from '@/shared/ui/components';
 import { colors } from '@/shared/ui/theme';
 import {
-  changeTaskStatus, defaultTaskFilters, groupOpenTasks, isStaleTaskError, openTaskGroupLabels, taskActionErrorMessage, taskPeriodLabels,
+  changeTaskStatus, defaultTaskFilters, groupOpenTasks, isStaleTaskError, openTaskGroupLabels, repeatRowDetail, taskActionErrorMessage, taskPeriodLabels,
   taskPeriods, taskRowDetail, taskStatusFilterLabels, taskStatusFilters, taskViewLabels, taskViews, type TaskFilters, type TaskStatus, type TaskSummary,
 } from './tasks';
 import { QuickTask } from './QuickTask';
@@ -48,7 +48,8 @@ const isClosed = (status: TaskStatus) => status === 'DONE' || status === 'SKIPPE
  * TSK-001 '할 것' (S24-F): my, shared or all tasks still to do, by period, state, assignee and keyword, in due order
  * under 지난 일, 오늘, 앞으로 and 기한 없음. A task without steps has a checkbox (S24-H): checked it is done, unchecked it
  * is to do again. One behind its day has another, for passing it over this time. What was checked stays in its place
- * until the list is read again.
+ * until the list is read again. A repeating chore's turns ahead are one line under 반복하는 집안일 (S24-I), which opens the
+ * next of them.
  */
 export function TaskList({ householdId, refreshSignal = 0, onOpen, onAdd, onOpenStarter }: Props) {
   const { session } = useAuth();
@@ -110,13 +111,17 @@ export function TaskList({ householdId, refreshSignal = 0, onOpen, onAdd, onOpen
     }
   });
 
+  const groups = groupOpenTasks(list.rows, today);
+  // What is counted is what is listed: not what was just checked off, nor turns folded into one line.
+  const listed = groups.flatMap(({ tasks }) => tasks);
+  const open = list.total - (list.rows.length - listed.length) - listed.filter((task) => isClosed(statusOf(task))).length;
   const summary = [
     taskViewLabels[filters.view],
     filters.period !== 'ALL' && taskPeriodLabels[filters.period],
     filters.status !== 'ALL' && taskStatusFilterLabels[filters.status],
     filters.assignee && `담당 ${memberLabel(filters.assignee, me, names)}`,
     filters.query && `'${filters.query}' 검색`,
-    `할 것 ${Math.max(0, list.total - list.rows.filter((task) => isClosed(statusOf(task))).length)}개`,
+    `할 것 ${Math.max(0, open)}개`,
   ].filter(Boolean).join(' · ');
 
   return <>
@@ -158,10 +163,14 @@ export function TaskList({ householdId, refreshSignal = 0, onOpen, onAdd, onOpen
       {narrowed ? <EmptyState emoji="🔎">조건에 맞는 집안일이 없어요.</EmptyState>
         : <EmptyState emoji={emptyTexts[filters.view].emoji}>{emptyTexts[filters.view].text}</EmptyState>}
     </Card>}
-    {groupOpenTasks(list.rows, today).map(({ group, tasks }) => <View key={group} style={styles.group}>
+    {groups.map(({ group, tasks }) => <View key={group} style={styles.group}>
       <Heading>{openTaskGroupLabels[group]}</Heading>
       {group === 'PAST' && <Body>{"했으면 체크하고, 안 했으면 '이번엔 넘어가기'를 체크해 주세요."}</Body>}
       {tasks.map((task) => {
+        const leading = <TaskRowLeading picture={task.picture} assignees={task.assignees} me={me} />;
+        if (group === 'REPEATS') {
+          return <ListRow key={task.occurrence_id} title={task.title} detail={repeatRowDetail(task, me, today, names)} onPress={() => onOpen(task)} leading={leading} />;
+        }
         const status = statusOf(task);
         const [done, skipped] = [status === 'DONE', status === 'SKIPPED'];
         const now = { ...task, status, overdue: task.overdue && !isClosed(status) };
@@ -171,7 +180,7 @@ export function TaskList({ householdId, refreshSignal = 0, onOpen, onAdd, onOpen
           <View style={styles.line}>
             {task.step_count === 0 && <CheckButton label={`${task.title} 했어요`} checked={done} disabled={busy} onPress={() => void act(task, done ? 'REOPEN' : 'COMPLETE')} />}
             <View style={styles.fill}><ListRow title={task.title} detail={taskRowDetail(now, me, today, names)} urgent={now.overdue} done={done} onPress={() => onOpen(task)}
-              leading={<TaskRowLeading picture={task.picture} assignees={task.assignees} me={me} />} /></View>
+              leading={leading} /></View>
           </View>
           {past && !done && <CheckButton label={`${task.title} 이번엔 넘어가기`} text="이번엔 넘어가기" checked={skipped} disabled={busy}
             onPress={() => void act(task, skipped ? 'REOPEN' : 'SKIP')} />}

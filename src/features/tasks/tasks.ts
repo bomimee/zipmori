@@ -3,7 +3,7 @@ import { supabase } from '@/lib/supabase';
 import { commonErrorMessage, errorCode, errorText } from '@/shared/errors';
 import { formatDay, householdClock, householdMoment, householdToday, isCalendarDate, isClockTime, timeInWords } from '@/shared/dates';
 import { memberLabel } from '@/features/household/members';
-import { describeRepeat, type RepeatFrequency, type TaskRepeat } from './repeat';
+import { describeRepeat, type RepeatFrequency, type RuleShape, type TaskRepeat } from './repeat';
 
 // S09: single tasks with assignees (TSK-001~003); S10: steps and progress (TSK-004); S11: repeat rules (TSK-005, ./repeat).
 export const taskViews = ['MY', 'SHARED', 'ALL'] as const;
@@ -39,8 +39,10 @@ export type TaskSummary = {
   repeating: boolean;
   /** S23-K: the task's picture (null: none); absent from a server before migration 42. */
   picture?: string | null;
+  /** S24-I: how often it comes back (null: it does not repeat); absent from a server before migration 47. */
+  rhythm?: RuleShape | null;
 };
-export type Task = Omit<TaskSummary, 'total_count'> & {
+export type Task = Omit<TaskSummary, 'total_count' | 'rhythm'> & {
   description: string | null; notify: boolean; item_name: string | null;
   started_at: string | null; started_by: string | null; completed_at: string | null; completed_by: string | null;
   created_by: string | null; created_at: string;
@@ -171,12 +173,21 @@ export const taskRowDetail = (task: TaskSummary, actorId: string | undefined, to
   task.priority === 'HIGH' && '우선순위 높음',
 ].filter(Boolean).join(' · ');
 
-export const openTaskGroups = ['PAST', 'TODAY', 'NEXT', 'UNDATED'] as const;
+/** S24-I: a repeating chore's one line: how often it comes back, when it is next and whose turn that is. */
+export const repeatRowDetail = (task: TaskSummary, actorId: string | undefined, today: string, names?: ReadonlyMap<string, string>) => [
+  task.rhythm ? describeRepeat(task.rhythm) : '반복', `다음 ${formatDue(task.due_date, task.due_time, today)}`,
+  task.assignees.length ? `담당 ${assigneeSummary(task.assignees, actorId, names)}` : '담당자 없음',
+  task.priority === 'HIGH' && '우선순위 높음',
+].filter(Boolean).join(' · ');
+
+export const openTaskGroups = ['PAST', 'TODAY', 'NEXT', 'UNDATED', 'REPEATS'] as const;
 export type OpenTaskGroup = (typeof openTaskGroups)[number];
-export const openTaskGroupLabels: Record<OpenTaskGroup, string> = { PAST: '지난 일', TODAY: '오늘', NEXT: '앞으로', UNDATED: '기한 없음' };
+export const openTaskGroupLabels: Record<OpenTaskGroup, string> = { PAST: '지난 일', TODAY: '오늘', NEXT: '앞으로', UNDATED: '기한 없음', REPEATS: '반복하는 집안일' };
 /**
  * S24-F: what is to do, in the list's own order (due day, time, id) under the group its day belongs to; a group without
  * any is left out. A chore started between the two reads of a page (useOpenTasks) is in both: the later copy counts.
+ * S24-I: the turns of a repeating chore that are still ahead are one line, its next turn; one that was started is not
+ * waiting for its day, so it stays among 앞으로. A server before migration 47 gives the turns of a week, folded here.
  */
 export function groupOpenTasks(rows: readonly TaskSummary[], today: string): { group: OpenTaskGroup; tasks: TaskSummary[] }[] {
   const latest = new Map<string, TaskSummary>();
@@ -186,8 +197,16 @@ export function groupOpenTasks(rows: readonly TaskSummary[], today: string): { g
   }
   const key = (task: TaskSummary) => `${task.due_date ?? 'infinity'} ${task.due_time ?? '24:00'} ${task.occurrence_id}`;
   const sorted = [...latest.values()].sort((a, b) => (key(a) < key(b) ? -1 : 1));
-  const groupOf = ({ due_date: due }: TaskSummary): OpenTaskGroup => (!due ? 'UNDATED' : due < today ? 'PAST' : due === today ? 'TODAY' : 'NEXT');
-  return openTaskGroups.map((group) => ({ group, tasks: sorted.filter((task) => groupOf(task) === group) })).filter(({ tasks }) => tasks.length);
+  const groupOf = ({ due_date: due, repeating, status }: TaskSummary): OpenTaskGroup => {
+    if (!due) return 'UNDATED';
+    if (due <= today) return due < today ? 'PAST' : 'TODAY';
+    return repeating && status === 'READY' ? 'REPEATS' : 'NEXT';
+  };
+  const isNextTurn = (task: TaskSummary, index: number, tasks: TaskSummary[]) => tasks.findIndex((other) => other.task_id === task.task_id) === index;
+  return openTaskGroups.map((group) => {
+    const tasks = sorted.filter((task) => groupOf(task) === group);
+    return { group, tasks: group === 'REPEATS' ? tasks.filter(isNextTurn) : tasks };
+  }).filter(({ tasks }) => tasks.length);
 }
 /** S24-F '지난 기록' row: when and by whom it was done, or that it was passed over (by somebody or by itself) and when it is next. */
 export const taskHistoryDetail = (row: TaskHistoryRow, actorId: string | undefined, today: string, names?: ReadonlyMap<string, string>) =>

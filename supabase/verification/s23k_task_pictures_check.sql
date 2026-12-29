@@ -43,7 +43,9 @@ with picture_column as (
       and p.provolatile = f.volatility
       and coalesce('search_path=""' = any(p.proconfig), false)
       and pg_get_function_arguments(p.oid) = f.arguments
-      and pg_get_function_result(p.oid) = f.result
+      -- S24-I (migration 47) makes list_tasks again with the rhythm after the picture. Its own check asks for that.
+      and (pg_get_function_result(p.oid) = f.result
+        or (f.signature like 'public.list\_tasks(%' and pg_get_function_result(p.oid) = left(f.result, -1) || ', rhythm jsonb)'))
       and has_function_privilege('authenticated', p.oid, 'EXECUTE') = f.app
       and not has_function_privilege('anon', p.oid, 'EXECUTE')
       and not has_function_privilege('service_role', p.oid, 'EXECUTE')

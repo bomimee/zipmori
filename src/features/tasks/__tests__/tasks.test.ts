@@ -2,7 +2,7 @@ import { supabase } from '@/lib/supabase';
 import { householdMoment, householdToday } from '@/shared/dates';
 import {
   addTaskStep, assigneeSummary, changeTaskStatus, changeTaskStep, deleteTaskStep, describeTaskEvent, listTaskSteps, moveStep, progressText,
-  reorderTaskSteps, stepsRemaining, taskRowDetail, updateTaskStep, validateStepDraft, createDeadlineTask, createTask, defaultTaskFilters, deleteTask, draftOfTask, formatDue, getTask, isStaleTaskError, listTaskEvents,
+  reorderTaskSteps, repeatRowDetail, stepsRemaining, taskRowDetail, updateTaskStep, validateStepDraft, createDeadlineTask, createTask, defaultTaskFilters, deleteTask, draftOfTask, formatDue, getTask, isStaleTaskError, listTaskEvents,
   groupOpenTasks, groupTaskHistory, listTaskHistory, listTasks, newTaskDraft, statusText, taskActionErrorMessage, taskErrorMessage, taskHistoryDetail,
   taskHistoryErrorMessage, updateTask, validateTaskDraft, type Task, type TaskHistoryRow, type TaskSummary,
 } from '../tasks';
@@ -233,6 +233,31 @@ test('S24-F what is to do is grouped by its day in the list\'s order, each chore
   ]);
   expect(grouped[1].tasks[1].status).toBe('IN_PROGRESS');
   expect(groupOpenTasks([], '2026-12-11')).toEqual([]);
+});
+
+test('S24-I the turns ahead of a repeating chore are one line, its next; today, what is behind and what was started stay lines of their own', () => {
+  const turn = (id: string, due_date: string, extra: Partial<TaskSummary> = {}) => summary(id, { task_id: 'dishes', due_date, repeating: true, ...extra });
+  const rows = [
+    // Out of order: the next is the earliest, not the first read. A server before migration 47 gives them all.
+    turn('d3', '2026-12-14'), turn('d1', '2026-12-12'), turn('d2', '2026-12-13'), turn('today', '2026-12-11'), turn('late', '2026-12-10'),
+    turn('started', '2026-12-13', { status: 'IN_PROGRESS' }),
+    summary('w1', { task_id: 'trash', due_date: '2026-12-12', due_time: '08:00:00', repeating: true }), summary('w2', { task_id: 'trash', due_date: '2026-12-15', repeating: true }),
+    // Done just once, or no longer repeating: every day it has is listed.
+    summary('one', { due_date: '2026-12-13' }), summary('s1', { task_id: 'stopped', due_date: '2026-12-14' }), summary('s2', { task_id: 'stopped', due_date: '2026-12-15' }),
+    summary('none', { due_date: null, repeating: true }),
+  ];
+  expect(groupOpenTasks(rows, '2026-12-11').map(({ group, tasks }) => [group, tasks.map((row) => row.occurrence_id)])).toEqual([
+    ['PAST', ['late']], ['TODAY', ['today']], ['NEXT', ['one', 'started', 's1', 's2']], ['UNDATED', ['none']], ['REPEATS', ['w1', 'd1']],
+  ]);
+});
+
+test('S24-I the line says how often, when it is next and whose turn that is; without the rhythm it still says it repeats', () => {
+  const names = new Map([['mom', '엄마']]);
+  const next = summary('o', { due_date: '2026-12-12', due_time: '19:30:00', repeating: true, assignees: ['mom'], rhythm: { frequency: 'WEEKLY', interval: 1, weekdays: [6, 3], day_of_month: null, end_date: null } });
+  expect(repeatRowDetail(next, 'me', '2026-12-11', names)).toBe('매주 수·토 · 다음 내일 19:30 · 담당 엄마');
+  expect(repeatRowDetail({ ...next, due_time: null, assignees: [], priority: 'HIGH', rhythm: { frequency: 'DAILY', interval: 2 } }, 'me', '2026-12-11', names))
+    .toBe('2일마다 · 다음 내일 · 담당자 없음 · 우선순위 높음');
+  expect(repeatRowDetail({ ...next, rhythm: undefined }, 'me', '2026-12-11', names)).toBe('반복 · 다음 내일 19:30 · 담당 엄마');
 });
 
 const past = (extra: Partial<TaskHistoryRow> = {}): TaskHistoryRow => ({
