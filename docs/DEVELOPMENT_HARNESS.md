@@ -232,6 +232,22 @@ S05-D에서 SDK 호환 `expo-clipboard`를 추가했다. 기존 development buil
 - **audit**: 이전 lockfile 29건(low 1·moderate 27·critical 1)에서 28건(moderate 27·critical 1)으로 줄었다. critical은 원래 있던 개발 도구 전이 의존성 `cross-spawn`(Windows 명령 인자 처리)이다. 강제 수정은 하지 않았다.
 - **재빌드 필요**: react-native와 react-native-screens의 네이티브 코드가 바뀌었다. 기존 development build는 다시 빌드해야 하고, 실기기 동작은 미검증이다.
 
+2026-12-29 SDK 권장 패치를 다시 정리했다(브랜치 `chore/expo-patches`, 사용자 승인). `main`과 PR의 CI가 `check:deps`에서만 실패하고 있었다(그 앞의 `check`는 통과, 뒤의 `export:all`은 실행되지 않음). `npx expo install --fix`로 아래 7개와 그에 딸린 패키지만 바뀌었고, `check:deps`는 다시 `Dependencies are up to date`다. 이번에는 `app.json`이 바뀌지 않았다.
+
+| 패키지 | 이전 | 이후 |
+| --- | --- | --- |
+| expo | 58.1.3 | ~58.1.5 |
+| expo-linking | 58.0.17 | ~58.0.18 |
+| expo-notifications | 58.1.11 | ~58.1.12 |
+| expo-router | 58.1.0 | ~58.1.2 |
+| expo-splash-screen | 58.0.15 | ~58.0.16 |
+| react-native-worklets | 0.13.0 | 0.13.3 |
+| jest-expo | 58.0.16 | ~58.0.18 |
+
+- **고지**: 앱에 들어가는 패키지의 버전이 바뀌어 `npm run notices`로 오픈소스 고지를 다시 만들었다(버전만 바뀌고 라이선스는 그대로).
+- **audit**: 이전 lockfile 33건(moderate 24·high 8·critical 1)에서 31건(moderate 24·high 6·critical 1)으로 줄었다. critical은 전과 같은 `cross-spawn`이다. 강제 수정은 하지 않았다.
+- **네이티브**: 네이티브 코드가 든 패키지(`react-native-worklets`, `expo-modules-core` 등)의 버전이 바뀌었다. development build는 새로 빌드해야 한다. Expo Go에서의 동작은 폰에서 아직 보지 못했다.
+
 설정 근거: [Expo Jest](https://docs.expo.dev/develop/unit-testing/), [Expo ESLint](https://docs.expo.dev/guides/using-eslint/), [Expo export 옵션](https://docs.expo.dev/more/expo-cli/). 버전은 공식 SDK 58 조합과 lockfile을 따른다.
 
 S02의 코드 수준 탭 이동 검증·실제 실행 시도·미완료 원인·기기 준비 후 체크리스트는 [S02 검증 결과](S02_VERIFICATION.md)를 따른다.
