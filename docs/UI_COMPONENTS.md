@@ -4,7 +4,7 @@
 
 ## 현재 설정
 
-- NativeWind 4.2.7 + Tailwind CSS 3.4.17, Expo 호환 Reanimated 4.7.1·Worklets 0.13.0
+- NativeWind 4.2.7 + Tailwind CSS 3.4.17, Expo 호환 Reanimated 4.7.1·Worklets 0.13.3
 - 공식 생성 요소: Button·Text·Input·Card·Icon·Switch(S17, `@rn-primitives/switch`)·Progress(S21-C, `@rn-primitives/progress`), `src/components/ui/`
 - import: `@/components/ui/button` 등. `@/*`는 `src/*`
 - `src/shared/ui/components.tsx`는 생성 요소를 조합하는 앱 공통 레이아웃·한국어 폼/상태 어댑터
