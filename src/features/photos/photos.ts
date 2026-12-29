@@ -17,7 +17,7 @@ export type Photo = {
   url: string | null;
 };
 /** One image chosen with the picker. */
-export type PickedPhoto = { uri: string; mimeType?: string | null; fileSize?: number | null; fileName?: string | null };
+export type PickedPhoto = { uri: string; mimeType?: string | null; fileSize?: number | null; fileName?: string | null; width?: number; height?: number };
 
 const signedUrlSeconds = 60 * 60;
 const extensionTypes: Record<string, PhotoType> = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };

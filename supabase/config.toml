@@ -18,3 +18,8 @@ verify_jwt = false
 [functions.account-purge]
 # The function checks its own x-purge-secret header (docs/ACCOUNT_DELETION.md).
 verify_jwt = false
+
+[functions.receipt-reader]
+# The app calls it as the signed-in person (S24-J-B). The database checks the login before the photo is read, whichever
+# key of the project signed it, so the platform need not check it first.
+verify_jwt = false

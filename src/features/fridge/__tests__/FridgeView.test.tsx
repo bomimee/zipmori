@@ -367,3 +367,15 @@ test('S24-J-A correcting what has a recommended date: it stays where it is and g
   await waitFor(() => expect(said()).toEqual(['고쳤어요: 시금치']));
   expect(jest.mocked(updateFridgeItem).mock.calls[0][0]).toMatchObject({ itemId: 'f7', place: 'FREEZER', useBy: null });
 });
+
+test('S24-J-B a receipt is offered where there is a way to it, while nothing is being written', async () => {
+  const onReadReceipt = jest.fn();
+  await render(view());
+  await screen.findByLabelText('냉장고에 있는 것');
+  expect(maybe('영수증으로 채우기')).toBeNull();
+  await screen.rerender(wrap(<FridgeView householdId="home" onReadReceipt={onReadReceipt} />));
+  await fireEvent.press(button('영수증으로 채우기'));
+  expect(onReadReceipt).toHaveBeenCalledTimes(1);
+  await fireEvent.changeText(field(), '두부');
+  expect(maybe('영수증으로 채우기')).toBeNull();
+});

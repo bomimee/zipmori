@@ -1,6 +1,6 @@
 # 냉장고 계약 (S24-B)
 
-기준: [44번 마이그레이션](../supabase/migrations/20261228000200_fridge.sql), 소비기한 알림은 [45번](../supabase/migrations/20261228000300_fridge_alerts.sql), 한꺼번에 넣기와 권장 날짜는 [48번](../supabase/migrations/20261229000300_fridge_batch.sql). 결정은 [결정 기록](DECISIONS.md) S24-B와 S24-J에 있다.
+기준: [44번 마이그레이션](../supabase/migrations/20261228000200_fridge.sql), 소비기한 알림은 [45번](../supabase/migrations/20261228000300_fridge_alerts.sql), 한꺼번에 넣기와 권장 날짜는 [48번](../supabase/migrations/20261229000300_fridge_batch.sql), 영수증 읽기는 [49번](../supabase/migrations/20261230000100_receipt_reads.sql)과 Edge Function `receipt-reader`. 결정은 [결정 기록](DECISIONS.md) S24-B와 S24-J에 있다.
 
 가족 공간마다 냉장고가 하나 있다. 가족 누구나 무엇이 어느 칸에 있는지 적고, 소비기한은 원할 때만 넣는다. 장보기에서 산 것은 다시 적지 않고 옮겨 넣고, 다 먹은 것은 원하면 장보기에 다시 적는다. 냉장고는 하트를 주지 않고 활동 기록에 남지 않으며, 누가 넣었는지도 적지 않는다.
 
@@ -106,6 +106,43 @@
 - **자료에 없어 비슷한 것으로 정한 것**: 콩나물·숙주·깻잎·부추·미나리·열무·쑥갓·냉이 같은 나물은 잎채소의 짧은 쪽인 3일, 연근·우엉·콜라비는 뿌리채소의 짧은 쪽인 7일이다. **내 판단이라 자료의 뒷받침이 없다.** 배·감·석류처럼 비슷한 것도 찾지 못한 것은 칸만 고르고 날짜는 주지 않는다.
 - **자료**: [PNW 612](https://ucanr.edu/sites/LassenMFP/files/393195.pdf)(태평양 북서부 농촌지도, 표 3), [Virginia Tech FST-234P](https://accomack.ext.vt.edu/content/dam/pubs_ext_vt_edu/FST/FST-234/FST-234-PDF.pdf), [Texas A&M E-200](https://aggie-horticulture.tamu.edu/wp-content/uploads/2017/10/safe_storage_of_fresh_fruits_and_vegetables_200.pdf), [University of Maine Extension](https://extension.umaine.edu/food-health/?p=2644). 2026-12-29에 읽었다.
 
+## 영수증 읽기 (S24-J-B)
+
+앱이 영수증 사진을 Edge Function `receipt-reader`에 보내고, 함수가 Claude API에 물어 산 것의 목록을 돌려준다. 읽은 것은 화면에만 채워지고, 사람이 확인해 '한꺼번에 넣기'로 넣기 전에는 아무 데도 저장하지 않는다.
+
+- **부르는 법**: `POST /functions/v1/receipt-reader`. 본문은 사진 그대로(JPG·PNG·WEBP, 7.5MB까지), 헤더는 로그인한 사람의 `Authorization`과 가구 `x-household-id`다.
+- **답**: `{items: [{name, count, place}], bought_on, unread}`. `place`는 `FRIDGE`·`FREEZER`·`PANTRY`·`NONE`(먹는 것이 아님)·`UNKNOWN`이고, `unread`는 줄은 보이는데 읽지 못한 수다. 100개까지, 이름은 40자까지다.
+- **순서**: 헤더 확인 → `begin_receipt_read`(로그인·가구·나이·한도) → 사진 읽기와 확인 → Claude API → 답. **로그인이 맞다는 것을 데이터베이스가 확인하기 전에는 사진을 읽지 않는다.** 플랫폼의 `verify_jwt`는 끈다: 새 서명 키로 만든 로그인을 거절할 수 있어서다.
+- **거절**: `{error}`로 온다.
+
+| HTTP | `error` | 뜻 |
+| --- | --- | --- |
+| 401 | `UNAUTHENTICATED` | 로그인이 없거나 끝났다 |
+| 403 | `NOT_MEMBER`, `RECEIPT_AGE` | 그 가구의 구성원이 아니다. 만 14세 이상이라고 답하지 않았다 |
+| 413, 422 | `PHOTO_TOO_LARGE`, `PHOTO_UNREADABLE` | 사진이 크거나 사진이 아니다 |
+| 422 | `RECEIPT_UNREADABLE` | Claude가 끝까지 답하지 못했거나 모양이 다르다. **하루 수에 든다**(요금이 나갔다) |
+| 429 | `RECEIPT_LIMIT`, `RECEIPT_BUSY` | 그 사람이 오늘 10장을 읽었다. 모두 합해 오늘 100장을 읽었다 |
+| 500, 502 | `RECEIPT_UNAVAILABLE` | Claude API나 우리 쪽의 실패다. 하루 수에 들지 않는다 |
+| 503 | `NOT_READY` | 키나 49번 마이그레이션이 없다 |
+
+| 이름 | 내용 |
+| --- | --- |
+| `zipmori_private.receipt_reads` | 누가 어느 날 읽었는지 한 줄씩이다(`id`, `user_id`, `read_on`). 사진도, 읽은 것도, 가구도 없다. 지난 날의 줄은 날이 바뀐 뒤 처음 읽을 때 모두 지우고, 계정이 지워지면 함께 지워진다. RLS가 켜져 있고 모든 역할의 권한을 뺐다 |
+| `begin_receipt_read(household_id)` | 로그인한 사람이 부른다(DEFINER). 구성원인지, 만 14세 이상이라고 답했는지, 그 사람의 10장과 모두의 100장 안인지 보고 한 줄을 적어 `{read_id}`를 준다. 날은 한국의 날이다. 잠금을 하나 잡아 동시에 와도 마지막 자리를 둘이 쓰지 못한다 |
+| `release_receipt_read(read_id)` | 함수만 부른다(`service_role`). 읽지 못한 것의 줄을 지운다 |
+
+- **모델**: 기본은 Claude Opus 5.6(`claude-opus-5-6`)이다. 함수 비밀 `RECEIPT_MODEL`에 `claude-sonnet-5-6`이나 `claude-haiku-5-5`를 적으면 다시 배포하지 않고 바꾼다. 다른 값이면 503이다. Opus와 Sonnet은 안전 검사가 잘못 거절했을 때 API가 권하는 다른 모델이 대신 답하게 켜 두었다(`fallbacks: 'default'`). Haiku에는 이 기능이 없다.
+- **로그**: 모델, 끝난 까닭, 토큰 수, 읽은 수와 못 읽은 수만 남긴다(요금을 비교하려고). 실패는 오류의 이름·상태·종류·요청 번호만 남긴다. 사진, 산 것의 이름, 사람과 가구의 ID는 남기지 않는다.
+- **보내는 것**: 사진과 읽는 규칙뿐이다. 계정·가구·이름은 보내지 않는다. 사진 속 글을 명령으로 따르지 말고, 사람 이름·전화·주소·카드 번호를 옮겨 적지 말라고 규칙에 적었다.
+- **시간**: 플랫폼이 150초에 끊으므로 함수는 130초(다시 시도 포함), 앱은 160초에 그만둔다.
+- **요금의 상한**: 모두 합해 하루 100장이다. 한 장에 어림해 Opus 5.6은 5센트쯤이라 하루 5달러 안팎이다. 실제 값은 로그의 토큰 수로 잰다. Claude Console에서 자동 충전을 끄면 충전한 돈이 끝이다.
+
+앱의 `src/features/fridge/receipt.ts`가 읽은 것을 화면의 줄로 만든다.
+
+- **칸**: 이 사람이 고친 칸 → 이름 표(위 절) → Claude의 어림. 셋 다 모르면 묻는다. 권장 날짜는 이름 표에만 있고, 영수증의 날짜부터 센다. 그 날짜가 앞날이거나 30일보다 오래됐으면 오늘부터 센다.
+- **장보기와 맞추기**: 영수증의 한 줄은 장보기의 한 줄과만 맞춘다. 같은 이름의 산 것(아직 안 넣은 것, 다음으로 영수증 날짜 뒤에 이미 넣은 것) → 같은 이름의 살 것 → 이름이 비슷한 산 것('서울우유'와 '우유') 순서다. 산 것과 맞으면 줄을 더하지 않고, 이미 넣은 것이면 뺀다. 살 것과 맞으면 넣을 때 산 것으로 표시한다(`buy_shopping_item`).
+- **여러 장**: 긴 영수증을 나누어 찍으면 이어 붙인다. 앞 사진에 있던 이름은 뺀다. 서로 다른 영수증 두 장에 같은 것이 있어도 하나만 남으므로, 그때는 직접 더한다.
+
 ## 소비기한 알림 (S24-B-B)
 
 가족 공간의 시계로 오전 9시가 지나면 하루에 한 번 냉장고를 보고, 소비기한이 **오늘인 것**과 **3일 뒤인 것**을 가족에게 알린다. 음식마다가 아니라 날짜마다 하나라서, 한 사람이 하루에 받는 것은 많아야 둘이다.
@@ -140,6 +177,7 @@
 - **다 먹었어요**: 줄 옆 버튼을 누르면 '장보기에 다시 적을까요?'를 묻는다. '장보기에 적기'와 '적지 않기'는 모두 냉장고에서 빼고, '취소'는 그대로 둔다.
 - **장보기에서 넣기**(`ShoppingListView`): '산 것'의 적은 줄 가운데 아직 넣지 않은 것 아래에 '냉장고에 넣기'가 있다. 누르면 이름과 칸, 채소면 권장 날짜가 채워진 칸이 열린다. 넣으면 줄에 '냉장고에 넣음'이 붙고 버튼이 사라진다.
 - **한꺼번에 넣기**(`PutAwayView`, `/put-away`): 넣을 만한 것이 둘 이상이면 '산 것' 위에 '🧊 N개 한꺼번에 냉장고에 넣기'가 있다. 산 것이 줄로 나오고 줄마다 칸과 날짜가 미리 채워져 있다. 줄을 누르면 칸(냉장·냉동·실온·안 넣음)과 날짜를 바꾼다. 이름으로 알 수 없는 것은 맨 위에 고르는 칸이 열린 채로 있고, 고르지 않으면 산 것에 남는다. 'N개 냉장고에 넣기'를 한 번 누르면 모두 들어가고 '냉장고 보기'와 '장보기로 가기'가 나온다. 줄은 바꾸는 동안 자리를 옮기지 않는다.
+- **영수증으로 채우기**(`ReceiptCard`, S24-J-B): 장보기의 '🧾 영수증으로 냉장고 채우기'와 냉장고의 '🧾 영수증으로 채우기'가 같은 화면을 `/put-away?receipt=1`로 연다. 산 것으로 표시한 것이 없어도 쓸 수 있다. 사진을 고르기 전에 AI가 읽는다는 것, 미국 회사로 보낸다는 것, 가릴 것, 하루 10장을 말한다. 첫 사진을 읽은 뒤에는 읽은 것이 바로 보이게 앞의 둘을 접고, 결과를 'AI가 사진 1장에서 9개를 읽었어요'처럼 알린다. 읽은 것은 산 것의 줄에 섞여 나오고 이름도 고칠 수 있다. 칸을 고르지 않은 것은 넣지 않는다. 만 14세 미만 계정에는 버튼 대신 쓸 수 없다고 보인다.
 - 명령은 한 번에 하나이고, 답이 오면 화면에 바로 보인 뒤 목록을 다시 읽는다. 실패는 누른 줄 아래에 뜬다. 장보기와 같은 규칙이라 `src/shared/rowCommands.ts`로 함께 쓴다.
 
 ## 서버 적용 전 조건
@@ -163,6 +201,17 @@
 - 옛 앱은 새 칸을 읽지 않으므로 그대로 돈다. 다만 권장 날짜를 소비기한처럼 보여 준다.
 - 48번이 없는 서버에 새 앱이 붙으면 하나씩 `add_fridge_item`으로 넣는다(다시 보내도 겹치지 않게 요청 UUID를 차례로 만든다). 그 서버는 권장 날짜를 구분하지 못하므로 권장 날짜는 빼고 넣고 그렇다고 알린다.
 
+영수증 읽기(49번과 `receipt-reader`):
+
+1. **48번 다음에 적용한다.** LF 원문이어야 한다. [S24-J-B 점검](../supabase/verification/s24jb_receipt_reads_check.sql)이 `s24jb_catalog_ok=true`인지 본다.
+2. 사용자가 [Claude Console](https://platform.claude.com/)에서 충전하고(5달러부터) 키를 만들어, Supabase의 Edge Function 비밀에 `ANTHROPIC_API_KEY`로 직접 넣는다. 키는 대화·문서·저장소에 적지 않는다. 자동 충전은 끄는 것을 권한다.
+3. 함수 `receipt-reader`를 배포한다(`index.ts`와 `reader.mts`, `verify_jwt=false`).
+4. 로그인하지 않고 부르면 401 `UNAUTHENTICATED`, 앱에서 영수증 한 장을 읽으면 목록이 오고 로그에 토큰 수가 남는지 본다.
+5. **실제 영수증 3~5장으로 얼마나 맞게 읽는지 본 뒤 모델을 정한다.** 아직 재지 않았다.
+
+- 49번은 표 하나와 함수 둘을 더할 뿐이고 있던 것은 바꾸지 않는다. 옛 앱은 그대로 돈다.
+- 함수나 49번이 없는 서버에 새 앱이 붙으면 '서버에 이 기능이 아직 준비되지 않았어요'가 나온다. 산 것을 넣는 것은 그대로 된다.
+
 소비기한 알림(45번):
 
 1. **44번 다음에 적용한다.** LF 원문이어야 한다.
@@ -174,7 +223,8 @@
 
 ## 검증
 
-- DB: `scripts/fridge-db.test.mjs`(PGlite, 8개), `scripts/fridge-batch-db.test.mjs`(7개), `scripts/fridge-alert-db.test.mjs`(10개), `scripts/shopping-db.test.mjs`의 `stored`. 점검 SQL: [S24-B-A 점검](../supabase/verification/s24ba_fridge_check.sql), [S24-B-B 점검](../supabase/verification/s24bb_fridge_alerts_check.sql), [S24-J-A 점검](../supabase/verification/s24ja_fridge_batch_check.sql).
-- 앱: `src/features/fridge/__tests__/`, `src/features/shopping/__tests__/`의 S24-B와 S24-J-A 항목, `src/features/notifications/__tests__/`의 S24-B-B 항목.
-- 확인하지 못한 것: 실제 서버의 오전 9시 발송, 실기기에 푸시가 오는 것, worker 둘이 같은 가구를 동시에 잡는 것(PGlite는 연결이 하나다).
+- DB: `scripts/fridge-db.test.mjs`(PGlite, 8개), `scripts/fridge-batch-db.test.mjs`(7개), `scripts/receipt-reads-db.test.mjs`(6개), `scripts/fridge-alert-db.test.mjs`(10개), `scripts/shopping-db.test.mjs`의 `stored`. 점검 SQL: [S24-B-A 점검](../supabase/verification/s24ba_fridge_check.sql), [S24-B-B 점검](../supabase/verification/s24bb_fridge_alerts_check.sql), [S24-J-A 점검](../supabase/verification/s24ja_fridge_batch_check.sql), [S24-J-B 점검](../supabase/verification/s24jb_receipt_reads_check.sql).
+- 함수: `scripts/receipt-reader.test.mjs`(하네스). 데이터베이스와 Claude API는 대역이다.
+- 앱: `src/features/fridge/__tests__/`, `src/features/shopping/__tests__/`의 S24-B와 S24-J 항목, `src/features/notifications/__tests__/`의 S24-B-B 항목.
+- 확인하지 못한 것: 실제 서버의 오전 9시 발송, 실기기에 푸시가 오는 것, worker 둘이 같은 가구를 동시에 잡는 것(PGlite는 연결이 하나다). 영수증은 실제 Claude API로 읽은 적이 없다: 얼마나 맞는지, 걸리는 시간, 실제 요금, 배포한 함수가 뜨는지를 모두 확인하지 않았다.
 - 결과와 남은 확인은 [상태 파일](../PROJECT_STATE.md)을 따른다.

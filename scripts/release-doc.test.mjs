@@ -40,7 +40,7 @@ test('RELEASE lists every migration once, in order, each with an existing catalo
 test('RELEASE names every Edge Function, its secrets and every app variable, and holds no secret value', async () => {
   const functions = (await readdir(new URL('supabase/functions/', repo), { withFileTypes: true })).filter((entry) => entry.isDirectory());
   assert.ok(functions.length > 0);
-  const runtime = new Set(['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY']);
+  const runtime = new Set(['SUPABASE_URL', 'SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY']);
   for (const { name } of functions) {
     assert.ok(doc.includes(`\`${name}\``), `function ${name}`);
     const source = await read(`supabase/functions/${name}/index.ts`);
@@ -48,7 +48,7 @@ test('RELEASE names every Edge Function, its secrets and every app variable, and
       if (!runtime.has(secret)) assert.ok(doc.includes(`\`${secret}\``), `secret ${secret} of ${name}`);
     }
     assert.match(await read('supabase/config.toml'), new RegExp(`\\[functions\\.${name}\\]\\s*\\n(?:#.*\\n)*verify_jwt = false`),
-      `${name} checks its own secret header instead of a JWT`);
+      `${name} checks who calls it itself: a secret header, or the login through the database (S24-J-B)`);
   }
   const variables = [...(await read('.env.example')).matchAll(/^([A-Z_]+)=/gm)].map((match) => match[1]);
   assert.ok(variables.length > 0);

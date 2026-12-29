@@ -56,12 +56,14 @@ function CheckRow({ title, detail, checked, disabled, onPress }: { title: string
  * put back. One command runs at a time; what it did shows at once and the list is then read again, so what the
  * others did meanwhile shows too.
  */
-export function ShoppingListView({ householdId, refreshSignal = 0, onOpenConsumable, onPutAway }: {
+export function ShoppingListView({ householdId, refreshSignal = 0, onOpenConsumable, onPutAway, onReadReceipt }: {
   householdId: string; refreshSignal?: number;
   /** The consumable a part is for (CNS-003): its details, its purchase link and where it is marked as replaced. */
   onOpenConsumable: (consumableId: string) => void;
   /** Opens the screen that puts everything bought in the fridge in one go (S24-J-A). */
   onPutAway: () => void;
+  /** Opens the same screen to photograph a receipt (S24-J-B): what was bought need not be on the list. */
+  onReadReceipt: () => void;
 }) {
   const { session } = useAuth();
   const me = session?.user.id;
@@ -214,6 +216,7 @@ export function ShoppingListView({ householdId, refreshSignal = 0, onOpenConsuma
         </View>)}
       </View> : <EmptyState emoji="🛒">살 것이 없어요. 필요한 것이 생기면 위에 적어 주세요.</EmptyState>}
     </Card>
+    <Button variant="outline" label="🧾 영수증으로 냉장고 채우기" accessibilityLabel="영수증으로 냉장고 채우기" disabled={busy} onPress={onReadReceipt} />
     {list.bought.length > 0 && <Card>
       <Heading>산 것 (최근 7일)</Heading>
       <Body>{`잘못 표시했으면 다시 눌러서 살 것으로 되돌려요.${list.bought.some((line) => line.stored === false) ? ' 먹을 것은 냉장고에 넣어 두세요.' : ''}`}</Body>
