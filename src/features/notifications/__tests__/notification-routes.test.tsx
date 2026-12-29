@@ -83,7 +83,7 @@ test('HOM001_BTN_Notification opens COM-004; a completed task\'s notification op
 test('S24-B-B a use-by date opens the fridge of the household over the inbox, and going back leads to the inbox, not to a second home', async () => {
   const milk: InboxNotification = { ...done, id: 5, kind: 'FRIDGE', subject_id: null, title: '우유', source_state: 'OPEN' };
   jest.mocked(listNotifications).mockResolvedValue({ rows: [milk], next: null });
-  jest.mocked(getFridge).mockResolvedValue([{ id: 'f1', title: '우유', place: 'FRIDGE', use_by: today, days_left: 0, version: 1 }]);
+  jest.mocked(getFridge).mockResolvedValue([{ id: 'f1', title: '우유', place: 'FRIDGE', use_by: today, days_left: 0, version: 1, suggested: false, days_kept: 0 }]);
   await renderRouter(routes, { initialUrl: '/', wrapper: Providers });
   await fireEvent.press(await screen.findByRole('button', { name: '알림함, 안 읽은 알림 1개' }));
   await fireEvent.press(await screen.findByRole('button', { name: `우유, ${notificationDetail(milk, today)}` }));

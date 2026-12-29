@@ -110,10 +110,11 @@ export function composePush(job: ClaimedJob): { title: string; body: string } {
     // S23-J-B: about the household's week, so nothing of a task or a person.
     case 'NEWS':
       return { title: '주간 가족 소식', body: '한 주 동안 가족이 함께 한 일을 모아 봤어요.' };
-    // S24-B-B: what the fridge has with that date when the push goes, such as "우유 외 1개".
+    // S24-B-B: what the fridge has with that date when the push goes, such as "우유 외 1개". S24-J-A: the date can be a
+    // printed one or a recommended one, so it is not called a use-by date.
     case 'FRIDGE':
-      if (!name) return { title: '소비기한 알림', body: '소비기한을 확인할 음식이 있어요.' };
-      return { title: '소비기한 알림', body: days > 0 ? `소비기한이 ${days}일 남았어요: ${name}` : `오늘이 소비기한이에요: ${name}` };
+      if (!name) return { title: '냉장고 알림', body: '냉장고에 확인할 음식이 있어요.' };
+      return { title: '냉장고 알림', body: days > 0 ? `${days}일 안에 먹는 게 좋아요: ${name}` : `오늘까지 먹는 게 좋아요: ${name}` };
   }
 }
 

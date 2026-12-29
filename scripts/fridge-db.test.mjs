@@ -16,8 +16,9 @@ const day = (offset) => {
 const setToday = (db, on) => db.exec(`create or replace function zipmori_private.household_today(household uuid) returns date
   language sql stable set search_path = '' as $$ select date '${on}'; $$;`);
 
+// How many days ago each was put in goes by the real clock: S24-J-A's own tests look at that.
 const fridge = (db, user, home) => asUser(db, user, async () =>
-  (await db.query('select public.get_fridge($1) as fridge', [home])).rows[0].fridge.items);
+  (await db.query('select public.get_fridge($1) as fridge', [home])).rows[0].fridge.items.map(({ days_kept: daysKept, ...item }) => item));
 const shopping = (db, user, home) => asUser(db, user, async () =>
   (await db.query('select public.get_shopping_list($1) as list', [home])).rows[0].list);
 const put = (db, user, home, title, { place = 'FRIDGE', useBy = null, from = null, request = randomUUID() } = {}) => asUser(db, user, () =>
@@ -57,7 +58,7 @@ test('what is in the fridge: the soonest use-by date first, then what has none, 
   assert.deepEqual(await fridge(db, guest, home), []);
   const request = randomUUID();
   const rice = await put(db, member, home, ' \t쌀 10kg\n ', { place: 'PANTRY', request });
-  assert.deepEqual(rice, { household_id: home, id: rice.id, title: '쌀 10kg', place: 'PANTRY', use_by: null, version: 1 });
+  assert.deepEqual(rice, { household_id: home, id: rice.id, title: '쌀 10kg', place: 'PANTRY', use_by: null, suggested: false, version: 1 });
   assert.deepEqual(await put(db, member, home, ' \t쌀 10kg\n ', { place: 'PANTRY', request }), rice, 'the same request answers the same');
   const milk = await put(db, owner, home, '우유', { useBy: day(3) });
   const tofu = await put(db, guest, home, '두부', { useBy: day(0) });
@@ -68,7 +69,7 @@ test('what is in the fridge: the soonest use-by date first, then what has none, 
   const milkToo = await put(db, owner, home, '우유', { useBy: day(3) });
   const theirs = await put(db, outsider, other, '남의 것', { useBy: day(1) });
 
-  const row = (receipt, daysLeft) => ({ id: receipt.id, title: receipt.title, place: receipt.place, use_by: receipt.use_by, days_left: daysLeft, version: 1 });
+  const row = (receipt, daysLeft) => ({ id: receipt.id, title: receipt.title, place: receipt.place, use_by: receipt.use_by, days_left: daysLeft, suggested: false, version: 1 });
   assert.deepEqual(await fridge(db, member, home), [row(old, -2), row(tofu, 0), row(milk, 3), row(milkToo, 3), row(dumplings, 200), row(rice, null), row(kimchi, null)]);
   assert.deepEqual(await fridge(db, outsider, other), [row(theirs, 1)], 'each household its own');
   // The household's day counts the days left, across the day's end.
@@ -86,7 +87,7 @@ test('what is in the fridge: the soonest use-by date first, then what has none, 
   assert.deepEqual((await db.query("select kind from public.household_activity where household_id = $1 and kind ilike '%fridge%'", [home])).rows, []);
   assert.deepEqual((await db.query('select id from public.notifications')).rows, []);
   assert.deepEqual((await db.query(`select a.attname from pg_attribute a where a.attrelid = 'zipmori_private.fridge_items'::regclass
-    and a.attnum > 0 order by a.attnum`)).rows.map((entry) => entry.attname), ['id', 'household_id', 'title', 'place', 'use_by', 'version', 'created_at']);
+    and a.attnum > 0 order by a.attnum`)).rows.map((entry) => entry.attname), ['id', 'household_id', 'title', 'place', 'use_by', 'version', 'created_at', 'suggested']);
 });
 
 test('something bought goes in once for each time it is bought, and only while it is bought', async (t) => {
@@ -103,7 +104,7 @@ test('something bought goes in once for each time it is bought, and only while i
   const request = randomUUID();
   const wanted = { place: 'FREEZER', useBy: day(5), from: milk.id, request };
   const stored = await put(db, guest, home, '우유 두 팩', wanted);
-  assert.deepEqual(stored, { household_id: home, id: stored.id, title: '우유 두 팩', place: 'FREEZER', use_by: day(5), version: 1 });
+  assert.deepEqual(stored, { household_id: home, id: stored.id, title: '우유 두 팩', place: 'FREEZER', use_by: day(5), suggested: false, version: 1 });
   [line] = (await shopping(db, owner, home)).bought;
   assert.deepEqual([line.id, line.title, line.bought_by, line.stored], [milk.id, '우유', member, true]);
   // Only that line: another one bought and one still to buy are as they were.

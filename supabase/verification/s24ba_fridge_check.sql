@@ -10,11 +10,14 @@ with fridge_table as (
     and not has_table_privilege('service_role', 'zipmori_private.fridge_items', 'SELECT,INSERT,UPDATE,DELETE')
     -- What is kept: nothing says who put it in.
     and coalesce((select string_agg(a.attname || ':' || format_type(a.atttypid, a.atttypmod) || case when a.attnotnull then ':needed' else '' end, ',' order by a.attnum)
-      from pg_attribute a where a.attrelid = to_regclass('zipmori_private.fridge_items') and a.attnum > 0 and not a.attisdropped), '')
+      from pg_attribute a where a.attrelid = to_regclass('zipmori_private.fridge_items') and a.attnum > 0 and not a.attisdropped
+        -- S24-J-A (migration 48) adds whether the date is a recommended one. Its own check asks for that.
+        and a.attname <> 'suggested'), '')
       = 'id:uuid:needed,household_id:uuid:needed,title:text:needed,place:text:needed,use_by:date,version:integer:needed,created_at:timestamp with time zone:needed'
     -- It goes with the household. A name is one trimmed line of 1 to 60 letters, a place one of three, a date a real one.
     and coalesce((select string_agg(c.conname || ':' || c.contype::text || case when c.contype = 'f' then c.confdeltype::text else '' end, ',' order by c.conname)
-      from pg_constraint c where c.conrelid = to_regclass('zipmori_private.fridge_items') and c.contype <> 'n'), '')
+      from pg_constraint c where c.conrelid = to_regclass('zipmori_private.fridge_items') and c.contype <> 'n'
+        and c.conname <> 'fridge_items_suggested_check'), '')
       = 'fridge_items_household_id_fkey:fc,fridge_items_pkey:p,fridge_items_place_check:c,fridge_items_title_check:c,fridge_items_use_by_check:c'
     and coalesce((select pg_get_constraintdef(c.oid) like '%(title = btrim(title))%'
         and pg_get_constraintdef(c.oid) like '%(char_length(title) >= 1) AND (char_length(title) <= 60)%'

@@ -4,8 +4,10 @@ import { Button as ReusableButton } from '@/components/ui/button';
 import { Text as ReusableText } from '@/components/ui/text';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { coupangSearchUrl } from '@/features/consumables/consumables';
-import { addFridgeItem, emptyDraft, fridgeErrorMessage, type FridgeFood } from '@/features/fridge/fridge';
+import { suggestDay } from '@/features/fridge/foodGuide';
+import { addFridgeItem, fridgeErrorMessage, type FridgeDraft, type FridgeFood } from '@/features/fridge/fridge';
 import { FridgeForm } from '@/features/fridge/FridgeForm';
+import { countToPutAway, placeFor, usePutPlaces } from '@/features/fridge/putPlaces';
 import { useMemberNames } from '@/features/household/MemberNames';
 import { householdToday } from '@/shared/dates';
 import { FIELD, useRowCommands, type Done as DoneWith } from '@/shared/rowCommands';
@@ -54,10 +56,12 @@ function CheckRow({ title, detail, checked, disabled, onPress }: { title: string
  * put back. One command runs at a time; what it did shows at once and the list is then read again, so what the
  * others did meanwhile shows too.
  */
-export function ShoppingListView({ householdId, refreshSignal = 0, onOpenConsumable }: {
+export function ShoppingListView({ householdId, refreshSignal = 0, onOpenConsumable, onPutAway }: {
   householdId: string; refreshSignal?: number;
   /** The consumable a part is for (CNS-003): its details, its purchase link and where it is marked as replaced. */
   onOpenConsumable: (consumableId: string) => void;
+  /** Opens the screen that puts everything bought in the fridge in one go (S24-J-A). */
+  onPutAway: () => void;
 }) {
   const { session } = useAuth();
   const me = session?.user.id;
@@ -66,6 +70,7 @@ export function ShoppingListView({ householdId, refreshSignal = 0, onOpenConsuma
   const { asked, busy, run, said, say, hush, request, settle } = useRowCommands(refreshSignal, shoppingErrorMessage, createShoppingRequestId);
   const state = useShoppingList(householdId, refreshSignal + asked);
   const { change } = state;
+  const { kept } = usePutPlaces(me, householdId, refreshSignal);
   const [draft, setDraft] = useState('');
   // The bought line whose form for the fridge is open (S24-B).
   const [storing, setStoring] = useState<string | null>(null);
@@ -126,10 +131,18 @@ export function ShoppingListView({ householdId, refreshSignal = 0, onOpenConsuma
   const store = (line: BoughtItem, food: FridgeFood) => void run(async () => {
     await settle(rowOf.bought(line), change, async () => {
       const input = { householdId, shoppingItemId: line.id, ...food };
-      await addFridgeItem(input, request('store', input));
-      return { notice: `냉장고에 넣었어요: ${food.title}`, change: (now: ShoppingList) => withStored(now, line.id) };
+      const item = await addFridgeItem(input, request('store', input));
+      const undated = food.suggested && item && !item.use_by ? '. 권장 날짜는 서버를 업데이트한 뒤부터 저장돼요.' : '';
+      return { notice: `냉장고에 넣었어요: ${food.title}${undated}`, change: (now: ShoppingList) => withStored(now, line.id) };
     }, fridgeErrorMessage);
   });
+  // S24-J-A: where its name says it goes and, for a vegetable or fruit, the day it is best eaten by.
+  const suggestFor = (line: BoughtItem) => ({ title, place }: Pick<FridgeDraft, 'title' | 'place'>) => suggestDay(title, place, today, householdToday(new Date(line.bought_at)));
+  const draftFor = (line: BoughtItem): FridgeDraft => {
+    const known = placeFor(line.title, kept ?? new Map());
+    const place = known === null || known === 'NONE' ? 'FRIDGE' : known;
+    return { title: line.title, place, useBy: suggestFor(line)({ title: line.title, place })?.day ?? '', suggested: true };
+  };
   // S22-K: the shop opens only when someone presses; the app reads no price and adds no partner tag.
   const open = async (at: string, address: string, failed: string) => {
     hush();
@@ -160,6 +173,7 @@ export function ShoppingListView({ householdId, refreshSignal = 0, onOpenConsuma
     <Button variant="outline" label="장보기 목록 다시 불러오기" onPress={state.retry} />
   </>;
   const waiting = waitingCount(list);
+  const toPutAway = kept ? countToPutAway(list, kept) : 0;
   return <>
     <QuickAddField label="살 것 적기" placeholder="예: 우유, 건전지" value={draft} onChangeText={edit} onAdd={add} addLabel="살 것 목록에 추가"
       error={said?.at === FIELD ? said.error : undefined} notice={said?.at === FIELD ? said.notice : undefined} busy={busy} maxLength={shoppingTitleLimit} />
@@ -203,6 +217,7 @@ export function ShoppingListView({ householdId, refreshSignal = 0, onOpenConsuma
     {list.bought.length > 0 && <Card>
       <Heading>산 것 (최근 7일)</Heading>
       <Body>{`잘못 표시했으면 다시 눌러서 살 것으로 되돌려요.${list.bought.some((line) => line.stored === false) ? ' 먹을 것은 냉장고에 넣어 두세요.' : ''}`}</Body>
+      {toPutAway > 1 && <Button label={`🧊 ${toPutAway}개 한꺼번에 냉장고에 넣기`} accessibilityLabel={`산 것 ${toPutAway}개 한꺼번에 냉장고에 넣기`} disabled={busy} onPress={onPutAway} />}
       <View accessibilityRole="list" accessibilityLabel="산 것" style={styles.list}>
         {list.bought.map((line) => {
           const consumableId = line.consumable_id;
@@ -215,7 +230,7 @@ export function ShoppingListView({ householdId, refreshSignal = 0, onOpenConsuma
                 onPress={() => onOpenConsumable(consumableId)} />}
             </View>
             {line.stored === false && (storing === line.id
-              ? <FridgeForm label={`${line.title} 냉장고에 넣기`} initial={{ ...emptyDraft(), title: line.title }} saveLabel="냉장고에 넣기" busy={busy}
+              ? <FridgeForm label={`${line.title} 냉장고에 넣기`} initial={draftFor(line)} suggest={suggestFor(line)} saveLabel="냉장고에 넣기" busy={busy}
                 onSave={(food) => store(line, food)} onCancel={() => setStoring(null)} />
               : <View style={styles.chips}><ChipButton emoji="🧊" label="냉장고에 넣기" accessibilityLabel={`냉장고에 넣기: ${line.title}`} disabled={busy}
                 onPress={() => { hush(); setStoring(line.id); }} /></View>)}

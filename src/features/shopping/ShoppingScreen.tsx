@@ -24,7 +24,7 @@ export function ShoppingScreen() {
     </View>
     {selected && (fridge ? <FridgeView key={selected.id} householdId={selected.id} refreshSignal={signal} />
       : <ShoppingListView key={selected.id} householdId={selected.id} refreshSignal={signal}
-        onOpenConsumable={(consumableId) => router.push(`/consumables/${consumableId}`)} />)}
+        onOpenConsumable={(consumableId) => router.push(`/consumables/${consumableId}`)} onPutAway={() => router.push('/put-away')} />)}
   </Screen>;
 }
 

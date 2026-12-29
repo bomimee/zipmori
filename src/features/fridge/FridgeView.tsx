@@ -7,9 +7,10 @@ import { Body, Button, Card, ChipButton, Emoji, EmptyState, Heading, ListRow, Pi
 import { QuickAddField } from '@/shared/ui/QuickAddField';
 import { colors } from '@/shared/ui/theme';
 import {
-  addFridgeItem, checkFridgeDraft, createFridgeRequestId, draftOf, emptyDraft, finishFridgeItem, fridgeDetail, fridgeErrorMessage, fridgePlaces,
-  isUrgent, placeEmoji, updateFridgeItem, withEdited, withFinished, withPut, type FridgeDraft, type FridgeFood, type FridgeItem, type FridgePlace,
+  addFridgeItem, changeDraft, checkFridgeDraft, createFridgeRequestId, draftOf, emptyDraft, finishFridgeItem, fridgeDetail, fridgeErrorMessage, fridgePlaces,
+  isUrgent, keptSuggestion, placeEmoji, updateFridgeItem, withEdited, withFinished, withPut, type FridgeDraft, type FridgeFood, type FridgeItem, type FridgePlace,
 } from './fridge';
+import { suggestDay } from './foodGuide';
 import { FridgeFields, FridgeForm } from './FridgeForm';
 import { useFridge } from './useFridge';
 
@@ -31,8 +32,10 @@ export function FridgeView({ householdId, refreshSignal = 0 }: { householdId: st
   const [shown, setShown] = useState<FridgePlace | null>(null);
   const [panel, setPanel] = useState<Panel | null>(null);
 
-  const edit = (part: Partial<FridgeDraft>) => {
-    setDraft((current) => ({ ...current, ...part }));
+  // S24-J-A: a vegetable or fruit comes with the day it is best eaten by.
+  const suggest = ({ title, place }: FridgeDraft) => suggestDay(title, place, today);
+  const edit = (part: Partial<Omit<FridgeDraft, 'suggested'>>) => {
+    setDraft((current) => changeDraft(current, part, suggest));
     setDateError(undefined);
     hush(FIELD);
   };
@@ -51,7 +54,8 @@ export function FridgeView({ householdId, refreshSignal = 0 }: { householdId: st
       setDraft((current) => (current.title.trim() === food.title ? emptyDraft(current.place) : current));
       // What was just put in is not hidden by the place being looked at.
       setShown((current) => (current === food.place ? current : null));
-      return { notice: `냉장고에 넣었어요: ${food.title}`, change: (items) => withPut(items, item) };
+      const undated = food.suggested && item && !item.use_by ? '. 권장 날짜는 서버를 업데이트한 뒤부터 저장돼요.' : '';
+      return { notice: `냉장고에 넣었어요: ${food.title}${undated}`, change: (items) => withPut(items, item) };
     });
   });
   const save = (item: FridgeItem, food: FridgeFood) => void run(async () => {
@@ -99,12 +103,12 @@ export function FridgeView({ householdId, refreshSignal = 0 }: { householdId: st
       addLabel="냉장고에 넣기" error={said?.at === FIELD ? said.error : undefined} notice={said?.at === FIELD ? said.notice : undefined} busy={busy}
       maxLength={shoppingTitleLimit} />
     {/* Asked once there is something to put in, so the list stays near the top and the next thing starts without a date. */}
-    {!!draft.title.trim() && <FridgeFields draft={draft} onChange={edit} error={dateError} disabled={busy} />}
+    {!!draft.title.trim() && <FridgeFields draft={draft} onChange={edit} suggestion={suggest(draft)} error={dateError} disabled={busy} />}
     {answered}
     <Card>
       <Heading>{items.length ? `냉장고에 있는 것 ${items.length}개` : '냉장고에 있는 것'}</Heading>
       {items.length ? <>
-        <Body>소비기한이 가까운 것부터 보여요. 누르면 고치거나 지울 수 있어요.</Body>
+        <Body>{`${items.some((item) => item.suggested) ? '소비기한이나 권장 날짜가' : '소비기한이'} 가까운 것부터 보여요. 누르면 고치거나 지울 수 있어요.`}</Body>
         {places.length > 1 && <View style={styles.chips}>
           <PillButton label="전체" accessibilityLabel="전체 칸 보기" selected={looking === null} onPress={() => setShown(null)} />
           {places.map((place) => <PillButton key={place.value} label={`${place.label} ${place.count}`} accessibilityLabel={`${place.label} ${place.count}개만 보기`}
@@ -130,7 +134,7 @@ export function FridgeView({ householdId, refreshSignal = 0 }: { householdId: st
                   <Button variant="outline" label="취소" accessibilityLabel={`${item.title} 다 먹었어요 취소`} disabled={busy} onPress={() => setPanel(null)} />
                 </View>
               </View>}
-              {open === 'EDIT' && <FridgeForm label={`${item.title} 고치기`} initial={draftOf(item)} saveLabel="저장" busy={busy}
+              {open === 'EDIT' && <FridgeForm label={`${item.title} 고치기`} initial={draftOf(item)} suggest={keptSuggestion(item)} saveLabel="저장" busy={busy}
                 onSave={(food) => save(item, food)} onCancel={() => setPanel(null)}>
                 <Button variant="outline" label="냉장고에서 지우기" accessibilityLabel={`${item.title} 냉장고에서 지우기`} disabled={busy} onPress={() => finish(item, false)} />
               </FridgeForm>}

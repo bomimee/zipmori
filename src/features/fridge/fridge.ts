@@ -4,6 +4,7 @@ import { supabase } from '@/lib/supabase';
 import { addDays, addMonths, daysBetween, dDay, formatDay, householdToday, isCalendarDate } from '@/shared/dates';
 import { commonErrorMessage, errorCode, errorText } from '@/shared/errors';
 import type { DayPreset } from '@/shared/ui/DateField';
+import type { Suggestion } from './foodGuide';
 
 /** S24-B: the fridge, the freezer, or outside both. */
 export type FridgePlace = 'FRIDGE' | 'FREEZER' | 'PANTRY';
@@ -11,12 +12,18 @@ export const fridgePlaces: readonly { value: FridgePlace; label: string; emoji: 
   { value: 'FRIDGE', label: '냉장', emoji: '🥬' }, { value: 'FREEZER', label: '냉동', emoji: '❄️' }, { value: 'PANTRY', label: '실온', emoji: '🥫' },
 ];
 const placeOf = (value: unknown) => fridgePlaces.find((place) => place.value === value);
-/** Food the household has. `days_left` until its use-by date, below zero when past; both null when none was given. */
-export type FridgeItem = { id: string; title: string; place: FridgePlace; use_by: string | null; days_left: number | null; version: number };
-/** What a form holds: the date is text, empty for none. */
-export type FridgeDraft = { title: string; place: FridgePlace; useBy: string };
+/**
+ * Food the household has. `days_left` until its use-by date, below zero when past; both null when none was given.
+ * S24-J-A: `suggested` says that the date is a recommended one, not a printed one, and `days_kept` how many days ago it
+ * was put in (null when the server does not say).
+ */
+export type FridgeItem = {
+  id: string; title: string; place: FridgePlace; use_by: string | null; days_left: number | null; version: number; suggested: boolean; days_kept: number | null;
+};
+/** What a form holds: the date is text, empty for none. While `suggested`, it is the one recommended for the name and the place, if any. */
+export type FridgeDraft = { title: string; place: FridgePlace; useBy: string; suggested: boolean };
 /** What is sent: a kept title, and a date or none. */
-export type FridgeFood = { title: string; place: FridgePlace; useBy: string | null };
+export type FridgeFood = { title: string; place: FridgePlace; useBy: string | null; suggested: boolean };
 /** What became of asking to buy it again: written on the shopping list, waiting there already, or not asked. */
 export type BuyAgain = 'ADDED' | 'ALREADY' | null;
 
@@ -25,8 +32,8 @@ export const fridgeLimit = 200;
 /** From this many days before its date food is marked as urgent. */
 export const soonDays = 3;
 export const createFridgeRequestId = () => randomUUID();
-export const emptyDraft = (place: FridgePlace = 'FRIDGE'): FridgeDraft => ({ title: '', place, useBy: '' });
-export const draftOf = (item: FridgeItem): FridgeDraft => ({ title: item.title, place: item.place, useBy: item.use_by ?? '' });
+export const emptyDraft = (place: FridgePlace = 'FRIDGE'): FridgeDraft => ({ title: '', place, useBy: '', suggested: true });
+export const draftOf = (item: FridgeItem): FridgeDraft => ({ title: item.title, place: item.place, useBy: item.use_by ?? '', suggested: item.suggested });
 
 const text = (value: unknown) => (typeof value === 'string' ? value : '');
 const whole = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? Math.trunc(value) : null);
@@ -41,8 +48,10 @@ export function parseFridge(value: unknown): FridgeItem[] {
     if (!text(row.id) || !text(row.title) || !place || version === null) return [];
     const useBy = isCalendarDate(text(row.use_by)) ? text(row.use_by) : null;
     const daysLeft = whole(row.days_left);
+    const daysKept = whole(row.days_kept);
     return [{ id: text(row.id), title: text(row.title), place: place.value, version,
-      use_by: daysLeft === null ? null : useBy, days_left: useBy === null ? null : daysLeft }];
+      use_by: daysLeft === null ? null : useBy, days_left: useBy === null ? null : daysLeft,
+      suggested: row.suggested === true && useBy !== null && daysLeft !== null, days_kept: daysKept === null ? null : Math.max(0, daysKept) }];
   });
 }
 /** A command's answer as a row of the list, or null when it is not one: the next read shows it then. */
@@ -62,17 +71,22 @@ export const withEdited = (items: FridgeItem[], item: FridgeItem | null) =>
   (item ? inOrder(items.map((entry) => (entry.id === item.id ? item : entry))) : items);
 export const withFinished = (items: FridgeItem[], id: string) => items.filter((entry) => entry.id !== id);
 
-/** "내일까지 · D-1", "오늘까지", "2일 지남", or '' without a date. The screen says above the list that this is the use-by date. */
-export function untilText(item: Pick<FridgeItem, 'use_by' | 'days_left'>, today = householdToday()) {
+/**
+ * "내일까지 · D-1", "오늘까지", "2일 지남", or '' without a date. The screen says above the list that this is the use-by date;
+ * a recommended one says so itself: "권장 내일까지 · D-1", "권장 날짜 2일 지남".
+ */
+export function untilText(item: Pick<FridgeItem, 'use_by' | 'days_left' | 'suggested'>, today = householdToday()) {
   if (item.use_by === null || item.days_left === null) return '';
-  if (item.days_left < 0) return `${-item.days_left}일 지남`;
-  if (item.days_left === 0) return '오늘까지';
-  return `${formatDay(item.use_by, today)}까지 · ${dDay(item.days_left)}`;
+  if (item.days_left < 0) return `${item.suggested ? '권장 날짜 ' : ''}${-item.days_left}일 지남`;
+  const until = item.days_left === 0 ? '오늘까지' : `${formatDay(item.use_by, today)}까지 · ${dDay(item.days_left)}`;
+  return item.suggested ? `권장 ${until}` : until;
 }
+/** For what has no date: how long it has been there, once that is a day. */
+const keptText = (item: Pick<FridgeItem, 'use_by' | 'days_kept'>) => (item.use_by === null && item.days_kept ? `넣은 지 ${item.days_kept}일` : '');
 export const placeLabel = (place: FridgePlace) => placeOf(place)!.label;
 export const placeEmoji = (place: FridgePlace) => placeOf(place)!.emoji;
-/** The second line of a row: where it is and until when. */
-export const fridgeDetail = (item: FridgeItem, today = householdToday()) => [placeLabel(item.place), untilText(item, today)].filter(Boolean).join(' · ');
+/** The second line of a row: where it is, and until when or since when. */
+export const fridgeDetail = (item: FridgeItem, today = householdToday()) => [placeLabel(item.place), untilText(item, today), keptText(item)].filter(Boolean).join(' · ');
 export const isUrgent = (item: Pick<FridgeItem, 'days_left'>) => item.days_left !== null && item.days_left <= soonDays;
 
 /** Quick dates for food; the printed one is picked in the calendar. */
@@ -81,15 +95,32 @@ export const foodDays = (today: string): DayPreset[] => [
   { label: '일주일 뒤', day: addDays(today, 7) }, { label: '한 달 뒤', day: addMonths(today, 1) },
 ];
 
+/** What is wrong with a date as typed; nothing when there is none. */
+export function wrongUseBy(value: string): string | undefined {
+  const useBy = value.trim();
+  return !useBy || (isCalendarDate(useBy) && useBy >= '2000-01-01' && useBy <= '2100-12-31') ? undefined : '소비기한은 2026-12-31처럼 적어 주세요.';
+}
+/**
+ * A form after a change. The recommended date follows the name and the place it is worked out from (`suggest`), until the
+ * person gives or takes out a date: that one stays. Giving the recommended one again follows it again.
+ */
+export function changeDraft(draft: FridgeDraft, part: Partial<Omit<FridgeDraft, 'suggested'>>, suggest: (draft: FridgeDraft) => Suggestion | null): FridgeDraft {
+  const next = { ...draft, ...part };
+  const day = suggest(next)?.day ?? '';
+  if (part.useBy !== undefined) return { ...next, suggested: !!day && part.useBy === day };
+  return draft.suggested ? { ...next, useBy: day } : next;
+}
+/** The recommended date of a kept item: its own, while it is where it was put. Moved, it no longer holds. */
+export const keptSuggestion = (item: FridgeItem) => ({ place }: Pick<FridgeDraft, 'place'>): Suggestion | null =>
+  (item.suggested && item.use_by !== null && place === item.place ? { days: null, day: item.use_by } : null);
+
 /** What a form holds as it is sent, or what is wrong with each field. */
 export function checkFridgeDraft(draft: FridgeDraft): { food: FridgeFood; errors?: undefined } | { food?: undefined; errors: { title?: string; useBy?: string } } {
   const checked = checkTitle(draft.title, '이름');
-  const useBy = draft.useBy.trim();
-  const wrongDay = !!useBy && !(isCalendarDate(useBy) && useBy >= '2000-01-01' && useBy <= '2100-12-31');
-  if (checked.error !== undefined || wrongDay) {
-    return { errors: { title: checked.error, useBy: wrongDay ? '소비기한은 2026-12-31처럼 적어 주세요.' : undefined } };
-  }
-  return { food: { title: checked.title, place: draft.place, useBy: useBy || null } };
+  const wrongDay = wrongUseBy(draft.useBy);
+  if (checked.error !== undefined || wrongDay) return { errors: { title: checked.error, useBy: wrongDay } };
+  const useBy = draft.useBy.trim() || null;
+  return { food: { title: checked.title, place: draft.place, useBy, suggested: draft.suggested && useBy !== null } };
 }
 
 export function fridgeErrorMessage(error: unknown): string {
@@ -119,10 +150,62 @@ export async function getFridge(householdId: string): Promise<FridgeItem[]> {
   return parseFridge(data);
 }
 
+/** What became of one thing: put in, in the fridge already since it was bought (ALREADY), or not bought any more (GONE). */
+export type PutAnswer = { shoppingItemId: string | null; outcome: 'PUT' | 'ALREADY' | 'GONE'; item: FridgeItem | null };
+type BoughtFood = FridgeFood & { shoppingItemId?: string };
+
+/** The answer's entries, in the order sent. One the app cannot read counts as put in: the next read shows what is there. */
+const parsePutAnswers = (value: unknown, foods: readonly BoughtFood[]): PutAnswer[] => {
+  const entries = record(value).items;
+  return foods.map((food, index) => {
+    const entry = record(Array.isArray(entries) ? entries[index] : null);
+    const outcome = entry.outcome === 'ALREADY' || entry.outcome === 'GONE' ? entry.outcome : 'PUT';
+    return { shoppingItemId: food.shoppingItemId ?? null, outcome, item: outcome === 'PUT' ? parseFridgeReceipt(entry) : null };
+  });
+};
+/** Another request of the same command: the same each time it is sent again. */
+const partOf = (requestId: string, index: number) =>
+  `${requestId.slice(0, 24)}${((parseInt(requestId.slice(24), 16) + index + 1) % 2 ** 48).toString(16).padStart(12, '0')}`;
+/**
+ * A server before migration 48: one at a time, as before it. It could not say that a date is a recommended one, so such
+ * a date is left out rather than kept as if it were printed.
+ */
+async function putOneByOne(householdId: string, foods: readonly BoughtFood[], requestId: string): Promise<PutAnswer[]> {
+  const answers: PutAnswer[] = [];
+  for (const [index, food] of foods.entries()) {
+    const shoppingItemId = food.shoppingItemId ?? null;
+    try {
+      const item = await addPrinted({ ...food, householdId, useBy: food.suggested ? null : food.useBy }, partOf(requestId, index));
+      answers.push({ shoppingItemId, outcome: 'PUT', item });
+    } catch (error) {
+      const outcome = errorText(error) === 'ALREADY_STORED' ? 'ALREADY' : errorText(error) === 'NOT_BOUGHT' || errorCode(error) === 'PT404' ? 'GONE' : null;
+      if (!outcome) throw error;
+      answers.push({ shoppingItemId, outcome, item: null });
+    }
+  }
+  return answers;
+}
+/** S24-J-A: puts in everything at once. What the family dealt with meanwhile is passed over and does not stop the rest. */
+export async function putFridgeItems(input: { householdId: string; foods: readonly BoughtFood[] }, requestId: string): Promise<PutAnswer[]> {
+  const { data, error } = await requireSupabase().rpc('add_fridge_items', {
+    p_request_id: requestId, p_household_id: input.householdId,
+    p_items: input.foods.map((food) => ({ shopping_item_id: food.shoppingItemId ?? null, title: food.title, place: food.place, use_by: food.useBy, suggested: food.suggested })),
+  });
+  if (errorCode(error) === 'PGRST202') return putOneByOne(input.householdId, input.foods, requestId);
+  if (error) throw error;
+  return parsePutAnswers(data, input.foods);
+}
+
 /** With `shoppingItemId` it is what was bought on that line, which is then marked as put away. */
-export async function addFridgeItem(
-  input: FridgeFood & { householdId: string; shoppingItemId?: string }, requestId: string,
-): Promise<FridgeItem | null> {
+export async function addFridgeItem(input: BoughtFood & { householdId: string }, requestId: string): Promise<FridgeItem | null> {
+  if (!input.suggested) return addPrinted(input, requestId);
+  const { householdId, ...food } = input;
+  const [answer] = await putFridgeItems({ householdId, foods: [food] }, requestId);
+  if (answer.outcome !== 'PUT') throw Object.assign(new Error(answer.outcome === 'ALREADY' ? 'ALREADY_STORED' : 'NOT_BOUGHT'), { code: 'PT409' });
+  return answer.item;
+}
+/** The command of S24-B-A, which knows only a printed date or none. */
+async function addPrinted(input: Omit<BoughtFood, 'suggested'> & { householdId: string }, requestId: string): Promise<FridgeItem | null> {
   const { data, error } = await requireSupabase().rpc('add_fridge_item', {
     p_request_id: requestId, p_household_id: input.householdId, p_title: input.title, p_place: input.place, p_use_by: input.useBy,
     p_shopping_item_id: input.shoppingItemId ?? null,
