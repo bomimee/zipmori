@@ -291,7 +291,7 @@ test('only the active members of the household read and change what it has', asy
     assert.equal(any, false, role);
   }
   for (const command of ['add_fridge_item(uuid, uuid, text, text, date, uuid)', 'update_fridge_item(uuid, uuid, uuid, integer, text, text, date, boolean, date)',
-    'finish_fridge_item(uuid, uuid, uuid, boolean)', 'get_fridge(uuid)']) {
+    'finish_fridge_item(uuid, uuid, uuid, boolean, boolean)', 'get_fridge(uuid)']) {
     for (const [role, may] of [['anon', false], ['service_role', false], ['authenticated', true]]) {
       const [{ any }] = (await db.query("select has_function_privilege($1, $2, 'EXECUTE') as any", [role, `public.${command}`])).rows;
       assert.equal(any, may, `${role} ${command}`);

@@ -7,11 +7,13 @@ import TabLayout from '../../../../app/(tabs)/_layout';
 import Items from '../../../../app/(tabs)/items';
 import Shopping from '../../../../app/(tabs)/shopping';
 import Fridge from '../../../../app/fridge';
+import FridgeWaste from '../../../../app/fridge-waste';
 import PutAway from '../../../../app/put-away';
 import { getInitialSession } from '@/features/auth/auth';
 import { AuthProvider } from '@/features/auth/AuthProvider';
 import { listHouseholds } from '@/features/household/household';
 import { addFridgeItem, getFridge, putFridgeItems, type FridgeItem } from '@/features/fridge/fridge';
+import { getWaste } from '@/features/fridge/waste';
 import { HouseholdProvider } from '@/features/household/HouseholdProvider';
 import { readHouseholdSelection } from '@/features/household/selectionStorage';
 import { listItems } from '@/features/items/items';
@@ -32,6 +34,7 @@ jest.mock('@/features/household/household', () => ({
 jest.mock('@/features/household/selectionStorage', () => ({ readHouseholdSelection: jest.fn().mockResolvedValue(null), writeHouseholdSelection: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('@/features/items/items', () => ({ ...jest.requireActual('@/features/items/items'), listItems: jest.fn() }));
 jest.mock('@/features/fridge/fridge', () => ({ ...jest.requireActual('@/features/fridge/fridge'), getFridge: jest.fn(), addFridgeItem: jest.fn(), putFridgeItems: jest.fn() }));
+jest.mock('@/features/fridge/waste', () => ({ ...jest.requireActual('@/features/fridge/waste'), getWaste: jest.fn() }));
 jest.mock('../shopping', () => ({
   ...jest.requireActual('../shopping'), getShoppingList: jest.fn(), buyShoppingItem: jest.fn(), createShoppingRequestId: jest.fn(),
 }));
@@ -58,6 +61,7 @@ beforeEach(() => {
     bought: [],
   };
   jest.mocked(getStaples).mockResolvedValue(null);
+  jest.mocked(getWaste).mockReset().mockResolvedValue([]);
   jest.mocked(getFridge).mockReset().mockResolvedValue([]);
   jest.mocked(getInitialSession).mockResolvedValue({ user: { id: 'synthetic-account' } } as never);
   jest.mocked(listItems).mockResolvedValue({ rows: [], next: null });
@@ -80,7 +84,7 @@ const routes = {
   _layout: () => <Stack screenOptions={{ headerShown: false }} />,
   '(tabs)/_layout': TabLayout, '(tabs)/index': stub('홈'), '(tabs)/items': Items, '(tabs)/tasks': stub('집안일'), '(tabs)/shopping': Shopping,
   '(tabs)/family': stub('가족'),
-  'consumables/index': stub('소모품 목록'), 'consumables/[id]': stub('소모품 상세'), 'put-away': PutAway, fridge: Fridge, start: stub('시작 화면'), households: stub('가족 공간 선택'),
+  'consumables/index': stub('소모품 목록'), 'consumables/[id]': stub('소모품 상세'), 'put-away': PutAway, fridge: Fridge, 'fridge-waste': FridgeWaste, start: stub('시작 화면'), households: stub('가족 공간 선택'),
 };
 
 test('S23-G/S24-A the shopping tab, from the bottom bar and from the items tab, is the list of the household in use; a part leads to its consumable, and coming back reads the list again', async () => {
@@ -271,4 +275,23 @@ test('S24-J-B from the list and from the fridge a receipt opens the same screen,
   expect(await screen.findByRole('button', { name: '영수증으로 채우기' })).toBeTruthy();
   expect(screen.getByRole('header', { name: '산 것 냉장고에 넣기' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: '영수증 찍기' })).toBeNull();
+});
+
+test('S24-N what was thrown away is looked back on from the fridge of the tab and from the fridge on its own; going back leads there', async () => {
+  jest.mocked(getWaste).mockResolvedValue([{ id: 'w1', title: '두부', thrown_on: householdToday() }]);
+  await renderRouter(routes, { initialUrl: '/shopping?view=fridge', wrapper: Providers });
+  await fireEvent.press(await screen.findByRole('button', { name: '버린 음식 돌아보기' }));
+  await waitFor(() => expect(screen).toHavePathname('/fridge-waste'));
+  expect(screen.getByRole('header', { name: '버린 음식 돌아보기' })).toBeTruthy();
+  expect(await screen.findByRole('button', { name: '두부, 오늘' })).toBeTruthy();
+  expect(jest.mocked(getWaste).mock.calls.at(-1)![0].householdId).toBe('synthetic-home');
+  await act(async () => { router.back(); });
+  await waitFor(() => expect(screen).toHavePathname('/shopping'));
+  expect(screen).toHaveSearchParams({ view: 'fridge' });
+  await act(async () => { router.push('/fridge'); });
+  await waitFor(() => expect(screen).toHavePathname('/fridge'));
+  await fireEvent.press(await screen.findByRole('button', { name: '버린 음식 돌아보기' }));
+  await waitFor(() => expect(screen).toHavePathname('/fridge-waste'));
+  await act(async () => { router.back(); });
+  await waitFor(() => expect(screen).toHavePathname('/fridge'));
 });

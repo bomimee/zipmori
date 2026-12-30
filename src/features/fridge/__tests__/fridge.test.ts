@@ -41,7 +41,7 @@ test('the fridge is asked for by household, and each command carries its request
 
   for (const [listed, said] of [['ADDED', 'ADDED'], ['ALREADY', 'ALREADY'], [null, null], ['OTHER', null]]) {
     rpc().mockResolvedValueOnce(answer({ household_id: 'home', id: 'f3', finished: true, shopping: listed }));
-    expect(await finishFridgeItem({ householdId: 'home', itemId: 'f3', buyAgain: true }, 'request-4')).toBe(said);
+    expect(await finishFridgeItem({ householdId: 'home', itemId: 'f3', buyAgain: true, thrownAway: false }, 'request-4')).toBe(said);
   }
   expect(rpc()).toHaveBeenLastCalledWith('finish_fridge_item', { p_request_id: 'request-4', p_household_id: 'home', p_item_id: 'f3', p_buy_again: true });
 
@@ -51,7 +51,7 @@ test('the fridge is asked for by household, and each command carries its request
   await expect(getFridge('home')).rejects.toBe(refused);
   await expect(addFridgeItem(food, 'r')).rejects.toBe(refused);
   await expect(updateFridgeItem({ ...food, itemId: 'f3', version: 1, recommended: null }, 'r')).rejects.toBe(refused);
-  await expect(finishFridgeItem({ householdId: 'home', itemId: 'f3', buyAgain: false }, 'r')).rejects.toBe(refused);
+  await expect(finishFridgeItem({ householdId: 'home', itemId: 'f3', buyAgain: false, thrownAway: false }, 'r')).rejects.toBe(refused);
 });
 
 test('a row the screen could not show or act on is left out', () => {
@@ -352,4 +352,24 @@ test('S24-K-B the day is sent with what goes in and with a correction; a server 
   const said = '. 권장 날짜는 서버를 업데이트한 뒤부터 저장돼요.';
   expect([undatedText({ suggested: true }, { ...kept, use_by: null }), undatedText({ suggested: true }, kept), undatedText({ suggested: false }, { ...kept, use_by: null }), undatedText({ suggested: true }, null)])
     .toEqual([said, '', '', '']);
+});
+
+test('S24-N what was thrown away is said to the server; one before migration 52 takes it out all the same', async () => {
+  const thrown = { householdId: 'home', itemId: 'f3', buyAgain: true, thrownAway: true };
+  const command = { p_request_id: 'request-1', p_household_id: 'home', p_item_id: 'f3', p_buy_again: true };
+  const gone = answer({ household_id: 'home', id: 'f3', finished: true, shopping: 'ADDED' });
+  const missing = { code: 'PGRST202', message: 'no function' };
+  rpc().mockReset().mockResolvedValueOnce(gone);
+  expect(await finishFridgeItem(thrown, 'request-1')).toBe('ADDED');
+  expect(rpc().mock.calls).toEqual([['finish_fridge_item', { ...command, p_thrown_away: true }]]);
+  rpc().mockReset().mockResolvedValueOnce(answer(null, missing)).mockResolvedValueOnce(gone);
+  expect(await finishFridgeItem(thrown, 'request-1')).toBe('ADDED');
+  expect(rpc().mock.calls).toEqual([['finish_fridge_item', { ...command, p_thrown_away: true }], ['finish_fridge_item', command]]);
+  // Any other refusal stands, and one that was eaten is asked for once.
+  rpc().mockReset().mockResolvedValue(answer(null, { code: 'PT404', message: 'NOT_FOUND' }));
+  await expect(finishFridgeItem(thrown, 'request-1')).rejects.toMatchObject({ code: 'PT404' });
+  expect(rpc()).toHaveBeenCalledTimes(1);
+  rpc().mockReset().mockResolvedValue(answer(null, missing));
+  await expect(finishFridgeItem({ ...thrown, thrownAway: false }, 'request-1')).rejects.toBe(missing);
+  expect(rpc()).toHaveBeenCalledTimes(1);
 });

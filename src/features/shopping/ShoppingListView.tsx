@@ -5,6 +5,8 @@ import { coupangSearchUrl } from '@/features/consumables/consumables';
 import { addFridgeItem, draftSuggestion, fridgeErrorMessage, undatedText, type FridgeDraft, type FridgeFood } from '@/features/fridge/fridge';
 import { FridgeForm } from '@/features/fridge/FridgeForm';
 import { countToPutAway, placeFor, usePutPlaces } from '@/features/fridge/putPlaces';
+import { useTimesThrown } from '@/features/fridge/useWaste';
+import { wasteHint } from '@/features/fridge/waste';
 import { useMemberNames } from '@/features/household/MemberNames';
 import { householdToday } from '@/shared/dates';
 import { FIELD, useRowCommands, type Done as DoneWith } from '@/shared/rowCommands';
@@ -35,7 +37,7 @@ const STAPLES = 'staples';
  * S23-G: what the household has to buy. A consumable whose replacement is near or past is on the list by itself; anyone
  * writes down what else is needed, and whoever bought a thing checks it. What was bought stays for a week and can be
  * put back. One command runs at a time; what it did shows at once and the list is then read again, so what the
- * others did meanwhile shows too.
+ * others did meanwhile shows too. S24-N: a line says so when the household threw that food away again and again lately.
  */
 export function ShoppingListView({ householdId, refreshSignal = 0, onOpenConsumable, onPutAway, onReadReceipt, onStored }: {
   householdId: string; refreshSignal?: number;
@@ -56,6 +58,7 @@ export function ShoppingListView({ householdId, refreshSignal = 0, onOpenConsuma
   const state = useShoppingList(householdId, refreshSignal + asked);
   const { change } = state;
   const { kept } = usePutPlaces(me, householdId, refreshSignal);
+  const thrown = useTimesThrown(householdId, refreshSignal);
   const [draft, setDraft] = useState('');
   // The bought line whose form for the fridge is open (S24-B).
   const [storing, setStoring] = useState<string | null>(null);
@@ -205,7 +208,7 @@ export function ShoppingListView({ householdId, refreshSignal = 0, onOpenConsuma
         {list.items.map((item) => <View key={rowOf.item(item)} style={styles.entry}>
           <View style={styles.line}>
             <View style={styles.grow}>
-              <CheckRow title={item.title} detail={itemDetail(item, me, names)} checked={false} disabled={busy} onPress={() => buy(item)} />
+              <CheckRow title={item.title} detail={[itemDetail(item, me, names), wasteHint(item.title, thrown)].filter(Boolean).join(' · ')} checked={false} disabled={busy} onPress={() => buy(item)} />
             </View>
             <ChipButton stacked emoji="🗑️" label="지우기" accessibilityLabel={`목록에서 지우기: ${item.title}`} disabled={busy} onPress={() => remove(item)} />
           </View>
