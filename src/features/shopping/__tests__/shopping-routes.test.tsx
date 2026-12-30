@@ -253,11 +253,12 @@ test('S24-J-A what was bought is put away on a screen of its own; from there the
 
 test('S24-J-B from the list and from the fridge a receipt opens the same screen, ready for its photo', async () => {
   await renderRouter(routes, { initialUrl: '/shopping', wrapper: Providers });
-  for (const name of ['영수증으로 냉장고 채우기', '영수증으로 채우기']) {
+  for (const name of ['영수증으로 산 것 표시하기', '영수증으로 채우기']) {
     await fireEvent.press(await screen.findByRole('button', { name }));
     await waitFor(() => expect(screen).toHavePathname('/put-away'));
     expect(screen).toHaveSearchParams({ receipt: '1' });
     expect(await screen.findByRole('button', { name: '영수증 찍기' })).toBeTruthy();
+    expect(screen.getByRole('header', { name: '영수증으로 산 것 정리' })).toBeTruthy();
     await act(async () => { router.back(); });
     await waitFor(() => expect(screen).toHavePathname('/shopping'));
     await fireEvent.press(await screen.findByRole('button', { name: '냉장고 보기' }));
@@ -265,5 +266,6 @@ test('S24-J-B from the list and from the fridge a receipt opens the same screen,
   // Opened for what was bought, it waits to be asked for.
   await act(async () => { router.push('/put-away'); });
   expect(await screen.findByRole('button', { name: '영수증으로 채우기' })).toBeTruthy();
+  expect(screen.getByRole('header', { name: '산 것 냉장고에 넣기' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: '영수증 찍기' })).toBeNull();
 });

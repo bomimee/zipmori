@@ -4,7 +4,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { getMyAgeGroup } from '@/features/guardian/guardian';
 import { pickPhoto } from '@/features/photos/pickPhoto';
-import { buyShoppingItem, createShoppingRequestId, getShoppingList, type BoughtItem, type ShoppingList } from '@/features/shopping/shopping';
+import { buyConsumableSupply, buyShoppingItem, createShoppingRequestId, getShoppingList, type BoughtItem, type ShoppingList, type ShoppingSupply } from '@/features/shopping/shopping';
 import { addDays, formatDay, householdToday } from '@/shared/dates';
 import { putFridgeItems, type PutAnswer } from '../fridge';
 import { PutAwayView } from '../PutAwayView';
@@ -13,7 +13,7 @@ import { readReceipt, type ReceiptRead } from '../receipt';
 // Real Reusables components; only the Supabase API boundary and the device's storage are replaced.
 jest.setTimeout(30_000);
 jest.mock('@/features/auth/AuthProvider', () => ({ useAuth: () => ({ session: { user: { id: 'me' } }, loading: false }) }));
-jest.mock('@/features/shopping/shopping', () => ({ ...jest.requireActual('@/features/shopping/shopping'), getShoppingList: jest.fn(), buyShoppingItem: jest.fn(), createShoppingRequestId: jest.fn() }));
+jest.mock('@/features/shopping/shopping', () => ({ ...jest.requireActual('@/features/shopping/shopping'), getShoppingList: jest.fn(), buyShoppingItem: jest.fn(), buyConsumableSupply: jest.fn(), createShoppingRequestId: jest.fn() }));
 jest.mock('../fridge', () => ({ ...jest.requireActual('../fridge'), putFridgeItems: jest.fn() }));
 jest.mock('../receipt', () => ({ ...jest.requireActual('../receipt'), readReceipt: jest.fn() }));
 jest.mock('@/features/photos/pickPhoto', () => ({ pickPhoto: jest.fn() }));
@@ -50,6 +50,16 @@ const said = () => screen.queryAllByRole('status').map((node) => node.props.chil
 const alerts = () => screen.queryAllByRole('alert').map((node) => node.props.children);
 const sent = () => jest.mocked(putFridgeItems).mock.calls.map(([input, request]) => [input.foods.map((food) => [food.shoppingItemId, food.title, food.place, food.useBy, food.suggested]), request]);
 
+/** The lines to be marked as bought, a checked one with ✓. */
+const marks = () => {
+  const panel = screen.queryByLabelText('장보기에서 산 것으로 표시');
+  return panel ? within(panel).getAllByRole('checkbox').map((box) => `${box.props.accessibilityState.checked ? '✓ ' : ''}${box.props.accessibilityLabel}`) : [];
+};
+const mark = (name: string) => within(screen.getByLabelText('장보기에서 산 것으로 표시')).getByRole('checkbox', { name });
+const waiting = (id: string, title: string) => ({ id, title, created_by: null });
+const part = (id: string, title: string): ShoppingSupply =>
+  ({ consumable_id: id, round: 2, title, item_name: '거실 정수기', days_left: 3, status: 'DUE_SOON', model_number: null, purchase_url: null });
+
 /** A stand-in for the server: what is put in is marked on the list the next read answers with. */
 let server: ShoppingList;
 beforeEach(() => {
@@ -61,6 +71,13 @@ beforeEach(() => {
     if (!waiting) throw { code: 'PT404', message: 'NOT_FOUND' };
     server.items = server.items.filter((entry) => entry !== waiting);
     server.bought = [line(waiting.id, waiting.title), ...server.bought];
+  });
+  jest.mocked(buyConsumableSupply).mockImplementation(async ({ consumableId }) => {
+    const part = server.supplies.find((entry) => entry.consumable_id === consumableId);
+    if (!part) throw { code: 'PT409', message: 'ALREADY_BOUGHT' };
+    server.supplies = server.supplies.filter((entry) => entry !== part);
+    server.bought = [line(`mark-${consumableId}`, part.title, { consumable_id: consumableId, stored: undefined }), ...server.bought];
+    return { id: `mark-${consumableId}` };
   });
   mockDevice = {};
   jest.spyOn(AppState, 'addEventListener').mockReturnValue({ remove: jest.fn() });
@@ -309,7 +326,7 @@ test('S24-J-B what a receipt says joins the rows, and goes in only when the pers
   expect(screen.queryByText(/Anthropic/)).toBeNull();
   expect(getMyAgeGroup).not.toHaveBeenCalled();
   await fireEvent.press(button('영수증으로 채우기'));
-  expect(screen.getByText('영수증이나 온라인 주문 화면의 사진을 AI(Claude)가 읽어서 산 것을 아래에 채워요. 틀릴 수 있으니 확인하고 넣어 주세요.')).toBeTruthy();
+  expect(screen.getByText('영수증이나 온라인 주문 화면의 사진을 AI(Claude)가 읽어서 산 것을 아래에 채우고, 장보기에 있는 것을 찾아 줘요. 틀릴 수 있으니 확인하고 눌러 주세요.')).toBeTruthy();
   expect(screen.getByText('사진은 AI를 운영하는 미국 회사 Anthropic으로 보내고, 그곳에서 보통 30일 안에 지워져요. 집모리는 사진을 저장하지 않아요.')).toBeTruthy();
   expect(screen.getByText('이름·주소·카드 번호는 가리거나 잘라 주세요. 긴 영수증은 나누어 찍고, 하루에 10장까지 읽어요.')).toBeTruthy();
   await waitFor(() => expect(camera()).toBeEnabled());
@@ -334,7 +351,7 @@ test('S24-J-B what a receipt says joins the rows, and goes in only when the pers
   expect(putFridgeItems).not.toHaveBeenCalled();
   await fireEvent.press(button('3개 냉장고에 넣기'));
   expect(sent()).toEqual([[[['s6', '우유', 'FRIDGE', null, false], [undefined, '시금치', 'FRIDGE', addDays(today, 2), true], [undefined, '하리보', 'PANTRY', null, false]], 'request-1']]);
-  await waitFor(() => expect(said()[0]).toBe('냉장고에 3개를 넣었어요.'));
+  await waitFor(() => expect(said().at(-1)).toBe('냉장고에 3개를 넣었어요.'));
   // What was left out stays; what went in does not come back when the list is read again, nor milk with it.
   await waitFor(() => expect(getShoppingList).toHaveBeenCalledTimes(2));
   expect(rows()).toEqual(['모둠세트 넣을 곳', '키친타월, 냉장고에 넣지 않아요']);
@@ -370,7 +387,7 @@ test('S24-J-B a name read wrong is corrected in its row, which stays where it is
   expect(alerts()).toEqual([]);
   await fireEvent.press(button('3개 냉장고에 넣기'));
   expect(sent()[0][0]).toEqual([[undefined, '상추', 'FRIDGE', addDays(today, 5), true], [undefined, '시금치', 'FRIDGE', addDays(today, 3), true], [undefined, '두유', 'FRIDGE', null, false]]);
-  await waitFor(() => expect(said()[0]).toBe('냉장고에 3개를 넣었어요.'));
+  await waitFor(() => expect(said().at(-1)).toBe('냉장고에 3개를 넣었어요.'));
   expect(rows()).toEqual([]);
 
   // A line that was written has the name it was written with.
@@ -381,7 +398,6 @@ test('S24-J-B a name read wrong is corrected in its row, which stays where it is
 });
 
 test('S24-J-B what still waits on the list is marked as bought when it goes in, and what is there already is not put in twice', async () => {
-  const waiting = (id: string, title: string) => ({ id, title, created_by: null });
   server = { supplies: [], items: [waiting('w1', '우유'), waiting('w2', '두부'), waiting('w3', '키친타월'), waiting('w4', '콩')], bought: [line('b1', '계란', { stored: true })] };
   jest.mocked(readReceipt).mockResolvedValueOnce(receiptOf(['계란', '우유 2개', '두부', '키친타월', '양파']));
   await render(view(0, true));
@@ -389,7 +405,10 @@ test('S24-J-B what still waits on the list is marked as bought when it goes in, 
   await fireEvent.press(camera());
   await waitFor(() => expect(said()).toEqual(['AI가 사진 1장에서 5개를 읽었어요. 1개는 이미 냉장고에 넣은 것이라 뺐어요.']));
   expect(titles()).toEqual(['우유 2개', '두부', '양파', '키친타월']);
-  expect(screen.getByText("넣으면 '살 것'에서도 산 것으로 표시돼요: 우유 2개, 두부")).toBeTruthy();
+  // S24-L: also what does not go in the fridge.
+  expect(marks()).toEqual(['✓ 우유 샀어요, 영수증: 우유 2개', '✓ 두부 샀어요', '✓ 키친타월 샀어요']);
+  expect(screen.getByText('영수증에 있는 것이에요. 아닌 것은 눌러서 빼 주세요.')).toBeTruthy();
+  expect(screen.queryByText(/^영수증에 이름이 비슷한 것이/)).toBeNull();
   expect(buyShoppingItem).not.toHaveBeenCalled();
 
   // The connection is lost after the first was marked: what was chosen stays, and pressing again goes on.
@@ -398,18 +417,19 @@ test('S24-J-B what still waits on the list is marked as bought when it goes in, 
   jest.mocked(putFridgeItems).mockRejectedValueOnce(new TypeError('Network request failed'));
   // Someone took tofu off the list meanwhile.
   server.items = server.items.filter((entry) => entry.id !== 'w2');
-  await fireEvent.press(button('3개 냉장고에 넣기'));
+  await fireEvent.press(button('3개 냉장고에 넣고 3개 산 것으로 표시'));
   await waitFor(() => expect(alerts()).toEqual(['네트워크를 확인하고 다시 시도해 주세요.']));
-  expect(jest.mocked(buyShoppingItem).mock.calls.map(([input]) => input)).toEqual([{ householdId: 'home', itemId: 'w1' }, { householdId: 'home', itemId: 'w2' }]);
+  expect(jest.mocked(buyShoppingItem).mock.calls.map(([input]) => input)).toEqual(['w1', 'w2', 'w3'].map((itemId) => ({ householdId: 'home', itemId })));
   await screen.rerender(view(1, true));
-  await waitFor(() => expect(screen.queryByText(/^넣으면 '살 것'에서도/)).toBeNull());
+  await waitFor(() => expect(marks()).toEqual([]));
   // Milk is a bought line now, under the name it was written with; tofu only what the receipt says, still frozen.
   expect(rows()).toEqual(['우유, 냉장', '두부, 냉동', `양파, 실온 · 권장 ${until(21)}`, '키친타월, 냉장고에 넣지 않아요']);
   await fireEvent.press(button('3개 냉장고에 넣기'));
   expect(sent()[1][0]).toMatchObject([['w1', '우유', 'FRIDGE', null, false], [undefined, '두부', 'FREEZER', null, false], [undefined, '양파', 'PANTRY', addDays(today, 21), true]]);
-  await waitFor(() => expect(said()[0]).toBe('냉장고에 3개를 넣었어요.'));
+  await waitFor(() => expect(said().at(-1)).toBe('냉장고에 3개를 넣었어요.'));
   await waitFor(() => expect(titles()).toEqual(['키친타월']));
-  expect(server.items.map((entry) => entry.title)).toEqual(['키친타월', '콩']);
+  expect(server.items.map((entry) => entry.title)).toEqual(['콩']);
+  expect(buyShoppingItem).toHaveBeenCalledTimes(3);
 });
 
 test('S24-J-B a marked line that went in leaves at once, and one put back meanwhile stays to be dealt with', async () => {
@@ -418,7 +438,7 @@ test('S24-J-B a marked line that went in leaves at once, and one put back meanwh
   await render(view(0, true));
   await waitFor(() => expect(camera()).toBeEnabled());
   await fireEvent.press(camera());
-  expect(await screen.findByText("넣으면 '살 것'에서도 산 것으로 표시돼요: 우유, 두부, 치즈 외 1개")).toBeTruthy();
+  await waitFor(() => expect(marks()).toEqual(['✓ 우유 샀어요', '✓ 두부 샀어요', '✓ 치즈 샀어요', '✓ 햄 샀어요']));
   // Changed before it was known as a bought line, the date and then the place go on together.
   await fireEvent.press(button('햄, 냉장'));
   await fireEvent.press(button('소비기한 넣기'));
@@ -427,17 +447,138 @@ test('S24-J-B a marked line that went in leaves at once, and one put back meanwh
     { shoppingItemId: 'w2', outcome: 'GONE', item: null }, { shoppingItemId: 'w3', outcome: 'GONE', item: null }]);
   let next!: () => void;
   jest.mocked(getShoppingList).mockImplementationOnce(() => new Promise((resolve) => { next = () => resolve(JSON.parse(JSON.stringify(server)) as ShoppingList); }));
-  await fireEvent.press(button('4개 냉장고에 넣기'));
-  await waitFor(() => expect(said()[0]).toBe('냉장고에 1개를 넣었어요. 3개는 다른 가족이 먼저 넣었거나 살 것으로 되돌려서 그대로 두었어요.'));
-  expect(titles()).toEqual(['치즈', '햄']);
-  server.bought = server.bought.map((entry) => ({ ...entry, stored: entry.id === 'w0' || entry.id === 'w1' }));
-  await act(async () => { next(); });
-  await waitFor(() => expect(screen.queryByText(/^넣으면 '살 것'에서도/)).toBeNull());
+  await fireEvent.press(button('4개 냉장고에 넣고 4개 산 것으로 표시'));
+  await waitFor(() => expect(said().at(-1)).toBe('냉장고에 1개를 넣고, 장보기의 4개를 산 것으로 표시했어요. 3개는 다른 가족이 먼저 넣었거나 살 것으로 되돌려서 그대로 두었어요.'));
   // Bought lines now, the latest first.
+  expect(titles()).toEqual(['햄', '치즈']);
+  server.bought = server.bought.map((entry) => ({ ...entry, stored: entry.id === 'w0' || entry.id === 'w1' }));
+  expect(marks()).toEqual([]);
+  await act(async () => { next(); });
   expect(rows()).toEqual([`햄, 냉장 · ${until(7)}`, '치즈, 냉장']);
   await fireEvent.press(button(`햄, 냉장 · ${until(7)}`));
   await fireEvent.press(choice('햄', '❄️ 냉동'));
   expect(rows()).toContain(`햄, 냉동 · ${until(7)}`);
+});
+
+const photographed = async (...titles: string[]) => {
+  jest.mocked(readReceipt).mockResolvedValueOnce(receiptOf(titles));
+  await render(view(0, true));
+  await waitFor(() => expect(camera()).toBeEnabled());
+  await fireEvent.press(camera());
+  await screen.findByLabelText('산 것');
+};
+
+test('S24-L what is on the receipt is marked as bought without going in the fridge, a part of a consumable too', async () => {
+  server = { supplies: [part('p1', '정수기 필터')], items: [waiting('w1', '휴지'), waiting('w2', '세제'), waiting('w3', '우유')], bought: [] };
+  await photographed('크리넥스 화장지:NONE', '코웨이 정수기 필터', '주방세제:NONE');
+  // Of what each is, and under which name it was read; a part is not asked where to put it.
+  expect(marks()).toEqual(['✓ 휴지 샀어요, 영수증: 크리넥스 화장지', '✓ 정수기 필터 샀어요, 거실 정수기 · 영수증: 코웨이 정수기 필터', '✓ 세제 샀어요, 영수증: 주방세제']);
+  expect(rows()).toEqual(['크리넥스 화장지, 냉장고에 넣지 않아요', '코웨이 정수기 필터, 냉장고에 넣지 않아요', '주방세제, 냉장고에 넣지 않아요']);
+  // Not crossed out, as what was bought is on the list: it is not dealt with yet.
+  expect(within(screen.getByLabelText('장보기에서 산 것으로 표시')).getByText('휴지')).not.toHaveStyle({ textDecorationLine: 'line-through' });
+  // Nothing before the press.
+  expect([buyShoppingItem, buyConsumableSupply].map((command) => jest.mocked(command).mock.calls.length)).toEqual([0, 0]);
+  let next!: () => void;
+  jest.mocked(getShoppingList).mockImplementationOnce(() => new Promise((resolve) => { next = () => resolve(JSON.parse(JSON.stringify(server)) as ShoppingList); }));
+  await fireEvent.press(button('3개 산 것으로 표시'));
+  await waitFor(() => expect(said().at(-1)).toBe('장보기의 3개를 산 것으로 표시했어요. 정수기 필터: 바꾼 뒤에는 소모품에서 교체 완료를 눌러 주세요.'));
+  expect(jest.mocked(buyShoppingItem).mock.calls.map(([input]) => input.itemId)).toEqual(['w1', 'w2']);
+  expect(jest.mocked(buyConsumableSupply).mock.calls.map(([input]) => input)).toEqual([{ householdId: 'home', consumableId: 'p1', round: 2 }]);
+  const requests = [...jest.mocked(buyShoppingItem).mock.calls, ...jest.mocked(buyConsumableSupply).mock.calls].map(([, request]) => request);
+  expect(new Set(requests).size).toBe(3);
+  expect(putFridgeItems).not.toHaveBeenCalled();
+  // At once, before the list is read again: what was written down is a bought line now, and the part is dealt with.
+  const left = ['세제, 냉장고에 넣지 않아요', '휴지, 냉장고에 넣지 않아요'];
+  expect([marks(), [...rows()].sort()]).toEqual([[], left]);
+  await act(async () => { next(); });
+  expect([marks(), [...rows()].sort()]).toEqual([[], left]);
+  expect(button('넣을 것이 없어요')).toBeDisabled();
+  // Said under the button that was pressed, where it is seen.
+  const shown = JSON.stringify(screen.toJSON());
+  expect(shown.indexOf('장보기의 3개를')).toBeGreaterThan(shown.indexOf('넣을 것이 없어요'));
+  expect(server.items.map((entry) => entry.title)).toEqual(['우유']);
+});
+
+test('S24-L a line that is taken out stays to be bought and the food goes in as its own; one that is only alike is marked when the person says so', async () => {
+  server = { supplies: [], items: [waiting('w1', '우유'), waiting('w2', '서울두부'), waiting('w3', '초코 요거트')], bought: [] };
+  await photographed('딸기우유:FRIDGE', '두부:FRIDGE', '딸기 요거트:FRIDGE');
+  expect(marks()).toEqual(['✓ 우유 샀어요, 영수증: 딸기우유', '서울두부 샀어요, 영수증: 두부', '초코 요거트 샀어요, 영수증: 딸기 요거트']);
+  expect(screen.getByText('영수증에 이름이 비슷한 것이 있어요. 맞으면 눌러 주세요.')).toBeTruthy();
+  await fireEvent.press(mark('우유 샀어요, 영수증: 딸기우유'));
+  expect(button('3개 냉장고에 넣기')).toBeEnabled();
+  await fireEvent.press(mark('서울두부 샀어요, 영수증: 두부'));
+  // Pressed twice, it is as it was.
+  await fireEvent.press(mark('초코 요거트 샀어요, 영수증: 딸기 요거트'));
+  await fireEvent.press(mark('초코 요거트 샀어요, 영수증: 딸기 요거트'));
+  expect(marks()).toEqual(['우유 샀어요, 영수증: 딸기우유', '✓ 서울두부 샀어요, 영수증: 두부', '초코 요거트 샀어요, 영수증: 딸기 요거트']);
+  await fireEvent.press(button('3개 냉장고에 넣고 1개 산 것으로 표시'));
+  await waitFor(() => expect(said().at(-1)).toBe('냉장고에 3개를 넣고, 장보기의 1개를 산 것으로 표시했어요.'));
+  expect(jest.mocked(putFridgeItems).mock.calls[0][0].foods.map(({ shoppingItemId, title }) => [shoppingItemId, title])).toEqual([[undefined, '딸기우유'], ['w2', '두부'], [undefined, '딸기 요거트']]);
+  await waitFor(() => expect(getShoppingList).toHaveBeenCalledTimes(2));
+  expect(server.items.map((entry) => entry.title)).toEqual(['우유', '초코 요거트']);
+  expect([marks(), rows()]).toEqual([[], []]);
+});
+
+test('S24-L a consumable may be food: it is marked as bought and goes in as a thing of its own', async () => {
+  server = { supplies: [part('p1', '원두'), part('p2', '브리타 카트리지')], items: [], bought: [] };
+  await photographed('브리타 카트리지', '원두 500g');
+  // What nobody knows the place of is not asked about when it is a consumable's part.
+  expect(rows()).toEqual(['원두 500g, 실온', '브리타 카트리지, 냉장고에 넣지 않아요']);
+  await fireEvent.press(button('1개 냉장고에 넣고 2개 산 것으로 표시'));
+  await waitFor(() => expect(said().at(-1)).toBe('냉장고에 1개를 넣고, 장보기의 2개를 산 것으로 표시했어요. 브리타 카트리지, 원두: 바꾼 뒤에는 소모품에서 교체 완료를 눌러 주세요.'));
+  expect(sent()[0][0]).toEqual([[undefined, '원두 500g', 'PANTRY', null, false]]);
+  await waitFor(() => expect([marks(), rows()]).toEqual([[], []]));
+});
+
+test('S24-L a line that was taken out is not the bought one either when someone marks it meanwhile', async () => {
+  server = { supplies: [], items: [waiting('w1', '우유')], bought: [] };
+  await photographed('딸기우유:FRIDGE');
+  await fireEvent.press(mark('우유 샀어요, 영수증: 딸기우유'));
+  server = { supplies: [], items: [], bought: [line('w1', '우유')] };
+  await screen.rerender(view(1, true));
+  await waitFor(() => expect([...rows()].sort()).toEqual(['딸기우유, 냉장', '우유, 냉장']));
+  // What was said of one line is not said of another that turns up.
+  server = { supplies: [], items: [waiting('w9', '딸기우유')], bought: [] };
+  await screen.rerender(view(2, true));
+  await waitFor(() => expect(marks()).toEqual(['✓ 딸기우유 샀어요']));
+});
+
+test('S24-L a mark whose answer was lost is sent again as it was; what someone else was first with is said and left', async () => {
+  server = { supplies: [part('p1', '정수기 필터')], items: [waiting('w1', '휴지'), waiting('w2', '세제')], bought: [] };
+  await photographed('휴지:NONE', '세제:NONE', '정수기 필터');
+  jest.mocked(buyConsumableSupply).mockRejectedValueOnce(new TypeError('Network request failed'));
+  await fireEvent.press(button('3개 산 것으로 표시'));
+  await waitFor(() => expect(alerts()).toEqual(['네트워크를 확인하고 다시 시도해 주세요.']));
+  expect(marks()).toEqual(['✓ 휴지 샀어요', '✓ 세제 샀어요', '✓ 정수기 필터 샀어요, 거실 정수기']);
+  // The server answers a request that it has seen as it did: here only for tissue. Soap was taken off the list.
+  jest.mocked(buyShoppingItem).mockResolvedValueOnce(undefined).mockRejectedValueOnce({ code: 'PT404', message: 'NOT_FOUND' });
+  await fireEvent.press(button('3개 산 것으로 표시'));
+  await waitFor(() => expect(said().at(-1)).toBe('장보기의 2개를 산 것으로 표시했어요. 정수기 필터: 바꾼 뒤에는 소모품에서 교체 완료를 눌러 주세요. 장보기의 1개는 다른 가족이 먼저 표시했거나 지워서 그대로 두었어요.'));
+  const requestsOf = (command: typeof buyShoppingItem | typeof buyConsumableSupply) => jest.mocked(command).mock.calls.map(([, request]) => request);
+  const [tissue, soap, ...again] = requestsOf(buyShoppingItem);
+  expect(again).toEqual([tissue, soap]);
+  const [first, second] = requestsOf(buyConsumableSupply);
+  expect(second).toBe(first);
+  expect(new Set([tissue, soap, first]).size).toBe(3);
+});
+
+test('S24-L food that someone marked first goes in all the same, and only that is said', async () => {
+  server = { supplies: [], items: [waiting('w1', '우유')], bought: [] };
+  await photographed('우유');
+  server = { supplies: [], items: [], bought: [line('w1', '우유')] };
+  await fireEvent.press(button('1개 냉장고에 넣고 1개 산 것으로 표시'));
+  await waitFor(() => expect(said().at(-1)).toBe('냉장고에 1개를 넣었어요.'));
+  expect(buyShoppingItem).toHaveBeenCalledTimes(1);
+  expect(sent()[0][0]).toEqual([['w1', '우유', 'FRIDGE', null, false]]);
+});
+
+test('S24-L of the day on the list and the day on the receipt the earlier one is when it was bought', async () => {
+  server = { supplies: [], items: [], bought: [line('s1', '시금치', { bought_at: daysAgo(1) }), line('s2', '상추', { bought_at: daysAgo(4) })] };
+  jest.mocked(readReceipt).mockResolvedValueOnce(receiptOf(['시금치', '상추'], { boughtOn: addDays(today, -2) }));
+  await render(view(0, true));
+  await waitFor(() => expect(camera()).toBeEnabled());
+  await fireEvent.press(camera());
+  await waitFor(() => expect(rows()).toEqual([`시금치, 냉장 · 권장 ${until(1)}`, `상추, 냉장 · 권장 ${until(1)}`]));
 });
 
 test('S24-J-B several photos make one list, a hundred go in at once, and a photo that says nothing is said', async () => {
@@ -453,7 +594,7 @@ test('S24-J-B several photos make one list, a hundred go in at once, and a photo
   await waitFor(() => expect(said()).toEqual(['AI가 사진 2장에서 101개를 읽었어요.']));
   expect(screen.getByText('한 번에 100개까지 넣어요. 나머지는 그다음에 넣을 수 있어요.')).toBeTruthy();
   await fireEvent.press(button('100개 냉장고에 넣기'));
-  await waitFor(() => expect(said()[0]).toBe('냉장고에 100개를 넣었어요.'));
+  await waitFor(() => expect(said().at(-1)).toBe('냉장고에 100개를 넣었어요.'));
   expect(sent()[0][0]).toHaveLength(100);
   expect(titles()).toEqual([many[100]]);
   expect(screen.queryByText(/^한 번에 100개까지/)).toBeNull();

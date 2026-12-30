@@ -1008,6 +1008,6 @@ test('S24-J-B a receipt can be read whatever is on the list, also when nothing w
   const onReadReceipt = jest.fn();
   jest.mocked(getShoppingList).mockResolvedValue({ supplies: [], items: [], bought: [] });
   await show(view({ onReadReceipt }));
-  await fireEvent.press(await screen.findByRole('button', { name: '영수증으로 냉장고 채우기' }));
+  await fireEvent.press(await screen.findByRole('button', { name: '영수증으로 산 것 표시하기' }));
   expect(onReadReceipt).toHaveBeenCalledTimes(1);
 });

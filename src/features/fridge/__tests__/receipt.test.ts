@@ -1,10 +1,10 @@
 import { File } from 'expo-file-system';
 import { FunctionsClient } from '@supabase/functions-js';
 import { fileReads, imageBytes, notFoundBytes } from '@/features/photos/__tests__/imageBytes';
-import type { BoughtItem, ShoppingList } from '@/features/shopping/shopping';
+import type { BoughtItem, ShoppingItem, ShoppingList, ShoppingSupply } from '@/features/shopping/shopping';
 import { supabase } from '@/lib/supabase';
 import { addDays } from '@/shared/dates';
-import { matchReceipt, noReceipt, parseReceiptRead, readReceipt, receiptErrorMessage, withDone, withRead, type ReceiptLine, type ReceiptRead } from '../receipt';
+import { lineId, matchReceipt, noReceipt, parseReceiptRead, readReceipt, receiptErrorMessage, withDone, withRead, type ReceiptLine, type ReceiptRead } from '../receipt';
 
 // The real functions client; only the network and the device's files are replaced.
 jest.mock('expo-file-system', () => ({ File: jest.fn() }));
@@ -115,7 +115,7 @@ const bought = (id: string, title: string, part: Partial<BoughtItem> = {}): Boug
   ({ id, title, consumable_id: null, bought_by: null, bought_at: '2026-12-29T03:00:00Z', stored: false, ...part });
 const listOf = (part: Partial<ShoppingList>): ShoppingList => ({ supplies: [], items: [], bought: [], ...part });
 const matched = (lines: ReceiptLine[], list: Partial<ShoppingList>) =>
-  Object.fromEntries([...matchReceipt(lines, listOf(list))].map(([id, match]) => [id, `${match.kind} ${match.line.id}`]));
+  Object.fromEntries([...matchReceipt(lines, listOf(list))].map(([id, match]) => [id, `${match.kind} ${lineId(match)}${match.sure ? '' : '?'}`]));
 
 test('S24-J-B a receipt line that the shopping list has is that line, each once', () => {
   // The same name whatever the amount; the exact one is preferred to a near one, wherever each stands.
@@ -138,11 +138,39 @@ test('S24-J-B a receipt line that the shopping list has is that line, each once'
   expect(matched([lineOf('a', '필터')], { bought: [bought('1', '필터', { consumable_id: 'c', stored: undefined })] })).toEqual({});
 });
 
-test('S24-J-B a line still to be bought is matched by the same name alone', () => {
-  const items = [{ id: '1', title: '우유', created_by: null }, { id: '2', title: '우유', created_by: null }, { id: '3', title: '두부', created_by: null }];
-  expect(matched([lineOf('a', '우유 2개'), lineOf('b', '딸기우유'), lineOf('c', '두부', { done: true })], { items })).toEqual({ a: 'WAITING 1' });
-  expect(matched([lineOf('a', '방울 토마토')], { items: [{ id: '1', title: '방울토마토', created_by: null }] })).toEqual({ a: 'WAITING 1' });
-  // Bought already is preferred to waiting; waiting by the same name to a bought one that is only near.
+const item = (id: string, title: string): ShoppingItem => ({ id, title, created_by: null });
+const part = (id: string, title: string): ShoppingSupply =>
+  ({ consumable_id: id, round: 1, title, item_name: '거실 정수기', days_left: 3, status: 'DUE_SOON', model_number: null, purchase_url: null });
+
+test('S24-J-B a line still to be bought is matched by the same name first', () => {
+  const items = [item('1', '우유'), item('2', '우유'), item('3', '두부')];
+  // Each line once: the second milk is the other one, whatever it is called, and what is dealt with is not looked for.
+  expect(matched([lineOf('a', '딸기우유'), lineOf('b', '우유 2개'), lineOf('c', '두부', { done: true })], { items })).toEqual({ a: 'WAITING 2', b: 'WAITING 1' });
+  expect(matched([lineOf('a', '방울 토마토')], { items: [item('1', '방울토마토')] })).toEqual({ a: 'WAITING 1' });
+  // Bought already is preferred to waiting; waiting by the same name to a bought one that is only near, and that to one waiting.
   expect(matched([lineOf('a', '우유')], { items, bought: [bought('9', '우유')] })).toEqual({ a: 'BOUGHT 9' });
   expect(matched([lineOf('a', '우유')], { items, bought: [bought('9', '서울우유')] })).toEqual({ a: 'WAITING 1' });
+  expect(matched([lineOf('a', '딸기우유')], { items, bought: [bought('9', '서울 딸기우유')] })).toEqual({ a: 'BOUGHT 9' });
+});
+
+test('S24-L a line to buy that the receipt names more closely is that one; one that is only alike is for the person to say', () => {
+  const one = (read: string, written: string) => matched([lineOf('a', read)], { items: [item('1', written)] }).a;
+  for (const [read, written] of [['서울우유 1L', '우유'], ['주방세제', '세제'], ['이천 쌀 10kg', '쌀'], ['호빵', '빵'], ['오뚜기 참깨라면', '참깨 라면'], ['크리넥스 화장지', '휴지'], ['유정란 달걀', '계란'],
+    ['키친타올', '키친타월'], ['쇠고기 국거리', '소고기 국거리'], ['생수 2L', '물']]) expect([read, written, one(read, written)]).toEqual([read, written, 'WAITING 1']);
+  // The list says more than the receipt, or something else of the same kind.
+  for (const [read, written] of [['우유', '서울우유'], ['공기청정기 필터', '정수기 필터'], ['화장지', '두루마리 휴지']]) expect([read, written, one(read, written)]).toEqual([read, written, 'WAITING 1?']);
+  // The last word says what a thing is, and one letter alone says too little.
+  for (const [read, written] of [['김치만두', '김치'], ['우유식빵', '우유'], ['양파', '파'], ['파', '양파'], ['물티슈', '물'], ['콩나물', '물']]) expect([read, written, one(read, written)]).toEqual([read, written, undefined]);
+  // The closest first, wherever each stands: the same name, then one said more closely, then one that is only alike.
+  expect(matched([lineOf('a', '저지방 딸기우유'), lineOf('b', '우유')], { items: [item('1', '우유'), item('2', '초코 우유')] })).toEqual({ a: 'WAITING 2?', b: 'WAITING 1' });
+  expect(matched([lineOf('a', '우유'), lineOf('b', '매일 초코우유')], { items: [item('1', '초코우유')] })).toEqual({ b: 'WAITING 1' });
+});
+
+test('S24-L a part that a consumable asks for is found on the receipt too', () => {
+  const supplies = [part('p', '정수기 필터')];
+  expect(matched([lineOf('a', '정수기필터')], { supplies })).toEqual({ a: 'SUPPLY p' });
+  expect(matched([lineOf('a', '코웨이 정수기 필터')], { supplies })).toEqual({ a: 'SUPPLY p' });
+  expect(matched([lineOf('a', '샤워기 필터')], { supplies })).toEqual({ a: 'SUPPLY p?' });
+  // What someone wrote down goes before what comes up by itself; each is one.
+  expect(matched([lineOf('a', '정수기 필터'), lineOf('b', '정수기 필터')], { supplies, items: [item('1', '정수기 필터')] })).toEqual({ a: 'WAITING 1', b: 'SUPPLY p' });
 });
