@@ -3,6 +3,7 @@ import { AppState, Linking, StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { addFridgeItem } from '@/features/fridge/fridge';
+import { getWaste } from '@/features/fridge/waste';
 import { addDays, formatDay, householdToday } from '@/shared/dates';
 import { colors } from '@/shared/ui/theme';
 import { ShoppingListView } from '../ShoppingListView';
@@ -26,6 +27,7 @@ jest.mock('../shopping', () => ({
 // The names the household often buys have their own test (StaplesCard.test.tsx); here there are none to see.
 jest.mock('../staples', () => ({ ...jest.requireActual('../staples'), getStaples: jest.fn() }));
 jest.mock('@/features/fridge/fridge', () => ({ ...jest.requireActual('@/features/fridge/fridge'), addFridgeItem: jest.fn() }));
+jest.mock('@/features/fridge/waste', () => ({ ...jest.requireActual('@/features/fridge/waste'), getWaste: jest.fn() }));
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -150,6 +152,7 @@ beforeEach(() => {
   let requests = 0;
   jest.mocked(createShoppingRequestId).mockImplementation(() => `request-${++requests}`);
   jest.mocked(getStaples).mockResolvedValue(null);
+  jest.mocked(getWaste).mockResolvedValue([]);
   server = everything();
   lines = 6;
   holding = null;
@@ -1014,4 +1017,22 @@ test('S24-J-B a receipt can be read whatever is on the list, also when nothing w
   await show(view({ onReadReceipt }));
   await fireEvent.press(await screen.findByRole('button', { name: '영수증으로 산 것 표시하기' }));
   expect(onReadReceipt).toHaveBeenCalledTimes(1);
+});
+
+test('S24-N a line says that the food was thrown away again and again lately; a list whose waste cannot be read is as before', async () => {
+  const today = householdToday();
+  jest.mocked(getWaste).mockResolvedValue([['w1', '우유 1L', 0], ['w2', '달걀', -3], ['w3', '우유', -20]].map(([id, title, days]) => (
+    { id: String(id), title: String(title), thrown_on: addDays(today, Number(days)) })));
+  server = list({ items: [milk, eggs, { id: 's6', title: '우유', created_by: null }] });
+  await show(view());
+  expect(await screen.findByRole('checkbox', { name: `${labels.milk} · 최근 30일에 2번 버렸어요` })).toBeTruthy();
+  // Once is not often, and a line of someone who has left has only this to say.
+  expect(box(labels.eggs)).toBeTruthy();
+  expect(box('우유 샀어요, 최근 30일에 2번 버렸어요')).toBeTruthy();
+  expect(jest.mocked(getWaste).mock.calls).toEqual([[{ householdId: 'home', from: addDays(today, -29), to: today }]]);
+  // It is read again with the list when the screen is shown again.
+  jest.mocked(getWaste).mockRejectedValue({ code: 'PGRST202', message: 'x' });
+  await screen.rerender(wrap(view({ refreshSignal: 1 })));
+  await waitFor(() => expect(box(labels.milk)).toBeTruthy());
+  expect(alerts()).toEqual([]);
 });

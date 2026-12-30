@@ -312,11 +312,17 @@ export async function updateFridgeItem(
   return parseFridgeReceipt(data);
 }
 
-/** It leaves the fridge; with `buyAgain` its name goes on the shopping list in the same step. */
-export async function finishFridgeItem(input: { householdId: string; itemId: string; buyAgain: boolean }, requestId: string): Promise<BuyAgain> {
-  const { data, error } = await requireSupabase().rpc('finish_fridge_item', {
-    p_request_id: requestId, p_household_id: input.householdId, p_item_id: input.itemId, p_buy_again: input.buyAgain,
+/**
+ * It leaves the fridge; with `buyAgain` its name goes on the shopping list in the same step, and with `thrownAway` it is
+ * remembered as thrown away (S24-N, waste.ts).
+ */
+export async function finishFridgeItem(input: { householdId: string; itemId: string; buyAgain: boolean; thrownAway: boolean }, requestId: string): Promise<BuyAgain> {
+  const send = (part: object) => requireSupabase().rpc('finish_fridge_item', {
+    p_request_id: requestId, p_household_id: input.householdId, p_item_id: input.itemId, p_buy_again: input.buyAgain, ...part,
   });
+  let { data, error } = await send(input.thrownAway ? { p_thrown_away: true } : {});
+  // A server before migration 52 cannot remember it; the food leaves the fridge all the same.
+  if (input.thrownAway && errorCode(error) === 'PGRST202') ({ data, error } = await send({}));
   if (error) throw error;
   const listed = record(data).shopping;
   return listed === 'ADDED' || listed === 'ALREADY' ? listed : null;

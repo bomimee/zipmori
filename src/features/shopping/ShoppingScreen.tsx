@@ -31,7 +31,8 @@ export function ShoppingScreen() {
       <PillButton label="🧊 냉장고" accessibilityLabel={alarm ? `냉장고 보기, ${alarm}` : '냉장고 보기'} selected={fridge}
         badge={alarm ? { text: String(counts.past + counts.soon), tone: counts.past ? 'danger' : 'warn' } : undefined} onPress={() => router.setParams({ view: 'fridge' })} />
     </View>
-    {selected && (fridge ? <FridgeView key={selected.id} householdId={selected.id} refreshSignal={signal} onReadReceipt={readReceipt} />
+    {selected && (fridge ? <FridgeView key={selected.id} householdId={selected.id} refreshSignal={signal} onReadReceipt={readReceipt}
+      onReview={() => router.push('/fridge-waste')} />
       : <ShoppingListView key={selected.id} householdId={selected.id} refreshSignal={signal}
         onOpenConsumable={(consumableId) => router.push(`/consumables/${consumableId}`)} onPutAway={() => router.push('/put-away')} onReadReceipt={readReceipt}
         onStored={() => setStored((count) => count + 1)} />)}

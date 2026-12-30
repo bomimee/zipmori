@@ -5,6 +5,10 @@ with correcting as (
   -- S24-K-B (migration 50) gives the command that corrects food two more arguments. Its own check asks for them.
   select coalesce(to_regprocedure('public.update_fridge_item(uuid,uuid,uuid,integer,text,text,date,boolean,date)'),
     to_regprocedure('public.update_fridge_item(uuid,uuid,uuid,integer,text,text,date)')) as command
+), finishing as (
+  -- S24-N (migration 52) lets the command that takes food out say that it was thrown away. Its own check asks for that.
+  select coalesce(to_regprocedure('public.finish_fridge_item(uuid,uuid,uuid,boolean,boolean)'),
+    to_regprocedure('public.finish_fridge_item(uuid,uuid,uuid,boolean)')) as command
 ), fridge_table as (
   -- Row security on, no policy, and no role reads or writes it directly: the commands do.
   select coalesce((select c.relrowsecurity from pg_class c where c.oid = to_regclass('zipmori_private.fridge_items')), false)
@@ -40,7 +44,7 @@ with correcting as (
 ), commands(signature, security_definer, volatility, app) as (
   values ('public.add_fridge_item(uuid,uuid,text,text,date,uuid)', true, 'v', true),
     ('public.update_fridge_item', true, 'v', true),
-    ('public.finish_fridge_item(uuid,uuid,uuid,boolean)', true, 'v', true),
+    ('public.finish_fridge_item', true, 'v', true),
     ('public.get_fridge(uuid)', true, 's', true),
     ('public.get_shopping_list(uuid)', true, 's', true),
     ('zipmori_private.fridge_receipt(zipmori_private.fridge_items)', false, 'i', false)
@@ -58,7 +62,8 @@ with correcting as (
       and not exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
         where a.grantee = 0 and a.privilege_type = 'EXECUTE'), false) as ok
   from commands c left join pg_proc p on p.oid = case c.signature
-    when 'public.update_fridge_item' then (select command from correcting) else to_regprocedure(c.signature) end
+    when 'public.update_fridge_item' then (select command from correcting) when 'public.finish_fridge_item' then (select command from finishing)
+    else to_regprocedure(c.signature) end
 ), bodies as (
   -- What goes in: a member's, under the household lock, once for a request; a bought line once for each buying.
   select coalesce((select strpos(p.prosrc, 'actor uuid := zipmori_private.command_actor(p_request_id);') > 0
@@ -88,7 +93,7 @@ with correcting as (
       from pg_proc p where p.oid = (select command from correcting)), false)
     -- What leaves: only that food, and on the shopping list only when asked and only once.
     and coalesce((select strpos(p.prosrc, 'actor uuid := zipmori_private.command_actor(p_request_id);') > 0
-      and strpos(p.prosrc, $s$jsonb_build_array(p_household_id, p_item_id, p_buy_again)::text, 'sha256')$s$) > 0
+      and strpos(p.prosrc, $s$jsonb_build_array(p_household_id, p_item_id, p_buy_again)$s$) > 0
       and strpos(p.prosrc, 'perform zipmori_private.lock_location_household(p_household_id);') > 0
       and strpos(p.prosrc, $s$zipmori_private.replay(actor, 'finish_fridge_item', p_request_id, payload)$s$) > 0
       and strpos(p.prosrc, 'where f.household_id = p_household_id and f.id = p_item_id;') > 0
@@ -98,7 +103,7 @@ with correcting as (
       and strpos(p.prosrc, 'perform zipmori_private.check_shopping_room(p_household_id, item.title);') > 0
       and strpos(p.prosrc, 'values (p_household_id, item.title, actor);') > 0
       and strpos(p.prosrc, 'delete from zipmori_private.fridge_items f where f.id = item.id;') > 0
-      from pg_proc p where p.oid = to_regprocedure('public.finish_fridge_item(uuid,uuid,uuid,boolean)')), false)
+      from pg_proc p where p.oid = (select command from finishing)), false)
     -- The reads: members of the household only, by the household's day; the list says what was put away.
     and coalesce((select strpos(p.prosrc, 'if zipmori_private.household_role(p_household_id) is null then') > 0
       and strpos(p.prosrc, 'NOT_MEMBER') > 0

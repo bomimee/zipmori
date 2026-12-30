@@ -30,7 +30,7 @@ const wrap = (element: ReactElement) => <SafeAreaProvider initialMetrics={{
   frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, bottom: 0, left: 0, right: 0 },
 }}>{element}</SafeAreaProvider>;
 const view = (refreshSignal = 0, householdId = 'home') => wrap(<FridgeView householdId={householdId} refreshSignal={refreshSignal} />);
-const button = (name: string) => screen.getByRole('button', { name });
+const button = (name: string | RegExp) => screen.getByRole('button', { name });
 const maybe = (name: string) => screen.queryByRole('button', { name });
 /** The rows by the name a screen reader gives them. */
 const rows = () => {
@@ -199,7 +199,7 @@ test('finishing asks whether to buy it again; either answer takes it out, and it
   expect(screen.getAllByText('장보기에 다시 적을까요?')).toHaveLength(1);
   await fireEvent.press(button('우유 장보기에 적기'));
   await shown(3);
-  expect(jest.mocked(finishFridgeItem).mock.calls).toEqual([[{ householdId: 'home', itemId: 'f2', buyAgain: true }, 'request-1']]);
+  expect(jest.mocked(finishFridgeItem).mock.calls).toEqual([[{ householdId: 'home', itemId: 'f2', buyAgain: true, thrownAway: false }, 'request-1']]);
   expect(said()).toEqual(['냉장고에서 뺐어요: 우유. 장보기에 적었어요.']);
   expect(rows()).toEqual(['요구르트', '만두', '쌀']);
 
@@ -210,7 +210,7 @@ test('finishing asks whether to buy it again; either answer takes it out, and it
   await fireEvent.press(button('다 먹었어요: 요구르트'));
   await fireEvent.press(button('요구르트 적지 않기'));
   await waitFor(() => expect(said()).toEqual(['냉장고에서 뺐어요: 요구르트']));
-  expect(jest.mocked(finishFridgeItem).mock.calls.at(-1)).toEqual([{ householdId: 'home', itemId: 'f1', buyAgain: false }, 'request-3']);
+  expect(jest.mocked(finishFridgeItem).mock.calls.at(-1)).toEqual([{ householdId: 'home', itemId: 'f1', buyAgain: false, thrownAway: false }, 'request-3']);
 });
 
 test('pressing a row corrects it: the version shown is sent, and it can be taken out from there', async () => {
@@ -241,7 +241,7 @@ test('pressing a row corrects it: the version shown is sent, and it can be taken
   await fireEvent.press(button('쌀, 실온'));
   await fireEvent.press(button('쌀 냉장고에서 지우기'));
   await waitFor(() => expect(said()).toEqual(['냉장고에서 뺐어요: 쌀']));
-  expect(jest.mocked(finishFridgeItem).mock.calls).toEqual([[{ householdId: 'home', itemId: 'f4', buyAgain: false }, 'request-2']]);
+  expect(jest.mocked(finishFridgeItem).mock.calls).toEqual([[{ householdId: 'home', itemId: 'f4', buyAgain: false, thrownAway: false }, 'request-2']]);
 });
 
 test('a refusal is said under its row and what was typed stays; the next press sends what is shown now', async () => {
@@ -419,13 +419,13 @@ test('S24-K-A what is past its date can be said to be thrown away; a recommended
   await fireEvent.press(button('버렸어요: 요구르트'));
   await fireEvent.press(button('요구르트 장보기에 적기'));
   await shown(2);
-  expect(jest.mocked(finishFridgeItem).mock.calls).toEqual([[{ householdId: 'home', itemId: 'f1', buyAgain: true }, 'request-1']]);
+  expect(jest.mocked(finishFridgeItem).mock.calls).toEqual([[{ householdId: 'home', itemId: 'f1', buyAgain: true, thrownAway: true }, 'request-1']]);
   expect(said()).toEqual(['냉장고에서 뺐어요: 요구르트. 장보기에 적었어요.']);
   expect(headings()).toEqual(['먼저 드세요 2개']);
   await fireEvent.press(button('버렸어요: 시금치'));
   await fireEvent.press(button('시금치 적지 않기'));
   await shown(1);
-  expect(jest.mocked(finishFridgeItem).mock.calls.at(-1)).toEqual([{ householdId: 'home', itemId: 'f7', buyAgain: false }, 'request-2']);
+  expect(jest.mocked(finishFridgeItem).mock.calls.at(-1)).toEqual([{ householdId: 'home', itemId: 'f7', buyAgain: false, thrownAway: true }, 'request-2']);
 });
 
 test('S24-K-A what is being typed stays when someone else gives the food another date and it comes under another heading', async () => {
@@ -535,4 +535,55 @@ test('S24-K-B a day known before stays among the answers, and the person\'s own 
   await fireEvent.press(button('저장'));
   await waitFor(() => expect(said()).toEqual(['고쳤어요: 콩나물']));
   expect(jest.mocked(updateFridgeItem).mock.calls[1][0]).toMatchObject({ useBy: addDays(today, 5), suggested: false, boughtOn: addDays(today, -1) });
+});
+
+test('S24-N food that is not past its date can be said to be thrown away from its form; taking it out from there says nothing of the kind', async () => {
+  await render(view());
+  await shown();
+  await fireEvent.press(button(milkRow));
+  await fireEvent.press(button('버렸어요: 우유'));
+  // Asked in the form, where the button was: closing the form would move the question off the screen.
+  const question = () => within(screen.getByLabelText('우유 고치기')).queryByLabelText('우유 버렸어요');
+  expect(within(question()!).getByText('장보기에 다시 적을까요?')).toBeTruthy();
+  expect(maybe('버렸어요: 우유')).toBeNull();
+  await fireEvent.press(button('우유 버렸어요 취소'));
+  expect(question()).toBeNull();
+  expect(screen.getByLabelText('우유 고치기')).toBeTruthy();
+  await fireEvent.press(button('버렸어요: 우유'));
+  // Another row opens as usual, and what was asked of the first is not asked when it is opened again.
+  await fireEvent.press(button('쌀, 실온'));
+  expect(maybe('버렸어요: 쌀')).toBeTruthy();
+  await fireEvent.press(button(milkRow));
+  expect(question()).toBeNull();
+  // A failure to save is not about throwing it away.
+  jest.mocked(updateFridgeItem).mockRejectedValueOnce(offline());
+  await fireEvent.press(button('저장'));
+  await waitFor(() => expect(alerts()).toEqual([offlineText]));
+  await fireEvent.press(button('버렸어요: 우유'));
+  expect(alerts()).toEqual([]);
+  await fireEvent.press(button('우유 적지 않기'));
+  await shown(3);
+  expect(said()).toEqual(['냉장고에서 뺐어요: 우유']);
+  await fireEvent.press(button('쌀, 실온'));
+  await fireEvent.press(button('쌀 냉장고에서 지우기'));
+  await shown(2);
+  // Past its date the row offers it, so the form does not say it twice.
+  await fireEvent.press(button(/^요구르트, /));
+  expect(screen.getAllByRole('button', { name: '버렸어요: 요구르트' })).toHaveLength(1);
+  await fireEvent.press(button('다 먹었어요: 요구르트'));
+  await fireEvent.press(button('요구르트 장보기에 적기'));
+  await shown(1);
+  expect(jest.mocked(finishFridgeItem).mock.calls.map(([input]) => [input.itemId, input.buyAgain, input.thrownAway]))
+    .toEqual([['f2', false, true], ['f4', false, false], ['f1', true, false]]);
+});
+
+test('S24-N what was thrown away can be looked back on where there is a way to it, also when the fridge is empty', async () => {
+  const onReview = jest.fn();
+  server = [];
+  await render(view());
+  await screen.findByText(/^아직 적은 것이 없어요/);
+  expect(maybe('버린 음식 돌아보기')).toBeNull();
+  await screen.rerender(wrap(<FridgeView householdId="home" onReview={onReview} />));
+  await fireEvent.press(button('버린 음식 돌아보기'));
+  expect(onReview).toHaveBeenCalledTimes(1);
 });
