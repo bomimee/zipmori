@@ -87,7 +87,7 @@ beforeEach(() => {
   jest.mocked(getFamilyWish).mockResolvedValue(parseWishBoard({ daily_limit: 10, granted: [], wish: {
     id: 'w1', title: '치킨 파티', hearts_needed: 100, hearts: 37, created_by: 'synthetic-account', created_at: `${today}T00:00:00Z`, version: 1 } }));
   jest.mocked(getShoppingList).mockResolvedValue({ supplies: [], items: [{ id: 's1', title: '우유', created_by: 'synthetic-account' }], bought: [] });
-  jest.mocked(getFridge).mockResolvedValue([{ id: 'f1', title: '두부', place: 'FRIDGE', use_by: today, days_left: 0, version: 1, suggested: false, days_kept: 1 }]);
+  jest.mocked(getFridge).mockResolvedValue([{ id: 'f1', title: '두부', place: 'FRIDGE', use_by: today, days_left: 0, version: 1, suggested: false, days_kept: 1, bought_on: null }]);
   jest.mocked(getFamilyNews).mockResolvedValue(parseFamilyNews({ today, weeks: [{ tasks_done: 3, thanks: 1, top_tasks: [{ title: '분리수거', count: 2 }] }] }));
 });
 

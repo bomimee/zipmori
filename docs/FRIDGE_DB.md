@@ -1,6 +1,6 @@
 # 냉장고 계약 (S24-B)
 
-기준: [44번 마이그레이션](../supabase/migrations/20261228000200_fridge.sql), 소비기한 알림은 [45번](../supabase/migrations/20261228000300_fridge_alerts.sql), 한꺼번에 넣기와 권장 날짜는 [48번](../supabase/migrations/20261229000300_fridge_batch.sql), 영수증 읽기는 [49번](../supabase/migrations/20261230000100_receipt_reads.sql)과 Edge Function `receipt-reader`. 결정은 [결정 기록](DECISIONS.md) S24-B와 S24-J에 있다.
+기준: [44번 마이그레이션](../supabase/migrations/20261228000200_fridge.sql), 소비기한 알림은 [45번](../supabase/migrations/20261228000300_fridge_alerts.sql), 한꺼번에 넣기와 권장 날짜는 [48번](../supabase/migrations/20261229000300_fridge_batch.sql), 영수증 읽기는 [49번](../supabase/migrations/20261230000100_receipt_reads.sql)과 Edge Function `receipt-reader`, 산 날은 [50번](../supabase/migrations/20261230000200_fridge_bought_on.sql). 결정은 [결정 기록](DECISIONS.md) S24-B, S24-J, S24-K에 있다.
 
 가족 공간마다 냉장고가 하나 있다. 가족 누구나 무엇이 어느 칸에 있는지 적고, 소비기한은 원할 때만 넣는다. 장보기에서 산 것은 다시 적지 않고 옮겨 넣고, 다 먹은 것은 원하면 장보기에 다시 적는다. 냉장고는 하트를 주지 않고 활동 기록에 남지 않으며, 누가 넣었는지도 적지 않는다.
 
@@ -8,8 +8,8 @@
 
 | 이름 | 내용 |
 | --- | --- |
-| `zipmori_private.fridge_items` | 가구, 이름(`title`), 칸(`place`), 소비기한(`use_by`, 없으면 null), 그 날짜가 권장 날짜인지(`suggested`, 48번), 버전, 넣은 시각. 사람을 가리키는 열은 없다 |
-| 제약 | 이름은 앞뒤 공백이 없는 한 줄 1~60자(`fridge_items_title_check`, 장보기와 같은 규칙). 칸은 `FRIDGE`(냉장)·`FREEZER`(냉동)·`PANTRY`(실온)(`fridge_items_place_check`). 소비기한은 2000-01-01~2100-12-31(`fridge_items_use_by_check`). 권장이면 날짜가 있어야 한다(`fridge_items_suggested_check`, 48번) |
+| `zipmori_private.fridge_items` | 가구, 이름(`title`), 칸(`place`), 소비기한(`use_by`, 없으면 null), 그 날짜가 권장 날짜인지(`suggested`, 48번), 산 날(`bought_on`, 모르면 null, 50번), 버전, 넣은 시각. 사람을 가리키는 열은 없다 |
+| 제약 | 이름은 앞뒤 공백이 없는 한 줄 1~60자(`fridge_items_title_check`, 장보기와 같은 규칙). 칸은 `FRIDGE`(냉장)·`FREEZER`(냉동)·`PANTRY`(실온)(`fridge_items_place_check`). 소비기한은 2000-01-01~2100-12-31(`fridge_items_use_by_check`). 권장이면 날짜가 있어야 한다(`fridge_items_suggested_check`, 48번). 산 날의 범위는 소비기한과 같다(`fridge_items_bought_on_check`, 50번) |
 | 인덱스 | `fridge_items_household`: 가구와 소비기한 |
 | 외래 키 | 가구(`on delete cascade`) |
 | `shopping_items.stored_at` | 장보기의 산 줄을 냉장고에 넣은 시각. **산 시각보다 앞서면 넣지 않은 것으로 본다**: 되돌렸다가 다시 산 줄은 다시 넣을 수 있다 |
@@ -22,11 +22,11 @@
 
 | 명령 | 내용 |
 | --- | --- |
-| `add_fridge_item(request_id, household_id, title, place, use_by, shopping_item_id)` | 냉장고에 넣는다. `shopping_item_id`를 주면 장보기의 그 산 줄에서 온 것이고, 그 줄에 넣은 시각을 적는다. 이름은 고쳐 보내도 된다(줄의 이름은 그대로). 답: `{household_id, id, title, place, use_by, suggested, version}`. 이 명령의 날짜는 늘 사람이 준 것이라 `suggested`가 false다 |
+| `add_fridge_item(request_id, household_id, title, place, use_by, shopping_item_id)` | 냉장고에 넣는다. `shopping_item_id`를 주면 장보기의 그 산 줄에서 온 것이고, 그 줄에 넣은 시각을 적는다. 이름은 고쳐 보내도 된다(줄의 이름은 그대로). 답: `{household_id, id, title, place, use_by, suggested, bought_on, version}`. 이 명령의 날짜는 늘 사람이 준 것이라 `suggested`가 false이고, 산 날은 받지 않아 null이다 |
 | `add_fridge_items(request_id, household_id, items)` (48번) | 여럿을 한 번에 넣는다. 아래 '한꺼번에 넣기' 절 |
-| `update_fridge_item(request_id, household_id, item_id, expected_version, title, place, use_by)` | 이름·칸·소비기한을 고친다. 본 버전과 같을 때만 고치고 버전을 1 올린다. `use_by`가 null이면 소비기한을 지운다. 권장 날짜는 그대로 두면 권장으로 남고, 다른 날짜로 바꾸거나 지우면 권장이 아니게 된다(48번). 답은 위와 같다 |
+| `update_fridge_item(request_id, household_id, item_id, expected_version, title, place, use_by, suggested, bought_on)` | 이름·칸·소비기한·산 날을 고친다. 본 버전과 같을 때만 고치고 버전을 1 올린다. `use_by`가 null이면 소비기한을 지운다. `suggested`는 그 날짜가 권장인지, `bought_on`은 산 날이고 null이면 모르는 것이다(50번). 둘을 보내지 않는 옛 앱은 아래 '산 날' 절대로 한다. 답은 위와 같다 |
 | `finish_fridge_item(request_id, household_id, item_id, buy_again)` | 냉장고에서 뺀다(다 먹음, 버림, 잘못 적음). `buy_again`이면 같은 트랜잭션에서 이름을 장보기에 적는다. 답: `{household_id, id, finished: true, shopping}`. `shopping`은 적었으면 `ADDED`, 같은 이름이 이미 살 것에 있으면 `ALREADY`, 적지 않기로 했으면 null이다 |
-| `get_fridge(household_id)` | `{items: [{id, title, place, use_by, days_left, version, suggested, days_kept}]}`. 소비기한이 이른 순, 없는 것은 그 뒤에 넣은 순, 같으면 id 순. `days_left`는 가구의 오늘(Asia/Seoul)부터 센 날수이고 지났으면 음수다. `days_kept`는 가구의 시계로 넣은 지 며칠인지다(넣은 날이 0, 48번) |
+| `get_fridge(household_id)` | `{items: [{id, title, place, use_by, days_left, version, suggested, bought_on, days_kept}]}`. 소비기한이 이른 순, 없는 것은 그 뒤에 넣은 순, 같으면 id 순. `days_left`는 가구의 오늘(Asia/Seoul)부터 센 날수이고 지났으면 음수다. `days_kept`는 가구의 시계로 넣은 지 며칠인지다(넣은 날이 0, 48번) |
 
 `get_shopping_list`는 44번이 다시 만든다. '산 것'의 적은 줄마다 `stored`(냉장고에 넣었는지)가 더해지고, 소모품 표시는 null이다. 나머지는 그대로다([장보기 계약](SHOPPING_DB.md)).
 
@@ -55,7 +55,7 @@
 
 `add_fridge_items(request_id, household_id, items)`는 장 본 것을 한 요청으로 넣는다. 로그인한 계정만 부른다(DEFINER, `search_path=''`).
 
-- **`items`**: 1~100개의 배열이다. 하나는 `{title, place, use_by, suggested, shopping_item_id}`이고 `use_by`·`suggested`·`shopping_item_id`는 없어도 된다. `suggested`는 그 날짜가 포장에 적힌 것이 아니라 앱이 권한 것이라는 뜻이다.
+- **`items`**: 1~100개의 배열이다. 하나는 `{title, place, use_by, suggested, bought_on, shopping_item_id}`이고 `title`과 `place`가 아니면 없어도 된다. `suggested`는 그 날짜가 포장에 적힌 것이 아니라 앱이 권한 것이라는 뜻이다. `bought_on`은 산 날이다(50번).
 - **답**: `{household_id, items}`. 보낸 순서대로 하나씩이고 `outcome`이 셋 가운데 하나다.
 
 | `outcome` | 뜻 |
@@ -73,7 +73,7 @@
 앱의 `src/features/fridge/foodGuide.ts`가 이름만 보고 정한다. 서버는 이 표를 모르고, 앱이 보낸 칸과 날짜를 적을 뿐이다.
 
 - **칸**: 이름에서 양·원산지·용도를 뺀 마지막 낱말을 본다. '딸기우유'는 우유라 냉장, '우유 거품기'는 모르는 것이다. '냉동'이 붙으면 냉동, 말리거나 통조림이면 실온이다. 휴지·세제 같은 것은 '안 넣음'이다. 모르면 고르지 않고 묻는다.
-- **권장 날짜**: 포장에 날짜가 없는 채소와 과일에만, 칸에 따라 다르게 준다. **산 날부터** 센다. 이미 지났으면 오늘이다. 우유처럼 날짜가 적혀 있는 것, 냉동·건조·통조림·손질하거나 익힌 것에는 주지 않는다.
+- **권장 날짜**: 포장에 날짜가 없는 채소와 과일에만, 칸에 따라 다르게 준다. **산 날부터** 센다. 이미 지났으면 지난 날짜 그대로 두고 '상태를 확인하세요'라고 한다(S24-K-B 전에는 오늘로 당겼다). 산 날을 모르면 주지 않는다. 우유처럼 날짜가 적혀 있는 것, 냉동·건조·통조림·손질하거나 익힌 것에는 주지 않는다.
 - **소비기한과 구분**: 권장 날짜는 늘 '권장'이라고 적고, 서버에도 `suggested`로 따로 남는다. 안전을 보장하는 날짜가 아니라 보통 맛있게 먹을 수 있는 때다.
 - **고친 칸**: 사람이 칸을 고치면 이 휴대폰이 이름과 함께 기억해 다음에 먼저 쓴다(`putPlaces.ts`, 보안 저장소 `zipmori.put-places.<계정>.<가구>`, 약 1.9KB까지, 오래된 것부터 지운다). 서버로 보내지 않아 다른 가족이나 다른 휴대폰에는 이어지지 않는다.
 
@@ -105,6 +105,17 @@
 
 - **자료에 없어 비슷한 것으로 정한 것**: 콩나물·숙주·깻잎·부추·미나리·열무·쑥갓·냉이 같은 나물은 잎채소의 짧은 쪽인 3일, 연근·우엉·콜라비는 뿌리채소의 짧은 쪽인 7일이다. **내 판단이라 자료의 뒷받침이 없다.** 배·감·석류처럼 비슷한 것도 찾지 못한 것은 칸만 고르고 날짜는 주지 않는다.
 - **자료**: [PNW 612](https://ucanr.edu/sites/LassenMFP/files/393195.pdf)(태평양 북서부 농촌지도, 표 3), [Virginia Tech FST-234P](https://accomack.ext.vt.edu/content/dam/pubs_ext_vt_edu/FST/FST-234/FST-234-PDF.pdf), [Texas A&M E-200](https://aggie-horticulture.tamu.edu/wp-content/uploads/2017/10/safe_storage_of_fresh_fruits_and_vegetables_200.pdf), [University of Maine Extension](https://extension.umaine.edu/food-health/?p=2644). 2026-12-29에 읽었다.
+
+### 산 날 (S24-K-B)
+
+권장 날짜는 산 날부터 센다. 사고 며칠 뒤에 적은 음식이 오늘 산 것처럼 넉넉해 보이지 않게, 산 날을 음식과 함께 남긴다. 계산은 앱이 하고 서버는 보낸 날짜와 산 날을 적기만 한다.
+
+- **묻는 것**: 채소와 과일처럼 권장 날수가 있는 것에만 '언제 샀어요?'를 묻는다. 답은 오늘(기본), 어제, 2~3일 전, 일주일 전, 모르겠어요다. '2~3일 전'은 3일 전으로 센다: 하루 일찍 살펴보는 편이 낫다. 장보기나 영수증에 적힌 날처럼 이미 아는 날이 다섯에 없으면 그 날짜도 답으로 나온다.
+- **모르겠어요**: 권장 날짜를 지어내지 않는다. 목록에는 '넣은 지 4일 · 산 날 모름'으로 보인다.
+- **나중에 고르기**: 날짜 없이 넣은 채소의 줄을 눌러 산 날을 고르면 권장 날짜가 생긴다. 산 날을 바꾸면 권장 날짜가 따라 바뀌고, 사람이 준 날짜는 그대로 둔다.
+- **이미 있던 권장 날짜**: 이름·칸·산 날을 바꾸지 않으면 그대로다. 48번 때 넣어 산 날이 없는 것도 그대로이고, 산 날을 고르면 그때부터 센다.
+- **우유처럼 묻지 않는 것**: 장보기나 영수증으로 넣으면 산 날이 함께 남아 날짜가 없을 때 '산 지 2일'로 보인다. 냉장고에 직접 적으면 묻지 않으므로 남기지 않고 '넣은 지 2일'로 보인다.
+- **옛 앱**: `suggested`를 보내지 않는다(null). 서버는 산 날을 그대로 두고, 권장 날짜는 날짜를 바꾸지 않은 동안만 권장으로 남긴다(48번과 같다).
 
 ## 영수증 읽기 (S24-J-B)
 
@@ -140,7 +151,7 @@
 
 앱의 `src/features/fridge/receipt.ts`가 읽은 것을 화면의 줄로 만든다.
 
-- **칸**: 이 사람이 고친 칸 → 이름 표(위 절) → Claude의 어림. 셋 다 모르면 묻는다. 권장 날짜는 이름 표에만 있고, 영수증의 날짜부터 센다. 그 날짜가 앞날이거나 30일보다 오래됐으면 오늘부터 센다.
+- **칸**: 이 사람이 고친 칸 → 이름 표(위 절) → Claude의 어림. 셋 다 모르면 묻는다. 권장 날짜는 이름 표에만 있고, 영수증의 날짜부터 센다. 그 날짜가 없거나 앞날이거나 30일보다 오래됐으면 오늘부터 센다. 넣기 전에 산 날을 바꿀 수 있다(S24-K-B).
 - **장보기와 맞추기**: 영수증의 한 줄은 장보기의 한 줄과만 맞춘다. 같은 이름의 산 것(아직 안 넣은 것, 다음으로 영수증 날짜 뒤에 이미 넣은 것) → 같은 이름의 살 것 → 이름이 비슷한 산 것('서울우유'와 '우유') 순서다. 산 것과 맞으면 줄을 더하지 않고, 이미 넣은 것이면 뺀다. 살 것과 맞으면 넣을 때 산 것으로 표시한다(`buy_shopping_item`).
 - **여러 장**: 긴 영수증을 나누어 찍으면 이어 붙인다. 앞 사진에 있던 이름은 뺀다. 서로 다른 영수증 두 장에 같은 것이 있어도 하나만 남으므로, 그때는 직접 더한다.
 
@@ -172,7 +183,7 @@
 
 `src/features/fridge/`. 장보기 탭(`src/features/shopping/ShoppingScreen.tsx`) 위쪽의 '🛒 살 것 / 🧊 냉장고'로 오간다. 어느 쪽인지는 주소에 있다: `/shopping`, `/shopping?view=fridge`. 소비기한 알림은 같은 냉장고를 따로 쌓이는 화면 `/fridge`(`app/fridge.tsx`)로 연다. 알림함에서 탭을 열면 탭 묶음이 하나 더 쌓여, 뒤로 가도 알림함으로 돌아오지 못한다.
 
-- **넣기**(`FridgeView`): 맨 위 칸에 이름을 적으면 그 아래에 칸(냉장·냉동·실온)과 '＋ 소비기한 넣기 (선택)'이 나온다. 칸은 냉장으로 시작하고, 넣은 뒤에는 마지막에 고른 칸이 남는다. 소비기한은 다음 것을 적을 때 비워진다. 날짜는 빠른 선택(내일·3일 뒤·일주일 뒤·한 달 뒤)이나 달력으로 고른다. 채소나 과일을 적으면 권장 날짜가 한 줄로 채워지고 이름과 칸을 따라 바뀐다. '날짜 바꾸기'나 '빼기'를 누르면 그때부터는 사람이 정한 대로 둔다(S24-J-A).
+- **넣기**(`FridgeView`): 맨 위 칸에 이름을 적으면 그 아래에 칸(냉장·냉동·실온)과 '＋ 소비기한 넣기 (선택)'이 나온다. 칸은 냉장으로 시작하고, 넣은 뒤에는 마지막에 고른 칸이 남는다. 소비기한은 다음 것을 적을 때 비워진다. 날짜는 빠른 선택(내일·3일 뒤·일주일 뒤·한 달 뒤)이나 달력으로 고른다. 채소나 과일을 적으면 '언제 샀어요?'(S24-K-B)와 권장 날짜 한 줄이 나오고, 날짜는 이름·칸·산 날을 따라 바뀐다. '날짜 바꾸기'나 '빼기'를 누르면 그때부터는 사람이 정한 대로 둔다(S24-J-A). 다음 것을 적으면 산 날은 다시 오늘이다.
 - **목록**: '냉장고에 있는 것 N개'. S24-K-A부터 네 묶음으로 나뉘고, 묶음 안은 날짜가 가까운 것이 위다. 비어 있는 묶음은 나오지 않는다. 칸이 둘 이상이면 칸으로 걸러 볼 수 있다. 서버의 답(`days_left`, `suggested`)만으로 앱이 나눈다(`fridge.ts`의 `groupOf`).
 
   | 묶음 | 들어가는 것 | 이름 옆 표식 | 둘째 줄 |
@@ -181,13 +192,13 @@
   | 🟠 먼저 드세요 | 3일 안에 끝나는 것 | 주황 '오늘까지', 'D-2', '권장 D-2' | '냉장 · 1월 6일 (수)까지' |
   | 🟠 먼저 드세요 | 권장 날짜가 지난 것 | 주황 '권장 날짜 2일 지남' | '냉장 · 상태를 확인하세요' |
   | 🟢 아직 넉넉해요 | 4일 넘게 남은 것 | 없음 | '냉장 · 권장 1월 9일 (토)까지 · D-5' |
-  | ⚪ 날짜가 없어요 | 날짜를 적지 않은 것 | 없음 | '실온 · 넣은 지 4일' |
+  | ⚪ 날짜가 없어요 | 날짜를 적지 않은 것 | 없음 | '실온 · 넣은 지 4일', '냉장 · 산 지 2일', '냉장 · 넣은 지 4일 · 산 날 모름' |
 
 - **밖에서 보이는 수**(S24-K-A): 장보기 탭에서 살 것을 볼 때 '🧊 냉장고' 버튼에 지난 것과 먼저 먹을 것을 더한 수가 붙는다. 홈에는 일정 위에 '냉장고 · 날짜 지난 것 1개 · 먼저 먹을 것 2개 · 우유, 두부 외 1개' 한 줄이 나온다(`FridgeRow`). 둘 다 `get_fridge`를 한 번 더 읽어 세고, 급한 것이 없거나 읽지 못하면 나오지 않는다.
-- **고치기**: 줄을 누르면 그 아래에 이름·칸·소비기한을 고치는 칸과 '냉장고에서 지우기'가 열린다. 다른 가족이 먼저 고쳤으면 알리고 목록을 다시 읽되 쓴 것은 남긴다.
+- **고치기**: 줄을 누르면 그 아래에 이름·칸·소비기한(채소와 과일은 산 날도)을 고치는 칸과 '냉장고에서 지우기'가 열린다. 다른 가족이 먼저 고쳤으면 알리고 목록을 다시 읽되 쓴 것은 남긴다.
 - **다 먹었어요, 버렸어요**: 줄 옆 버튼을 누르면 '장보기에 다시 적을까요?'를 묻는다. '장보기에 적기'와 '적지 않기'는 모두 냉장고에서 빼고, '취소'는 그대로 둔다. 날짜가 지난 것(권장 날짜 포함)은 줄 아래에 '다 먹었어요'와 '버렸어요'가 함께 있다. 둘 다 `finish_fridge_item`이고 어느 쪽이었는지는 남기지 않는다(S24-K-A).
-- **장보기에서 넣기**(`ShoppingListView`): '산 것'의 적은 줄 가운데 아직 넣지 않은 것 아래에 '냉장고에 넣기'가 있다. 누르면 이름과 칸, 채소면 권장 날짜가 채워진 칸이 열린다. 넣으면 줄에 '냉장고에 넣음'이 붙고 버튼이 사라진다.
-- **한꺼번에 넣기**(`PutAwayView`, `/put-away`): 넣을 만한 것이 둘 이상이면 '산 것' 위에 '🧊 N개 한꺼번에 냉장고에 넣기'가 있다. 산 것이 줄로 나오고 줄마다 칸과 날짜가 미리 채워져 있다. 줄을 누르면 칸(냉장·냉동·실온·안 넣음)과 날짜를 바꾼다. 이름으로 알 수 없는 것은 맨 위에 고르는 칸이 열린 채로 있고, 고르지 않으면 산 것에 남는다. 'N개 냉장고에 넣기'를 한 번 누르면 모두 들어가고 '냉장고 보기'와 '장보기로 가기'가 나온다. 줄은 바꾸는 동안 자리를 옮기지 않는다.
+- **장보기에서 넣기**(`ShoppingListView`): '산 것'의 적은 줄 가운데 아직 넣지 않은 것 아래에 '냉장고에 넣기'가 있다. 누르면 이름과 칸, 채소면 산 날('샀어요'를 누른 날)과 권장 날짜가 채워진 칸이 열린다. 넣으면 줄에 '냉장고에 넣음'이 붙고 버튼이 사라진다.
+- **한꺼번에 넣기**(`PutAwayView`, `/put-away`): 넣을 만한 것이 둘 이상이면 '산 것' 위에 '🧊 N개 한꺼번에 냉장고에 넣기'가 있다. 산 것이 줄로 나오고 줄마다 칸과 날짜가 미리 채워져 있다. 줄을 누르면 칸(냉장·냉동·실온·안 넣음)과 날짜를 바꾼다. 채소나 과일이 있으면 줄 위에서 '언제 샀어요?'를 한 번만 말한다(S24-K-B): 처음에는 장보기나 영수증에 적힌 날이고, '산 날 바꾸기'로 모두의 산 날을 한 번에 바꾸거나 '모르겠어요'를 고른다. 넣고 나면 다시 적힌 날이다. 이름으로 알 수 없는 것은 맨 위에 고르는 칸이 열린 채로 있고, 고르지 않으면 산 것에 남는다. 'N개 냉장고에 넣기'를 한 번 누르면 모두 들어가고 '냉장고 보기'와 '장보기로 가기'가 나온다. 줄은 바꾸는 동안 자리를 옮기지 않는다.
 - **영수증으로 채우기**(`ReceiptCard`, S24-J-B): 장보기의 '🧾 영수증으로 냉장고 채우기'와 냉장고의 '🧾 영수증으로 채우기'가 같은 화면을 `/put-away?receipt=1`로 연다. 산 것으로 표시한 것이 없어도 쓸 수 있다. 사진을 고르기 전에 AI가 읽는다는 것, 미국 회사로 보낸다는 것, 가릴 것, 하루 10장을 말한다. 첫 사진을 읽은 뒤에는 읽은 것이 바로 보이게 앞의 둘을 접고, 결과를 'AI가 사진 1장에서 9개를 읽었어요'처럼 알린다. 읽은 것은 산 것의 줄에 섞여 나오고 이름도 고칠 수 있다. 칸을 고르지 않은 것은 넣지 않는다. 만 14세 미만 계정에는 버튼 대신 쓸 수 없다고 보인다.
 - 명령은 한 번에 하나이고, 답이 오면 화면에 바로 보인 뒤 목록을 다시 읽는다. 실패는 누른 줄 아래에 뜬다. 장보기와 같은 규칙이라 `src/shared/rowCommands.ts`로 함께 쓴다.
 
@@ -223,6 +234,15 @@
 - 49번은 표 하나와 함수 둘을 더할 뿐이고 있던 것은 바꾸지 않는다. 옛 앱은 그대로 돈다.
 - 함수나 49번이 없는 서버에 새 앱이 붙으면 '서버에 이 기능이 아직 준비되지 않았어요'가 나온다. 산 것을 넣는 것은 그대로 된다.
 
+산 날(50번):
+
+1. **49번 다음에 적용한다.** LF 원문이어야 한다. 함수 재배포는 필요 없다.
+2. [S24-K-B 점검](../supabase/verification/s24kb_fridge_bought_on_check.sql)이 `s24kb_catalog_ok=true`인지 보고, 앞 단계의 점검도 다시 실행한다. S24-B-A와 S24-J-A 점검은 50번의 새 열과 새 인자도 맞게 보도록 고쳐 50번 앞과 뒤에서 모두 true다.
+
+- 50번은 열 하나를 더하고 함수 넷(`fridge_receipt`·`add_fridge_items`·`update_fridge_item`·`get_fridge`)을 다시 만든다. `update_fridge_item`은 인자가 둘 늘어 옛것을 지우고 새로 만든다(이름이 같은 함수가 둘이면 어느 것을 부르는지 알 수 없다). 있던 음식은 산 날 없이 그대로다.
+- 옛 앱은 두 인자를 보내지 않고 산 날을 읽지 않으므로 그대로 돈다.
+- 50번이 없는 서버에 새 앱이 붙으면 산 날은 남지 않지만, 넣을 때의 권장 날짜는 산 날부터 센 것이 저장된다. 고칠 때는 옛 모양으로 다시 보낸다. 그 서버는 새로 생긴 권장 날짜를 소비기한으로 적으므로 그 날짜는 빼고 저장하고 그렇다고 알린다.
+
 소비기한 알림(45번):
 
 1. **44번 다음에 적용한다.** LF 원문이어야 한다.
@@ -234,8 +254,8 @@
 
 ## 검증
 
-- DB: `scripts/fridge-db.test.mjs`(PGlite, 8개), `scripts/fridge-batch-db.test.mjs`(7개), `scripts/receipt-reads-db.test.mjs`(6개), `scripts/fridge-alert-db.test.mjs`(10개), `scripts/shopping-db.test.mjs`의 `stored`. 점검 SQL: [S24-B-A 점검](../supabase/verification/s24ba_fridge_check.sql), [S24-B-B 점검](../supabase/verification/s24bb_fridge_alerts_check.sql), [S24-J-A 점검](../supabase/verification/s24ja_fridge_batch_check.sql), [S24-J-B 점검](../supabase/verification/s24jb_receipt_reads_check.sql).
+- DB: `scripts/fridge-db.test.mjs`(PGlite, 8개), `scripts/fridge-batch-db.test.mjs`(7개), `scripts/fridge-bought-db.test.mjs`(4개), `scripts/receipt-reads-db.test.mjs`(6개), `scripts/fridge-alert-db.test.mjs`(10개), `scripts/shopping-db.test.mjs`의 `stored`. 점검 SQL: [S24-B-A 점검](../supabase/verification/s24ba_fridge_check.sql), [S24-B-B 점검](../supabase/verification/s24bb_fridge_alerts_check.sql), [S24-J-A 점검](../supabase/verification/s24ja_fridge_batch_check.sql), [S24-J-B 점검](../supabase/verification/s24jb_receipt_reads_check.sql), [S24-K-B 점검](../supabase/verification/s24kb_fridge_bought_on_check.sql).
 - 함수: `scripts/receipt-reader.test.mjs`(하네스). 데이터베이스와 Claude API는 대역이다.
-- 앱: `src/features/fridge/__tests__/`, `src/features/shopping/__tests__/`의 S24-B와 S24-J 항목, `src/features/notifications/__tests__/`의 S24-B-B 항목.
+- 앱: `src/features/fridge/__tests__/`, `src/features/shopping/__tests__/`의 S24-B, S24-J, S24-K 항목, `src/features/notifications/__tests__/`의 S24-B-B 항목.
 - 확인하지 못한 것: 실제 서버의 오전 9시 발송, 실기기에 푸시가 오는 것, worker 둘이 같은 가구를 동시에 잡는 것(PGlite는 연결이 하나다). 영수증은 실제 Claude API로 읽은 적이 없다: 얼마나 맞는지, 걸리는 시간, 실제 요금, 배포한 함수가 뜨는지를 모두 확인하지 않았다.
 - 결과와 남은 확인은 [상태 파일](../PROJECT_STATE.md)을 따른다.

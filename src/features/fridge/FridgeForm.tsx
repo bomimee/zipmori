@@ -5,8 +5,8 @@ import { Body, Button, ChoiceGroup, Field, PillButton } from '@/shared/ui/compon
 import { DateField } from '@/shared/ui/DateField';
 import { colors } from '@/shared/ui/theme';
 import { shoppingTitleLimit } from '@/features/shopping/shopping';
-import { changeDraft, checkFridgeDraft, foodDays, fridgePlaces, type FridgeDraft, type FridgeFood } from './fridge';
-import type { Suggestion } from './foodGuide';
+import { boughtChoices, changeDraft, checkFridgeDraft, foodDays, fridgePlaces, notKnown, type FridgeDraft, type FridgeFood } from './fridge';
+import { keepsFor, type Suggestion } from './foodGuide';
 
 const placeChoices = fridgePlaces.map(({ value, label, emoji }) => ({ value, label: `${emoji} ${label}` }));
 
@@ -23,7 +23,8 @@ export function UseByField({ value, suggestion, onChange, error, disabled }: {
   const [dating, setDating] = useState(!!value && !recommended);
   const open = () => setDating(true);
   if (!dating && recommended) return <View style={styles.date}>
-    <Body>{`권장 날짜는 ${formatDay(value, today)}까지예요. 포장에 적힌 날짜가 있으면 그 날짜로 바꿔 주세요.`}</Body>
+    <Body>{value < today ? `권장 날짜는 ${formatDay(value, today)}까지였어요. 상태를 확인하고 드세요.`
+      : `권장 날짜는 ${formatDay(value, today)}까지예요. 포장에 적힌 날짜가 있으면 그 날짜로 바꿔 주세요.`}</Body>
     <View style={styles.start}>
       <PillButton label="날짜 바꾸기" accessibilityLabel="소비기한 바꾸기" disabled={disabled} onPress={open} />
       <PillButton label="빼기" accessibilityLabel="권장 날짜 빼기" disabled={disabled} onPress={() => onChange('')} />
@@ -38,12 +39,21 @@ export function UseByField({ value, suggestion, onChange, error, disabled }: {
   return <DateField label="소비기한 (선택, 예: 2026-12-31)" value={value} presets={[...quick, ...foodDays(today)]} clearable error={error} disabled={disabled} onChangeText={onChange} />;
 }
 
-/** Where it goes, and its date. */
-export function FridgeFields({ draft, onChange, suggestion, error, disabled }: {
-  draft: FridgeDraft; onChange: (part: Partial<Pick<FridgeDraft, 'place' | 'useBy'>>) => void; suggestion: Suggestion | null; error?: string; disabled: boolean;
+/**
+ * Where it goes, and its date. S24-K-B: for a vegetable or fruit, whose recommended date is counted from it, also the day it
+ * was bought; `recorded` is the one known before the form was opened.
+ */
+export function FridgeFields({ draft, onChange, suggestion, recorded = null, error, disabled }: {
+  draft: FridgeDraft; onChange: (part: Partial<Pick<FridgeDraft, 'place' | 'useBy' | 'boughtOn'>>) => void; suggestion: Suggestion | null; recorded?: string | null;
+  error?: string; disabled: boolean;
 }) {
   return <>
     <ChoiceGroup label="칸" options={placeChoices} value={draft.place} disabled={disabled} onChange={(place) => onChange({ place })} />
+    {keepsFor(draft.title, draft.place) !== null && <>
+      <ChoiceGroup label="언제 샀어요?" options={boughtChoices(householdToday(), [recorded, draft.boughtOn])} value={draft.boughtOn ?? notKnown} disabled={disabled}
+        onChange={(day) => onChange({ boughtOn: day === notKnown ? null : day })} />
+      {draft.boughtOn === null && !draft.useBy && <Body>산 날을 고르면 권장 날짜를 넣어 드려요. 모르면 넣지 않아요.</Body>}
+    </>}
     <UseByField value={draft.useBy} suggestion={suggestion} error={error} disabled={disabled} onChange={(useBy) => onChange({ useBy })} />
   </>;
 }
@@ -70,7 +80,7 @@ export function FridgeForm({ label, initial, suggest, saveLabel, busy, onSave, o
   };
   return <View role="group" accessibilityLabel={label} style={styles.form}>
     <Field label="이름" value={draft.title} onChangeText={(title) => change({ title })} maxLength={shoppingTitleLimit} error={errors.title} editable={!busy} />
-    <FridgeFields draft={draft} onChange={change} suggestion={suggest(draft)} error={errors.useBy} disabled={busy} />
+    <FridgeFields draft={draft} onChange={change} suggestion={suggest(draft)} recorded={initial.boughtOn} error={errors.useBy} disabled={busy} />
     <View style={styles.buttons}>
       <View style={styles.grow}><Button label={saveLabel} disabled={busy} onPress={save} /></View>
       <Button variant="outline" label="취소" accessibilityLabel={`${label} 취소`} disabled={busy} onPress={onCancel} />

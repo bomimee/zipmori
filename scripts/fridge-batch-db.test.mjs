@@ -66,7 +66,7 @@ test('everything bought goes in at once, each with its own place and date, in th
     food('쌀', 'PANTRY', { line: rice }), food('얻은 김치')];
   const answer = await send(db, guest, home, items, request);
   const row = (index, title, place, use_by, suggested, line) =>
-    ({ household_id: home, id: answer.items[index].id, title, place, use_by, suggested, version: 1, shopping_item_id: line, outcome: 'PUT' });
+    ({ household_id: home, id: answer.items[index].id, title, place, use_by, suggested, bought_on: null, version: 1, shopping_item_id: line, outcome: 'PUT' });
   assert.deepEqual(answer, { household_id: home, items: [row(0, '시금치', 'FRIDGE', day(3), true, spinach), row(1, '만두', 'FREEZER', day(90), false, dumplings),
     row(2, '쌀', 'PANTRY', null, false, rice), row(3, '얻은 김치', 'FRIDGE', null, false, null)] });
   assert.equal(new Set(answer.items.map((item) => item.id)).size, 4);
@@ -197,7 +197,7 @@ test('a recommended date stays one until the date is changed', async (t) => {
     food('사과', 'FRIDGE', { useBy: day(14), suggested: true })])).items;
   const seen = async () => Object.fromEntries((await fridge(db, member, home)).map((item) => [item.id, [item.title, item.use_by, item.suggested]]));
   const renamed = await change(db, member, home, spinach, { title: '포항초' });
-  assert.deepEqual(renamed, { household_id: home, id: spinach.id, title: '포항초', place: 'FRIDGE', use_by: day(3), suggested: true, version: 2 });
+  assert.deepEqual(renamed, { household_id: home, id: spinach.id, title: '포항초', place: 'FRIDGE', use_by: day(3), suggested: true, bought_on: null, version: 2 });
   // The date the person gives is their own, whatever it was before; giving the old one back does not make it recommended.
   assert.equal((await change(db, member, home, renamed, { use_by: day(4) })).suggested, false);
   assert.equal((await change(db, member, home, { ...renamed, version: 3 }, { use_by: day(3) })).suggested, false);
@@ -236,7 +236,7 @@ test('what a family already has is kept, with its dates as printed ones', async 
   const before = await fridge(db, owner, home);
   await applyRest();
   const after = await fridge(db, owner, home);
-  assert.deepEqual(after.map(({ suggested, days_kept: daysKept, ...item }) => item), before);
+  assert.deepEqual(after.map(({ suggested, days_kept: daysKept, bought_on: boughtOn, ...item }) => item), before);
   assert.deepEqual(after.map((item) => [item.title, item.suggested, item.days_kept]), [['우유', false, 0], ['김치', false, 0]]);
   // The command of before still puts in one thing, with a printed date.
   assert.equal((await put('달걀', day(5))).suggested, false);

@@ -114,13 +114,14 @@ export function guessFood(title: string): { place: PutPlace | null; keeps: Keeps
 
 /** A recommended last day, and how many days the kind usually keeps when that is known. */
 export type Suggestion = { days: number | null; day: string };
+/** How many days a thing usually keeps in `place`, or null when its name does not say. */
+export const keepsFor = (title: string, place: FridgePlace): number | null => guessFood(title).keeps[place] ?? null;
 /**
- * The day recommended for `title` in `place`, counted from the day it was bought; today when that has passed. Null
- * when the name does not say: a printed date, or none, is then for the person to give.
+ * The day recommended for `title` in `place`, counted from the day it was bought, also when that day has passed: what was
+ * bought a week ago is not fresh from the day it is written down. Null when the name does not say, or when nobody knows
+ * the day it was bought (null): a printed date, or none, is then for the person to give.
  */
-export function suggestDay(title: string, place: FridgePlace, today: string, boughtOn = today): Suggestion | null {
-  const days = guessFood(title).keeps[place];
-  if (!days) return null;
-  const day = addDays(boughtOn, days);
-  return { days, day: day < today ? today : day };
+export function suggestDay(title: string, place: FridgePlace, boughtOn: string | null): Suggestion | null {
+  const days = keepsFor(title, place);
+  return days && boughtOn ? { days, day: addDays(boughtOn, days) } : null;
 }

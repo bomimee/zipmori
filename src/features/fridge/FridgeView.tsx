@@ -7,10 +7,10 @@ import { Body, Button, Card, ChipButton, Emoji, EmptyState, Heading, ListRow, Pi
 import { QuickAddField } from '@/shared/ui/QuickAddField';
 import { colors } from '@/shared/ui/theme';
 import {
-  addFridgeItem, badgeText, changeDraft, checkFridgeDraft, createFridgeRequestId, draftOf, emptyDraft, finishFridgeItem, fridgeDetail, fridgeErrorMessage,
-  fridgeGroups, fridgePlaces, groupOf, isOver, keptSuggestion, placeEmoji, updateFridgeItem, withEdited, withFinished, withPut, type FridgeDraft, type FridgeFood, type FridgeItem, type FridgePlace,
+  addFridgeItem, badgeText, changeDraft, checkFridgeDraft, createFridgeRequestId, draftOf, draftSuggestion, emptyDraft, finishFridgeItem, fridgeDetail,
+  fridgeErrorMessage, fridgeGroups, fridgePlaces, groupOf, isOver, keptSuggestion, lacksDay, placeEmoji, undatedText, updateFridgeItem, withEdited, withFinished, withPut, type FridgeDraft, type FridgeFood, type FridgeItem, type FridgePlace,
 } from './fridge';
-import { suggestDay } from './foodGuide';
+import { keepsFor } from './foodGuide';
 import { FridgeFields, FridgeForm } from './FridgeForm';
 import { useFridge } from './useFridge';
 
@@ -22,7 +22,9 @@ const goneWords = { FINISH: '다 먹었어요', DISCARD: '버렸어요' };
  * S24-B: what food the household has and where, the soonest use-by date first. A name is enough to put something in;
  * the place starts as the one chosen last and a date is given only when wanted. Finishing something asks whether to
  * buy it again. One command runs at a time, as on the shopping list. S24-K-A: what is past its date, what to eat first,
- * the rest and what has no date are apart, and what is past a date can be said to be thrown away.
+ * the rest and what has no date are apart, and what is past a date can be said to be thrown away. S24-K-B: a vegetable
+ * or fruit is asked when it was bought, today unless said otherwise, and one that went in without a date can be given the
+ * day later.
  */
 export function FridgeView({ householdId, refreshSignal = 0, onReadReceipt }: {
   householdId: string; refreshSignal?: number;
@@ -38,10 +40,9 @@ export function FridgeView({ householdId, refreshSignal = 0, onReadReceipt }: {
   const [shown, setShown] = useState<FridgePlace | null>(null);
   const [panel, setPanel] = useState<Panel | null>(null);
 
-  // S24-J-A: a vegetable or fruit comes with the day it is best eaten by.
-  const suggest = ({ title, place }: FridgeDraft) => suggestDay(title, place, today);
+  // S24-J-A: a vegetable or fruit comes with the day it is best eaten by. The next thing starts as bought on the day it is written.
   const edit = (part: Partial<Omit<FridgeDraft, 'suggested'>>) => {
-    setDraft((current) => changeDraft(current, part, suggest));
+    setDraft((current) => changeDraft(current.title.trim() ? current : { ...current, boughtOn: householdToday() }, part, draftSuggestion));
     setDateError(undefined);
     hush(FIELD);
   };
@@ -52,7 +53,8 @@ export function FridgeView({ householdId, refreshSignal = 0, onReadReceipt }: {
       setDateError(checked.errors.useBy);
       return;
     }
-    const { food } = checked;
+    // Kept only where it was asked.
+    const food = { ...checked.food, boughtOn: keepsFor(checked.food.title, checked.food.place) === null ? null : checked.food.boughtOn };
     await settle(FIELD, change, async () => {
       const input = { householdId, ...food };
       const item = await addFridgeItem(input, request('add', input));
@@ -60,15 +62,14 @@ export function FridgeView({ householdId, refreshSignal = 0, onReadReceipt }: {
       setDraft((current) => (current.title.trim() === food.title ? emptyDraft(current.place) : current));
       // What was just put in is not hidden by the place being looked at.
       setShown((current) => (current === food.place ? current : null));
-      const undated = food.suggested && item && !item.use_by ? '. 권장 날짜는 서버를 업데이트한 뒤부터 저장돼요.' : '';
-      return { notice: `냉장고에 넣었어요: ${food.title}${undated}`, change: (items) => withPut(items, item) };
+      return { notice: `냉장고에 넣었어요: ${food.title}${undatedText(food, item)}`, change: (items) => withPut(items, item) };
     });
   });
   const save = (item: FridgeItem, food: FridgeFood) => void run(async () => {
     const saved = await settle(item.id, change, async () => {
-      const input = { householdId, itemId: item.id, version: item.version, ...food };
+      const input = { householdId, itemId: item.id, version: item.version, recommended: item.suggested ? item.use_by : null, ...food };
       const next = await updateFridgeItem(input, request('update', input));
-      return { notice: `고쳤어요: ${food.title}`, change: (items) => withEdited(items, next) };
+      return { notice: `고쳤어요: ${food.title}${undatedText(food, next)}`, change: (items) => withEdited(items, next) };
     });
     if (saved) setPanel(null);
   });
@@ -110,7 +111,7 @@ export function FridgeView({ householdId, refreshSignal = 0, onReadReceipt }: {
       addLabel="냉장고에 넣기" error={said?.at === FIELD ? said.error : undefined} notice={said?.at === FIELD ? said.notice : undefined} busy={busy}
       maxLength={shoppingTitleLimit} />
     {/* Asked once there is something to put in, so the list stays near the top and the next thing starts without a date. */}
-    {!!draft.title.trim() && <FridgeFields draft={draft} onChange={edit} suggestion={suggest(draft)} error={dateError} disabled={busy} />}
+    {!!draft.title.trim() && <FridgeFields draft={draft} onChange={edit} suggestion={draftSuggestion(draft)} error={dateError} disabled={busy} />}
     {!!onReadReceipt && !draft.title.trim() && <Button variant="outline" label="🧾 영수증으로 채우기" accessibilityLabel="영수증으로 채우기" disabled={busy} onPress={onReadReceipt} />}
     {answered}
     <Card>
@@ -129,6 +130,7 @@ export function FridgeView({ householdId, refreshSignal = 0, onReadReceipt }: {
               <Emoji size={14}>{group.emoji}</Emoji>
               <Text accessibilityRole="header" style={styles.groupTitle}>{`${group.title} ${group.rows.length}개`}</Text>
             </View>,
+            ...(group.rows.some(lacksDay) ? [<Body key="day">채소와 과일은 눌러서 산 날을 고르면 권장 날짜를 넣어 드려요.</Body>] : []),
             ...group.rows.map((item) => {
               const open = panel?.id === item.id ? panel.kind : null;
               const over = isOver(item);

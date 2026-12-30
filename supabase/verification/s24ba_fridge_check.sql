@@ -1,7 +1,11 @@
 -- S24-B-A: read-only catalog check for 20261228000200_fridge.sql. Nothing of what a household has is read. Run through
 -- Supabase SQL Editor or execute_sql after applying the migrations before it and this one. Objects, privileges and
 -- command bodies only: this does not prove that food can be written with a real account (docs/FRIDGE_DB.md).
-with fridge_table as (
+with correcting as (
+  -- S24-K-B (migration 50) gives the command that corrects food two more arguments. Its own check asks for them.
+  select coalesce(to_regprocedure('public.update_fridge_item(uuid,uuid,uuid,integer,text,text,date,boolean,date)'),
+    to_regprocedure('public.update_fridge_item(uuid,uuid,uuid,integer,text,text,date)')) as command
+), fridge_table as (
   -- Row security on, no policy, and no role reads or writes it directly: the commands do.
   select coalesce((select c.relrowsecurity from pg_class c where c.oid = to_regclass('zipmori_private.fridge_items')), false)
     and not exists (select 1 from pg_policy p where p.polrelid = to_regclass('zipmori_private.fridge_items'))
@@ -11,13 +15,14 @@ with fridge_table as (
     -- What is kept: nothing says who put it in.
     and coalesce((select string_agg(a.attname || ':' || format_type(a.atttypid, a.atttypmod) || case when a.attnotnull then ':needed' else '' end, ',' order by a.attnum)
       from pg_attribute a where a.attrelid = to_regclass('zipmori_private.fridge_items') and a.attnum > 0 and not a.attisdropped
-        -- S24-J-A (migration 48) adds whether the date is a recommended one. Its own check asks for that.
-        and a.attname <> 'suggested'), '')
+        -- S24-J-A (migration 48) adds whether the date is a recommended one, S24-K-B (50) the day it was bought. Their
+        -- own checks ask for those.
+        and a.attname not in ('suggested', 'bought_on')), '')
       = 'id:uuid:needed,household_id:uuid:needed,title:text:needed,place:text:needed,use_by:date,version:integer:needed,created_at:timestamp with time zone:needed'
     -- It goes with the household. A name is one trimmed line of 1 to 60 letters, a place one of three, a date a real one.
     and coalesce((select string_agg(c.conname || ':' || c.contype::text || case when c.contype = 'f' then c.confdeltype::text else '' end, ',' order by c.conname)
       from pg_constraint c where c.conrelid = to_regclass('zipmori_private.fridge_items') and c.contype <> 'n'
-        and c.conname <> 'fridge_items_suggested_check'), '')
+        and c.conname not in ('fridge_items_suggested_check', 'fridge_items_bought_on_check')), '')
       = 'fridge_items_household_id_fkey:fc,fridge_items_pkey:p,fridge_items_place_check:c,fridge_items_title_check:c,fridge_items_use_by_check:c'
     and coalesce((select pg_get_constraintdef(c.oid) like '%(title = btrim(title))%'
         and pg_get_constraintdef(c.oid) like '%(char_length(title) >= 1) AND (char_length(title) <= 60)%'
@@ -34,7 +39,7 @@ with fridge_table as (
       and not a.attisdropped and format_type(a.atttypid, a.atttypmod) = 'timestamp with time zone' and not a.attnotnull) as ok
 ), commands(signature, security_definer, volatility, app) as (
   values ('public.add_fridge_item(uuid,uuid,text,text,date,uuid)', true, 'v', true),
-    ('public.update_fridge_item(uuid,uuid,uuid,integer,text,text,date)', true, 'v', true),
+    ('public.update_fridge_item', true, 'v', true),
     ('public.finish_fridge_item(uuid,uuid,uuid,boolean)', true, 'v', true),
     ('public.get_fridge(uuid)', true, 's', true),
     ('public.get_shopping_list(uuid)', true, 's', true),
@@ -52,7 +57,8 @@ with fridge_table as (
       and not has_function_privilege('service_role', p.oid, 'EXECUTE')
       and not exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
         where a.grantee = 0 and a.privilege_type = 'EXECUTE'), false) as ok
-  from commands c left join pg_proc p on p.oid = to_regprocedure(c.signature)
+  from commands c left join pg_proc p on p.oid = case c.signature
+    when 'public.update_fridge_item' then (select command from correcting) else to_regprocedure(c.signature) end
 ), bodies as (
   -- What goes in: a member's, under the household lock, once for a request; a bought line once for each buying.
   select coalesce((select strpos(p.prosrc, 'actor uuid := zipmori_private.command_actor(p_request_id);') > 0
@@ -72,14 +78,14 @@ with fridge_table as (
     -- What is corrected: only from the version the person saw.
     and coalesce((select strpos(p.prosrc, 'actor uuid := zipmori_private.command_actor(p_request_id);') > 0
       and strpos(p.prosrc, $s$p_place not in ('FRIDGE', 'FREEZER', 'PANTRY') or p_use_by not between date '2000-01-01' and date '2100-12-31'$s$) > 0
-      and strpos(p.prosrc, $s$jsonb_build_array(p_household_id, p_item_id, p_expected_version, p_title, p_place, p_use_by)::text, 'sha256')$s$) > 0
+      and strpos(p.prosrc, $s$jsonb_build_array(p_household_id, p_item_id, p_expected_version, p_title, p_place, p_use_by$s$) > 0
       and strpos(p.prosrc, 'perform zipmori_private.lock_location_household(p_household_id);') > 0
       and strpos(p.prosrc, $s$zipmori_private.replay(actor, 'update_fridge_item', p_request_id, payload)$s$) > 0
       and strpos(p.prosrc, 'where f.household_id = p_household_id and f.id = p_item_id;') > 0
       and strpos(p.prosrc, 'if item.version <> p_expected_version then') > 0 and strpos(p.prosrc, 'FRIDGE_ITEM_CHANGED') > 0
       and strpos(p.prosrc, 'set title = kept_title, place = p_place, use_by = p_use_by, version = f.version + 1') > 0
       and strpos(p.prosrc, 'where f.id = item.id returning * into item;') > 0
-      from pg_proc p where p.oid = to_regprocedure('public.update_fridge_item(uuid,uuid,uuid,integer,text,text,date)')), false)
+      from pg_proc p where p.oid = (select command from correcting)), false)
     -- What leaves: only that food, and on the shopping list only when asked and only once.
     and coalesce((select strpos(p.prosrc, 'actor uuid := zipmori_private.command_actor(p_request_id);') > 0
       and strpos(p.prosrc, $s$jsonb_build_array(p_household_id, p_item_id, p_buy_again)::text, 'sha256')$s$) > 0

@@ -18,7 +18,7 @@ jest.mock('../fridge', () => ({
 
 const today = householdToday();
 const food = (id: string, title: string, place: FridgeItem['place'], days: number | null, version = 1): FridgeItem =>
-  ({ id, title, place, use_by: days === null ? null : addDays(today, days), days_left: days, version, suggested: false, days_kept: null });
+  ({ id, title, place, use_by: days === null ? null : addDays(today, days), days_left: days, version, suggested: false, days_kept: null, bought_on: null });
 const yogurt = food('f1', '요구르트', 'FRIDGE', -2);
 const milk = food('f2', '우유', 'FRIDGE', 3, 2);
 const dumplings = food('f3', '만두', 'FREEZER', 40);
@@ -58,13 +58,13 @@ beforeEach(() => {
   jest.mocked(getFridge).mockImplementation(async () => (JSON.parse(JSON.stringify(server)) as FridgeItem[])
     .sort((a, b) => (a.use_by ?? '9999').localeCompare(b.use_by ?? '9999')));
   let made = 0;
-  jest.mocked(addFridgeItem).mockImplementation(async ({ title, place: where, useBy, suggested }) => {
-    const item = { ...food(`n${++made}`, title, where, null), use_by: useBy, days_left: useBy === null ? null : 7, suggested };
+  jest.mocked(addFridgeItem).mockImplementation(async ({ title, place: where, useBy, suggested, boughtOn }) => {
+    const item = { ...food(`n${++made}`, title, where, null), use_by: useBy, days_left: useBy === null ? null : 7, suggested, bought_on: boughtOn };
     server = [...server, item];
     return item;
   });
-  jest.mocked(updateFridgeItem).mockImplementation(async ({ itemId, version, title, place: where, useBy }) => {
-    const item = { ...food(itemId, title, where, null, version + 1), use_by: useBy, days_left: useBy === null ? null : 7 };
+  jest.mocked(updateFridgeItem).mockImplementation(async ({ itemId, version, title, place: where, useBy, suggested, boughtOn }) => {
+    const item = { ...food(itemId, title, where, null, version + 1), use_by: useBy, days_left: useBy === null ? null : 7, suggested, bought_on: boughtOn };
     server = server.map((entry) => (entry.id === itemId ? item : entry));
     return item;
   });
@@ -134,7 +134,7 @@ test('a name is enough to put something in; the place stays for the next one and
   expect(place('🥬 냉장').props.accessibilityState).toMatchObject({ checked: true });
   await fireEvent.press(button('냉장고에 넣기'));
   await shown(1);
-  expect(jest.mocked(addFridgeItem).mock.calls).toEqual([[{ householdId: 'home', title: '두부', place: 'FRIDGE', useBy: null, suggested: false }, 'request-1']]);
+  expect(jest.mocked(addFridgeItem).mock.calls).toEqual([[{ householdId: 'home', title: '두부', place: 'FRIDGE', useBy: null, suggested: false, boughtOn: null }, 'request-1']]);
   expect(said()).toEqual(['냉장고에 넣었어요: 두부']);
   expect(field().props.value).toBe('');
   expect(rows()).toEqual(['두부']);
@@ -148,7 +148,7 @@ test('a name is enough to put something in; the place stays for the next one and
   await fireEvent.press(button('소비기한: 일주일 뒤'));
   await fireEvent.press(button('냉장고에 넣기'));
   await shown(2);
-  expect(jest.mocked(addFridgeItem).mock.calls[1]).toEqual([{ householdId: 'home', title: '만두', place: 'FREEZER', useBy: addDays(today, 7), suggested: false }, 'request-2']);
+  expect(jest.mocked(addFridgeItem).mock.calls[1]).toEqual([{ householdId: 'home', title: '만두', place: 'FREEZER', useBy: addDays(today, 7), suggested: false, boughtOn: null }, 'request-2']);
   // What has a date comes first.
   expect(rows()).toEqual(['만두', '두부']);
   await fireEvent.changeText(field(), '얼음');
@@ -156,12 +156,12 @@ test('a name is enough to put something in; the place stays for the next one and
   expect(screen.queryByLabelText(/^소비기한 \(선택/)).toBeNull();
   await fireEvent.press(button('냉장고에 넣기'));
   await shown(3);
-  expect(jest.mocked(addFridgeItem).mock.calls[2]).toEqual([{ householdId: 'home', title: '얼음', place: 'FREEZER', useBy: null, suggested: false }, 'request-3']);
+  expect(jest.mocked(addFridgeItem).mock.calls[2]).toEqual([{ householdId: 'home', title: '얼음', place: 'FREEZER', useBy: null, suggested: false, boughtOn: null }, 'request-3']);
   // The same thing again is another one, not the last request once more.
   await fireEvent.changeText(field(), '얼음');
   await fireEvent.press(button('냉장고에 넣기'));
   await shown(4);
-  expect(jest.mocked(addFridgeItem).mock.calls[3]).toEqual([{ householdId: 'home', title: '얼음', place: 'FREEZER', useBy: null, suggested: false }, 'request-4']);
+  expect(jest.mocked(addFridgeItem).mock.calls[3]).toEqual([{ householdId: 'home', title: '얼음', place: 'FREEZER', useBy: null, suggested: false, boughtOn: null }, 'request-4']);
 });
 
 test('what is put in shows although another place was being looked at; a date that is none is said and nothing is sent', async () => {
@@ -230,7 +230,7 @@ test('pressing a row corrects it: the version shown is sent, and it can be taken
   await fireEvent.press(form().getByRole('button', { name: '저장' }));
   await waitFor(() => expect(said()).toEqual(['고쳤어요: 우유 한 팩']));
   expect(jest.mocked(updateFridgeItem).mock.calls).toEqual([
-    [{ householdId: 'home', itemId: 'f2', version: 2, title: '우유 한 팩', place: 'FREEZER', useBy: null, suggested: false }, 'request-1']]);
+    [{ householdId: 'home', itemId: 'f2', version: 2, recommended: null, title: '우유 한 팩', place: 'FREEZER', useBy: null, suggested: false, boughtOn: null }, 'request-1']]);
   expect(screen.queryByLabelText('우유 고치기')).toBeNull();
   // Without a date it goes to those that have none.
   expect(rows()).toEqual(['요구르트', '만두', '우유 한 팩', '쌀']);
@@ -328,7 +328,7 @@ test('S24-J-A a vegetable comes with a recommended date, which follows the name 
   await fireEvent.changeText(field(), '시금치');
   await fireEvent.press(button('냉장고에 넣기'));
   await shown(5);
-  expect(jest.mocked(addFridgeItem).mock.calls).toEqual([[{ householdId: 'home', title: '시금치', place: 'FRIDGE', useBy: addDays(today, 3), suggested: true }, 'request-1']]);
+  expect(jest.mocked(addFridgeItem).mock.calls).toEqual([[{ householdId: 'home', title: '시금치', place: 'FRIDGE', useBy: addDays(today, 3), suggested: true, boughtOn: today }, 'request-1']]);
   expect(said()).toEqual(['냉장고에 넣었어요: 시금치']);
   expect(button(`시금치, 냉장 · 권장 ${formatDay(addDays(today, 3), today)}까지 · D-7`)).toBeTruthy();
   expect(screen.getByText('소비기한이나 권장 날짜가 가까운 것부터 보여요. 누르면 고치거나 지울 수 있어요.')).toBeTruthy();
@@ -374,7 +374,7 @@ test('S24-J-A correcting what has a recommended date: it stays where it is and g
   expect(screen.queryByText(/^권장 날짜는/)).toBeNull();
   await fireEvent.press(button('저장'));
   await waitFor(() => expect(said()).toEqual(['고쳤어요: 시금치']));
-  expect(jest.mocked(updateFridgeItem).mock.calls[0][0]).toMatchObject({ itemId: 'f7', place: 'FREEZER', useBy: null });
+  expect(jest.mocked(updateFridgeItem).mock.calls[0][0]).toMatchObject({ itemId: 'f7', recommended: addDays(today, 2), place: 'FREEZER', useBy: null });
 });
 
 test('S24-J-B a receipt is offered where there is a way to it, while nothing is being written', async () => {
@@ -437,4 +437,102 @@ test('S24-K-A what is being typed stays when someone else gives the food another
   await screen.rerender(view(1));
   await waitFor(() => expect(headings()).toEqual(['날짜가 지났어요 1개', '아직 넉넉해요 2개', '날짜가 없어요 1개']));
   expect(screen.getByLabelText('이름').props.value).toBe('두유');
+});
+
+/** The answers to '언제 샀어요?', the chosen one in brackets; null when it is not asked. */
+const bought = () => {
+  const group = screen.queryByLabelText('언제 샀어요?');
+  return group ? within(group).getAllByRole('radio').map(({ props }) => (props.accessibilityState.checked ? `[${props.accessibilityLabel}]` : props.accessibilityLabel)) : null;
+};
+
+test('S24-K-B a vegetable is asked when it was bought, today unless said otherwise, and its date is counted from then', async () => {
+  await render(view());
+  await shown();
+  await fireEvent.changeText(field(), '두부');
+  expect(bought()).toBeNull();
+  await fireEvent.changeText(field(), '시금치');
+  expect(bought()).toEqual(['[오늘]', '어제', '2~3일 전', '일주일 전', '모르겠어요']);
+  await fireEvent.press(place('2~3일 전'));
+  expect(bought()).toEqual(['오늘', '어제', '[2~3일 전]', '일주일 전', '모르겠어요']);
+  expect(screen.getByText('권장 날짜는 오늘까지예요. 포장에 적힌 날짜가 있으면 그 날짜로 바꿔 주세요.')).toBeTruthy();
+  // Bought a week ago it is not fresh from today: the day has passed, and is said to have.
+  await fireEvent.press(place('일주일 전'));
+  expect(screen.getByText(`권장 날짜는 ${formatDay(addDays(today, -4), today)}까지였어요. 상태를 확인하고 드세요.`)).toBeTruthy();
+  // In the freezer the day changes nothing.
+  await fireEvent.press(place('❄️ 냉동'));
+  expect(bought()).toBeNull();
+  await fireEvent.press(place('🥬 냉장'));
+  await fireEvent.press(button('냉장고에 넣기'));
+  await shown(5);
+  // The next thing starts as bought today; nobody knows: no date is made up.
+  await fireEvent.changeText(field(), '당근');
+  expect(bought()?.[0]).toBe('[오늘]');
+  expect(screen.queryByText('산 날을 고르면 권장 날짜를 넣어 드려요. 모르면 넣지 않아요.')).toBeNull();
+  await fireEvent.press(place('모르겠어요'));
+  expect(screen.queryByText(/^권장 날짜는/)).toBeNull();
+  expect(screen.getByText('산 날을 고르면 권장 날짜를 넣어 드려요. 모르면 넣지 않아요.')).toBeTruthy();
+  await fireEvent.press(button('냉장고에 넣기'));
+  await shown(6);
+  // Another name for something that is not asked leaves out the day that was said for the one before.
+  await fireEvent.changeText(field(), '시금치');
+  await fireEvent.press(place('어제'));
+  await fireEvent.changeText(field(), '시금치국');
+  await fireEvent.press(button('냉장고에 넣기'));
+  await shown(7);
+  // A name wiped out was not put in: what is written next starts as bought today as well.
+  await fireEvent.changeText(field(), '시금치');
+  await fireEvent.press(place('일주일 전'));
+  await fireEvent.changeText(field(), '');
+  await fireEvent.changeText(field(), '상추');
+  expect(bought()?.[0]).toBe('[오늘]');
+  expect(jest.mocked(addFridgeItem).mock.calls.map(([{ title, useBy, suggested, boughtOn }]) => [title, useBy, suggested, boughtOn])).toEqual([
+    ['시금치', addDays(today, -4), true, addDays(today, -7)], ['당근', null, false, null], ['시금치국', null, false, null]]);
+});
+
+test('S24-K-B what went in without a date is given the day later, and with it a recommended date', async () => {
+  const spinach: FridgeItem = { ...food('f7', '시금치', 'FRIDGE', null), days_kept: 4 };
+  server = [milk, rice, spinach];
+  await render(view());
+  await shown(3);
+  const hint = '채소와 과일은 눌러서 산 날을 고르면 권장 날짜를 넣어 드려요.';
+  expect(screen.getByText(hint)).toBeTruthy();
+  const row = '시금치, 냉장 · 넣은 지 4일 · 산 날 모름';
+  await fireEvent.press(button(row));
+  expect(bought()).toEqual(['오늘', '어제', '2~3일 전', '일주일 전', '[모르겠어요]']);
+  // A server that cannot keep it: said, and the row is as it was.
+  jest.mocked(updateFridgeItem).mockResolvedValueOnce({ ...spinach, version: 2 });
+  await fireEvent.press(place('어제'));
+  await fireEvent.press(button('저장'));
+  await waitFor(() => expect(said()).toEqual(['고쳤어요: 시금치. 권장 날짜는 서버를 업데이트한 뒤부터 저장돼요.']));
+  await fireEvent.press(button(row));
+  await fireEvent.press(place('어제'));
+  expect(screen.getByText(`권장 날짜는 ${formatDay(addDays(today, 2), today)}까지예요. 포장에 적힌 날짜가 있으면 그 날짜로 바꿔 주세요.`)).toBeTruthy();
+  await fireEvent.press(button('저장'));
+  await waitFor(() => expect(said()).toEqual(['고쳤어요: 시금치']));
+  expect(jest.mocked(updateFridgeItem).mock.calls.at(-1)![0]).toMatchObject({ itemId: 'f7', recommended: null, useBy: addDays(today, 2), suggested: true, boughtOn: addDays(today, -1) });
+  expect(screen.queryByText(hint)).toBeNull();
+  expect(headings()).toEqual(['먼저 드세요 1개', '아직 넉넉해요 1개', '날짜가 없어요 1개']);
+});
+
+test('S24-K-B a day known before stays among the answers, and the person\'s own date is not touched by another', async () => {
+  const long = addDays(today, -5);
+  server = [{ ...food('f7', '당근', 'FRIDGE', 9), suggested: true, bought_on: long }, { ...food('f8', '콩나물', 'FRIDGE', 5), bought_on: today }, rice];
+  await render(view());
+  await shown(3);
+  // Without an undated vegetable there is nothing to say of the day.
+  expect(screen.queryByText(/산 날을 고르면/)).toBeNull();
+  await fireEvent.press(button(`당근, 냉장 · 권장 ${day(9)} · D-9`));
+  const known = formatDay(long, today);
+  expect(bought()).toEqual(['오늘', '어제', '2~3일 전', '일주일 전', `[${known}]`, '모르겠어요']);
+  await fireEvent.press(place('오늘'));
+  expect(screen.getByText(new RegExp(`^권장 날짜는 ${formatDay(addDays(today, 14), today).replace(/[()]/g, '\\$&')}까지예요`))).toBeTruthy();
+  await fireEvent.press(place(known));
+  await fireEvent.press(button('저장'));
+  await waitFor(() => expect(said()).toEqual(['고쳤어요: 당근']));
+  expect(jest.mocked(updateFridgeItem).mock.calls[0][0]).toMatchObject({ useBy: addDays(today, 9), suggested: true, boughtOn: long });
+  await fireEvent.press(button(`콩나물, 냉장 · ${day(5)} · D-5`));
+  await fireEvent.press(place('어제'));
+  await fireEvent.press(button('저장'));
+  await waitFor(() => expect(said()).toEqual(['고쳤어요: 콩나물']));
+  expect(jest.mocked(updateFridgeItem).mock.calls[1][0]).toMatchObject({ useBy: addDays(today, 5), suggested: false, boughtOn: addDays(today, -1) });
 });
