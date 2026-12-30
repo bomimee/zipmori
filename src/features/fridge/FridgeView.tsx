@@ -28,10 +28,12 @@ const goneWords = { FINISH: '다 먹었어요', DISCARD: '버렸어요' };
  * or fruit is asked when it was bought, today unless said otherwise, and one that went in without a date can be given the
  * day later. S24-N: what is thrown away is remembered, also when it was not past its date yet, to be looked back on.
  */
-export function FridgeView({ householdId, refreshSignal = 0, onReadReceipt, onReview }: {
+export function FridgeView({ householdId, refreshSignal = 0, onReadReceipt, onReview, onCook }: {
   householdId: string; refreshSignal?: number;
   /** Opens the screen that looks back on what was thrown away (S24-N); without it none is offered. */
   onReview?: () => void;
+  /** Opens the screen of what can be cooked from the fridge (S24-O); without it none is offered. */
+  onCook?: () => void;
   /** Opens the screen that fills the fridge from a photo of a receipt (S24-J-B); without it none is offered. */
   onReadReceipt?: () => void;
 }) {
@@ -122,6 +124,7 @@ export function FridgeView({ householdId, refreshSignal = 0, onReadReceipt, onRe
       <Heading>{items.length ? `냉장고에 있는 것 ${items.length}개` : '냉장고에 있는 것'}</Heading>
       {items.length ? <>
         <Body>{`${items.some((item) => item.suggested) ? '소비기한이나 권장 날짜가' : '소비기한이'} 가까운 것부터 보여요. 누르면 고치거나 지울 수 있어요.`}</Body>
+        {!!onCook && <Button variant="outline" label="🍳 있는 것으로 해먹을 요리 보기" accessibilityLabel="있는 것으로 해먹을 요리 보기" disabled={busy} onPress={onCook} />}
         {places.length > 1 && <View style={styles.chips}>
           <PillButton label="전체" accessibilityLabel="전체 칸 보기" selected={looking === null} onPress={() => setShown(null)} />
           {places.map((place) => <PillButton key={place.value} label={`${place.label} ${place.count}`} accessibilityLabel={`${place.label} ${place.count}개만 보기`}

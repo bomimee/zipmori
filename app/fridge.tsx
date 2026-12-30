@@ -9,5 +9,6 @@ export default function FridgeRoute() {
   const router = useRouter();
   const signal = useFocusSignal();
   return <HouseholdStackRoute title="냉장고">{(household) => <FridgeView key={household.id} householdId={household.id}
-    refreshSignal={signal} onReview={() => router.push('/fridge-waste')} />}</HouseholdStackRoute>;
+    refreshSignal={signal} onReview={() => router.push('/fridge-waste')}
+    onCook={() => router.push('/dishes')} />}</HouseholdStackRoute>;
 }
