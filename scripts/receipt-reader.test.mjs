@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { defaultModel, handleReceipt, isModel, maxPhotoBytes, parseReceipt, photoTypeOf, requestFor } from '../supabase/functions/receipt-reader/reader.mts';
+import { afterPhoto, defaultModel, handleReceipt, isModel, maxPhotoBytes, parseReceipt, photoTypeOf, requestFor } from '../supabase/functions/receipt-reader/reader.mts';
 
 const home = '00000000-0000-4000-8000-0000000000b1';
 const readId = '00000000-0000-4000-8000-0000000000c1';
@@ -20,7 +20,7 @@ function reader({ begin = { data: { read_id: readId }, error: null }, ask = mess
   const logged = [];
   const deps = {
     model,
-    begin: async (householdId) => { calls.push(`begin:${householdId}`); return begin; },
+    begin: async (householdId) => { calls.push(`begin:${householdId}`); return typeof begin === 'function' ? begin() : begin; },
     release: async (id) => { calls.push(`release:${id}`); if (release instanceof Error) throw release; return release; },
     ask: async (params) => { calls.push('ask'); sent.push(params); if (ask instanceof Error) throw ask; return ask; },
     log: (line) => logged.push(line),
@@ -109,9 +109,67 @@ test('a body that is no photo is given back, and is not read at all before the l
     assert.deepEqual([calls, logged], [[`begin:${home}`, `release:${readId}`], []], error);
   }
   const request = post();
-  const { run } = reader({ begin: { data: null, error: { code: 'PGRST301', message: 'JWT expired' } } });
+  let touched;
+  const { run } = reader({ begin: () => { touched = request.bodyUsed; return { data: null, error: { code: 'PGRST301', message: 'JWT expired' } }; } });
   assert.deepEqual(await said(await run(request)), [401, { error: 'UNAUTHENTICATED' }]);
-  assert.equal(request.bodyUsed, false);
+  assert.equal(touched, false);
+});
+
+/** A photo that comes in pieces; `left` tells how many have not been taken. */
+function coming(pieces, { headers = {}, ends = true, size = 1_000 } = {}) {
+  const state = { left: pieces, cancelled: false };
+  const body = new ReadableStream({
+    pull(controller) {
+      if (state.left > 0) { state.left -= 1; controller.enqueue(new Uint8Array(size)); } else if (ends) controller.close(); else return new Promise(() => {});
+    },
+    cancel() { state.cancelled = true; },
+  }, { highWaterMark: 0 });
+  const request = new Request('https://example.test/functions/v1/receipt-reader', {
+    method: 'POST', duplex: 'half', body, headers: { authorization: 'Bearer person', 'x-household-id': home, ...headers },
+  });
+  return { state, request };
+}
+
+test('a refusal goes out after the photo has come, as the platform loses an earlier one', async () => {
+  const refused = { data: null, error: { code: 'PT429', message: 'RECEIPT_LIMIT' } };
+  for (const [headers, begin, status] of [[{ authorization: '' }, refused, 401], [{ 'x-household-id': '' }, refused, 400], [{}, refused, 429], [{}, { data: null, error: null }, 502]]) {
+    const { state, request } = coming(5, { headers });
+    assert.equal((await reader({ begin }).run(request)).status, status);
+    assert.equal(state.left, 0, `${status}: all of it came`);
+    assert.equal(state.cancelled, false);
+  }
+  const answered = new Response('as it was');
+  const { state, request } = coming(3);
+  assert.equal(await afterPhoto(request, answered), answered);
+  assert.equal(state.left, 0);
+  // One that was read already, and one that has no body.
+  const whole = post();
+  await whole.arrayBuffer();
+  assert.equal(await afterPhoto(whole, answered), answered);
+  assert.equal(await afterPhoto(post(jpeg, {}, 'GET'), answered), answered);
+});
+
+test('a refusal does not wait for more than the largest photo, for ever, or for a lost connection', { timeout: 10_000 }, async (t) => {
+  const answered = new Response('as it was');
+  const endless = coming(1_000, { size: 1_000_000 });
+  assert.equal(await afterPhoto(endless.request, answered), answered);
+  assert.equal(1_000 - endless.state.left, Math.floor(maxPhotoBytes / 1_000_000) + 1);
+
+  const lost = new Request('https://example.test/', { method: 'POST', duplex: 'half', body: new ReadableStream({ pull() { throw new TypeError('body stream lost'); } }) });
+  assert.equal(await afterPhoto(lost, answered), answered);
+
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const stalled = coming(2, { ends: false });
+  let done = false;
+  const waiting = afterPhoto(stalled.request, answered).then((response) => { done = true; return response; });
+  const settle = () => new Promise((resolve) => { setImmediate(resolve); });
+  await settle();
+  t.mock.timers.tick(29_999);
+  await settle();
+  assert.deepEqual([done, stalled.state.left], [false, 0]);
+  t.mock.timers.tick(1);
+  assert.equal(await waiting, answered);
+  assert.equal(stalled.state.cancelled, true);
 });
 
 test('a browser may ask first', async () => {
@@ -202,6 +260,9 @@ test('index.ts asks the person\'s own rights to count and the service\'s to give
   const core = await readFile(new URL('../supabase/functions/receipt-reader/reader.mts', import.meta.url), 'utf8');
   assert.match(source, /createClient\(url!, anonKey!, \{[^;]*Authorization: request\.headers\.get\('authorization'\)![^;]*\}\)\.rpc\('begin_receipt_read'/);
   assert.match(source, /createClient\(url!, serviceKey!, \{ auth: stateless \}\)\.rpc\('release_receipt_read'/);
+  // Its own two refusals wait for the photo as well.
+  assert.equal(source.match(/return afterPhoto\(request, answer\(50[03], /g)?.length, 2);
+  assert.doesNotMatch(source, /return answer\(/);
   const versions = [source, core].map((file) => file.match(/npm:@anthropic-ai\/sdk@(\d+\.\d+\.\d+)'/)?.[1]);
   assert.ok(versions[0]);
   assert.equal(versions[0], versions[1]);

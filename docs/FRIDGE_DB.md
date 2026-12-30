@@ -112,7 +112,8 @@
 
 - **부르는 법**: `POST /functions/v1/receipt-reader`. 본문은 사진 그대로(JPG·PNG·WEBP, 7.5MB까지), 헤더는 로그인한 사람의 `Authorization`과 가구 `x-household-id`다.
 - **답**: `{items: [{name, count, place}], bought_on, unread}`. `place`는 `FRIDGE`·`FREEZER`·`PANTRY`·`NONE`(먹는 것이 아님)·`UNKNOWN`이고, `unread`는 줄은 보이는데 읽지 못한 수다. 100개까지, 이름은 40자까지다.
-- **순서**: 헤더 확인 → `begin_receipt_read`(로그인·가구·나이·한도) → 사진 읽기와 확인 → Claude API → 답. **로그인이 맞다는 것을 데이터베이스가 확인하기 전에는 사진을 읽지 않는다.** 플랫폼의 `verify_jwt`는 끈다: 새 서명 키로 만든 로그인을 거절할 수 있어서다.
+- **순서**: 헤더 확인 → `begin_receipt_read`(로그인·가구·나이·한도) → 사진 읽기와 확인 → Claude API → 답. **로그인이 맞다는 것을 데이터베이스가 확인하기 전에는 사진을 읽지 않는다.** 플랫폼의 `verify_jwt`는 끈다: 새 서명 키로 만든 로그인을 거절한다(2026-12-30에 서버에서 `UNAUTHORIZED_ASYMMETRIC_JWT`를 봤다).
+- **거절하기 전에 남은 사진을 받는다.** 플랫폼은 사진이 올라오는 동안 나간 답을 잃어버린다([배포 절차](RELEASE.md) 3절의 2026-12-30 기록). 그래서 사진을 읽지 않고 거절할 때는 남은 것을 조각마다 버리면서 받은 뒤 답한다. 가장 큰 사진만큼, 30초까지만 기다린다. 받은 조각은 어디에도 남기지 않는다.
 - **거절**: `{error}`로 온다.
 
 | HTTP | `error` | 뜻 |
@@ -205,8 +206,8 @@
 
 1. **48번 다음에 적용한다.** LF 원문이어야 한다. [S24-J-B 점검](../supabase/verification/s24jb_receipt_reads_check.sql)이 `s24jb_catalog_ok=true`인지 본다.
 2. 사용자가 [Claude Console](https://platform.claude.com/)에서 충전하고(5달러부터) 키를 만들어, Supabase의 Edge Function 비밀에 `ANTHROPIC_API_KEY`로 직접 넣는다. 키는 대화·문서·저장소에 적지 않는다. 자동 충전은 끄는 것을 권한다.
-3. 함수 `receipt-reader`를 배포한다(`index.ts`와 `reader.mts`, `verify_jwt=false`).
-4. 로그인하지 않고 부르면 401 `UNAUTHENTICATED`, 앱에서 영수증 한 장을 읽으면 목록이 오고 로그에 토큰 수가 남는지 본다.
+3. 함수 `receipt-reader`를 배포한다(`index.ts`와 `reader.mts`, `verify_jwt=false`). 대시보드로 만든 함수는 'Verify JWT with legacy secret'이 켜진 채 시작하므로 끈다.
+4. 로그인하지 않고 1.5MB를 보내면 바로 401 `UNAUTHENTICATED`, 앱에서 영수증 한 장을 읽으면 목록이 오고 로그에 토큰 수가 남는지 본다.
 5. **실제 영수증 3~5장으로 얼마나 맞게 읽는지 본 뒤 모델을 정한다.** 아직 재지 않았다.
 
 - 49번은 표 하나와 함수 둘을 더할 뿐이고 있던 것은 바꾸지 않는다. 옛 앱은 그대로 돈다.

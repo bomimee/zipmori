@@ -132,12 +132,39 @@ const cors = {
 export const answer = (status: number, body: unknown) => Response.json(body, { status, headers: { ...cors, 'Cache-Control': 'no-store' } });
 const refuse = (status: number, error: string) => answer(status, { error });
 
+/** How long a refusal waits for the rest of the photo. */
+const restMs = 30_000;
+/**
+ * The platform loses an answer that is given while the photo is still on its way, and the app waits in vain
+ * (supabase/edge-runtime#790 and #737; seen on the server on 2026-12-30). So whatever was not read arrives first, a
+ * piece at a time and kept nowhere: up to the largest photo, for up to half a minute.
+ */
+export async function afterPhoto(request: Request, response: Response): Promise<Response> {
+  if (!request.body || request.bodyUsed) return response;
+  const rest = request.body.getReader();
+  const late = setTimeout(() => void rest.cancel().catch(() => undefined), restMs);
+  try {
+    for (let size = 0; size <= maxPhotoBytes;) {
+      const { done, value } = await rest.read();
+      if (done) break;
+      size += value.length;
+    }
+  } catch {
+    // The connection was lost on the way: there is nothing more to wait for.
+  } finally {
+    clearTimeout(late);
+  }
+  return response;
+}
+
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 /** What the database refused, as the app is told; anything else is a failure of ours. */
 const refusals: Record<string, number> = { RECEIPT_LIMIT: 429, RECEIPT_BUSY: 429, RECEIPT_AGE: 403, NOT_MEMBER: 403, UNAUTHENTICATED: 401 };
 
 /** One photo in, what was bought out. The body is the photo itself, for the household in `x-household-id`. */
-export async function handleReceipt(request: Request, { model, begin, release, ask, log }: Deps): Promise<Response> {
+export const handleReceipt = async (request: Request, deps: Deps): Promise<Response> => afterPhoto(request, await respond(request, deps));
+
+async function respond(request: Request, { model, begin, release, ask, log }: Deps): Promise<Response> {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
   if (request.method !== 'POST') return refuse(405, 'METHOD');
   if (!/^Bearer \S+$/i.test(request.headers.get('authorization') ?? '')) return refuse(401, 'UNAUTHENTICATED');

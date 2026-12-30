@@ -5,7 +5,7 @@
 // (docs/FRIDGE_DB.md). The photo is passed on and kept nowhere.
 import Anthropic from 'npm:@anthropic-ai/sdk@1.25.0';
 import { createClient } from 'jsr:@supabase/supabase-js@2';
-import { answer, defaultModel, handleReceipt, isModel } from './reader.mts';
+import { afterPhoto, answer, defaultModel, handleReceipt, isModel } from './reader.mts';
 
 const stateless = { persistSession: false, autoRefreshToken: false };
 // The platform ends a request that has not been answered after 150 seconds: give up before it, retries included.
@@ -20,7 +20,7 @@ Deno.serve(async (request) => {
   // A browser asks first whether it may call; that needs no settings.
   if (request.method !== 'OPTIONS' && (!apiKey || !isModel(model) || !url || !anonKey || !serviceKey)) {
     console.error('receipt reader is not configured');
-    return answer(503, { error: 'NOT_READY' });
+    return afterPhoto(request, answer(503, { error: 'NOT_READY' }));
   }
   try {
     return await handleReceipt(request, {
@@ -34,6 +34,6 @@ Deno.serve(async (request) => {
     });
   } catch (error) {
     console.error('receipt reader failed:', error instanceof Error ? error.name : 'unknown error');
-    return answer(500, { error: 'RECEIPT_UNAVAILABLE' });
+    return afterPhoto(request, answer(500, { error: 'RECEIPT_UNAVAILABLE' }));
   }
 });
