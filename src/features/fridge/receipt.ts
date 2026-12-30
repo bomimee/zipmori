@@ -1,5 +1,5 @@
 import { photoErrorMessage, readCheckedPhoto, type PickedPhoto } from '@/features/photos/photos';
-import type { BoughtItem, ShoppingItem, ShoppingList } from '@/features/shopping/shopping';
+import type { BoughtItem, ShoppingItem, ShoppingList, ShoppingSupply } from '@/features/shopping/shopping';
 import { supabase } from '@/lib/supabase';
 import { addDays, householdToday, isCalendarDate } from '@/shared/dates';
 import { commonErrorMessage, errorText } from '@/shared/errors';
@@ -109,45 +109,64 @@ export function withRead(receipt: Receipt, read: ReceiptRead, today: string): Re
 export const withDone = (receipt: Receipt, ids: ReadonlySet<string>): Receipt =>
   ({ ...receipt, lines: receipt.lines.map((line) => (ids.has(line.id) ? { ...line, done: true } : line)) });
 
-/** The line of the shopping list that a receipt line is: bought (put away or not yet), or still waiting to be bought. */
-export type Match = { kind: 'BOUGHT'; line: BoughtItem } | { kind: 'WAITING'; line: ShoppingItem };
-const joined = (title: string) => foodName(title).replace(/ /g, '');
-const lastWord = (title: string) => foodName(title).split(' ').at(-1)!;
-/** One name ends with the other, as "서울우유" and "우유": the last part of a Korean name says what it is. */
-const isNear = (one: string, other: string) => {
-  const [short, long] = [lastWord(one), lastWord(other)].sort((a, b) => a.length - b.length);
-  return short.length > 1 && long.endsWith(short);
-};
 /**
- * Which lines of the list the receipt's are, each once, so that nothing is put in twice. The same name first: bought and
- * not put away, then put away since the day of the receipt, then waiting. What is left may be a bought line whose name
- * is only near. A waiting line is matched by the same name alone, as it is marked as bought by that.
+ * The line of the shopping list that a receipt line is: bought (put away or not yet), still waiting to be bought, or the
+ * part of a consumable whose replacement is near (S24-L). `sure`: the names say so; otherwise they are only alike, and it
+ * is for the person to say.
+ */
+export type Match = { kind: 'BOUGHT'; line: BoughtItem; sure: true } | { kind: 'WAITING'; line: ShoppingItem; sure: boolean } | { kind: 'SUPPLY'; line: ShoppingSupply; sure: boolean };
+/** Still to be marked as bought. */
+export type Mark = Exclude<Match, { kind: 'BOUGHT' }>;
+/** What tells the line apart on the list. A waiting line keeps it when it is bought. */
+export const lineId = (match: Match) => (match.kind === 'SUPPLY' ? match.line.consumable_id : match.line.id);
+
+/** Two words for one thing, of which a list says one and a receipt often the other. */
+const sameThing: readonly (readonly [RegExp, string])[] = [[/달걀$/, '계란'], [/화장지$/, '휴지'], [/키친타올$/, '키친타월'], [/^쇠고기/, '소고기'], [/^물$/, '생수']];
+const wordsIn = (title: string) => foodName(title).split(' ').map((word) => sameThing.reduce((said, [one, other]) => said.replace(one, other), word));
+const joined = (title: string) => wordsIn(title).join('');
+const lastWord = (title: string) => wordsIn(title).at(-1)!;
+/** The last part of a Korean name says what it is, as in "서울우유" and "우유". One letter says too little (양파, 파), but for bread. */
+const endsWith = (long: string, short: string) => long === short || ((short.length > 1 || short === '빵') && long.endsWith(short));
+/** One name ends with the other, whichever says more. */
+const isNear = (one: string, other: string) => endsWith(lastWord(one), lastWord(other)) || endsWith(lastWord(other), lastWord(one));
+/** What was read says all that was written, and maybe more: "서울우유" for "우유", but not "공기청정기 필터" for "정수기 필터". */
+const isKindOf = (read: string, written: string) => endsWith(lastWord(read), lastWord(written)) && wordsIn(written).every((word) => joined(read).includes(word));
+
+/**
+ * Which lines of the list the receipt's are, each once, so that nothing is put in or marked twice. The same name first:
+ * bought and not put away, then put away since the day of the receipt, then waiting, then a consumable's part. What is
+ * left may be a line whose name is near: a bought one, then one still to buy that the receipt names more closely, and at
+ * last one that is only alike.
  */
 export function matchReceipt(lines: readonly ReceiptLine[], list: ShoppingList): ReadonlyMap<string, Match> {
   const matches = new Map<string, Match>();
   const used = new Set<string>();
   // A consumable's part is not food: the server says nothing of it.
   const written = list.bought.filter((line) => line.stored !== undefined);
+  const toBuy: readonly Mark[] = [...list.items.map((line) => ({ kind: 'WAITING' as const, line, sure: true })), ...list.supplies.map((line) => ({ kind: 'SUPPLY' as const, line, sure: true }))];
   const pass = (find: (line: ReceiptLine) => Match | undefined) => {
     for (const line of lines) {
       if (line.done || matches.has(line.id)) continue;
       const match = find(line);
       if (!match) continue;
       matches.set(line.id, match);
-      used.add(match.line.id);
+      used.add(lineId(match));
     }
   };
   const bought = (test: (line: ReceiptLine, entry: BoughtItem) => boolean) => pass((line) => {
     const entry = written.find((candidate) => !used.has(candidate.id) && test(line, candidate));
-    return entry && { kind: 'BOUGHT', line: entry };
+    return entry && { kind: 'BOUGHT', line: entry, sure: true };
   });
-  const isSame = (line: ReceiptLine, entry: { title: string }) => joined(line.title) === joined(entry.title);
-  bought((line, entry) => !entry.stored && isSame(line, entry));
-  bought((line, entry) => !!entry.stored && isSame(line, entry) && householdToday(new Date(entry.bought_at)) >= line.boughtOn);
-  pass((line) => {
-    const entry = list.items.find((candidate) => !used.has(candidate.id) && isSame(line, candidate));
-    return entry && { kind: 'WAITING', line: entry };
+  const waiting = (test: (read: string, written: string) => boolean, sure: boolean) => pass((line) => {
+    const mark = toBuy.find((candidate) => !used.has(lineId(candidate)) && test(line.title, candidate.line.title));
+    return mark && { ...mark, sure };
   });
+  const isSame = (one: string, other: string) => joined(one) === joined(other);
+  bought((line, entry) => !entry.stored && isSame(line.title, entry.title));
+  bought((line, entry) => !!entry.stored && isSame(line.title, entry.title) && householdToday(new Date(entry.bought_at)) >= line.boughtOn);
+  waiting(isSame, true);
   bought((line, entry) => !entry.stored && isNear(line.title, entry.title));
+  waiting(isKindOf, true);
+  waiting(isNear, false);
   return matches;
 }

@@ -21,7 +21,7 @@ export function ReceiptCard({ open, onOpen, ...reader }: Props & { open: boolean
   return <Card>
     {open ? <Reader {...reader} /> : <>
       <Button variant="outline" label="🧾 영수증으로 채우기" accessibilityLabel="영수증으로 채우기" disabled={reader.busy} onPress={onOpen} />
-      <Body>장보기에 적지 않고 산 것은 영수증 사진으로 채울 수 있어요.</Body>
+      <Body>영수증 사진으로 산 것을 채워요. 장보기에 있던 것은 산 것으로 표시할 수 있어요.</Body>
     </>}
   </Card>;
 }
@@ -37,7 +37,7 @@ function Reader({ busy, reading, summary, error, onRead }: Props) {
     <Heading>영수증으로 채우기</Heading>
     {/* Read before the first photo; after it what was read should not be pushed off the screen. */}
     {!summary && <>
-      <Body>영수증이나 온라인 주문 화면의 사진을 AI(Claude)가 읽어서 산 것을 아래에 채워요. 틀릴 수 있으니 확인하고 넣어 주세요.</Body>
+      <Body>영수증이나 온라인 주문 화면의 사진을 AI(Claude)가 읽어서 산 것을 아래에 채우고, 장보기에 있는 것을 찾아 줘요. 틀릴 수 있으니 확인하고 눌러 주세요.</Body>
       <Body>사진은 AI를 운영하는 미국 회사 Anthropic으로 보내고, 그곳에서 보통 30일 안에 지워져요. 집모리는 사진을 저장하지 않아요.</Body>
     </>}
     <Body>{`이름·주소·카드 번호는 가리거나 잘라 주세요. 긴 영수증은 나누어 찍고, 하루에 ${receiptsADay}장까지 읽어요.`}</Body>

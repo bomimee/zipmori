@@ -1,7 +1,5 @@
 import { useState } from 'react';
 import { Linking, StyleSheet, Text, View } from 'react-native';
-import { Button as ReusableButton } from '@/components/ui/button';
-import { Text as ReusableText } from '@/components/ui/text';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { coupangSearchUrl } from '@/features/consumables/consumables';
 import { addFridgeItem, draftSuggestion, fridgeErrorMessage, undatedText, type FridgeDraft, type FridgeFood } from '@/features/fridge/fridge';
@@ -10,9 +8,8 @@ import { countToPutAway, placeFor, usePutPlaces } from '@/features/fridge/putPla
 import { useMemberNames } from '@/features/household/MemberNames';
 import { householdToday } from '@/shared/dates';
 import { FIELD, useRowCommands, type Done as DoneWith } from '@/shared/rowCommands';
-import { a11yState } from '@/shared/ui/a11y';
 import { Body, Button, Card, ChipButton, EmptyState, Heading, StatusMessage } from '@/shared/ui/components';
-import { CheckMark } from '@/shared/ui/CheckMark';
+import { CheckRow } from '@/shared/ui/CheckRow';
 import { QuickAddField } from '@/shared/ui/QuickAddField';
 import { colors } from '@/shared/ui/theme';
 import {
@@ -31,25 +28,6 @@ const rowOf = {
 type Done = DoneWith<ShoppingList>;
 
 /**
- * One thing on the list as a wide checkbox: checked means bought. It is read as "우유 샀어요" with what the second line
- * says, so the box alone tells a screen reader what checking it means.
- */
-function CheckRow({ title, detail, checked, disabled, onPress }: { title: string; detail: string; checked: boolean; disabled: boolean; onPress: () => void }) {
-  // h-auto: as in ListRow, on the web the size classes of the Reusables button would otherwise beat the row's own height.
-  // That it is off is said by `disabled` alone: the button tells a screen reader from it on the phone and on the web.
-  return <ReusableButton variant="outline" className="h-auto sm:h-auto" role="checkbox" accessibilityLabel={detail ? `${title} 샀어요, ${detail}` : `${title} 샀어요`}
-    {...a11yState({ checked })} disabled={disabled} onPress={onPress} style={[styles.row, disabled && { opacity: 0.45 }]}>
-    <View style={styles.rowContent}>
-      <CheckMark checked={checked} />
-      <View style={styles.rowText}>
-        <ReusableText style={[styles.rowTitle, checked && styles.rowTitleOn]}>{title}</ReusableText>
-        {!!detail && <ReusableText style={styles.rowDetail}>{detail}</ReusableText>}
-      </View>
-    </View>
-  </ReusableButton>;
-}
-
-/**
  * S23-G: what the household has to buy. A consumable whose replacement is near or past is on the list by itself; anyone
  * writes down what else is needed, and whoever bought a thing checks it. What was bought stays for a week and can be
  * put back. One command runs at a time; what it did shows at once and the list is then read again, so what the
@@ -61,7 +39,7 @@ export function ShoppingListView({ householdId, refreshSignal = 0, onOpenConsuma
   onOpenConsumable: (consumableId: string) => void;
   /** Opens the screen that puts everything bought in the fridge in one go (S24-J-A). */
   onPutAway: () => void;
-  /** Opens the same screen to photograph a receipt (S24-J-B): what was bought need not be on the list. */
+  /** Opens the same screen to photograph a receipt (S24-J-B): what is on the list is marked as bought (S24-L), and the rest need not be on it. */
   onReadReceipt: () => void;
   /** S24-K-A: something of the list went in the fridge, so what is known of the fridge is out of date. */
   onStored?: () => void;
@@ -217,7 +195,7 @@ export function ShoppingListView({ householdId, refreshSignal = 0, onOpenConsuma
         </View>)}
       </View> : <EmptyState emoji="🛒">살 것이 없어요. 필요한 것이 생기면 위에 적어 주세요.</EmptyState>}
     </Card>
-    <Button variant="outline" label="🧾 영수증으로 냉장고 채우기" accessibilityLabel="영수증으로 냉장고 채우기" disabled={busy} onPress={onReadReceipt} />
+    <Button variant="outline" label="🧾 영수증으로 산 것 표시하기" accessibilityLabel="영수증으로 산 것 표시하기" disabled={busy} onPress={onReadReceipt} />
     {list.bought.length > 0 && <Card>
       <Heading>산 것 (최근 7일)</Heading>
       <Body>{`잘못 표시했으면 다시 눌러서 살 것으로 되돌려요.${list.bought.some((line) => line.stored === false) ? ' 먹을 것은 냉장고에 넣어 두세요.' : ''}`}</Body>
@@ -228,7 +206,7 @@ export function ShoppingListView({ householdId, refreshSignal = 0, onOpenConsuma
           return <View key={rowOf.bought(line)} style={styles.entry}>
             <View style={styles.line}>
               <View style={styles.grow}>
-                <CheckRow title={line.title} detail={boughtDetail(line, me, today, names)} checked disabled={busy} onPress={() => putBack(line)} />
+                <CheckRow title={line.title} detail={boughtDetail(line, me, today, names)} checked strike disabled={busy} onPress={() => putBack(line)} />
               </View>
               {consumableId !== null && <ChipButton stacked emoji="🧻" label="소모품" accessibilityLabel={`소모품 보기: ${line.title}`}
                 onPress={() => onOpenConsumable(consumableId)} />}
@@ -254,14 +232,4 @@ const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   grow: { flex: 1 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  // The look of ListRow, with the box before the text.
-  row: {
-    height: 'auto', minHeight: 56, justifyContent: 'flex-start', paddingVertical: 12, paddingHorizontal: 12, borderRadius: 12,
-    backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
-  },
-  rowContent: { flexDirection: 'row', alignItems: 'center', gap: 12, flexGrow: 1, flexShrink: 1 },
-  rowText: { flexShrink: 1, gap: 2 },
-  rowTitle: { fontSize: 16, fontWeight: '600', color: colors.text },
-  rowTitleOn: { color: colors.muted, textDecorationLine: 'line-through' },
-  rowDetail: { fontSize: 14, color: colors.muted },
 });
