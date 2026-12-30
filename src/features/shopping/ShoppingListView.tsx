@@ -18,6 +18,8 @@ import {
   supplyDetail, supplyLink, supplySearchWords, waitingCount, withAdded, withBought, withRemoved, withReturned, withStored,
   type BoughtItem, type ShoppingItem, type ShoppingList, type ShoppingSupply,
 } from './shopping';
+import { addShoppingItems, writtenNotice } from './staples';
+import { StaplesCard } from './StaplesCard';
 import { useShoppingList } from './useShoppingList';
 
 const rowOf = {
@@ -26,6 +28,8 @@ const rowOf = {
   bought: (line: BoughtItem) => `bought:${line.id}`,
 };
 type Done = DoneWith<ShoppingList>;
+/** Where what went wrong with the names chosen from the often bought ones is said: under their card. */
+const STAPLES = 'staples';
 
 /**
  * S23-G: what the household has to buy. A consumable whose replacement is near or past is on the list by itself; anyone
@@ -79,6 +83,19 @@ export function ShoppingListView({ householdId, refreshSignal = 0, onOpenConsuma
         change: (list) => (receipt.id ? withAdded(list, { id: receipt.id, title, created_by: me ?? null }) : list),
       };
     });
+  });
+  // S24-M: the names chosen from what the household often buys. One that waits on the list already is passed over.
+  const writeStaples = (titles: string[], written: () => void) => void run(async () => {
+    const done = await settle(STAPLES, change, async () => {
+      const input = { householdId, titles };
+      const items = await addShoppingItems(input, request('staples', input));
+      const added = items.filter((item) => item.outcome === 'ADDED');
+      return {
+        notice: writtenNotice(items),
+        change: (list: ShoppingList) => added.reduce((now, { id, title }) => withAdded(now, { id, title, created_by: me ?? null }), list),
+      };
+    });
+    if (done) written();
   });
   const buy = (item: ShoppingItem) => act(rowOf.item(item), async () => {
     const input = { householdId, itemId: item.id };
@@ -158,6 +175,7 @@ export function ShoppingListView({ householdId, refreshSignal = 0, onOpenConsuma
   return <>
     <QuickAddField label="살 것 적기" placeholder="예: 우유, 건전지" value={draft} onChangeText={edit} onAdd={add} addLabel="살 것 목록에 추가"
       error={said?.at === FIELD ? said.error : undefined} notice={said?.at === FIELD ? said.notice : undefined} busy={busy} maxLength={shoppingTitleLimit} />
+    <StaplesCard householdId={householdId} list={list} refreshSignal={refreshSignal} busy={busy} onWrite={writeStaples} />
     {answered}
     <Card>
       <Heading>{waiting ? `살 것 ${waiting}개` : '살 것'}</Heading>
