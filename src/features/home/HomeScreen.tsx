@@ -32,6 +32,7 @@ export function HomeScreen() {
       onSearch={() => router.push('/search')} onNotifications={() => router.push('/notifications')}
       onOpenStickers={() => router.push('/stickers')} onOpenRoom={() => router.push('/room')}
       onOpenWish={() => router.push('/wish')} onOpenShopping={() => router.push('/shopping')}
+      onOpenFridge={() => router.push('/shopping?view=fridge')}
       onOpenNews={() => router.push('/news')} />
       : <Card>
         <Heading>함께 관리할 가족 공간</Heading>

@@ -23,7 +23,8 @@ const yogurt = food('f1', '요구르트', 'FRIDGE', -2);
 const milk = food('f2', '우유', 'FRIDGE', 3, 2);
 const dumplings = food('f3', '만두', 'FREEZER', 40);
 const rice = food('f4', '쌀', 'PANTRY', null);
-const until = (days: number) => `${formatDay(addDays(today, days), today)}까지 · D-${days}`;
+const day = (days: number) => `${formatDay(addDays(today, days), today)}까지`;
+const milkRow = `우유, D-3, 냉장 · ${day(3)}`;
 
 const wrap = (element: ReactElement) => <SafeAreaProvider initialMetrics={{
   frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, bottom: 0, left: 0, right: 0 },
@@ -36,6 +37,8 @@ const rows = () => {
   const list = screen.queryByLabelText('냉장고에 있는 것');
   return list ? within(list).getAllByRole('button', { name: /^다 먹었어요: / }).map((chip) => String(chip.props.accessibilityLabel).slice('다 먹었어요: '.length)) : [];
 };
+/** The parts of the list, in order. */
+const headings = () => within(screen.getByLabelText('냉장고에 있는 것')).queryAllByRole('header').map((node) => node.props.children);
 const field = () => screen.getByLabelText('냉장고에 넣을 것 적기');
 const place = (name: string) => screen.getByRole('radio', { name });
 const said = () => screen.queryAllByRole('status').map((node) => node.props.children);
@@ -73,7 +76,7 @@ beforeEach(() => {
 afterEach(() => { jest.restoreAllMocks(); });
 const shown = async (count = 4) => { await screen.findByRole('header', { name: `냉장고에 있는 것 ${count}개` }); };
 
-test('what the household has, with where and until when; what is near or past its date is marked', async () => {
+test('what the household has, with where and until when; what is near or past its date is marked and apart', async () => {
   let answer!: () => void;
   jest.mocked(getFridge).mockImplementationOnce(() => new Promise((resolve) => { answer = () => resolve(server); }));
   await render(view());
@@ -82,12 +85,17 @@ test('what the household has, with where and until when; what is near or past it
   await shown();
   expect(jest.mocked(getFridge).mock.calls).toEqual([['home']]);
   expect(rows()).toEqual(['요구르트', '우유', '만두', '쌀']);
-  const color = (text: string) => StyleSheet.flatten(screen.getByText(text).props.style).color;
-  expect(color('냉장 · 2일 지남')).toBe(colors.danger);
-  expect(color(`냉장 · ${until(3)}`)).toBe(colors.danger);
-  expect(color(`냉동 · ${until(40)}`)).toBe(colors.muted);
-  expect(button(`우유, 냉장 · ${until(3)}`)).toBeTruthy();
+  // S24-K-A: apart by how soon they should be eaten, each part with its number.
+  expect(headings()).toEqual(['날짜가 지났어요 1개', '먼저 드세요 1개', '아직 넉넉해요 1개', '날짜가 없어요 1개']);
+  // The mark is read with the name and has its own color; the words of the line stay quiet.
+  expect(button(`요구르트, 2일 지남, 냉장 · ${day(-2)}`)).toBeTruthy();
+  expect(button(milkRow)).toBeTruthy();
+  expect(button(`만두, 냉동 · ${day(40)} · D-40`)).toBeTruthy();
   expect(button('쌀, 실온')).toBeTruthy();
+  const style = (text: string) => StyleSheet.flatten(screen.getByText(text).props.style);
+  expect(style('2일 지남')).toMatchObject({ color: colors.surface, backgroundColor: colors.danger });
+  expect(style('D-3')).toMatchObject({ color: colors.warnText, backgroundColor: colors.warn });
+  expect(style(`냉장 · ${day(-2)}`).color).toBe(colors.muted);
   // The place and date are asked only once there is something to put in.
   expect(screen.queryByRole('radio')).toBeNull();
 });
@@ -98,6 +106,7 @@ test('one place can be looked at when there are several; with one left there is 
   expect(button('전체 칸 보기').props.accessibilityState).toMatchObject({ selected: true });
   await fireEvent.press(button('냉장 2개만 보기'));
   expect(rows()).toEqual(['요구르트', '우유']);
+  expect(headings()).toEqual(['날짜가 지났어요 1개', '먼저 드세요 1개']);
   expect(button('냉장 2개만 보기').props.accessibilityState).toMatchObject({ selected: true });
   await fireEvent.press(button('냉동 1개만 보기'));
   expect(rows()).toEqual(['만두']);
@@ -207,7 +216,7 @@ test('finishing asks whether to buy it again; either answer takes it out, and it
 test('pressing a row corrects it: the version shown is sent, and it can be taken out from there', async () => {
   await render(view());
   await shown();
-  await fireEvent.press(button(`우유, 냉장 · ${until(3)}`));
+  await fireEvent.press(button(milkRow));
   const form = () => within(screen.getByLabelText('우유 고치기'));
   expect(form().getByLabelText('이름').props.value).toBe('우유');
   expect(form().getByLabelText(/^소비기한 \(선택/).props.value).toBe(addDays(today, 3));
@@ -238,7 +247,7 @@ test('pressing a row corrects it: the version shown is sent, and it can be taken
 test('a refusal is said under its row and what was typed stays; the next press sends what is shown now', async () => {
   await render(view());
   await shown();
-  await fireEvent.press(button(`우유, 냉장 · ${until(3)}`));
+  await fireEvent.press(button(milkRow));
   await fireEvent.changeText(screen.getByLabelText('이름'), '두유');
   // Failed on the way: the same request again.
   jest.mocked(updateFridgeItem).mockRejectedValueOnce(offline());
@@ -359,7 +368,7 @@ test('S24-J-A correcting what has a recommended date: it stays where it is and g
   await render(view());
   await shown(2);
   expect(button('쌀, 실온 · 넣은 지 4일')).toBeTruthy();
-  await fireEvent.press(button(`시금치, 냉장 · 권장 ${formatDay(addDays(today, 2), today)}까지 · D-2`));
+  await fireEvent.press(button(`시금치, 권장 D-2, 냉장 · ${day(2)}`));
   expect(screen.getByText(new RegExp(`^권장 날짜는 ${formatDay(addDays(today, 2), today).replace(/[()]/g, '\\$&')}까지예요`))).toBeTruthy();
   await fireEvent.press(place('❄️ 냉동'));
   expect(screen.queryByText(/^권장 날짜는/)).toBeNull();
@@ -378,4 +387,54 @@ test('S24-J-B a receipt is offered where there is a way to it, while nothing is 
   expect(onReadReceipt).toHaveBeenCalledTimes(1);
   await fireEvent.changeText(field(), '두부');
   expect(maybe('영수증으로 채우기')).toBeNull();
+});
+
+test('S24-K-A what is past its date can be said to be thrown away; a recommended date that has passed asks to look first', async () => {
+  const spinach: FridgeItem = { ...food('f7', '시금치', 'FRIDGE', -5), suggested: true };
+  server = [spinach, yogurt, milk];
+  await render(view());
+  await shown(3);
+  // By date the spinach is first; by what is known, what is past a printed date is.
+  expect(headings()).toEqual(['날짜가 지났어요 1개', '먼저 드세요 2개']);
+  expect(rows()).toEqual(['요구르트', '시금치', '우유']);
+  expect(button('시금치, 권장 날짜 5일 지남, 냉장 · 상태를 확인하세요')).toBeTruthy();
+  expect(StyleSheet.flatten(screen.getByText('권장 날짜 5일 지남').props.style)).toMatchObject({ color: colors.warnText, backgroundColor: colors.warn });
+  // Offered only where a date is behind.
+  expect(['요구르트', '시금치', '우유'].map((title) => !!maybe(`버렸어요: ${title}`))).toEqual([true, true, false]);
+
+  await fireEvent.press(button('버렸어요: 요구르트'));
+  expect(within(screen.getByLabelText('요구르트 버렸어요')).getByText('장보기에 다시 적을까요?')).toBeTruthy();
+  expect(finishFridgeItem).not.toHaveBeenCalled();
+  // The other answer asks the same under its own name, one at a time; pressed again it closes.
+  await fireEvent.press(button('다 먹었어요: 요구르트'));
+  expect(screen.queryByLabelText('요구르트 버렸어요')).toBeNull();
+  expect(screen.getByLabelText('요구르트 다 먹었어요')).toBeTruthy();
+  await fireEvent.press(button('버렸어요: 요구르트'));
+  await fireEvent.press(button('요구르트 버렸어요 취소'));
+  expect(screen.queryByText('장보기에 다시 적을까요?')).toBeNull();
+  await fireEvent.press(button('버렸어요: 요구르트'));
+  await fireEvent.press(button('버렸어요: 요구르트'));
+  expect(screen.queryByText('장보기에 다시 적을까요?')).toBeNull();
+
+  await fireEvent.press(button('버렸어요: 요구르트'));
+  await fireEvent.press(button('요구르트 장보기에 적기'));
+  await shown(2);
+  expect(jest.mocked(finishFridgeItem).mock.calls).toEqual([[{ householdId: 'home', itemId: 'f1', buyAgain: true }, 'request-1']]);
+  expect(said()).toEqual(['냉장고에서 뺐어요: 요구르트. 장보기에 적었어요.']);
+  expect(headings()).toEqual(['먼저 드세요 2개']);
+  await fireEvent.press(button('버렸어요: 시금치'));
+  await fireEvent.press(button('시금치 적지 않기'));
+  await shown(1);
+  expect(jest.mocked(finishFridgeItem).mock.calls.at(-1)).toEqual([{ householdId: 'home', itemId: 'f7', buyAgain: false }, 'request-2']);
+});
+
+test('S24-K-A what is being typed stays when someone else gives the food another date and it comes under another heading', async () => {
+  await render(view());
+  await shown();
+  await fireEvent.press(button(milkRow));
+  await fireEvent.changeText(screen.getByLabelText('이름'), '두유');
+  server = server.map((item) => (item.id === 'f2' ? { ...item, use_by: addDays(today, 30), days_left: 30, version: 3 } : item));
+  await screen.rerender(view(1));
+  await waitFor(() => expect(headings()).toEqual(['날짜가 지났어요 1개', '아직 넉넉해요 2개', '날짜가 없어요 1개']));
+  expect(screen.getByLabelText('이름').props.value).toBe('두유');
 });

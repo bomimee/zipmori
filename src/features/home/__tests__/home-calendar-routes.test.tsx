@@ -20,6 +20,7 @@ import { dayCellLabel, listCalendarEvents, monthStart, type CalendarEvent } from
 import { listDeadlines } from '@/features/deadlines/deadlines';
 import { HouseholdProvider } from '@/features/household/HouseholdProvider';
 import { getFamilyNews, parseFamilyNews } from '@/features/news/news';
+import { getFridge } from '@/features/fridge/fridge';
 import { getShoppingList } from '@/features/shopping/shopping';
 import { listRoomStickers } from '@/features/stickers/room';
 import { getStickerBook, parseStickerBook } from '@/features/stickers/stickers';
@@ -46,6 +47,7 @@ jest.mock('@/features/stickers/room', () => ({ ...jest.requireActual('@/features
 jest.mock('@/features/thanks/thanks', () => ({ ...jest.requireActual('@/features/thanks/thanks'), listThankableTasks: jest.fn() }));
 jest.mock('@/features/wish/wish', () => ({ ...jest.requireActual('@/features/wish/wish'), getFamilyWish: jest.fn() }));
 jest.mock('@/features/shopping/shopping', () => ({ ...jest.requireActual('@/features/shopping/shopping'), getShoppingList: jest.fn() }));
+jest.mock('@/features/fridge/fridge', () => ({ ...jest.requireActual('@/features/fridge/fridge'), getFridge: jest.fn() }));
 jest.mock('@/features/news/news', () => ({ ...jest.requireActual('@/features/news/news'), getFamilyNews: jest.fn() }));
 
 const today = householdToday();
@@ -85,6 +87,7 @@ beforeEach(() => {
   jest.mocked(getFamilyWish).mockResolvedValue(parseWishBoard({ daily_limit: 10, granted: [], wish: {
     id: 'w1', title: '치킨 파티', hearts_needed: 100, hearts: 37, created_by: 'synthetic-account', created_at: `${today}T00:00:00Z`, version: 1 } }));
   jest.mocked(getShoppingList).mockResolvedValue({ supplies: [], items: [{ id: 's1', title: '우유', created_by: 'synthetic-account' }], bought: [] });
+  jest.mocked(getFridge).mockResolvedValue([{ id: 'f1', title: '두부', place: 'FRIDGE', use_by: today, days_left: 0, version: 1, suggested: false, days_kept: 1 }]);
   jest.mocked(getFamilyNews).mockResolvedValue(parseFamilyNews({ today, weeks: [{ tasks_done: 3, thanks: 1, top_tasks: [{ title: '분리수거', count: 2 }] }] }));
 });
 
@@ -119,11 +122,17 @@ test('HOM-001 leads to each next step: my profile, a shared task and the other d
     [/^자동차 보험, 만료 · 자동차 · /, '/deadlines/d1'], [/^공기청정기 필터, 교체 · 오늘 · /, '/consumables/c1'],
     ['집안일 추가', '/tasks/new'], ['물건 추가', '/items/new'], ['만료 추가', '/deadlines/new'], ['스티커북 보기', '/stickers'],
     ['우리집 꾸미기', '/room'], ['소원: 치킨 파티, 하트 37/100 · 63개 남았어요', '/wish'], ['장보기 목록, 살 것 1개 · 우유', '/shopping'],
+    // S24-K-A: the same tab, opened at the fridge; the list after it opens at the list again.
+    ['냉장고, 먼저 먹을 것 1개 · 두부', '/shopping?view=fridge'], ['장보기 목록, 살 것 1개 · 우유', '/shopping'],
     ['주간 가족 소식, 이번 주 함께 한 일 3개 · 고마워요 1번', '/news'],
   ];
   for (const [name, pathname] of steps) {
     await fireEvent.press(await screen.findByRole('button', { name }));
-    await waitFor(() => expect(screen).toHavePathname(pathname));
+    await waitFor(() => expect(screen).toHavePathname(pathname.split('?')[0]));
+    if (pathname === '/shopping?view=fridge') {
+      expect(await screen.findByRole('header', { name: '냉장고에 있는 것 1개' })).toBeTruthy();
+      expect(screen).toHaveSearchParams({ view: 'fridge' });
+    }
     if (pathname === '/stickers') expect(await screen.findByRole('header', { name: '모은 스티커 1 / 2' })).toBeTruthy();
     if (pathname === '/room') expect(await screen.findByRole('button', { name: '화분 놓기' })).toBeTruthy();
     // S23-E: the wish screen of the same household, under the stack's back header.

@@ -125,7 +125,8 @@ export const supplyLink = (supply: Pick<ShoppingSupply, 'purchase_url'>) =>
   (supply.purchase_url && /^https:\/\//i.test(supply.purchase_url.trim()) ? supply.purchase_url.trim() : null);
 
 const briefLength = 10;
-const brief = (title: string) => {
+/** A name cut short to fit a line with others. */
+export const brief = (title: string) => {
   const letters = [...title];
   return letters.length > briefLength ? `${letters.slice(0, briefLength).join('')}…` : title;
 };

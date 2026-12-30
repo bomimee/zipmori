@@ -61,6 +61,11 @@ export function TileButton({ emoji, title, badges = [], accessibilityLabel, onPr
     </View>
   </ReusableButton>;
 }
+/** S24-K: a word or a number on a filled tag beside a name. The words carry the meaning, the color only repeats it. */
+export type BadgeContent = { text: string; tone: 'danger' | 'warn' };
+function Badge({ text, tone }: BadgeContent) {
+  return <Text style={[styles.mark, tone === 'danger' ? styles.markDanger : styles.markWarn]}>{text}</Text>;
+}
 export function Tiles({ children }: { children: ReactNode }) { return <View style={styles.tiles}>{children}</View>; }
 /** S22-E: a picture and one short sentence, for an empty list or a short status line. */
 export function EmptyState({ emoji, children }: { emoji: string; children: string }) {
@@ -85,27 +90,32 @@ export function Button({ label, onPress, disabled = false, variant = 'primary', 
 /**
  * `leading` sits before the text, as decoration: the row is still read as its title and detail. `urgent` (S24-B) gives
  * the second line the color of a warning; its words say why. `done` (S24-H) crosses the title out, as on the shopping
- * list; the checkbox beside the row and its words say so too.
+ * list; the checkbox beside the row and its words say so too. `badge` (S24-K) is a mark beside the title, read after it.
  */
-export function ListRow({ title, detail, onPress, disabled = false, leading, urgent = false, done = false }: {
-  title: string; detail?: string; onPress: () => void; disabled?: boolean; leading?: ReactNode; urgent?: boolean; done?: boolean;
+export function ListRow({ title, detail, onPress, disabled = false, leading, urgent = false, done = false, badge }: {
+  title: string; detail?: string; onPress: () => void; disabled?: boolean; leading?: ReactNode; urgent?: boolean; done?: boolean; badge?: BadgeContent;
 }) {
   // h-auto: on the web the Reusables size classes (h-10, sm:h-9) come after React Native Web's own and beat the
   // `height: 'auto'` of the row style, so a row whose text wraps past its 56px spilled over its neighbours (S23-D).
-  return <ReusableButton variant="outline" className="h-auto sm:h-auto" accessibilityRole="button" accessibilityLabel={detail ? `${title}, ${detail}` : title} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={[styles.row, disabled && { opacity: 0.45 }]}>
+  const name = <ReusableText style={[styles.rowTitle, !!badge && styles.rowTitleMarked, done && styles.rowTitleDone]}>{title}</ReusableText>;
+  return <ReusableButton variant="outline" className="h-auto sm:h-auto" accessibilityRole="button" accessibilityLabel={[title, badge?.text, detail].filter(Boolean).join(', ')} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={[styles.row, disabled && { opacity: 0.45 }]}>
     <View style={styles.rowContent}>
       {leading}
-      <View style={styles.rowText}><ReusableText style={[styles.rowTitle, done && styles.rowTitleDone]}>{title}</ReusableText>{!!detail && <ReusableText style={[styles.rowDetail, urgent && { color: colors.danger }]}>{detail}</ReusableText>}</View>
+      <View style={styles.rowText}>{badge ? <View style={styles.rowMarked}>{name}<Badge {...badge} /></View> : name}{!!detail && <ReusableText style={[styles.rowDetail, urgent && { color: colors.danger }]}>{detail}</ReusableText>}</View>
     </View>
   </ReusableButton>;
 }
-/** S23-A: a short pressable choice that shows whether it is the one in effect, such as a quick date. */
-export function PillButton({ label, accessibilityLabel, selected = false, disabled = false, onPress }: {
-  label: string; accessibilityLabel?: string; selected?: boolean; disabled?: boolean; onPress: () => void;
+/**
+ * S23-A: a short pressable choice that shows whether it is the one in effect, such as a quick date. `badge` (S24-K) is a
+ * mark after the label; what it means has to be in the accessibilityLabel.
+ */
+export function PillButton({ label, accessibilityLabel, selected = false, disabled = false, onPress, badge }: {
+  label: string; accessibilityLabel?: string; selected?: boolean; disabled?: boolean; onPress: () => void; badge?: BadgeContent;
 }) {
   return <ReusableButton variant={selected ? 'default' : 'outline'} accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? label} {...a11yState({ selected, disabled })}
     disabled={disabled} onPress={onPress} style={[styles.choice, selected ? undefined : styles.outlineButton, disabled && { opacity: 0.45 }]}>
     <ReusableText style={[styles.buttonText, !selected && { color: colors.primary }]}>{label}</ReusableText>
+    {!!badge && <Badge {...badge} />}
   </ReusableButton>;
 }
 export type Choice<T extends string> = { value: T; label: string };
@@ -254,6 +264,11 @@ const styles = StyleSheet.create({
   tileTitle: { fontSize: 16, fontWeight: '600', color: colors.text },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
   badge: { fontSize: 13, color: colors.sageText, backgroundColor: colors.sage, borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2, overflow: 'hidden' },
+  mark: { fontSize: 13, fontWeight: '700', borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2, overflow: 'hidden' },
+  markDanger: { color: colors.surface, backgroundColor: colors.danger },
+  markWarn: { color: colors.warnText, backgroundColor: colors.warn },
+  // A long name wraps within the line and the mark follows on the next one.
+  rowMarked: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6, rowGap: 2 }, rowTitleMarked: { flexShrink: 1 },
   emptyText: { flex: 1 },
   toggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.medium, minHeight: 48 },
   // 48: the touch size of every button (the design's 44px chips are drawn at 48, DECISIONS '디자인 방향').
