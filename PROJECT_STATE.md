@@ -6,15 +6,21 @@ Git 반영 요청(2026-12-04): 사용자가 기존 원격 `bomimee/zipmori`의 `
 
 ## 다음 작업
 
-- **최신 작업(2026-12-30): 서버에 49번 적용, `receipt-reader` 첫 배포와 거절이 사라지는 문제 고침**. 사용자가 `ANTHROPIC_API_KEY`를 넣고, 49번 적용과 `receipt-reader` 배포를 묻는 말에 "응"이라고 했다. 브랜치 `fix/receipt-early-answer`(`docs/server-48`에서 땄다. PR #109가 아직 열려 있어서다). 앱 코드·마이그레이션 파일·의존성 변경 없음(Edge Function과 그 테스트, 문서).
-  - **서버**: 49번을 적용했다(10:54 KST, 점검 45개 모두 true, 이력 48건, 데이터 수는 그대로). `receipt-reader`를 `main`의 것으로 배포했고 함수는 뜬다. **앱에서는 아직 쓸 수 없다.** 까닭은 둘이다. 자세한 것은 [배포 절차](docs/RELEASE.md) 2·3절 기록.
+- **최신 작업(2026-12-30): `receipt-reader`를 고친 판으로 다시 배포**. 사용자가 PR #109와 #110을 병합하고, 재배포와 이 함수의 'Verify JWT with legacy secret'을 끄는 것을 "응 진행해"로 승인했다. 브랜치 `docs/receipt-live`(`main` `093b703`에서 땄다). 코드 변경 없음(문서만).
+  - **서버**: 고친 판을 배포하고 스위치를 껐다(11:19~11:20 KST). 로그인 없는 요청과 가짜 로그인은 모두 거절되고, 그 답이 5MB까지 바로 온다(고치기 전에는 1.5MB가 4번 중 4번 오지 않았다). Claude는 아직 한 번도 부르지 않았다. 자세한 것은 [배포 절차](docs/RELEASE.md) 3절의 재배포 기록.
+  - **변경 파일**: `docs/RELEASE.md`, `docs/QA_REPORT.md`, `docs/DEVELOPMENT_HARNESS.md`, 이 파일.
+  - **테스트**: 코드가 그대로라 앱·DB 테스트는 다시 돌리지 않았다(PR #110에서 899개와 290개 통과). 문서를 검사하는 하네스만 돌렸다: 70/70(2026-12-30).
+  - **미검증**: 로그인한 사람의 실제 영수증(키와 잔액, 읽는 정도, 시간, 요금), 실기기.
+  - **남은 일**: 사용자가 폰에서 실제 영수증 3~5장을 읽는다. 로그의 토큰 수로 한 장의 요금을 재고 모델(`RECEIPT_MODEL`)을 정한다. 처리방침과 약관의 게시본에 영수증 내용을 맞춘다. 폰에서 S24-B·E·F·G·H·I·J 확인. 다음에 읽을 파일: `docs/FRIDGE_DB.md`의 '영수증 읽기' 절, `docs/RELEASE.md` 3절.
+- **이전 작업(2026-12-30): 서버에 49번 적용, `receipt-reader` 첫 배포와 거절이 사라지는 문제 고침**. 사용자가 `ANTHROPIC_API_KEY`를 넣고, 49번 적용과 `receipt-reader` 배포를 묻는 말에 "응"이라고 했다. 브랜치 `fix/receipt-early-answer`(`docs/server-48`에서 땄다. PR #109가 아직 열려 있어서다). 앱 코드·마이그레이션 파일·의존성 변경 없음(Edge Function과 그 테스트, 문서).
+  - **서버**: 49번을 적용했다(10:54 KST, 점검 45개 모두 true, 이력 48건, 데이터 수는 그대로). `receipt-reader`를 `main`의 것으로 배포했고 함수는 뜬다. 이때는 앱에서 쓸 수 없었다(둘 다 위 항목에서 풀었다). 까닭은 둘이다. 자세한 것은 [배포 절차](docs/RELEASE.md) 2·3절 기록.
     1. 대시보드로 만든 함수는 'Verify JWT with legacy secret'이 켜진 채 시작하고, 켜져 있으면 이 앱의 로그인(ES256)을 거절한다. 보안 설정이라 끄는 것을 따로 승인받는다.
     2. 사진이 올라오는 동안 거절하면(하루 한도, 만 14세 미만, 끝난 로그인) 플랫폼이 그 답을 잃어버려 앱이 안내를 못 받고 오래 기다린다. 서버에서 재서 찾았고, Supabase의 알려진 문제다.
-  - **고친 것**: 거절하기 전에 남은 사진을 버리면서 끝까지 받는다(가장 큰 사진과 30초까지). **고친 판은 아직 배포하지 않았고, 서버에서 나아졌는지 재지 않았다.**
+  - **고친 것**: 거절하기 전에 남은 사진을 버리면서 끝까지 받는다(가장 큰 사진과 30초까지). 고친 판은 같은 날 배포해 서버에서도 쟀다(위 항목).
   - **변경 파일**: `supabase/functions/receipt-reader/`(`index.ts`, `reader.mts`), `scripts/receipt-reader.test.mjs`, `docs/RELEASE.md`, `docs/QA_REPORT.md`, `docs/DEVELOPMENT_HARNESS.md`, `docs/FRIDGE_DB.md`, 이 파일.
   - **테스트**: `check`의 단계를 나누어 함께 돌렸다(2026-12-30 KST). 앱 130 suites/899 tests, DB 290/290, 하네스 70/70, 타입·린트 종료 코드 0. 고친 부분의 변이 13가지를 모두 잡았다. 앱 코드가 그대로라 `export:all`은 다시 돌리지 않았다.
-  - **미검증**: 고친 판이 서버에서 답을 돌려주는지, 실제 Claude 호출과 키·잔액, 영수증을 얼마나 맞게 읽는지, 요금, 실기기.
-  - **남은 일**: PR #109와 이 작업의 PR(병합은 사용자, #109 먼저). 그다음 승인받아 `receipt-reader`를 다시 배포하고 JWT 설정을 끈다. 1.5MB의 거절이 바로 오는지 재고, 폰에서 실제 영수증 3~5장으로 모델을 정한다. 처리방침과 약관의 게시본도 맞춘다. 다음에 읽을 파일: `docs/RELEASE.md` 3절의 `receipt-reader` 기록, `docs/FRIDGE_DB.md`의 '서버 적용 전 조건'.
+  - **미검증**: 실제 Claude 호출과 키·잔액, 영수증을 얼마나 맞게 읽는지, 요금, 실기기.
+  - **남은 일**: PR #109와 #110은 2026-12-30 병합됐고, 재배포와 JWT 설정도 같은 날 했다(위 항목). 폰에서 실제 영수증 3~5장으로 모델을 정한다. 처리방침과 약관의 게시본도 맞춘다. 다음에 읽을 파일: `docs/RELEASE.md` 3절의 `receipt-reader` 기록, `docs/FRIDGE_DB.md`의 '서버 적용 전 조건'.
 - **이전 작업(2026-12-30): `notification-worker` 재배포, 서버에 48번 적용**. 사용자가 PR #108을 병합하고 "병합했어, 알림 함수 배포하고 48번도 적용해줘"라고 했다. 브랜치 `docs/server-48`(`main` `315c08c`에서 땄다). 앱 코드·마이그레이션 파일·의존성 변경 없음(문서만).
   - **서버**: worker를 먼저 다시 배포하고(09:17 KST, 다음 예약 실행 200) 48번을 적용했다(09:20 KST). 점검 44개 모두 true, 이력 47건(마지막 `20261229000300`), 데이터 수는 그대로다. 이제 '한꺼번에 냉장고에 넣기'가 한 번에 저장되고 권장 날짜가 따로 남는다. 냉장고 푸시는 '오늘까지 먹는 게 좋아요'라고 한다. 자세한 것은 [배포 절차](docs/RELEASE.md) 2·3절 기록. 49번과 `receipt-reader` 배포는 이때 하지 않았고, 같은 날 이어서 했다(위 항목).
   - **변경 파일**: `docs/RELEASE.md`, `docs/QA_REPORT.md`, `docs/DEVELOPMENT_HARNESS.md`, `docs/FRIDGE_DB.md`, 이 파일.
@@ -30,7 +36,7 @@ Git 반영 요청(2026-12-04): 사용자가 기존 원격 `bomimee/zipmori`의 `
 - **이전 작업(2026-12-30): S24-J-B 영수증 사진으로 냉장고 채우기**. 사용자가 읽는 방법 가운데 "1번으로 일단 진행할게. 그리고 유통기한 추천 서비스는?"이라고 했다. 1번은 Claude API다([개발 계획](DEVELOPMENT_PLAN.md) S24-J, [결정 기록](docs/DECISIONS.md) S24-J-B). 추천 날짜는 S24-J-A에서 만든 앱 안의 표이고, 영수증에서 읽은 채소와 과일에도 붙는다. 브랜치 `feat/s24j-receipt`(`feat/s24j-put-away` `606afd1`에서 땄다. PR #106이 아직 열려 있어서다). 앱의 의존성 변경 없음. **49번 마이그레이션과 새 Edge Function `receipt-reader`가 있다(서버는 위의 최신 작업). 실제 Claude API로는 한 번도 읽지 않았다.**
   - **한 일**: 장보기의 '🧾 영수증으로 냉장고 채우기'와 냉장고의 '🧾 영수증으로 채우기'가 한꺼번에 넣는 화면을 연다. 영수증이나 주문 화면의 사진을 AI가 읽어 산 것의 줄에 더한다. 이름과 칸을 고칠 수 있고, 넣기를 눌러야 저장된다. 장보기의 산 것과 합치고, 이미 넣은 것은 빼고, 살 것에 있으면 넣을 때 산 것으로 표시한다. 여러 장을 이어 붙인다.
   - **알리고 막는 것**: 사진을 고르기 전에 AI가 읽는다는 것, 미국 회사로 보내고 보통 30일 안에 지워진다는 것, 가릴 것을 말한다. 만 14세 이상만, 한 사람 하루 10장, 모두 합해 하루 100장이다(제안값). 사진과 읽은 것은 서버에 남기지 않고, 누가 어느 날 읽었는지만 하루 남긴다.
-  - **서버의 준비**: 순서는 47번, `notification-worker` 재배포, 48번, 49번, 비밀 `ANTHROPIC_API_KEY`(사용자가 직접), `receipt-reader` 배포다. 모두 2026-12-30에 했고, 고친 판의 재배포와 JWT 설정이 남았다(위 항목). 준비되지 않은 서버에서는 영수증만 안 되고 그렇다고 알린다. 조건은 [냉장고 계약](docs/FRIDGE_DB.md)의 '서버 적용 전 조건'에 있다.
+  - **서버의 준비**: 순서는 47번, `notification-worker` 재배포, 48번, 49번, 비밀 `ANTHROPIC_API_KEY`(사용자가 직접), `receipt-reader` 배포다. 모두 2026-12-30에 했다(위 항목). 준비되지 않은 서버에서는 영수증만 안 되고 그렇다고 알린다. 조건은 [냉장고 계약](docs/FRIDGE_DB.md)의 '서버 적용 전 조건'에 있다.
   - **문서**: 처리방침과 약관의 초안에 이 기능을 적었다(법률 검토가 필요한 것은 처리방침의 메모). 게시는 함수를 배포하는 때에 맞춘다.
   - **변경 파일**: 새 `supabase/migrations/20261230000100_receipt_reads.sql`, `supabase/verification/s24jb_receipt_reads_check.sql`, `supabase/functions/receipt-reader/`(`index.ts`, `reader.mts`), `scripts/`(`receipt-reads-db.test.mjs`, `receipt-reader.test.mjs`), `src/features/fridge/`(`receipt.ts`, `putRows.ts`, `ReceiptCard.tsx`, `__tests__/receipt.test.ts`), `src/features/photos/__tests__/pickPhoto.test.ts`. 고친 것: `src/features/fridge/`(`PutAwayView.tsx`, `FridgeView.tsx`), `src/features/shopping/`(`ShoppingListView.tsx`, `ShoppingScreen.tsx`), `src/features/photos/`(`pickPhoto.ts`, `photos.ts`), `app/put-away.tsx`, `app.json`(권한 문구), `supabase/config.toml`, `package.json`(테스트 목록), `scripts/release-doc.test.mjs`, 테스트 넷, 문서.
   - **테스트**: `check`의 다섯 단계를 나누어 함께 돌렸다(2026-12-30 KST). 앱 130 suites/899 tests(마지막 코드, 둘로 나누어 `--maxWorkers=3`), DB 290/290(`test:db`), 하네스 68/68(문서를 고친 뒤), 타입·린트 종료 코드 0. `npm.cmd run export:all`은 웹·Android·iOS 모두 종료 코드 0. 변이와 점검 SQL 망가뜨림은 [하네스](docs/DEVELOPMENT_HARNESS.md) S24-J-B에 있다.
