@@ -1,9 +1,10 @@
 import type { ReactElement } from 'react';
-import { AppState, Text } from 'react-native';
+import { AppState, StyleSheet, Text } from 'react-native';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { listConsumables, type ConsumableSummary } from '@/features/consumables/consumables';
 import { listDeadlines, type DeadlineSummary } from '@/features/deadlines/deadlines';
+import { getFridge, type FridgeItem } from '@/features/fridge/fridge';
 import { getFamilyNews, parseFamilyNews } from '@/features/news/news';
 import { countUnreadNotifications } from '@/features/notifications/notifications';
 import { getShoppingList, type ShoppingList } from '@/features/shopping/shopping';
@@ -12,6 +13,7 @@ import { getStickerBook, parseStickerBook } from '@/features/stickers/stickers';
 import { createThanksRequestId, listThankableTasks, sendTaskThanks, type ThankableTask } from '@/features/thanks/thanks';
 import { getFamilyWish, parseWishBoard } from '@/features/wish/wish';
 import { addDays, formatDay, householdToday } from '@/shared/dates';
+import { colors } from '@/shared/ui/theme';
 import { HomeDashboard } from '../HomeDashboard';
 import { getHomeSummary, mergeUpcoming } from '../home';
 
@@ -31,6 +33,7 @@ jest.mock('@/features/thanks/thanks', () => ({
 }));
 jest.mock('@/features/wish/wish', () => ({ ...jest.requireActual('@/features/wish/wish'), getFamilyWish: jest.fn() }));
 jest.mock('@/features/shopping/shopping', () => ({ ...jest.requireActual('@/features/shopping/shopping'), getShoppingList: jest.fn() }));
+jest.mock('@/features/fridge/fridge', () => ({ ...jest.requireActual('@/features/fridge/fridge'), getFridge: jest.fn() }));
 jest.mock('@/features/news/news', () => ({ ...jest.requireActual('@/features/news/news'), getFamilyNews: jest.fn() }));
 
 const today = householdToday();
@@ -54,7 +57,7 @@ const schedule = <Text>달력 자리</Text>;
 const callbacks = () => ({
   schedule,
   onOpenTask: jest.fn(), onOpenUpcoming: jest.fn(), onAddTask: jest.fn(), onAddItem: jest.fn(), onAddDeadline: jest.fn(), onSearch: jest.fn(), onNotifications: jest.fn(), onOpenStickers: jest.fn(),
-  onOpenRoom: jest.fn(), onOpenWish: jest.fn(), onOpenShopping: jest.fn(), onOpenNews: jest.fn(),
+  onOpenRoom: jest.fn(), onOpenWish: jest.fn(), onOpenShopping: jest.fn(), onOpenFridge: jest.fn(), onOpenNews: jest.fn(),
 });
 // Synthetic hearts: 7 in all, the third sticker (10 hearts) next.
 const book = parseStickerBook({ hearts: 7, today: 3, daily_limit: 10, stickers: [
@@ -84,6 +87,8 @@ beforeEach(() => {
   jest.mocked(getFamilyWish).mockResolvedValue(parseWishBoard({ daily_limit: 10, wish: null, granted: [] }));
   // S23-G: nothing to buy unless a test says so.
   jest.mocked(getShoppingList).mockResolvedValue({ supplies: [], items: [], bought: [] });
+  // S24-K-A: an empty fridge unless a test says so.
+  jest.mocked(getFridge).mockResolvedValue([]);
   // S23-J: nothing done in either week unless a test says so.
   jest.mocked(getFamilyNews).mockResolvedValue(parseFamilyNews({ today, weeks: [] }));
 });
@@ -162,6 +167,7 @@ test('HOM-001 cards fail on their own: a failed count and half-failed upcoming d
   jest.mocked(listRoomStickers).mockRejectedValue({ code: 'PGRST202', message: 'Could not find the function' });
   jest.mocked(getFamilyWish).mockRejectedValue({ code: 'PGRST202', message: 'Could not find the function' });
   jest.mocked(getFamilyNews).mockRejectedValue({ code: 'PGRST202', message: 'Could not find the function' });
+  jest.mocked(getFridge).mockRejectedValue({ code: 'PGRST202', message: 'Could not find the function' });
   const on = callbacks();
   await show(<HomeDashboard householdId="home" {...on} />);
 
@@ -185,6 +191,7 @@ test('HOM-001 cards fail on their own: a failed count and half-failed upcoming d
   expect(within(screen.getByRole('header', { name: '우리집' }).parent!).getAllByRole('button')).toHaveLength(2);
   expect(screen.queryByRole('button', { name: /소원/ })).toBeNull();
   expect(screen.queryByRole('button', { name: /가족 소식/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: /^냉장고/ })).toBeNull();
 
   await fireEvent.press(screen.getByRole('button', { name: '오늘 현황 다시 불러오기' }));
   expect(await screen.findByLabelText('오늘 집안일 0개')).toBeTruthy();
@@ -318,4 +325,32 @@ test('upcoming entries merge by date, deadline before replacement on a day, then
   expect(merged.map((entry) => (entry.kind === 'CONSUMABLE' ? entry.consumable.name : entry.deadline.title)))
     .toEqual(['여권', '자동차 보험', '가습기 필터', '공기청정기 필터', '정수기 필터']);
   expect(mergeUpcoming([later], [], 1)).toHaveLength(1);
+});
+
+test('S24-K-A the home says what is in the fridge past its date or to be eaten first, right above the schedule, and only then', async () => {
+  const food = (id: string, title: string, days: number | null): FridgeItem => ({
+    id, title, place: 'FRIDGE', use_by: days === null ? null : addDays(today, days), days_left: days, version: 1, suggested: false, days_kept: null });
+  jest.mocked(getFridge).mockResolvedValue([food('f1', '우유', -2), food('f2', '두부', 0), food('f3', '만두', 40), food('f4', '쌀', null)]);
+  const on = callbacks();
+  const view = await show(<HomeDashboard householdId="home" {...on} />);
+  const row = await screen.findByRole('button', { name: '냉장고, 날짜 지난 것 1개 · 먼저 먹을 것 1개 · 우유, 두부' });
+  expect(jest.mocked(getFridge).mock.calls).toEqual([['home']]);
+  const color = (text: string) => StyleSheet.flatten(screen.getByText(text).props.style).color;
+  expect(color('날짜 지난 것 1개 · 먼저 먹을 것 1개 · 우유, 두부')).toBe(colors.danger);
+  const parts = row.parent!.children;
+  expect(parts.indexOf(screen.getByText('달력 자리'))).toBe(parts.indexOf(row) + 1);
+  await fireEvent.press(row);
+  expect(on.onOpenFridge).toHaveBeenCalledTimes(1);
+  expect(on.onOpenShopping).not.toHaveBeenCalled();
+
+  // Shown again it is read again: what is only near its date is no alarm.
+  jest.mocked(getFridge).mockResolvedValue([food('f2', '두부', 0)]);
+  await view.rerender(wrap(<HomeDashboard householdId="home" refreshSignal={1} {...on} />));
+  expect(await screen.findByRole('button', { name: '냉장고, 먼저 먹을 것 1개 · 두부' })).toBeTruthy();
+  expect(color('먼저 먹을 것 1개 · 두부')).toBe(colors.muted);
+  // Nothing of the kind: no row.
+  jest.mocked(getFridge).mockResolvedValue([food('f3', '만두', 40), food('f4', '쌀', null)]);
+  await view.rerender(wrap(<HomeDashboard householdId="home" refreshSignal={2} {...on} />));
+  await waitFor(() => expect(screen.queryByRole('button', { name: /^냉장고/ })).toBeNull());
+  expect(getFridge).toHaveBeenCalledTimes(3);
 });

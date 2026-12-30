@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { AssigneeFaces } from '@/features/avatar/AssigneeFaces';
+import { FridgeRow } from '@/features/fridge/FridgeRow';
 import { useMemberNames } from '@/features/household/MemberNames';
 import { countUnreadNotifications, notificationErrorMessage } from '@/features/notifications/notifications';
 import { useLoaded } from '@/shared/data';
@@ -41,6 +42,8 @@ type Props = {
   onOpenWish: () => void;
   /** S23-G: what the household has to buy. */
   onOpenShopping: () => void;
+  /** S24-K-A: the fridge, from what in it should be eaten first. */
+  onOpenFridge: () => void;
   /** S23-J: what the household did together this week and the week before. */
   onOpenNews: () => void;
 };
@@ -73,7 +76,7 @@ function Failure({ error, retry, label }: { error: string; retry: () => void; la
  */
 export function HomeDashboard({
   householdId, refreshSignal = 0, schedule, onOpenTask, onOpenUpcoming, onAddTask, onAddItem, onAddDeadline, onSearch, onNotifications,
-  onOpenStickers, onOpenRoom, onOpenWish, onOpenShopping, onOpenNews,
+  onOpenStickers, onOpenRoom, onOpenWish, onOpenShopping, onOpenFridge, onOpenNews,
 }: Props) {
   const { session } = useAuth();
   const me = session?.user.id;
@@ -105,6 +108,8 @@ export function HomeDashboard({
       <View style={styles.grow}><Button variant="outline" label="📦 물건" accessibilityLabel="물건 추가" onPress={onAddItem} /></View>
       <View style={styles.grow}><Button variant="outline" label="📅 만료" accessibilityLabel="만료 추가" onPress={onAddDeadline} /></View>
     </View>
+    {/* S24-K-A: only while something should be eaten; below the schedule it would go unseen. */}
+    <FridgeRow householdId={householdId} refreshSignal={refreshSignal} onOpen={onOpenFridge} />
     {schedule}
     <ThanksCard householdId={householdId} refreshSignal={refreshSignal} onOpen={onOpenTask} />
     {/* Above the replacements that are coming up: a part that is due is on this list. */}

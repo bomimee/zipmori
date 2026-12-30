@@ -45,6 +45,7 @@ const textPairs: [string, string, string][] = [
   ['soft chip text', colors.softText, colors.soft],
   ['primary on soft', colors.primary, colors.soft],
   ['sage tag text', colors.sageText, colors.sage],
+  ['warning tag text', colors.warnText, colors.warn],
 ];
 
 test.each(textPairs)('%s reaches 4.5:1', (_, foreground, background) => {

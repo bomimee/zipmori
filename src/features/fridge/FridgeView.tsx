@@ -7,20 +7,22 @@ import { Body, Button, Card, ChipButton, Emoji, EmptyState, Heading, ListRow, Pi
 import { QuickAddField } from '@/shared/ui/QuickAddField';
 import { colors } from '@/shared/ui/theme';
 import {
-  addFridgeItem, changeDraft, checkFridgeDraft, createFridgeRequestId, draftOf, emptyDraft, finishFridgeItem, fridgeDetail, fridgeErrorMessage, fridgePlaces,
-  isUrgent, keptSuggestion, placeEmoji, updateFridgeItem, withEdited, withFinished, withPut, type FridgeDraft, type FridgeFood, type FridgeItem, type FridgePlace,
+  addFridgeItem, badgeText, changeDraft, checkFridgeDraft, createFridgeRequestId, draftOf, emptyDraft, finishFridgeItem, fridgeDetail, fridgeErrorMessage,
+  fridgeGroups, fridgePlaces, groupOf, isOver, keptSuggestion, placeEmoji, updateFridgeItem, withEdited, withFinished, withPut, type FridgeDraft, type FridgeFood, type FridgeItem, type FridgePlace,
 } from './fridge';
 import { suggestDay } from './foodGuide';
 import { FridgeFields, FridgeForm } from './FridgeForm';
 import { useFridge } from './useFridge';
 
-/** What is open under a row: the form to correct it, or the question whether to buy it again. */
-type Panel = { id: string; kind: 'EDIT' | 'FINISH' };
+/** What is open under a row: the form to correct it, or the question whether to buy it again, eaten or thrown away. */
+type Panel = { id: string; kind: 'EDIT' | keyof typeof goneWords };
+const goneWords = { FINISH: '다 먹었어요', DISCARD: '버렸어요' };
 
 /**
  * S24-B: what food the household has and where, the soonest use-by date first. A name is enough to put something in;
  * the place starts as the one chosen last and a date is given only when wanted. Finishing something asks whether to
- * buy it again. One command runs at a time, as on the shopping list.
+ * buy it again. One command runs at a time, as on the shopping list. S24-K-A: what is past its date, what to eat first,
+ * the rest and what has no date are apart, and what is past a date can be said to be thrown away.
  */
 export function FridgeView({ householdId, refreshSignal = 0, onReadReceipt }: {
   householdId: string; refreshSignal?: number;
@@ -90,6 +92,7 @@ export function FridgeView({ householdId, refreshSignal = 0, onReadReceipt }: {
   const places = fridgePlaces.map((place) => ({ ...place, count: items?.filter((item) => item.place === place.value).length ?? 0 })).filter((place) => place.count);
   const looking = places.length > 1 && places.some((place) => place.value === shown) ? shown : null;
   const rows = items?.filter((item) => looking === null || item.place === looking) ?? [];
+  const groups = fridgeGroups.map((group) => ({ ...group, rows: rows.filter((item) => groupOf(item) === group.value) })).filter((group) => group.rows.length);
   // Above the list: what a command did, and a failure whose row is no longer shown.
   const above = said && said.at !== FIELD && !rows.some((item) => item.id === said.at) ? said : null;
   const answered = !!above && <>
@@ -119,33 +122,45 @@ export function FridgeView({ householdId, refreshSignal = 0, onReadReceipt }: {
           {places.map((place) => <PillButton key={place.value} label={`${place.label} ${place.count}`} accessibilityLabel={`${place.label} ${place.count}개만 보기`}
             selected={looking === place.value} onPress={() => setShown(place.value)} />)}
         </View>}
-        <View accessibilityRole="list" accessibilityLabel="냉장고에 있는 것" style={styles.list}>
-          {rows.map((item) => {
-            const open = panel?.id === item.id ? panel.kind : null;
-            return <View key={item.id} style={styles.entry}>
-              <View style={styles.line}>
-                <View style={styles.grow}>
-                  <ListRow title={item.title} detail={fridgeDetail(item, today)} urgent={isUrgent(item)} leading={<Emoji size={22}>{placeEmoji(item.place)}</Emoji>}
-                    disabled={busy} onPress={() => toggle(item, 'EDIT')} />
+        {/* The headings and rows are one list of siblings: a row that comes under another heading keeps what is typed in its form. */}
+        <View role="group" accessibilityLabel="냉장고에 있는 것" style={styles.list}>
+          {groups.flatMap((group) => [
+            <View key={group.value} style={styles.group}>
+              <Emoji size={14}>{group.emoji}</Emoji>
+              <Text accessibilityRole="header" style={styles.groupTitle}>{`${group.title} ${group.rows.length}개`}</Text>
+            </View>,
+            ...group.rows.map((item) => {
+              const open = panel?.id === item.id ? panel.kind : null;
+              const over = isOver(item);
+              const mark = badgeText(item);
+              const gone = (kind: keyof typeof goneWords, emoji: string) => <ChipButton stacked={!over} emoji={emoji} label={goneWords[kind]}
+                accessibilityLabel={`${goneWords[kind]}: ${item.title}`} disabled={busy} onPress={() => toggle(item, kind)} />;
+              return <View key={item.id} style={[styles.entry, over && styles.entryOver]}>
+                <View style={styles.line}>
+                  <View style={styles.grow}>
+                    <ListRow title={item.title} detail={fridgeDetail(item, today)} badge={mark ? { text: mark, tone: group.value === 'PAST' ? 'danger' : 'warn' } : undefined}
+                      leading={<Emoji size={22}>{placeEmoji(item.place)}</Emoji>} disabled={busy} onPress={() => toggle(item, 'EDIT')} />
+                  </View>
+                  {!over && gone('FINISH', '🍽️')}
                 </View>
-                <ChipButton stacked emoji="🍽️" label="다 먹었어요" accessibilityLabel={`다 먹었어요: ${item.title}`} disabled={busy} onPress={() => toggle(item, 'FINISH')} />
-              </View>
-              {open === 'FINISH' && <View role="group" accessibilityLabel={`${item.title} 다 먹었어요`} style={styles.panel}>
-                <Text style={styles.question}>장보기에 다시 적을까요?</Text>
-                <Body>어느 쪽이든 냉장고에서 빠져요.</Body>
-                <View style={styles.chips}>
-                  <Button label="장보기에 적기" accessibilityLabel={`${item.title} 장보기에 적기`} disabled={busy} onPress={() => finish(item, true)} />
-                  <Button variant="outline" label="적지 않기" accessibilityLabel={`${item.title} 적지 않기`} disabled={busy} onPress={() => finish(item, false)} />
-                  <Button variant="outline" label="취소" accessibilityLabel={`${item.title} 다 먹었어요 취소`} disabled={busy} onPress={() => setPanel(null)} />
-                </View>
-              </View>}
-              {open === 'EDIT' && <FridgeForm label={`${item.title} 고치기`} initial={draftOf(item)} suggest={keptSuggestion(item)} saveLabel="저장" busy={busy}
-                onSave={(food) => save(item, food)} onCancel={() => setPanel(null)}>
-                <Button variant="outline" label="냉장고에서 지우기" accessibilityLabel={`${item.title} 냉장고에서 지우기`} disabled={busy} onPress={() => finish(item, false)} />
-              </FridgeForm>}
-              {said?.error && said.at === item.id ? failure(said.error) : null}
-            </View>;
-          })}
+                {over && <View style={styles.chips}>{gone('FINISH', '🍽️')}{gone('DISCARD', '🗑️')}</View>}
+                {open !== null && open !== 'EDIT' && <View role="group" accessibilityLabel={`${item.title} ${goneWords[open]}`} style={styles.panel}>
+                  <Text style={styles.question}>장보기에 다시 적을까요?</Text>
+                  <Body>어느 쪽이든 냉장고에서 빠져요.</Body>
+                  <View style={styles.chips}>
+                    <Button label="장보기에 적기" accessibilityLabel={`${item.title} 장보기에 적기`} disabled={busy} onPress={() => finish(item, true)} />
+                    <Button variant="outline" label="적지 않기" accessibilityLabel={`${item.title} 적지 않기`} disabled={busy} onPress={() => finish(item, false)} />
+                    <Button variant="outline" label="취소" accessibilityLabel={`${item.title} ${goneWords[open]} 취소`} disabled={busy} onPress={() => setPanel(null)} />
+                  </View>
+                </View>}
+                {open === 'EDIT' && <FridgeForm label={`${item.title} 고치기`} initial={draftOf(item)} suggest={keptSuggestion(item)} saveLabel="저장" busy={busy}
+                  onSave={(food) => save(item, food)} onCancel={() => setPanel(null)}>
+                  <Button variant="outline" label="냉장고에서 지우기" accessibilityLabel={`${item.title} 냉장고에서 지우기`} disabled={busy} onPress={() => finish(item, false)} />
+                </FridgeForm>}
+                {said?.error && said.at === item.id ? failure(said.error) : null}
+              </View>;
+            }),
+          ])}
         </View>
       </> : <EmptyState emoji="🧊">아직 적은 것이 없어요. 위에 적거나, 장보기의 산 것에서 넣어 주세요.</EmptyState>}
     </Card>
@@ -156,6 +171,10 @@ const styles = StyleSheet.create({
   error: { color: colors.danger },
   list: { gap: 8 },
   entry: { gap: 8 },
+  // Its buttons are under the row, so they are kept from the next one.
+  entryOver: { marginBottom: 8 },
+  group: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 },
+  groupTitle: { flexShrink: 1, fontSize: 16, fontWeight: '700', color: colors.text },
   line: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   grow: { flex: 1 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

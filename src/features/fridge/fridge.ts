@@ -1,5 +1,5 @@
 import { randomUUID } from 'expo-crypto';
-import { checkTitle, shoppingListLimit } from '@/features/shopping/shopping';
+import { brief, checkTitle, shoppingListLimit } from '@/features/shopping/shopping';
 import { supabase } from '@/lib/supabase';
 import { addDays, addMonths, daysBetween, dDay, formatDay, householdToday, isCalendarDate } from '@/shared/dates';
 import { commonErrorMessage, errorCode, errorText } from '@/shared/errors';
@@ -29,7 +29,7 @@ export type BuyAgain = 'ADDED' | 'ALREADY' | null;
 
 /** How many things the server keeps for a household. */
 export const fridgeLimit = 200;
-/** From this many days before its date food is marked as urgent. */
+/** From this many days before its date food is among what to eat first. */
 export const soonDays = 3;
 export const createFridgeRequestId = () => randomUUID();
 export const emptyDraft = (place: FridgePlace = 'FRIDGE'): FridgeDraft => ({ title: '', place, useBy: '', suggested: true });
@@ -71,15 +71,37 @@ export const withEdited = (items: FridgeItem[], item: FridgeItem | null) =>
   (item ? inOrder(items.map((entry) => (entry.id === item.id ? item : entry))) : items);
 export const withFinished = (items: FridgeItem[], id: string) => items.filter((entry) => entry.id !== id);
 
-/**
- * "내일까지 · D-1", "오늘까지", "2일 지남", or '' without a date. The screen says above the list that this is the use-by date;
- * a recommended one says so itself: "권장 내일까지 · D-1", "권장 날짜 2일 지남".
- */
-export function untilText(item: Pick<FridgeItem, 'use_by' | 'days_left' | 'suggested'>, today = householdToday()) {
-  if (item.use_by === null || item.days_left === null) return '';
+/** S24-K-A: the parts of the list, by how soon the food should be eaten. The words say it; the color only repeats them. */
+export type FridgeGroup = 'PAST' | 'SOON' | 'LATER' | 'NONE';
+export const fridgeGroups: readonly { value: FridgeGroup; emoji: string; title: string }[] = [
+  { value: 'PAST', emoji: '🔴', title: '날짜가 지났어요' }, { value: 'SOON', emoji: '🟠', title: '먼저 드세요' },
+  { value: 'LATER', emoji: '🟢', title: '아직 넉넉해요' }, { value: 'NONE', emoji: '⚪', title: '날짜가 없어요' },
+];
+type Dated = Pick<FridgeItem, 'use_by' | 'days_left' | 'suggested'>;
+/** A recommended date is a guess: once it has passed the food is to be looked at first, not called out of date. */
+export function groupOf(item: Pick<Dated, 'days_left' | 'suggested'>): FridgeGroup {
+  if (item.days_left === null) return 'NONE';
+  if (item.days_left < 0 && !item.suggested) return 'PAST';
+  return item.days_left <= soonDays ? 'SOON' : 'LATER';
+}
+/** Its date, printed or recommended, is behind us: it may have been thrown away rather than eaten. */
+export const isOver = (item: Pick<Dated, 'days_left'>) => item.days_left !== null && item.days_left < 0;
+/** The mark beside the name of what is past its date or near it: "2일 지남", "오늘까지", "권장 D-2", "권장 날짜 2일 지남"; '' for the rest. */
+export function badgeText(item: Pick<Dated, 'days_left' | 'suggested'>) {
+  const group = groupOf(item);
+  if (item.days_left === null || group === 'LATER') return '';
   if (item.days_left < 0) return `${item.suggested ? '권장 날짜 ' : ''}${-item.days_left}일 지남`;
-  const until = item.days_left === 0 ? '오늘까지' : `${formatDay(item.use_by, today)}까지 · ${dDay(item.days_left)}`;
-  return item.suggested ? `권장 ${until}` : until;
+  return `${item.suggested ? '권장 ' : ''}${item.days_left === 0 ? '오늘까지' : dDay(item.days_left)}`;
+}
+/**
+ * What the second line of a row says of its date. The mark beside the name already says how near a date is and whether it
+ * is a recommended one, so here is only the day; for what is further off, which has no mark, all of it.
+ */
+export function untilText(item: Dated, today = householdToday()) {
+  if (item.use_by === null || item.days_left === null || item.days_left === 0) return '';
+  if (item.days_left < 0 && item.suggested) return '상태를 확인하세요';
+  const until = `${formatDay(item.use_by, today)}까지`;
+  return groupOf(item) === 'LATER' ? `${item.suggested ? '권장 ' : ''}${until} · ${dDay(item.days_left)}` : until;
 }
 /** For what has no date: how long it has been there, once that is a day. */
 const keptText = (item: Pick<FridgeItem, 'use_by' | 'days_kept'>) => (item.use_by === null && item.days_kept ? `넣은 지 ${item.days_kept}일` : '');
@@ -87,7 +109,23 @@ export const placeLabel = (place: FridgePlace) => placeOf(place)!.label;
 export const placeEmoji = (place: FridgePlace) => placeOf(place)!.emoji;
 /** The second line of a row: where it is, and until when or since when. */
 export const fridgeDetail = (item: FridgeItem, today = householdToday()) => [placeLabel(item.place), untilText(item, today), keptText(item)].filter(Boolean).join(' · ');
-export const isUrgent = (item: Pick<FridgeItem, 'days_left'>) => item.days_left !== null && item.days_left <= soonDays;
+
+/** How many things are past their date, and how many should be eaten first. */
+export type FridgeCounts = { past: number; soon: number };
+export function fridgeCounts(items: readonly FridgeItem[]): FridgeCounts {
+  const groups = items.map(groupOf);
+  return { past: groups.filter((group) => group === 'PAST').length, soon: groups.filter((group) => group === 'SOON').length };
+}
+/** "날짜 지난 것 1개 · 먼저 먹을 것 2개", or '' when there is neither. */
+export const countsText = ({ past, soon }: FridgeCounts) =>
+  [past > 0 && `날짜 지난 것 ${past}개`, soon > 0 && `먼저 먹을 것 ${soon}개`].filter(Boolean).join(' · ');
+/** The second line of the home row: the counts and the first two by name, or '' when nothing needs eating soon. */
+export function fridgeRowDetail(items: readonly FridgeItem[]) {
+  const titles = fridgeGroups.slice(0, 2).flatMap(({ value }) => items.filter((item) => groupOf(item) === value)).map((item) => item.title);
+  if (!titles.length) return '';
+  const more = titles.length - 2;
+  return `${countsText(fridgeCounts(items))} · ${titles.slice(0, 2).map(brief).join(', ')}${more > 0 ? ` 외 ${more}개` : ''}`;
+}
 
 /** Quick dates for food; the printed one is picked in the calendar. */
 export const foodDays = (today: string): DayPreset[] => [

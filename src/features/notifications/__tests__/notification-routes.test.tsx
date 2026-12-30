@@ -86,6 +86,8 @@ test('S24-B-B a use-by date opens the fridge of the household over the inbox, an
   jest.mocked(getFridge).mockResolvedValue([{ id: 'f1', title: '우유', place: 'FRIDGE', use_by: today, days_left: 0, version: 1, suggested: false, days_kept: 0 }]);
   await renderRouter(routes, { initialUrl: '/', wrapper: Providers });
   await fireEvent.press(await screen.findByRole('button', { name: '알림함, 안 읽은 알림 1개' }));
+  // S24-K-A: the home had read it for its own row.
+  jest.mocked(getFridge).mockClear();
   await fireEvent.press(await screen.findByRole('button', { name: `우유, ${notificationDetail(milk, today)}` }));
   await waitFor(() => expect(screen).toHavePathname('/fridge'));
   expect(markNotificationsRead).toHaveBeenCalledWith('synthetic-home', [5]);

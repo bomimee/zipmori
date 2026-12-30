@@ -1,7 +1,8 @@
 import { supabase } from '@/lib/supabase';
 import { addDays, householdToday } from '@/shared/dates';
 import {
-  addFridgeItem, changeDraft, checkFridgeDraft, draftOf, emptyDraft, finishFridgeItem, foodDays, fridgeDetail, fridgeErrorMessage, getFridge, isUrgent,
+  addFridgeItem, badgeText, changeDraft, checkFridgeDraft, countsText, draftOf, emptyDraft, finishFridgeItem, foodDays, fridgeCounts, fridgeDetail,
+  fridgeErrorMessage, fridgeRowDetail, getFridge, groupOf, isOver,
   keptSuggestion, parseFridge, parseFridgeReceipt, putFridgeItems, untilText, updateFridgeItem, withEdited, withFinished, withPut, type FridgeItem,
 } from '../fridge';
 
@@ -78,20 +79,21 @@ test('what a command did shows at once where the server will list it: by date, a
   expect(withFinished(list, 'f1').map((item) => item.title)).toEqual(['두부', '치즈', '쌀']);
 });
 
-test('a row says where it is and until when; from three days before it is marked', () => {
+test('a row says where it is and until when; what the mark beside its name says is not said twice', () => {
   const today = '2027-01-04';
   const until = (use_by: string | null, days_left: number | null) => untilText({ use_by, days_left, suggested: false }, today);
-  expect(until('2027-01-04', 0)).toBe('오늘까지');
-  expect(until('2027-01-05', 1)).toBe('내일까지 · D-1');
-  expect(until('2027-01-07', 3)).toBe('1월 7일 (목)까지 · D-3');
+  expect(until('2027-01-04', 0)).toBe('');
+  expect(until('2027-01-05', 1)).toBe('내일까지');
+  expect(until('2027-01-07', 3)).toBe('1월 7일 (목)까지');
+  expect(until('2027-01-08', 4)).toBe('1월 8일 (금)까지 · D-4');
   expect(until('2028-01-05', 366)).toBe('2028년 1월 5일 (수)까지 · D-366');
-  expect(until('2027-01-02', -2)).toBe('2일 지남');
-  expect(until('2027-01-03', -1)).toBe('1일 지남');
+  expect(until('2027-01-02', -2)).toBe('1월 2일 (토)까지');
+  expect(until('2027-01-03', -1)).toBe('어제까지');
   expect(until(null, null)).toBe('');
-  expect(fridgeDetail(milk, today)).toBe('냉장 · 1월 7일 (목)까지 · D-3');
+  expect(fridgeDetail(milk, today)).toBe('냉장 · 1월 7일 (목)까지');
+  expect(fridgeDetail({ ...milk, use_by: today, days_left: 0 }, today)).toBe('냉장');
   expect(fridgeDetail(rice, today)).toBe('실온');
   expect(fridgeDetail({ ...rice, place: 'FREEZER' }, today)).toBe('냉동');
-  expect([-1, 0, 3, 4, null].map((days_left) => isUrgent({ days_left }))).toEqual([true, true, true, false, false]);
   expect(foodDays('2027-01-31').map((preset) => preset.day)).toEqual(['2027-02-01', '2027-02-03', '2027-02-07', '2027-02-28']);
 });
 
@@ -126,11 +128,12 @@ test('a refusal is put into words', () => {
 test('S24-J-A a recommended date says so, and what has no date says how long it has been there', () => {
   const today = '2027-01-04';
   const spinach: FridgeItem = { ...milk, title: '시금치', suggested: true, days_kept: 2 };
-  expect(fridgeDetail(spinach, today)).toBe('냉장 · 권장 1월 7일 (목)까지 · D-3');
-  expect(fridgeDetail({ ...spinach, use_by: today, days_left: 0 }, today)).toBe('냉장 · 권장 오늘까지');
-  expect(fridgeDetail({ ...spinach, use_by: '2027-01-02', days_left: -2 }, today)).toBe('냉장 · 권장 날짜 2일 지남');
+  // Near its date the mark beside the name says that it is a recommended one (below); further off the line does.
+  expect(fridgeDetail(spinach, today)).toBe('냉장 · 1월 7일 (목)까지');
+  expect(fridgeDetail({ ...spinach, use_by: '2027-01-08', days_left: 4 }, today)).toBe('냉장 · 권장 1월 8일 (금)까지 · D-4');
+  expect(fridgeDetail({ ...spinach, use_by: '2027-01-02', days_left: -2 }, today)).toBe('냉장 · 상태를 확인하세요');
   // Counted only for what has no date, from the first day on.
-  expect(fridgeDetail({ ...milk, days_kept: 9 }, today)).toBe('냉장 · 1월 7일 (목)까지 · D-3');
+  expect(fridgeDetail({ ...milk, days_kept: 9 }, today)).toBe('냉장 · 1월 7일 (목)까지');
   expect([null, 0, 1, 12].map((days_kept) => fridgeDetail({ ...rice, days_kept }, today))).toEqual(['실온', '실온', '실온 · 넣은 지 1일', '실온 · 넣은 지 12일']);
   // As read: a server before migration 48 says neither, and without a date there is nothing recommended.
   const read = (row: object) => parseFridge({ items: [{ ...milk, suggested: undefined, days_kept: undefined, ...row }] })[0];
@@ -226,4 +229,27 @@ test('S24-J-A a server before migration 48 gets them one by one, without a recom
   rpc().mockReset().mockResolvedValueOnce(missing).mockResolvedValueOnce(put('f1', '시금치')).mockResolvedValueOnce(answer(null, full));
   await expect(putFridgeItems({ householdId: 'home', foods }, request)).rejects.toBe(full);
   expect(rpc()).toHaveBeenCalledTimes(3);
+});
+
+test('S24-K-A food is apart by how soon it should be eaten; a recommended date that has passed is no expiry', () => {
+  const days = [-2, -1, 0, 1, 3, 4, null];
+  const groups = (suggested: boolean) => days.map((days_left) => groupOf({ days_left, suggested }));
+  expect(groups(false)).toEqual(['PAST', 'PAST', 'SOON', 'SOON', 'SOON', 'LATER', 'NONE']);
+  expect(groups(true)).toEqual(['SOON', 'SOON', 'SOON', 'SOON', 'SOON', 'LATER', 'NONE']);
+  const badges = (suggested: boolean) => days.map((days_left) => badgeText({ days_left, suggested }));
+  expect(badges(false)).toEqual(['2일 지남', '1일 지남', '오늘까지', 'D-1', 'D-3', '', '']);
+  expect(badges(true)).toEqual(['권장 날짜 2일 지남', '권장 날짜 1일 지남', '권장 오늘까지', '권장 D-1', '권장 D-3', '', '']);
+  expect(days.map((days_left) => isOver({ days_left }))).toEqual([true, true, false, false, false, false, false]);
+});
+
+test('S24-K-A outside the fridge its counts are said in words, with the first two by name', () => {
+  const food = (title: string, days_left: number | null, suggested = false): FridgeItem => ({ ...milk, id: title, title, days_left, suggested });
+  // The passed recommended date comes first by date, and after what is past a printed one all the same.
+  const items = [food('시금치', -5, true), food('요구르트', -2), food('두부', 0), food('아주 긴 이름의 반찬 세트', 2), food('쌀', 40), food('김', null)];
+  expect(fridgeCounts(items)).toEqual({ past: 1, soon: 3 });
+  expect(fridgeCounts([])).toEqual({ past: 0, soon: 0 });
+  expect(fridgeRowDetail(items)).toBe('날짜 지난 것 1개 · 먼저 먹을 것 3개 · 요구르트, 시금치 외 2개');
+  expect(fridgeRowDetail(items.slice(3))).toBe('먼저 먹을 것 1개 · 아주 긴 이름의 반…');
+  expect(fridgeRowDetail([items[1], food('우유', -1)])).toBe('날짜 지난 것 2개 · 요구르트, 우유');
+  expect([fridgeRowDetail(items.slice(4)), fridgeRowDetail([]), countsText({ past: 0, soon: 0 })]).toEqual(['', '', '']);
 });

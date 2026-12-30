@@ -56,7 +56,7 @@ function CheckRow({ title, detail, checked, disabled, onPress }: { title: string
  * put back. One command runs at a time; what it did shows at once and the list is then read again, so what the
  * others did meanwhile shows too.
  */
-export function ShoppingListView({ householdId, refreshSignal = 0, onOpenConsumable, onPutAway, onReadReceipt }: {
+export function ShoppingListView({ householdId, refreshSignal = 0, onOpenConsumable, onPutAway, onReadReceipt, onStored }: {
   householdId: string; refreshSignal?: number;
   /** The consumable a part is for (CNS-003): its details, its purchase link and where it is marked as replaced. */
   onOpenConsumable: (consumableId: string) => void;
@@ -64,6 +64,8 @@ export function ShoppingListView({ householdId, refreshSignal = 0, onOpenConsuma
   onPutAway: () => void;
   /** Opens the same screen to photograph a receipt (S24-J-B): what was bought need not be on the list. */
   onReadReceipt: () => void;
+  /** S24-K-A: something of the list went in the fridge, so what is known of the fridge is out of date. */
+  onStored?: () => void;
 }) {
   const { session } = useAuth();
   const me = session?.user.id;
@@ -131,12 +133,13 @@ export function ShoppingListView({ householdId, refreshSignal = 0, onOpenConsuma
   });
   // S24-B: what was bought goes in the fridge under its own name unless it is changed in the form.
   const store = (line: BoughtItem, food: FridgeFood) => void run(async () => {
-    await settle(rowOf.bought(line), change, async () => {
+    const stored = await settle(rowOf.bought(line), change, async () => {
       const input = { householdId, shoppingItemId: line.id, ...food };
       const item = await addFridgeItem(input, request('store', input));
       const undated = food.suggested && item && !item.use_by ? '. 권장 날짜는 서버를 업데이트한 뒤부터 저장돼요.' : '';
       return { notice: `냉장고에 넣었어요: ${food.title}${undated}`, change: (now: ShoppingList) => withStored(now, line.id) };
     }, fridgeErrorMessage);
+    if (stored) onStored?.();
   });
   // S24-J-A: where its name says it goes and, for a vegetable or fruit, the day it is best eaten by.
   const suggestFor = (line: BoughtItem) => ({ title, place }: Pick<FridgeDraft, 'title' | 'place'>) => suggestDay(title, place, today, householdToday(new Date(line.bought_at)));

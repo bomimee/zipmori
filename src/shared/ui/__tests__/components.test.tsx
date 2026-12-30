@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native';
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
-import { Button, ChipButton, ChoiceGroup, EmptyState, Feedback, ListRow, MultiChoiceGroup, PictureChoiceGroup, ToggleRow } from '../components';
+import { Button, ChipButton, ChoiceGroup, EmptyState, Feedback, ListRow, MultiChoiceGroup, PictureChoiceGroup, PillButton, ToggleRow } from '../components';
 import { colors } from '../theme';
 
 test('disabled action cannot be submitted', async () => {
@@ -77,6 +77,18 @@ test('S24-B the second line of a list row is in the warning color only when the 
   expect(color()).toBe(colors.muted);
   await view.rerender(<ListRow title="우유" detail="소비기한 오늘까지" urgent onPress={jest.fn()} />);
   expect(color()).toBe(colors.danger);
+});
+test('S24-K a mark beside a name is read after it, and one on a choice is said by the choice', async () => {
+  const style = (text: string) => StyleSheet.flatten(screen.getByText(text).props.style);
+  const view = await render(<ListRow title="우유" detail="냉장" badge={{ text: '2일 지남', tone: 'danger' }} onPress={jest.fn()} />);
+  expect(screen.getByRole('button', { name: '우유, 2일 지남, 냉장' })).toBeTruthy();
+  expect(style('2일 지남')).toMatchObject({ color: colors.surface, backgroundColor: colors.danger });
+  await view.rerender(<ListRow title="우유" badge={{ text: '오늘까지', tone: 'warn' }} onPress={jest.fn()} />);
+  expect(screen.getByRole('button', { name: '우유, 오늘까지' })).toBeTruthy();
+  expect(style('오늘까지')).toMatchObject({ color: colors.warnText, backgroundColor: colors.warn });
+  await view.rerender(<PillButton label="🧊 냉장고" accessibilityLabel="냉장고 보기, 먼저 먹을 것 3개" badge={{ text: '3', tone: 'warn' }} onPress={jest.fn()} />);
+  expect(screen.getByRole('button', { name: '냉장고 보기, 먼저 먹을 것 3개' })).toBeTruthy();
+  expect(style('3')).toMatchObject({ color: colors.warnText, backgroundColor: colors.warn });
 });
 test('S24-H a list row whose thing is done is crossed out and muted, and still opens', async () => {
   const onPress = jest.fn();

@@ -10,6 +10,8 @@ export const colors = {
   // Quiet fills for chips and tags, each with its own text color.
   soft: '#F3E6D3', softText: '#5E4A3E',
   sage: '#DDE7D8', sageText: '#3F5B43',
+  // S24-K: what needs attention soon, less than `danger`.
+  warn: '#F9D9AE', warnText: '#6E3A0C',
 };
 // Headings only; body text stays in the system font. The family is loaded in app/_layout.tsx.
 export const fonts = { heading: 'GowunBatang_700Bold' };

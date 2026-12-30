@@ -1,5 +1,5 @@
 import type { PropsWithChildren } from 'react';
-import { AppState, Text, type AppStateStatus } from 'react-native';
+import { AppState, StyleSheet, Text, type AppStateStatus } from 'react-native';
 import { router, Stack } from 'expo-router';
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -11,10 +11,12 @@ import PutAway from '../../../../app/put-away';
 import { getInitialSession } from '@/features/auth/auth';
 import { AuthProvider } from '@/features/auth/AuthProvider';
 import { listHouseholds } from '@/features/household/household';
-import { getFridge, putFridgeItems, type FridgeItem } from '@/features/fridge/fridge';
+import { addFridgeItem, getFridge, putFridgeItems, type FridgeItem } from '@/features/fridge/fridge';
 import { HouseholdProvider } from '@/features/household/HouseholdProvider';
 import { readHouseholdSelection } from '@/features/household/selectionStorage';
 import { listItems } from '@/features/items/items';
+import { addDays, householdToday } from '@/shared/dates';
+import { colors } from '@/shared/ui/theme';
 import { buyShoppingItem, createShoppingRequestId, getShoppingList, type ShoppingList } from '../shopping';
 
 // The real routes and screens; only the Supabase API boundary is replaced.
@@ -28,7 +30,7 @@ jest.mock('@/features/household/household', () => ({
 }));
 jest.mock('@/features/household/selectionStorage', () => ({ readHouseholdSelection: jest.fn().mockResolvedValue(null), writeHouseholdSelection: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('@/features/items/items', () => ({ ...jest.requireActual('@/features/items/items'), listItems: jest.fn() }));
-jest.mock('@/features/fridge/fridge', () => ({ ...jest.requireActual('@/features/fridge/fridge'), getFridge: jest.fn(), putFridgeItems: jest.fn() }));
+jest.mock('@/features/fridge/fridge', () => ({ ...jest.requireActual('@/features/fridge/fridge'), getFridge: jest.fn(), addFridgeItem: jest.fn(), putFridgeItems: jest.fn() }));
 jest.mock('../shopping', () => ({
   ...jest.requireActual('../shopping'), getShoppingList: jest.fn(), buyShoppingItem: jest.fn(), createShoppingRequestId: jest.fn(),
 }));
@@ -159,7 +161,9 @@ test('S24-B the tab shows what to buy or the fridge: which one is in the address
   expect(await screen.findByRole('header', { name: '살 것 2개' })).toBeTruthy();
   const pill = (name: string) => screen.getByRole('button', { name }).props.accessibilityState;
   expect([pill('살 것 보기'), pill('냉장고 보기')]).toMatchObject([{ selected: true }, { selected: false }]);
-  expect(getFridge).not.toHaveBeenCalled();
+  // S24-K-A: beside the list only what needs eating is asked for; nothing here has a date, so the way to the fridge is plain.
+  expect(jest.mocked(getFridge).mock.calls).toEqual([['synthetic-home']]);
+  jest.mocked(getFridge).mockClear();
   await fireEvent.press(screen.getByRole('button', { name: '냉장고 보기' }));
   expect(await screen.findByRole('header', { name: '냉장고에 있는 것 1개' })).toBeTruthy();
   expect(screen).toHaveSearchParams({ view: 'fridge' });
@@ -179,6 +183,34 @@ test('S24-B the tab shows what to buy or the fridge: which one is in the address
   expect(await screen.findByRole('button', { name: '김치, 냉장' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: '우유, 냉장' })).toBeNull();
   expect(screen.getByLabelText('냉장고에 넣을 것 적기').props.value).toBe('');
+});
+
+test('S24-K-A beside the list the way to the fridge says what needs eating, read again when something of the list went in', async () => {
+  const food = (id: string, title: string, days: number, suggested = false): FridgeItem => ({
+    id, title, place: 'FRIDGE', use_by: addDays(householdToday(), days), days_left: days, version: 1, suggested, days_kept: 0 });
+  let fridge = [food('f1', '시금치', -1, true)];
+  jest.mocked(getFridge).mockImplementation(async () => fridge);
+  stored = { supplies: [], items: [], bought: [{ id: 'b1', title: '두부', consumable_id: null, bought_by: 'synthetic-account', bought_at: new Date().toISOString(), stored: false }] };
+  jest.mocked(addFridgeItem).mockImplementation(async () => { fridge = [food('f2', '두부', -2), ...fridge]; return null; });
+  const mark = (text: string) => StyleSheet.flatten(screen.getByText(text).props.style).backgroundColor;
+  await renderRouter(routes, { initialUrl: '/shopping', wrapper: Providers });
+  expect(await screen.findByRole('button', { name: '냉장고 보기, 먼저 먹을 것 1개' })).toBeTruthy();
+  expect(mark('1')).toBe(colors.warn);
+  await fireEvent.press(await screen.findByRole('button', { name: '냉장고에 넣기: 두부' }));
+  await fireEvent.press(screen.getByRole('button', { name: '냉장고에 넣기' }));
+  const pill = await screen.findByRole('button', { name: '냉장고 보기, 날짜 지난 것 1개 · 먼저 먹을 것 1개' });
+  expect(mark('2')).toBe(colors.danger);
+  // In the fridge the headings say it, so the button only says where one is.
+  await fireEvent.press(pill);
+  expect(await screen.findByRole('header', { name: '날짜가 지났어요 1개' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '냉장고 보기' }).props.accessibilityState).toMatchObject({ selected: true });
+  expect(screen.queryByText('2')).toBeNull();
+  // Back at the list it is read again; a fridge that cannot be read is no trouble of the list.
+  jest.mocked(getFridge).mockRejectedValue(new TypeError('Network request failed'));
+  await fireEvent.press(screen.getByRole('button', { name: '살 것 보기' }));
+  expect(await screen.findByRole('checkbox', { name: /^두부 샀어요/ })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '냉장고 보기' })).toBeTruthy();
+  expect(screen.queryByRole('alert')).toBeNull();
 });
 
 test('S24-B a link opens the fridge itself', async () => {
