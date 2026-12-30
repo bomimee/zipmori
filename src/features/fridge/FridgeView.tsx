@@ -8,9 +8,10 @@ import { QuickAddField } from '@/shared/ui/QuickAddField';
 import { colors } from '@/shared/ui/theme';
 import {
   addFridgeItem, badgeText, changeDraft, checkFridgeDraft, createFridgeRequestId, draftOf, draftSuggestion, emptyDraft, finishFridgeItem, fridgeDetail,
-  fridgeErrorMessage, fridgeGroups, fridgePlaces, groupOf, isOver, keptSuggestion, lacksDay, placeEmoji, undatedText, updateFridgeItem, withEdited, withFinished, withPut, type FridgeDraft, type FridgeFood, type FridgeItem, type FridgePlace,
+  fridgeErrorMessage, fridgeGroups, fridgePlaces, groupOf, isOver, keptSuggestion, lacksDay, undatedText, updateFridgeItem, withEdited, withFinished, withPut, type FridgeDraft, type FridgeFood, type FridgeItem, type FridgePlace,
 } from './fridge';
 import { keepsFor } from './foodGuide';
+import { FoodPicture } from './FoodPicture';
 import { FridgeFields, FridgeForm } from './FridgeForm';
 import { useFridge } from './useFridge';
 
@@ -157,7 +158,7 @@ export function FridgeView({ householdId, refreshSignal = 0, onReadReceipt, onRe
                 <View style={styles.line}>
                   <View style={styles.grow}>
                     <ListRow title={item.title} detail={fridgeDetail(item, today)} badge={mark ? { text: mark, tone: group.value === 'PAST' ? 'danger' : 'warn' } : undefined}
-                      leading={<Emoji size={22}>{placeEmoji(item.place)}</Emoji>} disabled={busy} onPress={() => toggle(item, 'EDIT')} />
+                      leading={<FoodPicture title={item.title} place={item.place} />} disabled={busy} onPress={() => toggle(item, 'EDIT')} />
                   </View>
                   {!over && gone('FINISH', '🍽️')}
                 </View>

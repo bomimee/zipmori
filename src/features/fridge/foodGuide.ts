@@ -69,7 +69,8 @@ const others: readonly Kind[] = [
 
 const guide = new Map<string, Kind>();
 for (const kind of [...others, ...produce]) for (const word of kind.words.split(' ')) guide.set(word, kind);
-const longest = Math.max(...[...guide.keys()].map((word) => word.length));
+/** The words above that name food: each has a picture of its own (foodPictures.ts). */
+export const foodWords: readonly string[] = [...guide].filter(([, kind]) => kind.place !== 'NONE').map(([word]) => word);
 
 /** Said of food that was frozen, dried or canned, or cut or cooked: how long the raw, whole one keeps does not hold. */
 const frozen = /냉동|얼린/;
@@ -80,15 +81,18 @@ const qualifier = /^(?:\D?(?:개|봉|봉지|단|팩|통|망|판|모|병|캔|박�
 
 /** The words of a name, without numbers, signs and what is in brackets: "친환경 시금치(국내산) 200g" is 친환경, 시금치, g. */
 const wordsOf = (title: string) => title.normalize('NFC').toLowerCase().replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').split(/[^가-힣a-z]+/).filter(Boolean);
-/** The kind a word is of: its longest ending that is one, as the last part of a Korean compound says what it is (딸기우유 is milk). */
-const kindOf = (word: string): Kind | null => {
-  for (let length = Math.min(longest, word.length); length > 1; length -= 1) {
-    const kind = guide.get(word.slice(-length));
-    if (kind) return kind;
+/** What is known of a word: that of its longest known ending, as the last part of a Korean compound says what it is (딸기우유 is milk). */
+export function byEnding<T>(known: ReadonlyMap<string, T>, word: string): T | undefined {
+  for (let length = word.length; length > 1; length -= 1) {
+    const found = known.get(word.slice(-length));
+    if (found !== undefined) return found;
   }
   // One letter says it only alone (무, 파, 김), but for bread, which ends the names of its kinds.
-  return guide.get(word) ?? (word.endsWith('빵') ? guide.get('빵')! : null);
-};
+  return known.get(word) ?? (word.endsWith('빵') ? known.get('빵') : undefined);
+}
+/** The last word that is not about amount or origin, which is the thing itself: "우유 거품기" is not milk. */
+const headOf = (words: readonly string[]) => [...words].reverse().find((word) => guide.has(word) || !qualifier.test(word));
+export const mainWord = (title: string): string | undefined => headOf(wordsOf(title));
 
 /** The name without how much, from where and for what: "친환경 시금치 200g" and "시금치" are one thing. */
 export function foodName(title: string): string {
@@ -99,9 +103,8 @@ export function foodName(title: string): string {
 /** What the name says: a place, or null when it says nothing sure, and the days it keeps in each place. */
 export function guessFood(title: string): { place: PutPlace | null; keeps: Keeps } {
   const words = wordsOf(title);
-  // The last word that is not about amount or origin is the thing itself: "우유 거품기" is not milk.
-  const head = [...words].reverse().find((word) => guide.has(word) || !qualifier.test(word));
-  const kind = head ? kindOf(head) : null;
+  const head = headOf(words);
+  const kind = head ? byEnding(guide, head) : undefined;
   const all = words.join(' ');
   if (kind?.place === 'NONE') return { place: 'NONE', keeps: {} };
   if (frozen.test(all)) return { place: 'FREEZER', keeps: {} };

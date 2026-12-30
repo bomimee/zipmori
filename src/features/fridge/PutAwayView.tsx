@@ -13,7 +13,8 @@ import { CheckRow } from '@/shared/ui/CheckRow';
 import { Body, Button, Card, ChoiceGroup, Emoji, EmptyState, Field, ListRow, PillButton, StatusMessage } from '@/shared/ui/components';
 import { colors } from '@/shared/ui/theme';
 import type { PutPlace } from './foodGuide';
-import { boughtChoices, fridgeErrorMessage, fridgePlaces, notKnown, placeEmoji, placeLabel, putFridgeItems, wrongUseBy } from './fridge';
+import { FoodPicture } from './FoodPicture';
+import { boughtChoices, fridgeErrorMessage, fridgePlaces, notKnown, placeLabel, putFridgeItems, wrongUseBy } from './fridge';
 import { UseByField } from './FridgeForm';
 import { usePutPlaces } from './putPlaces';
 import { goesIn, isSuggested, putRows, wrongIn, type Change, type PutRow } from './putRows';
@@ -255,7 +256,7 @@ export function PutAwayView({ householdId, refreshSignal = 0, startWithReceipt =
             {choices}
           </View>;
           return <View key={row.id} style={styles.entry}>
-            <ListRow title={row.title} detail={detailOf(row, today)} leading={<Emoji size={22}>{goesIn(row) ? placeEmoji(row.place) : '🚫'}</Emoji>}
+            <ListRow title={row.title} detail={detailOf(row, today)} leading={goesIn(row) ? <FoodPicture title={row.title} place={row.place} /> : <Emoji size={22}>🚫</Emoji>}
               disabled={busy} onPress={() => { hush(); setOpen((current) => (current === row.id ? null : row.id)); }} />
             {open === row.id && <View role="group" accessibilityLabel={`${row.title} 바꾸기`} style={styles.panel}>
               {name}

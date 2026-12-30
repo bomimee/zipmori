@@ -117,13 +117,26 @@ test('S24-J-A everything bought has its place already, and one press puts all of
   expect([onOpenFridge.mock.calls.length, onClose.mock.calls.length]).toEqual([1, 1]);
 });
 
+test('S24-P a row shows the food; what is not put in shows that instead', async () => {
+  const hidden = { includeHiddenElements: true };
+  await render(view());
+  await screen.findByLabelText('산 것');
+  expect(within(button(/^시금치 200g, /)).getByTestId('food-spinach', hidden)).toBeTruthy();
+  expect(within(button(/^우유, /)).getByText('🥛', hidden)).toBeTruthy();
+  expect(within(button(/^휴지, /)).getByText('🚫', hidden)).toBeTruthy();
+  await fireEvent.press(button('우유, 냉장'));
+  await fireEvent.press(choice('우유', '안 넣음'));
+  expect(within(button(/^우유, /)).getByText('🚫', hidden)).toBeTruthy();
+  expect(screen.queryByText('🥛', hidden)).toBeNull();
+});
+
 test('S24-J-A only what is wrong is changed; it stays in its row, and is right the next time', async () => {
   await render(view());
   await screen.findByLabelText('산 것');
   await fireEvent.press(choice('선물세트용 무언가', '🥫 실온'));
   await fireEvent.press(button(/^감자, 실온/));
   expect(chosen('감자')).toEqual(['🥫 실온']);
-  await fireEvent.press(choice('감자', '🥬 냉장'));
+  await fireEvent.press(choice('감자', '🧊 냉장'));
   // The days are the ones of the place it goes to.
   expect(rows()).toEqual(['선물세트용 무언가, 실온', `시금치 200g, 냉장 · 권장 ${until(3)}`, '우유, 냉장', '냉동만두, 냉동', `감자, 냉장 · 권장 ${until(10)}`, '휴지, 냉장고에 넣지 않아요']);
   // One row is open at a time, and pressing it again closes it.
@@ -374,7 +387,7 @@ test('S24-J-B a name read wrong is corrected in its row, which stays where it is
   // Asked for its place, a name can be corrected as well, and it is asked for until it is chosen.
   await fireEvent.changeText(name('모둠세트 넣을 곳'), '상추');
   expect(rows()[0]).toBe('상추 넣을 곳');
-  await fireEvent.press(choice('상추', '🥬 냉장'));
+  await fireEvent.press(choice('상추', '🧊 냉장'));
   expect(rows()[0]).toBe(`상추, 냉장 · 권장 ${until(5)}`);
   // Without a name it cannot go: said by the button and in the row, which opens.
   await fireEvent.press(button('우유, 냉장'));

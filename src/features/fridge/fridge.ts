@@ -9,7 +9,7 @@ import { keepsFor, suggestDay, type Suggestion } from './foodGuide';
 /** S24-B: the fridge, the freezer, or outside both. */
 export type FridgePlace = 'FRIDGE' | 'FREEZER' | 'PANTRY';
 export const fridgePlaces: readonly { value: FridgePlace; label: string; emoji: string }[] = [
-  { value: 'FRIDGE', label: '냉장', emoji: '🥬' }, { value: 'FREEZER', label: '냉동', emoji: '❄️' }, { value: 'PANTRY', label: '실온', emoji: '🥫' },
+  { value: 'FRIDGE', label: '냉장', emoji: '🧊' }, { value: 'FREEZER', label: '냉동', emoji: '❄️' }, { value: 'PANTRY', label: '실온', emoji: '🥫' },
 ];
 const placeOf = (value: unknown) => fridgePlaces.find((place) => place.value === value);
 /**

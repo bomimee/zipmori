@@ -989,7 +989,7 @@ test('S24-J-A one vegetable put in from its row has its place and its recommende
   expect(form().getByRole('radio', { name: '🥫 실온' }).props.accessibilityState).toMatchObject({ checked: true });
   const best = (days: number) => form().queryByText(new RegExp(`^권장 날짜는 ${formatDay(addDays(today, days), today).replace(/[()]/g, '\\$&')}까지예요`));
   expect(best(12)).toBeTruthy();
-  await fireEvent.press(form().getByRole('radio', { name: '🥬 냉장' }));
+  await fireEvent.press(form().getByRole('radio', { name: '🧊 냉장' }));
   expect(best(8)).toBeTruthy();
   // S24-K-B: the day it was marked as bought is the answer already, and another can be given and taken back.
   const answered = (name: string) => form().getByRole('radio', { name }).props.accessibilityState.checked;

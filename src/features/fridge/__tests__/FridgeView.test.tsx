@@ -131,7 +131,7 @@ test('a name is enough to put something in; the place stays for the next one and
   expect(await screen.findByText('아직 적은 것이 없어요. 위에 적거나, 장보기의 산 것에서 넣어 주세요.')).toBeTruthy();
   expect(button('냉장고에 넣기').props.accessibilityState).toMatchObject({ disabled: true });
   await fireEvent.changeText(field(), ' 두부 ');
-  expect(place('🥬 냉장').props.accessibilityState).toMatchObject({ checked: true });
+  expect(place('🧊 냉장').props.accessibilityState).toMatchObject({ checked: true });
   await fireEvent.press(button('냉장고에 넣기'));
   await shown(1);
   expect(jest.mocked(addFridgeItem).mock.calls).toEqual([[{ householdId: 'home', title: '두부', place: 'FRIDGE', useBy: null, suggested: false, boughtOn: null }, 'request-1']]);
@@ -461,7 +461,7 @@ test('S24-K-B a vegetable is asked when it was bought, today unless said otherwi
   // In the freezer the day changes nothing.
   await fireEvent.press(place('❄️ 냉동'));
   expect(bought()).toBeNull();
-  await fireEvent.press(place('🥬 냉장'));
+  await fireEvent.press(place('🧊 냉장'));
   await fireEvent.press(button('냉장고에 넣기'));
   await shown(5);
   // The next thing starts as bought today; nobody knows: no date is made up.
@@ -586,6 +586,21 @@ test('S24-N what was thrown away can be looked back on where there is a way to i
   await screen.rerender(wrap(<FridgeView householdId="home" onReview={onReview} />));
   await fireEvent.press(button('버린 음식 돌아보기'));
   expect(onReview).toHaveBeenCalledTimes(1);
+});
+
+test('S24-P a row shows the food by its name and not by its place; a corrected name changes the picture', async () => {
+  const hidden = { includeHiddenElements: true };
+  await render(view());
+  await shown();
+  const row = (name: RegExp) => within(button(name));
+  expect(row(/^요구르트, /).getByTestId('food-yogurt', hidden)).toBeTruthy();
+  for (const [name, emoji] of [[/^우유, /, '🥛'], [/^만두, /, '🥟'], [/^쌀, /, '🌾']] as const) expect(row(name).getByText(emoji, hidden)).toBeTruthy();
+  const form = () => within(screen.getByLabelText('우유 고치기'));
+  await fireEvent.press(button(milkRow));
+  await fireEvent.changeText(form().getByLabelText('이름'), '시금치');
+  await fireEvent.press(form().getByRole('button', { name: '저장' }));
+  await waitFor(() => expect(row(/^시금치, /).getByTestId('food-spinach', hidden)).toBeTruthy());
+  expect(screen.queryByText('🥛', hidden)).toBeNull();
 });
 
 test('S24-O what can be cooked is offered beside the list where there is a way to it, and not for an empty fridge', async () => {

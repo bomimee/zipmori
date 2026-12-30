@@ -1,4 +1,4 @@
-import { foodName } from './foodGuide';
+import { byEnding, foodName } from './foodGuide';
 import { groupOf, type FridgeItem } from './fridge';
 
 /*
@@ -132,7 +132,6 @@ const known = new Map<string, string[]>(others.split(' ').map((word) => [word, [
 for (const [name, written] of Object.entries(ingredients)) {
   for (const word of [name, ...written.split(' ').filter(Boolean)]) known.set(word, [...(known.get(word) ?? []), name]);
 }
-const longest = Math.max(...[...known.keys()].map((word) => word.length));
 /** Cooked already: it is eaten as it is. */
 const cooked = /삶은|구운|찐|튀긴|익힌|볶은/;
 /** A cut that says what it is only with the animal: "돼지 등심". */
@@ -146,12 +145,8 @@ export function ingredientsOf(title: string): readonly string[] {
   // As in foodGuide.ts the last word is the thing itself, and its longest ending that is known says what it is. What is
   // in a can is said before it.
   const head = name.replace(/ (?:통조림|캔)$/, '').split(' ').at(-1)!;
-  for (let length = Math.min(longest, head.length); length > 1; length -= 1) {
-    const found = known.get(head.slice(-length));
-    if (found) return found;
-  }
-  const alone = known.get(head);
-  if (alone) return alone;
+  const found = byEnding(known, head);
+  if (found) return found;
   // Of the title: "소" alone is taken for a size and is not in the name.
   const animal = cut.test(head) ? animals.find(([word]) => word.test(title)) : undefined;
   return animal ? [animal[1]] : [];
