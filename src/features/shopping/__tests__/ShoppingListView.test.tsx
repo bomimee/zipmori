@@ -10,6 +10,7 @@ import {
   addShoppingItem, buyConsumableSupply, buyShoppingItem, createShoppingRequestId, getShoppingList, removeShoppingItem, returnShoppingItem,
   type BoughtItem, type ShoppingItem, type ShoppingList, type ShoppingSupply,
 } from '../shopping';
+import { getStaples } from '../staples';
 
 // Real Reusables components; only the Supabase API boundary is replaced.
 jest.setTimeout(30_000);
@@ -22,6 +23,8 @@ jest.mock('../shopping', () => ({
   ...jest.requireActual('../shopping'), getShoppingList: jest.fn(), addShoppingItem: jest.fn(), buyShoppingItem: jest.fn(),
   buyConsumableSupply: jest.fn(), returnShoppingItem: jest.fn(), removeShoppingItem: jest.fn(), createShoppingRequestId: jest.fn(),
 }));
+// The names the household often buys have their own test (StaplesCard.test.tsx); here there are none to see.
+jest.mock('../staples', () => ({ ...jest.requireActual('../staples'), getStaples: jest.fn() }));
 jest.mock('@/features/fridge/fridge', () => ({ ...jest.requireActual('@/features/fridge/fridge'), addFridgeItem: jest.fn() }));
 
 function deferred<T>() {
@@ -146,6 +149,7 @@ beforeEach(() => {
   jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
   let requests = 0;
   jest.mocked(createShoppingRequestId).mockImplementation(() => `request-${++requests}`);
+  jest.mocked(getStaples).mockResolvedValue(null);
   server = everything();
   lines = 6;
   holding = null;

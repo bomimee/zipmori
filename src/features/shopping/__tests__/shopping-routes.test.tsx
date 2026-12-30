@@ -18,6 +18,7 @@ import { listItems } from '@/features/items/items';
 import { addDays, householdToday } from '@/shared/dates';
 import { colors } from '@/shared/ui/theme';
 import { buyShoppingItem, createShoppingRequestId, getShoppingList, type ShoppingList } from '../shopping';
+import { getStaples } from '../staples';
 
 // The real routes and screens; only the Supabase API boundary is replaced.
 jest.setTimeout(30_000);
@@ -34,6 +35,7 @@ jest.mock('@/features/fridge/fridge', () => ({ ...jest.requireActual('@/features
 jest.mock('../shopping', () => ({
   ...jest.requireActual('../shopping'), getShoppingList: jest.fn(), buyShoppingItem: jest.fn(), createShoppingRequestId: jest.fn(),
 }));
+jest.mock('../staples', () => ({ ...jest.requireActual('../staples'), getStaples: jest.fn() }));
 
 const home = { id: 'synthetic-home', name: '우리 가족', version: 1 };
 const other = { id: 'other-home', name: '다른 가족', version: 1 };
@@ -55,6 +57,7 @@ beforeEach(() => {
     items: [{ id: 's1', title: '우유', created_by: 'other-synthetic-account' }],
     bought: [],
   };
+  jest.mocked(getStaples).mockResolvedValue(null);
   jest.mocked(getFridge).mockReset().mockResolvedValue([]);
   jest.mocked(getInitialSession).mockResolvedValue({ user: { id: 'synthetic-account' } } as never);
   jest.mocked(listItems).mockResolvedValue({ rows: [], next: null });
