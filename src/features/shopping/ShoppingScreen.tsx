@@ -32,7 +32,7 @@ export function ShoppingScreen() {
         badge={alarm ? { text: String(counts.past + counts.soon), tone: counts.past ? 'danger' : 'warn' } : undefined} onPress={() => router.setParams({ view: 'fridge' })} />
     </View>
     {selected && (fridge ? <FridgeView key={selected.id} householdId={selected.id} refreshSignal={signal} onReadReceipt={readReceipt}
-      onReview={() => router.push('/fridge-waste')} />
+      onReview={() => router.push('/fridge-waste')} onCook={() => router.push('/dishes')} />
       : <ShoppingListView key={selected.id} householdId={selected.id} refreshSignal={signal}
         onOpenConsumable={(consumableId) => router.push(`/consumables/${consumableId}`)} onPutAway={() => router.push('/put-away')} onReadReceipt={readReceipt}
         onStored={() => setStored((count) => count + 1)} />)}

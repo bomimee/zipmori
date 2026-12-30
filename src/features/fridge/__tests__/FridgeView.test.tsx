@@ -587,3 +587,17 @@ test('S24-N what was thrown away can be looked back on where there is a way to i
   await fireEvent.press(button('버린 음식 돌아보기'));
   expect(onReview).toHaveBeenCalledTimes(1);
 });
+
+test('S24-O what can be cooked is offered beside the list where there is a way to it, and not for an empty fridge', async () => {
+  const onCook = jest.fn();
+  await render(view());
+  await shown();
+  expect(maybe('있는 것으로 해먹을 요리 보기')).toBeNull();
+  await screen.rerender(wrap(<FridgeView householdId="home" onCook={onCook} />));
+  await fireEvent.press(button('있는 것으로 해먹을 요리 보기'));
+  expect(onCook).toHaveBeenCalledTimes(1);
+  server = [];
+  await screen.rerender(wrap(<FridgeView householdId="home" refreshSignal={1} onCook={onCook} />));
+  await screen.findByText(/^아직 적은 것이 없어요/);
+  expect(maybe('있는 것으로 해먹을 요리 보기')).toBeNull();
+});

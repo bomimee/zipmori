@@ -6,6 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import TabLayout from '../../../../app/(tabs)/_layout';
 import Items from '../../../../app/(tabs)/items';
 import Shopping from '../../../../app/(tabs)/shopping';
+import Dishes from '../../../../app/dishes';
 import Fridge from '../../../../app/fridge';
 import FridgeWaste from '../../../../app/fridge-waste';
 import PutAway from '../../../../app/put-away';
@@ -84,7 +85,7 @@ const routes = {
   _layout: () => <Stack screenOptions={{ headerShown: false }} />,
   '(tabs)/_layout': TabLayout, '(tabs)/index': stub('홈'), '(tabs)/items': Items, '(tabs)/tasks': stub('집안일'), '(tabs)/shopping': Shopping,
   '(tabs)/family': stub('가족'),
-  'consumables/index': stub('소모품 목록'), 'consumables/[id]': stub('소모품 상세'), 'put-away': PutAway, fridge: Fridge, 'fridge-waste': FridgeWaste, start: stub('시작 화면'), households: stub('가족 공간 선택'),
+  'consumables/index': stub('소모품 목록'), 'consumables/[id]': stub('소모품 상세'), 'put-away': PutAway, fridge: Fridge, 'fridge-waste': FridgeWaste, dishes: Dishes, start: stub('시작 화면'), households: stub('가족 공간 선택'),
 };
 
 test('S23-G/S24-A the shopping tab, from the bottom bar and from the items tab, is the list of the household in use; a part leads to its consumable, and coming back reads the list again', async () => {
@@ -294,4 +295,21 @@ test('S24-N what was thrown away is looked back on from the fridge of the tab an
   await waitFor(() => expect(screen).toHavePathname('/fridge-waste'));
   await act(async () => { router.back(); });
   await waitFor(() => expect(screen).toHavePathname('/fridge'));
+});
+
+test('S24-O what can be cooked opens from the fridge of the tab and from the fridge on its own; going back leads there', async () => {
+  jest.mocked(getFridge).mockResolvedValue([{ id: 'f1', title: '두부', place: 'FRIDGE', use_by: null, days_left: null, version: 1, suggested: false, days_kept: 0, bought_on: null }]);
+  for (const from of ['/shopping?view=fridge', '/fridge'] as const) {
+    if (from === '/fridge') await act(async () => { router.push(from); });
+    else await renderRouter(routes, { initialUrl: from, wrapper: Providers });
+    const there = from.split('?')[0];
+    await waitFor(() => expect(screen).toHavePathname(there));
+    await fireEvent.press(await screen.findByRole('button', { name: '있는 것으로 해먹을 요리 보기' }));
+    await waitFor(() => expect(screen).toHavePathname('/dishes'));
+    expect(screen.getByRole('header', { name: '해먹을 요리' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: '두부조림, 있는 것: 두부' })).toBeTruthy();
+    expect(jest.mocked(getFridge).mock.calls.at(-1)).toEqual(['synthetic-home']);
+    await act(async () => { router.back(); });
+    await waitFor(() => expect(screen).toHavePathname(there));
+  }
 });
