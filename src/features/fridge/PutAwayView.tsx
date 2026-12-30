@@ -7,10 +7,10 @@ import { useShoppingList } from '@/features/shopping/useShoppingList';
 import { formatDay, householdToday } from '@/shared/dates';
 import { isStaleError } from '@/shared/errors';
 import { ABOVE, useRowCommands } from '@/shared/rowCommands';
-import { Body, Button, Card, ChoiceGroup, Emoji, EmptyState, Field, ListRow, StatusMessage } from '@/shared/ui/components';
+import { Body, Button, Card, ChoiceGroup, Emoji, EmptyState, Field, ListRow, PillButton, StatusMessage } from '@/shared/ui/components';
 import { colors } from '@/shared/ui/theme';
 import type { PutPlace } from './foodGuide';
-import { fridgeErrorMessage, fridgePlaces, placeEmoji, placeLabel, putFridgeItems, wrongUseBy } from './fridge';
+import { boughtChoices, fridgeErrorMessage, fridgePlaces, notKnown, placeEmoji, placeLabel, putFridgeItems, wrongUseBy } from './fridge';
 import { UseByField } from './FridgeForm';
 import { usePutPlaces } from './putPlaces';
 import { goesIn, isSuggested, putRows, wrongIn, type Change, type PutRow } from './putRows';
@@ -25,9 +25,23 @@ const putLimit = 100;
 /** Where what the receipt's reader answered is said. */
 const RECEIPT = 'receipt';
 
-const detailOf = (row: PutRow, today: string) => (goesIn(row)
-  ? [placeLabel(row.place), row.useBy && !wrongUseBy(row.useBy) && `${isSuggested(row) ? '권장 ' : ''}${formatDay(row.useBy, today)}까지`].filter(Boolean).join(' · ')
-  : '냉장고에 넣지 않아요');
+function detailOf(row: PutRow, today: string) {
+  if (!goesIn(row)) return '냉장고에 넣지 않아요';
+  if (!row.useBy || wrongUseBy(row.useBy)) return placeLabel(row.place);
+  if (isSuggested(row) && row.useBy < today) return `${placeLabel(row.place)} · 권장 날짜 지남 · 상태를 확인하세요`;
+  return `${placeLabel(row.place)} · ${isSuggested(row) ? '권장 ' : ''}${formatDay(row.useBy, today)}까지`;
+}
+/** Stands for the days the list and the receipts say, among the answers to '언제 샀어요?'. */
+const asRecorded = 'RECORDED';
+/** From which day the recommended dates of these rows are counted. */
+function countedFrom(rows: readonly PutRow[], today: string) {
+  const [day, ...others] = new Set(rows.map((row) => row.boughtOn));
+  if (others.length) return '권장 날짜는 장보기와 영수증에 적힌 날부터 세었어요.';
+  if (day === null) return '산 날을 몰라서 권장 날짜를 넣지 않아요.';
+  const when = formatDay(day, today);
+  // "오늘", "어제", but "1월 3일 (일)에".
+  return `권장 날짜는 ${when}${when.endsWith(')') ? '에' : ''} 산 것으로 세었어요.`;
+}
 const namesOf = (rows: readonly PutRow[]) => `${rows.slice(0, 3).map((row) => row.title.trim()).join(', ')}${rows.length > 3 ? ` 외 ${rows.length - 3}개` : ''}`;
 /** What the photos gave, and what became of the lines that are not among the rows. */
 function summaryOf({ lines, photos, unread, repeated, empty }: Receipt, matches: ReadonlyMap<string, Match>) {
@@ -49,7 +63,8 @@ function summaryOf({ lines, photos, unread, repeated, empty }: Receipt, matches:
  * the person put it right before, and a vegetable or fruit the day it is best eaten by; only what is wrong is changed.
  * What the app cannot place comes first with its choices open, and is left on the shopping list when it is not chosen.
  * S24-J-B: what was read from a receipt joins the same rows, once for what the list has already. A name on it that
- * still waits to be bought is marked as bought when it is put in.
+ * still waits to be bought is marked as bought when it is put in. S24-K-B: the day it was all bought is said once above
+ * the rows, for the vegetables and fruit whose recommended date is counted from it, and can be changed there.
  */
 export function PutAwayView({ householdId, refreshSignal = 0, startWithReceipt = false, onOpenFridge, onClose }: {
   householdId: string; refreshSignal?: number;
@@ -69,6 +84,9 @@ export function PutAwayView({ householdId, refreshSignal = 0, startWithReceipt =
   const [receipt, setReceipt] = useState(noReceipt);
   const [withReceipt, setWithReceipt] = useState(startWithReceipt);
   const [reading, setReading] = useState(false);
+  // The day the person said all of it was bought, null when they do not know; undefined: as recorded.
+  const [bought, setBought] = useState<string | null>();
+  const [asking, setAsking] = useState(false);
 
   const failure = (text: string) => <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>{text}</Text>;
   if (state.status === 'loading' || !kept) return <Body>산 것을 불러오고 있어요.</Body>;
@@ -79,12 +97,13 @@ export function PutAwayView({ householdId, refreshSignal = 0, startWithReceipt =
   </>;
 
   const matches = matchReceipt(receipt.lines, list);
-  const rows = putRows({ list, lines: receipt.lines, matches, changes, kept, today });
+  const rows = putRows({ list, lines: receipt.lines, matches, changes, kept, boughtOn: bought });
   const ready = rows.filter(goesIn);
   const going = ready.slice(0, putLimit);
   const unsure = rows.filter((row) => row.place === null);
   const unsureBought = unsure.filter((row) => !row.read).length;
   const marked = going.filter((row) => row.waiting);
+  const dated = ready.filter((row) => row.keeps);
 
   const change = ({ id, receiptId }: PutRow, part: Change) => {
     hush();
@@ -126,7 +145,7 @@ export function PutAwayView({ householdId, refreshSignal = 0, startWithReceipt =
     }
     await settle(ABOVE, state.change, async () => {
       const foods = going.map((row) => ({
-        ...(row.shoppingItemId ? { shoppingItemId: row.shoppingItemId } : {}), title: row.title.trim(), place: row.place, useBy: row.useBy || null, suggested: isSuggested(row),
+        ...(row.shoppingItemId ? { shoppingItemId: row.shoppingItemId } : {}), title: row.title.trim(), place: row.place, useBy: row.useBy || null, suggested: isSuggested(row), boughtOn: row.boughtOn,
       }));
       const input = { householdId, foods };
       const id = request('put', input);
@@ -145,6 +164,8 @@ export function PutAwayView({ householdId, refreshSignal = 0, startWithReceipt =
       const undated = done.some(({ row, item }) => isSuggested(row) && item && !item.use_by);
       const dealtWith = became.filter(({ outcome }) => outcome !== 'GONE').map(({ row }) => row);
       setOpen(null);
+      setBought(undefined);
+      setAsking(false);
       setReceipt((current) => withDone(current, new Set(dealtWith.flatMap((row) => row.receiptId ?? []))));
       return {
         notice: [done.length ? `냉장고에 ${done.length}개를 넣었어요.` : '',
@@ -168,7 +189,15 @@ export function PutAwayView({ householdId, refreshSignal = 0, startWithReceipt =
       error={said?.at === RECEIPT ? said.error : undefined} onRead={read} />
     {rows.length ? <Card>
       <Body>{rows.some((row) => row.read) ? '칸은 이름을 보고 미리 골랐어요. 이름이나 칸이 틀린 것만 눌러서 바꿔 주세요.' : '칸은 이름을 보고 미리 골랐어요. 틀린 것만 눌러서 바꿔 주세요.'}</Body>
-      {ready.some(isSuggested) && <Body>채소와 과일의 권장 날짜는 집에서 보통 맛있게 먹을 수 있는 때예요. 산 날부터 세었고, 상태를 보고 판단해 주세요.</Body>}
+      {dated.length > 0 && <View role="group" accessibilityLabel="채소와 과일 산 날" style={styles.panel}>
+        {asking ? <ChoiceGroup label="언제 샀어요?" options={[{ value: asRecorded, label: '적힌 날 그대로' }, ...boughtChoices(today, [bought ?? null])]}
+          value={bought === undefined ? asRecorded : bought ?? notKnown} disabled={busy}
+          onChange={(day) => { hush(); setBought(day === asRecorded ? undefined : day === notKnown ? null : day); }} />
+          : <Text style={styles.title}>언제 샀어요?</Text>}
+        <Body>{countedFrom(dated, today)}</Body>
+        {!asking && <View style={styles.start}><PillButton label="산 날 바꾸기" disabled={busy} onPress={() => setAsking(true)} /></View>}
+        <Body>권장 날짜는 채소와 과일을 집에서 보통 맛있게 먹을 수 있는 때예요. 상태를 보고 판단해 주세요.</Body>
+      </View>}
       <View accessibilityRole="list" accessibilityLabel="산 것" style={styles.list}>
         {rows.map((row) => {
           const wrong = refused === row.id ? wrongIn(row) : null;
@@ -207,6 +236,7 @@ const styles = StyleSheet.create({
   list: { gap: 8 },
   entry: { gap: 8 },
   buttons: { flexDirection: 'row', gap: 8 },
+  start: { flexDirection: 'row' },
   grow: { flex: 1 },
   panel: { gap: 8, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.background },
   title: { fontSize: 16, fontWeight: '600', color: colors.text },

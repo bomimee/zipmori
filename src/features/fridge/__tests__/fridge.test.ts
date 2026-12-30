@@ -1,9 +1,9 @@
 import { supabase } from '@/lib/supabase';
-import { addDays, householdToday } from '@/shared/dates';
+import { addDays, formatDay, householdToday } from '@/shared/dates';
 import {
-  addFridgeItem, badgeText, changeDraft, checkFridgeDraft, countsText, draftOf, emptyDraft, finishFridgeItem, foodDays, fridgeCounts, fridgeDetail,
-  fridgeErrorMessage, fridgeRowDetail, getFridge, groupOf, isOver,
-  keptSuggestion, parseFridge, parseFridgeReceipt, putFridgeItems, untilText, updateFridgeItem, withEdited, withFinished, withPut, type FridgeItem,
+  addFridgeItem, badgeText, boughtChoices, changeDraft, checkFridgeDraft, countsText, draftOf, draftSuggestion, emptyDraft, finishFridgeItem, foodDays,
+  fridgeCounts, fridgeDetail, fridgeErrorMessage, fridgeRowDetail, getFridge, groupOf, isOver, keptSuggestion, lacksDay, notKnown, parseFridge,
+  parseFridgeReceipt, putFridgeItems, undatedText, untilText, updateFridgeItem, withEdited, withFinished, withPut, type FridgeItem,
 } from '../fridge';
 
 jest.mock('@/lib/supabase', () => ({ supabase: { rpc: jest.fn() } }));
@@ -11,8 +11,8 @@ jest.mock('expo-crypto', () => ({ randomUUID: jest.fn() }));
 
 const rpc = () => jest.mocked(supabase!.rpc);
 const answer = (data: unknown, error: unknown = null) => ({ data, error }) as never;
-const milk: FridgeItem = { id: 'f1', title: '우유', place: 'FRIDGE', use_by: '2027-01-07', days_left: 3, version: 1, suggested: false, days_kept: 0 };
-const rice: FridgeItem = { id: 'f2', title: '쌀', place: 'PANTRY', use_by: null, days_left: null, version: 4, suggested: false, days_kept: null };
+const milk: FridgeItem = { id: 'f1', title: '우유', place: 'FRIDGE', use_by: '2027-01-07', days_left: 3, version: 1, suggested: false, days_kept: 0, bought_on: null };
+const rice: FridgeItem = { id: 'f2', title: '쌀', place: 'PANTRY', use_by: null, days_left: null, version: 4, suggested: false, days_kept: null, bought_on: null };
 beforeEach(() => { jest.resetAllMocks(); });
 
 test('the fridge is asked for by household, and each command carries its request and what it is about', async () => {
@@ -24,20 +24,20 @@ test('the fridge is asked for by household, and each command carries its request
   const receipt = { household_id: 'home', id: 'f3', title: '두부', place: 'FREEZER', use_by: soon, suggested: false, version: 1 };
   rpc().mockResolvedValueOnce(answer(receipt));
   // The days left are counted here: the answer has only the date.
-  expect(await addFridgeItem({ householdId: 'home', title: '두부', place: 'FREEZER', useBy: soon, suggested: false }, 'request-1'))
-    .toEqual({ id: 'f3', title: '두부', place: 'FREEZER', use_by: soon, days_left: 5, version: 1, suggested: false, days_kept: null });
+  expect(await addFridgeItem({ householdId: 'home', title: '두부', place: 'FREEZER', useBy: soon, suggested: false, boughtOn: null }, 'request-1'))
+    .toEqual({ id: 'f3', title: '두부', place: 'FREEZER', use_by: soon, days_left: 5, version: 1, suggested: false, days_kept: null, bought_on: null });
   expect(rpc()).toHaveBeenLastCalledWith('add_fridge_item', { p_request_id: 'request-1', p_household_id: 'home', p_title: '두부', p_place: 'FREEZER',
     p_use_by: soon, p_shopping_item_id: null });
   rpc().mockResolvedValueOnce(answer({ ...receipt, use_by: null }));
-  expect(await addFridgeItem({ householdId: 'home', title: '두부', place: 'FREEZER', useBy: null, suggested: false, shoppingItemId: 's1' }, 'request-2'))
-    .toEqual({ id: 'f3', title: '두부', place: 'FREEZER', use_by: null, days_left: null, version: 1, suggested: false, days_kept: null });
+  expect(await addFridgeItem({ householdId: 'home', title: '두부', place: 'FREEZER', useBy: null, suggested: false, boughtOn: null, shoppingItemId: 's1' }, 'request-2'))
+    .toEqual({ id: 'f3', title: '두부', place: 'FREEZER', use_by: null, days_left: null, version: 1, suggested: false, days_kept: null, bought_on: null });
   expect(rpc()).toHaveBeenLastCalledWith('add_fridge_item', { p_request_id: 'request-2', p_household_id: 'home', p_title: '두부', p_place: 'FREEZER',
     p_use_by: null, p_shopping_item_id: 's1' });
 
   rpc().mockResolvedValueOnce(answer({ ...receipt, version: 3 }));
-  expect((await updateFridgeItem({ householdId: 'home', itemId: 'f3', version: 2, title: '두부', place: 'FREEZER', useBy: soon, suggested: false }, 'request-3'))?.version).toBe(3);
+  expect((await updateFridgeItem({ householdId: 'home', itemId: 'f3', version: 2, title: '두부', place: 'FREEZER', useBy: soon, suggested: false, boughtOn: null, recommended: null }, 'request-3'))?.version).toBe(3);
   expect(rpc()).toHaveBeenLastCalledWith('update_fridge_item', { p_request_id: 'request-3', p_household_id: 'home', p_item_id: 'f3', p_expected_version: 2,
-    p_title: '두부', p_place: 'FREEZER', p_use_by: soon });
+    p_title: '두부', p_place: 'FREEZER', p_use_by: soon, p_suggested: false, p_bought_on: null });
 
   for (const [listed, said] of [['ADDED', 'ADDED'], ['ALREADY', 'ALREADY'], [null, null], ['OTHER', null]]) {
     rpc().mockResolvedValueOnce(answer({ household_id: 'home', id: 'f3', finished: true, shopping: listed }));
@@ -47,10 +47,10 @@ test('the fridge is asked for by household, and each command carries its request
 
   const refused = { code: 'PT409', message: 'FRIDGE_FULL' };
   rpc().mockResolvedValue(answer(null, refused));
-  const food = { householdId: 'home', title: '두부', place: 'FRIDGE' as const, useBy: null, suggested: false };
+  const food = { householdId: 'home', title: '두부', place: 'FRIDGE' as const, useBy: null, suggested: false, boughtOn: null };
   await expect(getFridge('home')).rejects.toBe(refused);
   await expect(addFridgeItem(food, 'r')).rejects.toBe(refused);
-  await expect(updateFridgeItem({ ...food, itemId: 'f3', version: 1 }, 'r')).rejects.toBe(refused);
+  await expect(updateFridgeItem({ ...food, itemId: 'f3', version: 1, recommended: null }, 'r')).rejects.toBe(refused);
   await expect(finishFridgeItem({ householdId: 'home', itemId: 'f3', buyAgain: false }, 'r')).rejects.toBe(refused);
 });
 
@@ -98,11 +98,12 @@ test('a row says where it is and until when; what the mark beside its name says 
 });
 
 test('a form needs a name of one line; its date is a real one or none', () => {
-  expect(emptyDraft()).toEqual({ title: '', place: 'FRIDGE', useBy: '', suggested: true });
-  expect([draftOf(milk), draftOf(rice)]).toEqual([{ title: '우유', place: 'FRIDGE', useBy: '2027-01-07', suggested: false }, { title: '쌀', place: 'PANTRY', useBy: '', suggested: false }]);
-  const check = (title: string, useBy = '') => checkFridgeDraft({ title, place: 'FREEZER', useBy, suggested: false });
-  expect(check(' 두부 ')).toEqual({ food: { title: '두부', place: 'FREEZER', useBy: null, suggested: false } });
-  expect(check('두부', ' 2027-01-07 ')).toEqual({ food: { title: '두부', place: 'FREEZER', useBy: '2027-01-07', suggested: false } });
+  expect(emptyDraft()).toEqual({ title: '', place: 'FRIDGE', useBy: '', suggested: true, boughtOn: householdToday() });
+  expect([draftOf(milk), draftOf({ ...rice, bought_on: '2027-01-02' })]).toEqual([{ title: '우유', place: 'FRIDGE', useBy: '2027-01-07', suggested: false, boughtOn: null },
+    { title: '쌀', place: 'PANTRY', useBy: '', suggested: false, boughtOn: '2027-01-02' }]);
+  const check = (title: string, useBy = '') => checkFridgeDraft({ title, place: 'FREEZER', useBy, suggested: false, boughtOn: '2027-01-02' });
+  expect(check(' 두부 ')).toEqual({ food: { title: '두부', place: 'FREEZER', useBy: null, suggested: false, boughtOn: '2027-01-02' } });
+  expect(check('두부', ' 2027-01-07 ')).toEqual({ food: { title: '두부', place: 'FREEZER', useBy: '2027-01-07', suggested: false, boughtOn: '2027-01-02' } });
   for (const useBy of ['2000-01-01', '2100-12-31']) expect(check('두부', useBy).food?.useBy).toBe(useBy);
   const wrongDay = '소비기한은 2026-12-31처럼 적어 주세요.';
   for (const useBy of ['2027-02-30', '내일', '1999-12-31', '2101-01-01', '2027-1-7']) expect(check('두부', useBy)).toEqual({ errors: { useBy: wrongDay } });
@@ -147,31 +148,33 @@ test('S24-J-A the recommended date follows the name and the place until the pers
   const days: Record<string, string> = { '시금치 FRIDGE': '2027-01-07', '감자 PANTRY': '2027-01-18', '감자 FRIDGE': '2027-01-14' };
   const suggest = ({ title, place }: { title: string; place: string }) => (days[`${title} ${place}`] ? { days: 3, day: days[`${title} ${place}`] } : null);
   const change = (draft: Parameters<typeof changeDraft>[0], part: Parameters<typeof changeDraft>[1]) => changeDraft(draft, part, suggest);
-  const spinach = change(emptyDraft(), { title: '시금치' });
-  expect(spinach).toEqual({ title: '시금치', place: 'FRIDGE', useBy: '2027-01-07', suggested: true });
-  expect(change(spinach, { title: '시금치국' })).toEqual({ title: '시금치국', place: 'FRIDGE', useBy: '', suggested: true });
+  const boughtOn = '2027-01-04';
+  const spinach = change(emptyDraft('FRIDGE', boughtOn), { title: '시금치' });
+  expect(spinach).toEqual({ title: '시금치', place: 'FRIDGE', useBy: '2027-01-07', suggested: true, boughtOn });
+  expect(change(spinach, { title: '시금치국' })).toEqual({ title: '시금치국', place: 'FRIDGE', useBy: '', suggested: true, boughtOn });
   expect(change(change(spinach, { title: '감자' }), { place: 'PANTRY' }).useBy).toBe('2027-01-18');
   expect(change(spinach, { place: 'FREEZER' }).useBy).toBe('');
-  expect(checkFridgeDraft(spinach).food).toEqual({ title: '시금치', place: 'FRIDGE', useBy: '2027-01-07', suggested: true });
+  expect(checkFridgeDraft(spinach).food).toEqual({ title: '시금치', place: 'FRIDGE', useBy: '2027-01-07', suggested: true, boughtOn });
   expect(checkFridgeDraft(change(spinach, { place: 'FREEZER' })).food).toMatchObject({ useBy: null, suggested: false });
   // A date of the person's own, or none, stays whatever else is changed.
   const own = change(spinach, { useBy: '2027-01-09' });
   expect(own.suggested).toBe(false);
-  expect(change(own, { title: '감자' })).toEqual({ title: '감자', place: 'FRIDGE', useBy: '2027-01-09', suggested: false });
+  expect(change(own, { title: '감자' })).toEqual({ title: '감자', place: 'FRIDGE', useBy: '2027-01-09', suggested: false, boughtOn });
   const none = change(spinach, { useBy: '' });
-  expect(change(none, { title: '감자' })).toEqual({ title: '감자', place: 'FRIDGE', useBy: '', suggested: false });
+  expect(change(none, { title: '감자' })).toEqual({ title: '감자', place: 'FRIDGE', useBy: '', suggested: false, boughtOn });
   // The recommended one given again is followed again.
   expect(change(change(none, { useBy: '2027-01-07' }), { title: '감자' }).useBy).toBe('2027-01-14');
-  // What is kept already has its own date recommended, where it is, and nothing else.
+  // What is kept already, and nobody knows since when, has its own date recommended, where it is, and nothing else.
   const kept: FridgeItem = { ...milk, title: '시금치', suggested: true };
-  expect(keptSuggestion(kept)({ place: 'FRIDGE' })).toEqual({ days: null, day: '2027-01-07' });
-  expect([keptSuggestion(kept)({ place: 'FREEZER' }), keptSuggestion(milk)({ place: 'FRIDGE' }), keptSuggestion(rice)({ place: 'PANTRY' })]).toEqual([null, null, null]);
+  expect(keptSuggestion(kept)(draftOf(kept))).toEqual({ days: null, day: '2027-01-07' });
+  expect(keptSuggestion(kept)({ ...draftOf(kept), title: '감자' })).toEqual({ days: null, day: '2027-01-07' });
+  expect([keptSuggestion(kept)({ ...draftOf(kept), place: 'FREEZER' }), keptSuggestion(milk)(draftOf(milk)), keptSuggestion(rice)(draftOf(rice))]).toEqual([null, null, null]);
   const moved = changeDraft(draftOf(kept), { place: 'FREEZER' }, keptSuggestion(kept));
   expect([moved.useBy, changeDraft(moved, { place: 'FRIDGE' }, keptSuggestion(kept)).useBy]).toEqual(['', '2027-01-07']);
 });
 
 const request = '00000000-0000-4000-8000-00000000000a';
-const bought = (title: string, shoppingItemId: string, rest: object = {}) => ({ title, shoppingItemId, place: 'FRIDGE' as const, useBy: null, suggested: false, ...rest });
+const bought = (title: string, shoppingItemId: string, rest: object = {}) => ({ title, shoppingItemId, place: 'FRIDGE' as const, useBy: null, suggested: false, boughtOn: null, ...rest });
 
 test('S24-J-A everything is sent in one request, and the answer says what became of each', async () => {
   const soon = addDays(householdToday(), 3);
@@ -180,13 +183,14 @@ test('S24-J-A everything is sent in one request, and the answer says what became
     { household_id: 'home', id: 'f1', title: '시금치', place: 'FRIDGE', use_by: soon, suggested: true, version: 1, shopping_item_id: 's1', outcome: 'PUT' },
     { shopping_item_id: 's2', outcome: 'ALREADY' }, { shopping_item_id: 's3', outcome: 'GONE' }] }));
   expect(await putFridgeItems({ householdId: 'home', foods }, request)).toEqual([
-    { shoppingItemId: 's1', outcome: 'PUT', item: { id: 'f1', title: '시금치', place: 'FRIDGE', use_by: soon, days_left: 3, version: 1, suggested: true, days_kept: null } },
+    { shoppingItemId: 's1', outcome: 'PUT', item: { id: 'f1', title: '시금치', place: 'FRIDGE', use_by: soon, days_left: 3, version: 1, suggested: true, days_kept: null, bought_on: null } },
     { shoppingItemId: 's2', outcome: 'ALREADY', item: null }, { shoppingItemId: 's3', outcome: 'GONE', item: null },
     // Not in the answer: the list read next says what became of it.
     { shoppingItemId: 's4', outcome: 'PUT', item: null }]);
   expect(rpc().mock.calls).toEqual([['add_fridge_items', { p_request_id: request, p_household_id: 'home', p_items: [
-    { shopping_item_id: 's1', title: '시금치', place: 'FRIDGE', use_by: soon, suggested: true }, { shopping_item_id: 's2', title: '우유', place: 'FRIDGE', use_by: null, suggested: false },
-    { shopping_item_id: 's3', title: '두부', place: 'FRIDGE', use_by: null, suggested: false }, { shopping_item_id: 's4', title: '김치', place: 'FRIDGE', use_by: null, suggested: false }] }]]);
+    { shopping_item_id: 's1', title: '시금치', place: 'FRIDGE', use_by: soon, suggested: true, bought_on: null }, { shopping_item_id: 's2', title: '우유', place: 'FRIDGE', use_by: null, suggested: false, bought_on: null },
+    { shopping_item_id: 's3', title: '두부', place: 'FRIDGE', use_by: null, suggested: false, bought_on: null },
+    { shopping_item_id: 's4', title: '김치', place: 'FRIDGE', use_by: null, suggested: false, bought_on: null }] }]]);
   const refused = { code: 'PT409', message: 'FRIDGE_FULL' };
   rpc().mockResolvedValueOnce(answer(null, refused));
   await expect(putFridgeItems({ householdId: 'home', foods }, request)).rejects.toBe(refused);
@@ -252,4 +256,100 @@ test('S24-K-A outside the fridge its counts are said in words, with the first tw
   expect(fridgeRowDetail(items.slice(3))).toBe('먼저 먹을 것 1개 · 아주 긴 이름의 반…');
   expect(fridgeRowDetail([items[1], food('우유', -1)])).toBe('날짜 지난 것 2개 · 요구르트, 우유');
   expect([fridgeRowDetail(items.slice(4)), fridgeRowDetail([]), countsText({ past: 0, soon: 0 })]).toEqual(['', '', '']);
+});
+
+test('S24-K-B a recommended date is counted from the day it was bought, and saying that day later gives one', () => {
+  const change = (draft: Parameters<typeof changeDraft>[0], part: Parameters<typeof changeDraft>[1]) => changeDraft(draft, part, draftSuggestion);
+  const spinach = change(emptyDraft('FRIDGE', '2027-01-04'), { title: '시금치' });
+  expect(spinach.useBy).toBe('2027-01-07');
+  // Also when that has passed; nobody knows the day: none, until it is said.
+  expect(change(spinach, { boughtOn: '2026-12-28' })).toMatchObject({ useBy: '2026-12-31', suggested: true });
+  const unknown = change(spinach, { boughtOn: null });
+  expect(unknown).toEqual({ title: '시금치', place: 'FRIDGE', useBy: '', suggested: true, boughtOn: null });
+  expect(checkFridgeDraft(unknown).food).toMatchObject({ useBy: null, suggested: false, boughtOn: null });
+  expect(change(unknown, { boughtOn: '2027-01-03' }).useBy).toBe('2027-01-06');
+  // The person's own date stays whatever day is said; one they took out comes back with a day.
+  const own = change(spinach, { useBy: '2027-01-09' });
+  expect(change(own, { boughtOn: '2027-01-01' })).toMatchObject({ useBy: '2027-01-09', suggested: false, boughtOn: '2027-01-01' });
+  expect(change(change(spinach, { useBy: '' }), { boughtOn: '2027-01-03' })).toMatchObject({ useBy: '2027-01-06', suggested: true });
+
+  // Food that is kept: without a date it gets one with the day.
+  const undated: FridgeItem = { ...milk, title: '시금치', use_by: null, days_left: null };
+  const edit = (item: FridgeItem, part: Parameters<typeof changeDraft>[1]) => changeDraft(draftOf(item), part, keptSuggestion(item));
+  expect(edit(undated, { boughtOn: '2027-01-03' })).toMatchObject({ useBy: '2027-01-06', suggested: true });
+  // With a recommended date it keeps its own while nothing is changed, and otherwise has the one for what it is now.
+  const known: FridgeItem = { ...milk, title: '시금치', suggested: true, use_by: '2027-01-05', bought_on: '2027-01-01' };
+  expect(keptSuggestion(known)(draftOf(known))).toEqual({ days: null, day: '2027-01-05' });
+  expect(edit(known, { boughtOn: '2027-01-03' }).useBy).toBe('2027-01-06');
+  expect(changeDraft(edit(known, { boughtOn: '2027-01-03' }), { boughtOn: '2027-01-01' }, keptSuggestion(known)).useBy).toBe('2027-01-05');
+  expect([edit(known, { title: '당근' }).useBy, edit(known, { title: '포항 채소' }).useBy, edit(known, { place: 'FREEZER' }).useBy, edit(known, { boughtOn: null }).useBy])
+    .toEqual(['2027-01-15', '2027-01-05', '', '']);
+  // A printed date is not one; its recommended one can still be taken.
+  const printed: FridgeItem = { ...known, suggested: false };
+  expect(edit(printed, { boughtOn: '2027-01-03' })).toMatchObject({ useBy: '2027-01-05', suggested: false });
+  expect(keptSuggestion(printed)(draftOf(printed))).toEqual({ days: 3, day: '2027-01-04' });
+});
+
+test('S24-K-B few answers say when it was bought, and a day known before is one of them', () => {
+  const today = '2027-01-04';
+  const answers = (...said: (string | null)[]) => boughtChoices(today, said).map(({ label, value }) => `${label}=${value}`);
+  const usual = ['오늘=2027-01-04', '어제=2027-01-03', '2~3일 전=2027-01-01', '일주일 전=2026-12-28', `모르겠어요=${notKnown}`];
+  // Two or three days ago is counted as three: better looked at a day early.
+  expect(answers()).toEqual(usual);
+  expect(answers(null, null, '2027-01-03', '2027-01-01', '2026-12-28')).toEqual(usual);
+  expect(answers('2027-01-02')).toEqual(usual.map((entry) => entry.replace('2027-01-01', '2027-01-02')));
+  expect(answers('2026-12-30', '2026-12-30')).toEqual([...usual.slice(0, 4), `${formatDay('2026-12-30', today)}=2026-12-30`, usual[4]]);
+  // Said as three days ago after it was recorded as two: both are there.
+  expect(answers('2027-01-02', '2027-01-01')).toEqual([usual[0], usual[1], '2~3일 전=2027-01-02', usual[3], `${formatDay('2027-01-01', today)}=2027-01-01`, usual[4]]);
+});
+
+test('S24-K-B what has no date says since when it was bought, and that nobody knows where it matters', () => {
+  const today = '2027-01-04';
+  const spinach: FridgeItem = { ...milk, title: '시금치', use_by: null, days_left: null, days_kept: 4 };
+  const detail = (part: Partial<FridgeItem>) => fridgeDetail({ ...spinach, ...part }, today);
+  expect([detail({}), detail({ days_kept: 0 }), detail({ days_kept: null })]).toEqual(['냉장 · 넣은 지 4일 · 산 날 모름', '냉장 · 산 날 모름', '냉장 · 산 날 모름']);
+  expect([detail({ bought_on: '2026-12-29' }), detail({ bought_on: today }), detail({ bought_on: '2027-01-05' })]).toEqual(['냉장 · 산 지 6일', '냉장', '냉장']);
+  // Frozen, or not a vegetable, the day would change nothing; nor does it where there is a date.
+  expect([detail({ place: 'FREEZER' }), detail({ title: '김치' }), detail({ title: '김치', bought_on: '2027-01-02' })]).toEqual(['냉동 · 넣은 지 4일', '냉장 · 넣은 지 4일', '냉장 · 산 지 2일']);
+  expect(detail({ use_by: '2027-01-07', days_left: 3 })).toBe('냉장 · 1월 7일 (목)까지');
+  expect([spinach, { ...spinach, bought_on: today }, { ...spinach, use_by: today }, { ...spinach, title: '김치' }].map(lacksDay)).toEqual([true, false, false, false]);
+  // As read: a day that is none, or a server that says nothing of it, is no day.
+  expect(['2027-01-02', '2027-02-30', 7, undefined].map((bought_on) => parseFridge({ items: [{ ...milk, bought_on }] })[0].bought_on)).toEqual(['2027-01-02', null, null, null]);
+});
+
+test('S24-K-B the day is sent with what goes in and with a correction; a server before it keeps no guess as a printed date', async () => {
+  const soon = addDays(householdToday(), 1);
+  const boughtOn = addDays(householdToday(), -2);
+  const item = { id: 'f1', title: '시금치', place: 'FRIDGE', use_by: soon, suggested: true, bought_on: boughtOn, version: 1 };
+  rpc().mockResolvedValue(answer({ items: [{ ...item, outcome: 'PUT' }] }));
+  const spinach = { householdId: 'home', title: '시금치', place: 'FRIDGE' as const, useBy: soon, suggested: true, boughtOn };
+  expect(await addFridgeItem(spinach, request)).toMatchObject({ use_by: soon, suggested: true, bought_on: boughtOn });
+  // A printed date, or none, goes the same way when the day is known: only that command can keep it.
+  await addFridgeItem({ ...spinach, suggested: false }, request);
+  await addFridgeItem({ ...spinach, useBy: null, suggested: false }, request);
+  expect(rpc().mock.calls.map(([name, sent]) => [name, (sent as { p_items: object[] }).p_items])).toEqual([[soon, true], [soon, false], [null, false]].map(([use_by, suggested]) =>
+    ['add_fridge_items', [{ shopping_item_id: null, title: '시금치', place: 'FRIDGE', use_by, suggested, bought_on: boughtOn }]]));
+
+  const command = { p_request_id: request, p_household_id: 'home', p_item_id: 'f1', p_expected_version: 2, p_title: '시금치', p_place: 'FRIDGE' };
+  const correct = (part: object = {}) => updateFridgeItem({ ...spinach, itemId: 'f1', version: 2, recommended: null, ...part }, request);
+  rpc().mockReset().mockResolvedValue(answer({ ...item, version: 3 }));
+  expect(await correct()).toMatchObject({ version: 3, suggested: true, bought_on: boughtOn });
+  expect(rpc().mock.calls).toEqual([['update_fridge_item', { ...command, p_use_by: soon, p_suggested: true, p_bought_on: boughtOn }]]);
+
+  // Before migration 50: the command as it was. A new recommended date is left out; its own one, and a printed one, are sent.
+  for (const [part, use_by] of [[{}, null], [{ recommended: addDays(soon, 1) }, null], [{ recommended: soon }, soon], [{ suggested: false }, soon]] as const) {
+    rpc().mockReset().mockResolvedValueOnce(answer(null, { code: 'PGRST202', message: 'no function' })).mockResolvedValueOnce(answer({ ...item, use_by, suggested: undefined, bought_on: undefined }));
+    expect((await correct(part))?.use_by).toBe(use_by);
+    expect(rpc()).toHaveBeenCalledTimes(2);
+    expect(rpc()).toHaveBeenLastCalledWith('update_fridge_item', { ...command, p_use_by: use_by });
+  }
+  const refused = { code: 'PT409', message: 'FRIDGE_ITEM_CHANGED' };
+  rpc().mockReset().mockResolvedValue(answer(null, refused));
+  await expect(correct()).rejects.toBe(refused);
+  expect(rpc()).toHaveBeenCalledTimes(1);
+  // What was left out is said, and only then.
+  const kept = parseFridgeReceipt(item)!;
+  const said = '. 권장 날짜는 서버를 업데이트한 뒤부터 저장돼요.';
+  expect([undatedText({ suggested: true }, { ...kept, use_by: null }), undatedText({ suggested: true }, kept), undatedText({ suggested: false }, { ...kept, use_by: null }), undatedText({ suggested: true }, null)])
+    .toEqual([said, '', '', '']);
 });

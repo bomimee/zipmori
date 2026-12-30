@@ -329,7 +329,7 @@ test('upcoming entries merge by date, deadline before replacement on a day, then
 
 test('S24-K-A the home says what is in the fridge past its date or to be eaten first, right above the schedule, and only then', async () => {
   const food = (id: string, title: string, days: number | null): FridgeItem => ({
-    id, title, place: 'FRIDGE', use_by: days === null ? null : addDays(today, days), days_left: days, version: 1, suggested: false, days_kept: null });
+    id, title, place: 'FRIDGE', use_by: days === null ? null : addDays(today, days), days_left: days, version: 1, suggested: false, days_kept: null, bought_on: null });
   jest.mocked(getFridge).mockResolvedValue([food('f1', '우유', -2), food('f2', '두부', 0), food('f3', '만두', 40), food('f4', '쌀', null)]);
   const on = callbacks();
   const view = await show(<HomeDashboard householdId="home" {...on} />);

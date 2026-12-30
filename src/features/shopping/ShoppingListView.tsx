@@ -4,8 +4,7 @@ import { Button as ReusableButton } from '@/components/ui/button';
 import { Text as ReusableText } from '@/components/ui/text';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { coupangSearchUrl } from '@/features/consumables/consumables';
-import { suggestDay } from '@/features/fridge/foodGuide';
-import { addFridgeItem, fridgeErrorMessage, type FridgeDraft, type FridgeFood } from '@/features/fridge/fridge';
+import { addFridgeItem, draftSuggestion, fridgeErrorMessage, undatedText, type FridgeDraft, type FridgeFood } from '@/features/fridge/fridge';
 import { FridgeForm } from '@/features/fridge/FridgeForm';
 import { countToPutAway, placeFor, usePutPlaces } from '@/features/fridge/putPlaces';
 import { useMemberNames } from '@/features/household/MemberNames';
@@ -136,17 +135,16 @@ export function ShoppingListView({ householdId, refreshSignal = 0, onOpenConsuma
     const stored = await settle(rowOf.bought(line), change, async () => {
       const input = { householdId, shoppingItemId: line.id, ...food };
       const item = await addFridgeItem(input, request('store', input));
-      const undated = food.suggested && item && !item.use_by ? '. 권장 날짜는 서버를 업데이트한 뒤부터 저장돼요.' : '';
-      return { notice: `냉장고에 넣었어요: ${food.title}${undated}`, change: (now: ShoppingList) => withStored(now, line.id) };
+      return { notice: `냉장고에 넣었어요: ${food.title}${undatedText(food, item)}`, change: (now: ShoppingList) => withStored(now, line.id) };
     }, fridgeErrorMessage);
     if (stored) onStored?.();
   });
-  // S24-J-A: where its name says it goes and, for a vegetable or fruit, the day it is best eaten by.
-  const suggestFor = (line: BoughtItem) => ({ title, place }: Pick<FridgeDraft, 'title' | 'place'>) => suggestDay(title, place, today, householdToday(new Date(line.bought_at)));
+  // S24-J-A: where its name says it goes and, for a vegetable or fruit, the day it is best eaten by, counted from the day it was bought.
   const draftFor = (line: BoughtItem): FridgeDraft => {
     const known = placeFor(line.title, kept ?? new Map());
     const place = known === null || known === 'NONE' ? 'FRIDGE' : known;
-    return { title: line.title, place, useBy: suggestFor(line)({ title: line.title, place })?.day ?? '', suggested: true };
+    const bare: FridgeDraft = { title: line.title, place, useBy: '', suggested: true, boughtOn: householdToday(new Date(line.bought_at)) };
+    return { ...bare, useBy: draftSuggestion(bare)?.day ?? '' };
   };
   // S22-K: the shop opens only when someone presses; the app reads no price and adds no partner tag.
   const open = async (at: string, address: string, failed: string) => {
@@ -236,7 +234,7 @@ export function ShoppingListView({ householdId, refreshSignal = 0, onOpenConsuma
                 onPress={() => onOpenConsumable(consumableId)} />}
             </View>
             {line.stored === false && (storing === line.id
-              ? <FridgeForm label={`${line.title} 냉장고에 넣기`} initial={draftFor(line)} suggest={suggestFor(line)} saveLabel="냉장고에 넣기" busy={busy}
+              ? <FridgeForm label={`${line.title} 냉장고에 넣기`} initial={draftFor(line)} suggest={draftSuggestion} saveLabel="냉장고에 넣기" busy={busy}
                 onSave={(food) => store(line, food)} onCancel={() => setStoring(null)} />
               : <View style={styles.chips}><ChipButton emoji="🧊" label="냉장고에 넣기" accessibilityLabel={`냉장고에 넣기: ${line.title}`} disabled={busy}
                 onPress={() => { hush(); setStoring(line.id); }} /></View>)}

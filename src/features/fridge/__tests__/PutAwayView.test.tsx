@@ -68,9 +68,9 @@ beforeEach(() => {
   jest.mocked(createShoppingRequestId).mockImplementation(() => `request-${++requests}`);
   server = { supplies: [], items: [], bought: [line('s1', '휴지'), line('s2', '감자'), line('s3', '시금치 200g'), line('s4', '냉동만두'), line('s5', '선물세트용 무언가'), line('s6', '우유')] };
   jest.mocked(getShoppingList).mockImplementation(async () => JSON.parse(JSON.stringify(server)) as ShoppingList);
-  jest.mocked(putFridgeItems).mockImplementation(async ({ foods }) => foods.map(({ shoppingItemId, title, place, useBy, suggested }): PutAnswer => {
+  jest.mocked(putFridgeItems).mockImplementation(async ({ foods }) => foods.map(({ shoppingItemId, title, place, useBy, suggested, boughtOn }): PutAnswer => {
     server.bought = server.bought.map((entry) => (entry.id === shoppingItemId ? { ...entry, stored: true } : entry));
-    return { shoppingItemId: shoppingItemId ?? null, outcome: 'PUT', item: { id: `f-${shoppingItemId}`, title, place, use_by: useBy, days_left: useBy ? 1 : null, version: 1, suggested, days_kept: null } };
+    return { shoppingItemId: shoppingItemId ?? null, outcome: 'PUT', item: { id: `f-${shoppingItemId}`, title, place, use_by: useBy, days_left: useBy ? 1 : null, version: 1, suggested, days_kept: null, bought_on: boughtOn } };
   }));
 });
 afterEach(() => { jest.restoreAllMocks(); });
@@ -84,7 +84,7 @@ test('S24-J-A everything bought has its place already, and one press puts all of
   expect(await screen.findByText('칸은 이름을 보고 미리 골랐어요. 틀린 것만 눌러서 바꿔 주세요.')).toBeTruthy();
   // What the app cannot place first, then by place; what stays out last.
   expect(rows()).toEqual(['선물세트용 무언가 넣을 곳', `시금치 200g, 냉장 · 권장 ${until(3)}`, '우유, 냉장', '냉동만두, 냉동', `감자, 실온 · 권장 ${until(14)}`, '휴지, 냉장고에 넣지 않아요']);
-  expect(screen.getByText('채소와 과일의 권장 날짜는 집에서 보통 맛있게 먹을 수 있는 때예요. 산 날부터 세었고, 상태를 보고 판단해 주세요.')).toBeTruthy();
+  expect(screen.getByText('권장 날짜는 채소와 과일을 집에서 보통 맛있게 먹을 수 있는 때예요. 상태를 보고 판단해 주세요.')).toBeTruthy();
   expect(chosen('선물세트용 무언가')).toEqual([]);
   expect(screen.getByText('칸을 고르지 않은 1개는 산 것에 그대로 남아요.')).toBeTruthy();
   await fireEvent.press(button('4개 냉장고에 넣기'));
@@ -131,8 +131,8 @@ test('S24-J-A a date is optional: the recommended one can be left out or changed
   server.bought = [line('s3', '시금치'), line('s6', '우유'), line('s7', '당근', { bought_at: daysAgo(4) }), line('s8', '딸기', { bought_at: daysAgo(6) }), line('s9', '무')];
   await render(view());
   await screen.findByLabelText('산 것');
-  // Counted from the day it was bought, but never a day that has passed.
-  expect(rows()).toEqual([`시금치, 냉장 · 권장 ${until(3)}`, '우유, 냉장', `당근, 냉장 · 권장 ${until(10)}`, '딸기, 냉장 · 권장 오늘까지', `무, 냉장 · 권장 ${until(10)}`]);
+  // Counted from the day it was bought; a day that has passed asks to look at it.
+  expect(rows()).toEqual([`시금치, 냉장 · 권장 ${until(3)}`, '우유, 냉장', `당근, 냉장 · 권장 ${until(10)}`, '딸기, 냉장 · 권장 날짜 지남 · 상태를 확인하세요', `무, 냉장 · 권장 ${until(10)}`]);
   await fireEvent.press(button(/^시금치/));
   await fireEvent.press(button('권장 날짜 빼기'));
   expect(rows()[0]).toBe('시금치, 냉장');
@@ -166,7 +166,7 @@ test('S24-J-A a date is optional: the recommended one can be left out or changed
   expect(alerts()).toEqual([]);
   await fireEvent.press(button('5개 냉장고에 넣기'));
   expect(sent()[0][0]).toMatchObject([['s3', '시금치', 'FRIDGE', null, false], ['s6', '우유', 'FRIDGE', addDays(today, 5), false], ['s7', '당근', 'FRIDGE', expect.any(String), false],
-    ['s8', '딸기', 'FRIDGE', today, true], ['s9', '무', 'PANTRY', null, false]]);
+    ['s8', '딸기', 'FRIDGE', addDays(today, -4), true], ['s9', '무', 'PANTRY', null, false]]);
   await waitFor(() => expect(said()).toEqual(['냉장고에 5개를 넣었어요.']));
   expect(screen.queryByLabelText('산 것')).toBeNull();
   expect(screen.queryByText(/^냉장고에 넣을 것이 없어요/)).toBeNull();
@@ -219,7 +219,7 @@ test('S24-J-A a server that cannot keep a recommended date is said to have left 
   server.bought = [line('s3', '시금치'), line('s6', '우유')];
   await render(view());
   await screen.findByLabelText('산 것');
-  const put = (id: string, title: string): PutAnswer => ({ shoppingItemId: id, outcome: 'PUT', item: { id, title, place: 'FRIDGE', use_by: null, days_left: null, version: 1, suggested: false, days_kept: null } });
+  const put = (id: string, title: string): PutAnswer => ({ shoppingItemId: id, outcome: 'PUT', item: { id, title, place: 'FRIDGE', use_by: null, days_left: null, version: 1, suggested: false, days_kept: null, bought_on: null } });
   jest.mocked(putFridgeItems).mockResolvedValueOnce([put('s3', '시금치'), put('s6', '우유')]);
   await fireEvent.press(button('2개 냉장고에 넣기'));
   await waitFor(() => expect(said()).toEqual(['냉장고에 2개를 넣었어요. 권장 날짜는 서버를 업데이트한 뒤부터 함께 저장돼요.']));
@@ -238,8 +238,59 @@ test('S24-J-A with nothing to put in it says so, and a list that cannot be read 
   server.bought = [line('s6', '우유')];
   await screen.rerender(view(1));
   expect(await screen.findByRole('button', { name: '1개 냉장고에 넣기' })).toBeTruthy();
-  expect(screen.queryByText(/^채소와 과일의 권장 날짜는/)).toBeNull();
+  expect([screen.queryByText('언제 샀어요?'), screen.queryByText(/^권장 날짜는/)]).toEqual([null, null]);
   expect(screen.queryByText(/산 것에 그대로 남아요/)).toBeNull();
+});
+
+/** The answers to '언제 샀어요?', the chosen one in brackets; null while it is not asked. */
+const bought = () => {
+  const group = screen.queryByLabelText('언제 샀어요?');
+  return group ? within(group).getAllByRole('radio').map(({ props }) => (props.accessibilityState.checked ? `[${props.accessibilityLabel}]` : props.accessibilityLabel)) : null;
+};
+const answerBought = (name: string) => fireEvent.press(within(screen.getByLabelText('언제 샀어요?')).getByRole('radio', { name }));
+
+test('S24-K-B the day it was all bought is said once above the rows, and changed there for all of them', async () => {
+  server.bought = [line('s3', '시금치'), line('s6', '우유'), line('s7', '당근', { bought_at: daysAgo(4) })];
+  await render(view());
+  await screen.findByLabelText('산 것');
+  // As the list recorded it, each its own day.
+  expect(screen.getByText('권장 날짜는 장보기와 영수증에 적힌 날부터 세었어요.')).toBeTruthy();
+  expect(rows()).toEqual([`시금치, 냉장 · 권장 ${until(3)}`, '우유, 냉장', `당근, 냉장 · 권장 ${until(10)}`]);
+  expect(bought()).toBeNull();
+  await fireEvent.press(button('산 날 바꾸기'));
+  expect(bought()).toEqual(['[적힌 날 그대로]', '오늘', '어제', '2~3일 전', '일주일 전', '모르겠어요']);
+  await answerBought('일주일 전');
+  expect(bought()?.[4]).toBe('[일주일 전]');
+  expect(screen.getByText(`권장 날짜는 ${formatDay(addDays(today, -7), today)}에 산 것으로 세었어요.`)).toBeTruthy();
+  expect(rows()).toEqual(['시금치, 냉장 · 권장 날짜 지남 · 상태를 확인하세요', '우유, 냉장', `당근, 냉장 · 권장 ${until(7)}`]);
+  // Nobody knows: no date is made up, and the question stays to be answered after all.
+  await answerBought('모르겠어요');
+  expect(screen.getByText('산 날을 몰라서 권장 날짜를 넣지 않아요.')).toBeTruthy();
+  expect(rows()).toEqual(['시금치, 냉장', '우유, 냉장', '당근, 냉장']);
+  await answerBought('적힌 날 그대로');
+  expect(rows()[2]).toBe(`당근, 냉장 · 권장 ${until(10)}`);
+  await answerBought('오늘');
+  expect(screen.getByText('권장 날짜는 오늘 산 것으로 세었어요.')).toBeTruthy();
+  await answerBought('2~3일 전');
+  // A date the person gave is left as it is.
+  await fireEvent.press(button(/^당근/));
+  await fireEvent.press(button('소비기한 바꾸기'));
+  await fireEvent.press(button('소비기한: 한 달 뒤'));
+  await answerBought('어제');
+  const boughtDays = () => jest.mocked(putFridgeItems).mock.calls.at(-1)![0].foods.map((food) => [food.title, food.useBy, food.suggested, food.boughtOn]);
+  // What is not put in now is there again as it was recorded.
+  await fireEvent.press(button('우유, 냉장'));
+  await fireEvent.press(choice('우유', '안 넣음'));
+  await fireEvent.press(button('2개 냉장고에 넣기'));
+  expect(boughtDays()).toEqual([['시금치', addDays(today, 2), true, addDays(today, -1)], ['당근', expect.any(String), false, addDays(today, -1)]]);
+  await waitFor(() => expect(said()).toEqual(['냉장고에 2개를 넣었어요.']));
+  server.bought = [line('t1', '상추', { bought_at: daysAgo(1) }), line('t2', '김치', { bought_at: daysAgo(2) })];
+  await screen.rerender(view(1));
+  await waitFor(() => expect(rows()).toEqual([`상추, 냉장 · 권장 ${until(4)}`, '김치, 냉장']));
+  expect(screen.getByText('권장 날짜는 어제 산 것으로 세었어요.')).toBeTruthy();
+  expect(bought()).toBeNull();
+  await fireEvent.press(button('2개 냉장고에 넣기'));
+  expect(boughtDays()).toEqual([['상추', addDays(today, 4), true, addDays(today, -1)], ['김치', null, false, addDays(today, -2)]]);
 });
 
 /** What the function read: "이름" or "이름:칸". */

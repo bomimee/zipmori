@@ -1,5 +1,5 @@
 import type { FridgePlace } from '../fridge';
-import { foodName, guessFood, suggestDay, type PutPlace } from '../foodGuide';
+import { foodName, guessFood, keepsFor, suggestDay, type PutPlace } from '../foodGuide';
 
 const placeOf = (title: string) => guessFood(title).place;
 const today = '2027-01-04';
@@ -49,13 +49,15 @@ test('S24-J-A no days are said of what has a printed date, of what is frozen, dr
   expect(['깐 양파', '깐감자', '썬 양파', '자른 바나나'].map(placeOf)).toEqual(['FRIDGE', 'FRIDGE', 'FRIDGE', 'FRIDGE']);
 });
 
-test('S24-J-A the day is counted from the day it was bought, in the place it goes to, and is never past', () => {
+test('S24-J-A the day is counted from the day it was bought, in the place it goes to; S24-K-B also when it has passed', () => {
   expect(suggestDay('시금치', 'FRIDGE', today)).toEqual({ days: 3, day: '2027-01-07' });
-  expect(suggestDay('친환경 시금치 200g', 'FRIDGE', today, '2027-01-03')).toEqual({ days: 3, day: '2027-01-06' });
-  expect(suggestDay('시금치', 'FRIDGE', today, '2027-01-01')).toEqual({ days: 3, day: today });
-  expect(suggestDay('시금치', 'FRIDGE', today, '2026-12-28')).toEqual({ days: 3, day: today });
+  expect(suggestDay('친환경 시금치 200g', 'FRIDGE', '2027-01-03')).toEqual({ days: 3, day: '2027-01-06' });
+  expect(suggestDay('시금치', 'FRIDGE', '2026-12-28')).toEqual({ days: 3, day: '2026-12-31' });
   expect([suggestDay('양파', 'PANTRY', today)?.day, suggestDay('양파', 'FRIDGE', today)?.day]).toEqual(['2027-01-25', '2027-02-03']);
   expect([suggestDay('시금치', 'FREEZER', today), suggestDay('시금치', 'PANTRY', today), suggestDay('우유', 'FRIDGE', today), suggestDay('', 'FRIDGE', today)]).toEqual([null, null, null, null]);
+  // Nobody knows the day: none is made up.
+  expect(suggestDay('시금치', 'FRIDGE', null)).toBeNull();
+  expect([keepsFor('시금치', 'FRIDGE'), keepsFor('시금치', 'FREEZER'), keepsFor('우유', 'FRIDGE')]).toEqual([3, null, null]);
 });
 
 test('S24-J-A a thing keeps its name whatever amount, origin or use is written with it', () => {

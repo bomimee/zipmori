@@ -152,7 +152,7 @@ test('S23-G when the household in use changes under the open list, the list star
 });
 
 test('S24-B the tab shows what to buy or the fridge: which one is in the address, and each is read when it is shown', async () => {
-  const milk: FridgeItem = { id: 'f1', title: '우유', place: 'FRIDGE', use_by: null, days_left: null, version: 1, suggested: false, days_kept: 0 };
+  const milk: FridgeItem = { id: 'f1', title: '우유', place: 'FRIDGE', use_by: null, days_left: null, version: 1, suggested: false, days_kept: 0, bought_on: null };
   const kimchi: FridgeItem = { ...milk, id: 'f2', title: '김치' };
   jest.mocked(getFridge).mockImplementation(async (householdId) => [householdId === other.id ? kimchi : milk]);
   jest.mocked(listHouseholds).mockResolvedValue([home, other]);
@@ -187,7 +187,7 @@ test('S24-B the tab shows what to buy or the fridge: which one is in the address
 
 test('S24-K-A beside the list the way to the fridge says what needs eating, read again when something of the list went in', async () => {
   const food = (id: string, title: string, days: number, suggested = false): FridgeItem => ({
-    id, title, place: 'FRIDGE', use_by: addDays(householdToday(), days), days_left: days, version: 1, suggested, days_kept: 0 });
+    id, title, place: 'FRIDGE', use_by: addDays(householdToday(), days), days_left: days, version: 1, suggested, days_kept: 0, bought_on: null });
   let fridge = [food('f1', '시금치', -1, true)];
   jest.mocked(getFridge).mockImplementation(async () => fridge);
   stored = { supplies: [], items: [], bought: [{ id: 'b1', title: '두부', consumable_id: null, bought_by: 'synthetic-account', bought_at: new Date().toISOString(), stored: false }] };

@@ -672,7 +672,7 @@ test('S24-B food that was bought goes in the fridge from its row, once, without 
   // Shown at once, before the list is read again.
   expect(controls('산 것')?.[0]).toBe(`[x] ${labels.rice} · 냉장고에 넣음`);
   await releaseReads();
-  const input = { householdId: 'home', shoppingItemId: 's3', title: '햅쌀', place: 'FREEZER', useBy: null, suggested: false };
+  const input = { householdId: 'home', shoppingItemId: 's3', title: '햅쌀', place: 'FREEZER', useBy: null, suggested: false, boughtOn: householdToday(new Date(rice().bought_at)) };
   expect(jest.mocked(addFridgeItem).mock.calls).toEqual([[input, 'request-1'], [input, 'request-1']]);
   // The line keeps the name it was bought under and says where it went.
   expect(screen.queryByLabelText('쌀 냉장고에 넣기')).toBeNull();
@@ -984,14 +984,21 @@ test('S24-J-A one vegetable put in from its row has its place and its recommende
   expect(best(12)).toBeTruthy();
   await fireEvent.press(form().getByRole('radio', { name: '🥬 냉장' }));
   expect(best(8)).toBeTruthy();
+  // S24-K-B: the day it was marked as bought is the answer already, and another can be given and taken back.
+  const answered = (name: string) => form().getByRole('radio', { name }).props.accessibilityState.checked;
+  expect(answered('2~3일 전')).toBe(true);
+  await fireEvent.press(form().getByRole('radio', { name: '어제' }));
+  expect([answered('어제'), !!best(9)]).toEqual([true, true]);
+  await fireEvent.press(form().getByRole('radio', { name: '2~3일 전' }));
+  expect(best(8)).toBeTruthy();
   await fireEvent.press(chip('냉장고에 넣기'));
   await waitFor(() => expect(said()).toEqual(['냉장고에 넣었어요: 감자']));
-  expect(jest.mocked(addFridgeItem).mock.calls).toEqual([[{ householdId: 'home', shoppingItemId: 'b1', title: '감자', place: 'FRIDGE', useBy: addDays(today, 8), suggested: true }, 'request-1']]);
+  expect(jest.mocked(addFridgeItem).mock.calls).toEqual([[{ householdId: 'home', shoppingItemId: 'b1', title: '감자', place: 'FRIDGE', useBy: addDays(today, 8), suggested: true, boughtOn: addDays(today, -2) }, 'request-1']]);
 
   // A server that could not keep it: said.
   server = list({ bought: [{ ...rice(), id: 'b2', title: '감자', stored: false }] });
   await screen.rerender(wrap(view({ refreshSignal: 1 })));
-  jest.mocked(addFridgeItem).mockResolvedValueOnce({ id: 'f1', title: '감자', place: 'PANTRY', use_by: null, days_left: null, version: 1, suggested: false, days_kept: null });
+  jest.mocked(addFridgeItem).mockResolvedValueOnce({ id: 'f1', title: '감자', place: 'PANTRY', use_by: null, days_left: null, version: 1, suggested: false, days_kept: null, bought_on: null });
   await fireEvent.press(await screen.findByRole('button', { name: '냉장고에 넣기: 감자' }));
   await fireEvent.press(chip('냉장고에 넣기'));
   await waitFor(() => expect(said()).toEqual(['냉장고에 넣었어요: 감자. 권장 날짜는 서버를 업데이트한 뒤부터 저장돼요.']));
