@@ -3,6 +3,7 @@ import { Linking, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { coupangSearchUrl } from '@/features/consumables/consumables';
 import { addFridgeItem, draftSuggestion, fridgeErrorMessage, undatedText, type FridgeDraft, type FridgeFood } from '@/features/fridge/fridge';
+import { FoodPicture } from '@/features/fridge/FoodPicture';
 import { FridgeForm } from '@/features/fridge/FridgeForm';
 import { countToPutAway, placeFor, usePutPlaces } from '@/features/fridge/putPlaces';
 import { useTimesThrown } from '@/features/fridge/useWaste';
@@ -38,6 +39,7 @@ const STAPLES = 'staples';
  * writes down what else is needed, and whoever bought a thing checks it. What was bought stays for a week and can be
  * put back. One command runs at a time; what it did shows at once and the list is then read again, so what the
  * others did meanwhile shows too. S24-N: a line says so when the household threw that food away again and again lately.
+ * S24-Q: each line has the picture of what it is.
  */
 export function ShoppingListView({ householdId, refreshSignal = 0, onOpenConsumable, onPutAway, onReadReceipt, onStored }: {
   householdId: string; refreshSignal?: number;
@@ -191,7 +193,7 @@ export function ShoppingListView({ householdId, refreshSignal = 0, onOpenConsuma
           return <View key={row} style={styles.entry}>
             <View style={styles.line}>
               <View style={styles.grow}>
-                <CheckRow title={supply.title} detail={supplyDetail(supply)} checked={false} disabled={busy} onPress={() => buySupply(supply)} />
+                <CheckRow title={supply.title} detail={supplyDetail(supply)} leading={<FoodPicture title={supply.title} />} checked={false} disabled={busy} onPress={() => buySupply(supply)} />
               </View>
               <ChipButton stacked emoji="🧻" label="소모품" accessibilityLabel={`소모품 보기: ${supply.title}`}
                 onPress={() => onOpenConsumable(supply.consumable_id)} />
@@ -208,7 +210,8 @@ export function ShoppingListView({ householdId, refreshSignal = 0, onOpenConsuma
         {list.items.map((item) => <View key={rowOf.item(item)} style={styles.entry}>
           <View style={styles.line}>
             <View style={styles.grow}>
-              <CheckRow title={item.title} detail={[itemDetail(item, me, names), wasteHint(item.title, thrown)].filter(Boolean).join(' · ')} checked={false} disabled={busy} onPress={() => buy(item)} />
+              <CheckRow title={item.title} detail={[itemDetail(item, me, names), wasteHint(item.title, thrown)].filter(Boolean).join(' · ')}
+                leading={<FoodPicture title={item.title} />} checked={false} disabled={busy} onPress={() => buy(item)} />
             </View>
             <ChipButton stacked emoji="🗑️" label="지우기" accessibilityLabel={`목록에서 지우기: ${item.title}`} disabled={busy} onPress={() => remove(item)} />
           </View>
@@ -227,7 +230,7 @@ export function ShoppingListView({ householdId, refreshSignal = 0, onOpenConsuma
           return <View key={rowOf.bought(line)} style={styles.entry}>
             <View style={styles.line}>
               <View style={styles.grow}>
-                <CheckRow title={line.title} detail={boughtDetail(line, me, today, names)} checked strike disabled={busy} onPress={() => putBack(line)} />
+                <CheckRow title={line.title} detail={boughtDetail(line, me, today, names)} leading={<FoodPicture title={line.title} />} checked strike disabled={busy} onPress={() => putBack(line)} />
               </View>
               {consumableId !== null && <ChipButton stacked emoji="🧻" label="소모품" accessibilityLabel={`소모품 보기: ${line.title}`}
                 onPress={() => onOpenConsumable(consumableId)} />}

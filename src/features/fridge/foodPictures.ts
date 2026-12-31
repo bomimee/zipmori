@@ -1,11 +1,12 @@
 import { byEnding, mainWord } from './foodGuide';
 import { placeEmoji, type FridgePlace } from './fridge';
 
-/** S24-P: what has no emoji, or none that looks like it, is drawn in the app (FoodPicture.tsx). */
+/** S24-P, S24-Q: what has no emoji, or none that looks like it, is drawn in the app (FoodPicture.tsx). */
 export type FoodDrawing =
   | 'spinach' | 'scallion' | 'radish' | 'napa' | 'cabbage' | 'sprouts' | 'zucchini' | 'chives' | 'perilla' | 'pumpkin' | 'mushroom' | 'ginger' | 'pea' | 'beet' | 'root'
   | 'lotus' | 'asparagus' | 'celery' | 'pear' | 'persimmon' | 'chamoe' | 'pomegranate' | 'fig' | 'kimchi' | 'tofu' | 'friedTofu' | 'jelly' | 'yogurt' | 'sausage' | 'ham'
-  | 'crabstick' | 'ricecake' | 'laver' | 'seaweed' | 'beans' | 'sack' | 'redPaste' | 'brownPaste' | 'jam' | 'oil' | 'soySauce' | 'ketchup' | 'mayonnaise';
+  | 'crabstick' | 'ricecake' | 'laver' | 'seaweed' | 'beans' | 'sack' | 'redPaste' | 'brownPaste' | 'jam' | 'oil' | 'soySauce' | 'ketchup' | 'mayonnaise'
+  | 'gimbap' | 'bibimbap';
 export type FoodPictureOf = { emoji: string } | { drawing: FoodDrawing };
 
 /** Each emoji is of Unicode 13 or before, which phones since Android 11 have. */
@@ -21,8 +22,8 @@ const emojis: Record<string, string> = {
   '🐟': '생선 고등어 갈치 삼치 연어 조기 참치 멸치 북어 황태', '🦑': '오징어', '🐙': '낙지 문어 주꾸미', '🦐': '새우', '🦪': '조개 바지락 홍합 굴 전복', '🦀': '꽃게', '🍣': '회 초밥',
   '🍢': '어묵 오뎅', '🍱': '반찬 밑반찬 나물 무침 볶음 조림 장아찌 절임 젓갈 명란 단무지 도시락', '🍲': '찌개 전골 김치찌개 된장찌개 미역국 된장국 갈비탕 곰탕 설렁탕 삼계탕 육수',
   '🥟': '만두', '🌭': '핫도그', '🍕': '피자', '🍟': '감자튀김', '🍤': '새우튀김', '🍨': '아이스크림', '🍦': '아이스바', '🧊': '얼음',
-  '🍜': '라면 컵라면 사발면 국수 소면 당면 생면', '🍝': '파스타 스파게티', '🍚': '햇반 즉석밥 볶음밥', '🌾': '쌀 백미 현미 잡곡 찹쌀 보리 귀리', '🥣': '오트밀 시리얼',
-  '🍛': '카레 짜장', '🥫': '통조림 옥수수캔 참치캔 스팸 골뱅이', '🍞': '빵 식빵', '🍰': '케이크', '🍪': '과자 쿠키', '🍫': '초콜릿 초콜렛', '🍬': '사탕 젤리 껌',
+  '🍜': '라면 컵라면 사발면 국수 소면 당면 생면', '🍝': '파스타 스파게티 파스타면 스파게티면', '🍚': '햇반 즉석밥 볶음밥', '🍙': '삼각김밥 주먹밥', '🥪': '샌드위치', '🌾': '쌀 백미 현미 잡곡 찹쌀 보리 귀리', '🥣': '오트밀 시리얼',
+  '🍛': '카레 짜장', '🥫': '통조림 옥수수캔 참치캔 스팸 골뱅이 토마토소스 스파게티소스 파스타소스 미트소스', '🍞': '빵 식빵', '🍰': '케이크', '🍪': '과자 쿠키', '🍫': '초콜릿 초콜렛', '🍬': '사탕 젤리 껌',
   '🥜': '견과 견과류 아몬드 땅콩', '🌰': '호두', '🧂': '소금 설탕 조미료 다시다 후추 참깨 통깨', '🍯': '꿀 물엿 올리고당',
   '🧃': '주스 쥬스', '🥤': '콜라 사이다 탄산수 음료 음료수', '💧': '물 생수', '☕': '커피 원두', '🍵': '차 녹차 홍차', '🍺': '맥주', '🍶': '막걸리 소주 맛술', '🍷': '와인', '🍼': '분유',
 };
@@ -35,14 +36,28 @@ const drawings: Record<FoodDrawing, string> = {
   kimchi: '김치 깍두기 소박이 겉절이 묵은지', tofu: '두부 순두부 연두부', friedTofu: '유부', jelly: '묵 도토리묵', yogurt: '요구르트 요거트 야쿠르트', sausage: '소시지 소세지 비엔나', ham: '햄',
   crabstick: '맛살 게맛살', ricecake: '떡 떡볶이떡 떡국떡 가래떡', laver: '김 조미김 김밥김', seaweed: '미역 다시마', beans: '콩 팥', sack: '밀가루 부침가루 튀김가루 빵가루 가루 전분',
   redPaste: '고추장', brownPaste: '된장 쌈장', jam: '잼', oil: '들기름 참기름 식용유 올리브유 카놀라유 포도씨유', soySauce: '간장 식초 액젓', ketchup: '케첩 케찹', mayonnaise: '마요네즈 머스타드 드레싱',
+  gimbap: '김밥', bibimbap: '비빔밥',
 };
+/** S24-Q: what else is bought for a home, where an emoji looks like it. */
+const goods: Record<string, string> = {
+  '🧻': '휴지 화장지 티슈 키친타월 키친타올 냅킨', '🧴': '세제 섬유유연제 락스 표백제 샴푸 린스 트리트먼트 바디워시 로션', '🧼': '비누', '🪥': '칫솔 치약', '🪒': '면도기', '🧽': '수세미',
+  '🧤': '고무장갑 위생장갑', '😷': '마스크', '🔋': '건전지 배터리', '💡': '전구', '🐾': '사료', '🖊️': '볼펜', '✏️': '연필', '📓': '공책 노트', '🧦': '양말', '🧸': '장난감', '🌂': '우산', '🪴': '화분', '🎁': '선물',
+};
+/** On the shopping list, for a name that says nothing known: a bag, which is not taken for the thing itself. */
+const bag = '🛍️';
 
 const pictures = new Map<string, FoodPictureOf>();
-for (const [emoji, words] of Object.entries(emojis)) for (const word of words.split(' ')) pictures.set(word, { emoji });
+const ofGoods = new Map<string, FoodPictureOf>();
+for (const [table, known] of [[emojis, pictures], [goods, ofGoods]] as const) {
+  for (const [emoji, words] of Object.entries(table)) for (const word of words.split(' ')) known.set(word, { emoji });
+}
 for (const [drawing, words] of Object.entries(drawings)) for (const word of words.split(' ')) pictures.set(word, { drawing: drawing as FoodDrawing });
 
-/** The picture of what the name says it is; the picture of its place when the name says nothing known. */
-export function foodPicture(title: string, place: FridgePlace): FoodPictureOf {
-  const word = mainWord(title);
-  return (word && byEnding(pictures, word)) || { emoji: placeEmoji(place) };
+/**
+ * The picture of what the name says it is. With a name that says nothing known it is that of the place it is in; a thing
+ * in no place is one to buy, which need not be food, and is a bag then.
+ */
+export function foodPicture(title: string, place?: FridgePlace): FoodPictureOf {
+  const word = mainWord(title) ?? '';
+  return byEnding(pictures, word) ?? (place ? { emoji: placeEmoji(place) } : byEnding(ofGoods, word) ?? { emoji: bag });
 }

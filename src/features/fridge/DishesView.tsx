@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { Linking, StyleSheet, Text, View } from 'react-native';
 import { addShoppingItem, createShoppingRequestId, shoppingErrorMessage } from '@/features/shopping/shopping';
 import { useRowCommands } from '@/shared/rowCommands';
-import { Body, Button, Card, ChipButton, Emoji, EmptyState, Heading, ListRow, StatusMessage } from '@/shared/ui/components';
+import { Body, Button, Card, ChipButton, EmptyState, Heading, ListRow, StatusMessage } from '@/shared/ui/components';
 import { colors } from '@/shared/ui/theme';
-import { dishEmoji, dishesFor, recipeSearchUrl, type DishMatch } from './dishes';
+import { dishesFor, recipeSearchUrl, type DishMatch } from './dishes';
 import { foodName } from './foodGuide';
+import { FoodPicture } from './FoodPicture';
 import { badgeText, isOver, type FridgeItem } from './fridge';
 import { useFridge } from './useFridge';
 
@@ -16,7 +17,7 @@ const nameOf = (item: FridgeItem) => foodName(item.title);
 /**
  * S24-O: what can be cooked from what the fridge has, the dishes that use up what should be eaten first in front, then
  * those that lack one thing, which can be written on the shopping list from here. How a dish is made is searched for
- * outside the app.
+ * outside the app. S24-Q: a dish is shown with what it is mostly made of, or as it looks itself, and an ingredient as itself.
  */
 export function DishesView({ householdId, refreshSignal = 0 }: { householdId: string; refreshSignal?: number }) {
   const { asked, busy, run, said, say, hush, request, settle } = useRowCommands(refreshSignal, shoppingErrorMessage, createShoppingRequestId);
@@ -47,13 +48,13 @@ export function DishesView({ householdId, refreshSignal = 0 }: { householdId: st
     <Button variant="outline" label="냉장고 다시 불러오기" onPress={state.retry} />
   </>;
   const { ready, nearly } = dishesFor(items);
-  const toBuy = (at: string, names: readonly string[]) => <View style={styles.chips}>{names.map((name) => <ChipButton key={name} emoji="🛒" label={name}
+  const toBuy = (at: string, names: readonly string[]) => <View style={styles.chips}>{names.map((name) => <ChipButton key={name} emoji={<FoodPicture title={name} small />} label={name}
     accessibilityLabel={`살 것에 적기: ${name}`} disabled={busy} onPress={() => write(at, name)} />)}</View>;
   const row = ({ dish, have, missing, better, first }: DishMatch) => {
     const shown = open === dish.name;
     const from = have.map(nameOf).join(', ');
     return <View key={dish.name} style={styles.entry}>
-      <ListRow title={dish.name} detail={missing ? `${missing.join(' 또는 ')}만 있으면 돼요 · 있는 것: ${from}` : `있는 것: ${from}`} leading={<Emoji size={22}>{dishEmoji[dish.kind]}</Emoji>}
+      <ListRow title={dish.name} detail={missing ? `${missing.join(' 또는 ')}만 있으면 돼요 · 있는 것: ${from}` : `있는 것: ${from}`} leading={<FoodPicture title={dish.look} />}
         badge={first.length ? { text: `먼저 먹을 것 ${first.length}개`, tone: 'warn' } : undefined} onPress={() => { hush(); setOpen(shown ? null : dish.name); }} />
       {shown && <View role="group" accessibilityLabel={`${dish.name} 자세히`} style={styles.panel}>
         {first.length > 0 && <Body>{`먼저 먹을 것: ${first.map((item) => `${nameOf(item)} (${badgeText(item)})`).join(', ')}${first.some(isOver) ? '. 날짜가 지난 것은 상태를 먼저 확인하세요.' : ''}`}</Body>}

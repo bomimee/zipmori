@@ -238,6 +238,21 @@ test('the list shows what waits (the due consumables first, then the written lin
   expect(StyleSheet.flatten(chip('목록에서 지우기: 우유').props.style)).toMatchObject({ minHeight: 48 });
 });
 
+test('S24-Q each line has the picture of what it is, a bag when its name does not say, and is read as before', async () => {
+  const kept = { ...rice(), id: 's7', title: '시금치 한 단', stored: true };
+  server = list({ supplies: [brush, filter], items: [milk, { ...eggs, title: '대파' }], bought: [rice(), bulb(), kept] });
+  await show(view());
+  await waitFor(() => expect(box(labels.milk)).toBeTruthy());
+  const pictureOf = (row: Host) => {
+    const drawn = within(row).queryAllByTestId(/^food-/, { includeHiddenElements: true }).map((node) => node.props.testID);
+    // The tick of a bought line is no picture.
+    return [...drawn, ...within(row).queryAllByText(/^\p{Extended_Pictographic}/u, { includeHiddenElements: true }).map((node) => node.props.children)];
+  };
+  expect(screen.getAllByRole('checkbox').map(pictureOf)).toEqual([['🪥'], ['🛍️'], ['🥛'], ['food-scallion'], ['🌾'], ['💡'], ['food-spinach']]);
+  // Words alone are read, and shown to a screen reader.
+  expect(texts(box(labels.milk))).toEqual(['우유', '적은 사람: 아빠']);
+});
+
 test('with nothing to buy the list says so; the bought lines and their note show only when there are some', async () => {
   server = list();
   const shown = await show(view());
