@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Linking, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { coupangSearchUrl } from '@/features/consumables/consumables';
@@ -6,7 +6,7 @@ import { addFridgeItem, draftSuggestion, fridgeErrorMessage, undatedText, type F
 import { FoodPicture } from '@/features/fridge/FoodPicture';
 import { FridgeForm } from '@/features/fridge/FridgeForm';
 import { SplitQuestion } from '@/features/fridge/SplitQuestion';
-import { severalLimit, splitNames } from '@/features/fridge/severalThings';
+import { namesKept, severalLimit, splitNames } from '@/features/fridge/severalThings';
 import { countToPutAway, placeFor, usePutPlaces } from '@/features/fridge/putPlaces';
 import { useTimesThrown } from '@/features/fridge/useWaste';
 import { wasteHint } from '@/features/fridge/waste';
@@ -23,7 +23,7 @@ import {
   supplyDetail, supplyLink, supplySearchWords, waitingCount, withAdded, withBought, withRemoved, withReturned, withStored,
   type BoughtItem, type ShoppingItem, type ShoppingList, type ShoppingSupply,
 } from './shopping';
-import { addShoppingItems, writtenNotice } from './staples';
+import { addShoppingItems, partedNotice, splitShoppingItem, writtenNotice, type AddedItem } from './staples';
 import { StaplesCard } from './StaplesCard';
 import { useShoppingList } from './useShoppingList';
 
@@ -42,6 +42,7 @@ const STAPLES = 'staples';
  * put back. One command runs at a time; what it did shows at once and the list is then read again, so what the
  * others did meanwhile shows too. S24-N: a line says so when the household threw that food away again and again lately.
  * S24-Q: each line has the picture of what it is. S24-S: several things written in one go are asked about and written together.
+ * S24-T: a line that was kept as one and holds several names can be parted into a line for each.
  */
 export function ShoppingListView({ householdId, refreshSignal = 0, onOpenConsumable, onPutAway, onReadReceipt, onStored }: {
   householdId: string; refreshSignal?: number;
@@ -66,6 +67,10 @@ export function ShoppingListView({ householdId, refreshSignal = 0, onOpenConsuma
   const [draft, setDraft] = useState('');
   // The bought line whose form for the fridge is open (S24-B).
   const [storing, setStoring] = useState<string | null>(null);
+  // The line that is asked about: whether to part it (S24-T).
+  const [parting, setParting] = useState<string | null>(null);
+  const waitingItems = state.value?.items;
+  const namesOf = useMemo(() => new Map(waitingItems?.map((item) => [item.id, namesKept(item.title)])), [waitingItems]);
   const act = (at: string, work: () => Promise<Done>) => void run(async () => { await settle(at, change, work); });
 
   const edit = (next: string) => {
@@ -91,16 +96,15 @@ export function ShoppingListView({ householdId, refreshSignal = 0, onOpenConsuma
       };
     });
   });
+  /** The lines that were written for several names, on the list on screen. */
+  const withWritten = (list: ShoppingList, items: readonly AddedItem[]) => items.filter((item) => item.outcome === 'ADDED')
+    .reduce((now, { id, title }) => withAdded(now, { id, title, created_by: me ?? null }), list);
   // Several names in one step, `at` saying where they were asked for. One that waits on the list already is passed over.
   const writeAll = (at: string, titles: string[], written: () => void) => void run(async () => {
     const done = await settle(at, change, async () => {
       const input = { householdId, titles };
       const items = await addShoppingItems(input, request(at, input));
-      const added = items.filter((item) => item.outcome === 'ADDED');
-      return {
-        notice: writtenNotice(items),
-        change: (list: ShoppingList) => added.reduce((now, { id, title }) => withAdded(now, { id, title, created_by: me ?? null }), list),
-      };
+      return { notice: writtenNotice(items), change: (list: ShoppingList) => withWritten(list, items) };
     });
     if (done) written();
   });
@@ -138,6 +142,12 @@ export function ShoppingListView({ householdId, refreshSignal = 0, onOpenConsuma
     await removeShoppingItem(input, request('remove', input));
     return { notice: `목록에서 지웠어요: ${item.title}`, change: (list) => withRemoved(list, item.id) };
   });
+  const part = (item: ShoppingItem, titles: string[]) => act(rowOf.item(item), async () => {
+    const input = { householdId, itemId: item.id, titles };
+    const done = await splitShoppingItem(input, request('part', input));
+    // Whoever took the line off, it waits no longer.
+    return { notice: partedNotice(item.title, done), change: (list) => withWritten(withRemoved(list, item.id), done.items) };
+  });
   // S24-B: what was bought goes in the fridge under its own name unless it is changed in the form.
   const store = (line: BoughtItem, food: FridgeFood) => void run(async () => {
     const stored = await settle(rowOf.bought(line), change, async () => {
@@ -167,6 +177,8 @@ export function ShoppingListView({ householdId, refreshSignal = 0, onOpenConsuma
   const list = state.value;
   // Put in the fridge or put back, here or by someone else: the form does not open by itself when the line is bought again.
   if (storing !== null && list && !list.bought.some((line) => line.id === storing && line.stored === false)) setStoring(null);
+  // Parted, bought or taken off: it is not asked again by itself when the line is put back.
+  if (parting !== null && list && !list.items.some((item) => item.id === parting)) setParting(null);
   const failure = (text: string) => <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>{text}</Text>;
   /** Under the row that was pressed, while it is where it was. */
   const under = (row: string) => (said?.error && said.at === row ? failure(said.error) : null);
@@ -217,16 +229,25 @@ export function ShoppingListView({ householdId, refreshSignal = 0, onOpenConsuma
             {under(row)}
           </View>;
         })}
-        {list.items.map((item) => <View key={rowOf.item(item)} style={styles.entry}>
-          <View style={styles.line}>
-            <View style={styles.grow}>
-              <CheckRow title={item.title} detail={[itemDetail(item, me, names), wasteHint(item.title, thrown)].filter(Boolean).join(' · ')}
-                leading={<FoodPicture title={item.title} />} checked={false} disabled={busy} onPress={() => buy(item)} />
+        {list.items.map((item) => {
+          const parts = namesOf.get(item.id) ?? [];
+          return <View key={rowOf.item(item)} style={styles.entry}>
+            <View style={styles.line}>
+              <View style={styles.grow}>
+                <CheckRow title={item.title} detail={[itemDetail(item, me, names), wasteHint(item.title, thrown)].filter(Boolean).join(' · ')}
+                  leading={<FoodPicture title={item.title} />} checked={false} disabled={busy} onPress={() => buy(item)} />
+              </View>
+              <ChipButton stacked emoji="🗑️" label="지우기" accessibilityLabel={`목록에서 지우기: ${item.title}`} disabled={busy} onPress={() => remove(item)} />
             </View>
-            <ChipButton stacked emoji="🗑️" label="지우기" accessibilityLabel={`목록에서 지우기: ${item.title}`} disabled={busy} onPress={() => remove(item)} />
-          </View>
-          {under(rowOf.item(item))}
-        </View>)}
+            {parts.length > 0 && (parting === item.id
+              ? <SplitQuestion label={`${item.title} 나누기`} things={parts.map((title) => ({ title }))} busy={busy}
+                split={{ label: `${parts.length}개로 나누기`, onPress: () => part(item, parts) }}
+                other={{ label: '취소', accessibilityLabel: `${item.title} 나누기 취소`, onPress: () => setParting(null) }} />
+              : <View style={styles.chips}><ChipButton emoji="✂️" label={`${parts.length}개로 나누기`} accessibilityLabel={`${parts.length}개로 나누기: ${item.title}`} disabled={busy}
+                onPress={() => { hush(); setParting(item.id); }} /></View>)}
+            {under(rowOf.item(item))}
+          </View>;
+        })}
       </View> : <EmptyState emoji="🛒">살 것이 없어요. 필요한 것이 생기면 위에 적어 주세요.</EmptyState>}
     </Card>
     <Button variant="outline" label="🧾 영수증으로 산 것 표시하기" accessibilityLabel="영수증으로 산 것 표시하기" disabled={busy} onPress={onReadReceipt} />

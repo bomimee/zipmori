@@ -86,6 +86,18 @@ export function splitNames(written: string): string[] {
   return each.length > 1 ? each : [];
 }
 
+/** What is often made of, or tastes of, the thing named before it: 배추 김치, 딸기 우유, 치즈 피자. */
+const madeOf = /(?:김치|우유|요거트|요구르트|아이스크림|빵|과자|만두|피자|라면|국수|돈까스|햄|소시지|어묵|참치|식초|전분|쌀|^차)(?= |$)/;
+/**
+ * S24-T: the names in a line that was kept as one, when a button to part it belongs beside it for as long as it is there.
+ * Unlike while it is being written, a pair that may well be one thing is left alone unless more than a blank parts it.
+ */
+export function namesKept(title: string): string[] {
+  const names = splitNames(title);
+  const pair = names.length === 2 && names.join(' ') === title.normalize('NFC').trim().replace(/\s+/g, ' ');
+  return pair && madeOf.test(names[1]) ? [] : names;
+}
+
 /**
  * Each of several things as it goes in the fridge: where this person put it before or its name says, else the place that
  * was chosen, and with the date recommended for it. A date the person gave was given for all of them and stays on each.

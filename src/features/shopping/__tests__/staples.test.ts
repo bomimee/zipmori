@@ -1,7 +1,7 @@
 import { supabase } from '@/lib/supabase';
 import {
-  addShoppingItems, addStaple, getStaples, offeredStaples, parseAdded, parseStaples, removeStaple, splitStaples, stapleErrorMessage, withoutStaple, withStaple,
-  writtenNotice, type AddedItem, type Staple,
+  addShoppingItems, addStaple, getStaples, offeredStaples, parseAdded, parseStaples, partedNotice, removeStaple, splitShoppingItem, splitStaples, stapleErrorMessage,
+  withoutStaple, withStaple, writtenNotice, type AddedItem, type Staple,
 } from '../staples';
 import type { BoughtItem, ShoppingItem } from '../shopping';
 
@@ -86,6 +86,47 @@ test('what was written is said by its names, long ones cut short, with how many 
   expect(writtenNotice(written(['우유', '아주 긴 이름의 두루마리 휴지', '쌀', '두부']))).toBe('살 것에 4개를 적었어요: 우유, 아주 긴 이름의 두… 외 2개');
   expect(writtenNotice(written(['우유'], 2))).toBe('살 것에 적었어요: 우유. 이미 있던 2개는 그대로예요.');
   expect(writtenNotice(written([], 2))).toBe('모두 이미 살 것에 있어요.');
+});
+
+test('S24-T a line is parted by writing its names first and taking it off after, as one request', async () => {
+  const input = { householdId: 'home', itemId: 's1', titles: ['우유', '치즈'] };
+  const items = [{ id: 's8', title: '우유', outcome: 'ADDED' }, { id: 's9', title: '치즈', outcome: 'LISTED' }];
+  const written = answer({ household_id: 'home', items });
+  rpc().mockResolvedValueOnce(written).mockResolvedValueOnce(answer({ household_id: 'home', id: 's1', removed: true }));
+  await expect(splitShoppingItem(input, 'request-1')).resolves.toEqual({ parted: true, items });
+  const calls = [
+    ['add_shopping_items', { p_request_id: 'request-1', p_household_id: 'home', p_titles: ['우유', '치즈'] }],
+    ['remove_shopping_item', { p_request_id: 'request-1', p_household_id: 'home', p_item_id: 's1' }],
+  ];
+  expect(rpc().mock.calls).toEqual(calls);
+
+  // Cut off between the two: sent again it is the same, so the server writes nothing twice.
+  rpc().mockReset().mockResolvedValueOnce(written).mockResolvedValueOnce(answer(null, new TypeError('Network request failed')));
+  await expect(splitShoppingItem(input, 'request-1')).rejects.toThrow('Network');
+  expect(rpc().mock.calls).toEqual(calls);
+
+  // Bought or taken off by someone else meanwhile: that stays as they have it.
+  for (const refused of [{ code: 'PT409', message: 'ALREADY_BOUGHT' }, { code: 'PT404', message: 'NOT_FOUND' }]) {
+    rpc().mockReset().mockResolvedValueOnce(written).mockResolvedValueOnce(answer(null, refused));
+    await expect(splitShoppingItem(input, 'request-1')).resolves.toEqual({ parted: false, items });
+  }
+  // No room for the names: the line stays.
+  const full = { code: 'PT409', message: 'LIST_FULL' };
+  rpc().mockReset().mockResolvedValueOnce(answer(null, full));
+  await expect(splitShoppingItem(input, 'request-1')).rejects.toBe(full);
+  expect(rpc()).toHaveBeenCalledTimes(1);
+});
+
+test('S24-T what parting did is said by the names, and that someone was first', () => {
+  const items: AddedItem[] = [{ id: 'a', title: '우유', outcome: 'ADDED' }, { id: 'b', title: '치즈', outcome: 'ADDED' }, { id: 'c', title: '간장', outcome: 'ADDED' }];
+  const listed = items.map((line): AddedItem => ({ ...line, outcome: 'LISTED' }));
+  expect(partedNotice('우유 치즈 간장', { parted: true, items })).toBe('3개로 나눴어요: 우유, 치즈 외 1개');
+  expect(partedNotice('우유 치즈 간장', { parted: true, items: [listed[0], items[1], items[2]] })).toBe('3개로 나눴어요: 우유, 치즈 외 1개. 이미 있던 1개는 그대로예요.');
+  expect(partedNotice('우유 치즈 간장', { parted: false, items }))
+    .toBe('원래 줄은 그사이 다른 가족이 샀거나 지웠으니 목록을 확인해 주세요: 우유 치즈 간장. 살 것에 3개를 적었어요: 우유, 치즈 외 1개');
+  // Both parted it.
+  expect(partedNotice('우유 치즈 간장', { parted: false, items: listed }))
+    .toBe('원래 줄은 그사이 다른 가족이 샀거나 지웠으니 목록을 확인해 주세요: 우유 치즈 간장. 모두 이미 살 것에 있어요.');
 });
 
 test('a refusal is put into words', () => {

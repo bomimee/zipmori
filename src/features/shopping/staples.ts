@@ -1,6 +1,6 @@
 import { supabase } from '@/lib/supabase';
-import { errorCode, errorText } from '@/shared/errors';
-import { briefList, shoppingErrorMessage, type ShoppingList } from './shopping';
+import { errorCode, errorText, isStaleError } from '@/shared/errors';
+import { briefList, removeShoppingItem, shoppingErrorMessage, type ShoppingList } from './shopping';
 
 /*
  * S24-M: what the household often buys. The names are kept apart from what it has to buy now; the chosen ones are written
@@ -49,6 +49,13 @@ export function writtenNotice(items: readonly AddedItem[]): string {
     waiting ? `. 이미 있던 ${waiting}개는 그대로예요.` : ''}`;
 }
 
+/** What parting a line did. `parted` is false when someone else bought it or took it off first. */
+export function partedNotice(title: string, { parted, items }: { parted: boolean; items: readonly AddedItem[] }): string {
+  if (!parted) return `원래 줄은 그사이 다른 가족이 샀거나 지웠으니 목록을 확인해 주세요: ${title}. ${writtenNotice(items)}`;
+  const waiting = items.filter((item) => item.outcome === 'LISTED').length;
+  return `${items.length}개로 나눴어요: ${briefList(items.map((item) => item.title))}${waiting ? `. 이미 있던 ${waiting}개는 그대로예요.` : ''}`;
+}
+
 export const withStaple = (staples: Staple[], staple: Staple) => (staples.some(({ id }) => id === staple.id) ? staples : [...staples, staple]);
 export const withoutStaple = (staples: Staple[], id: string) => staples.filter((staple) => staple.id !== id);
 
@@ -84,4 +91,22 @@ export async function addShoppingItems(input: { householdId: string; titles: str
   const { data, error } = await requireSupabase().rpc('add_shopping_items', { p_request_id: requestId, p_household_id: input.householdId, p_titles: input.titles });
   if (error) throw error;
   return parseAdded(data);
+}
+/**
+ * S24-T: a line that holds several names becomes a line for each. The names are written first and the line is taken off
+ * after, as the same request: cut off in between nothing is lost, and sent again nothing is written twice. Whoever bought
+ * the line or took it off first is not undone (`parted` is false).
+ */
+export async function splitShoppingItem(
+  input: { householdId: string; itemId: string; titles: string[] }, requestId: string,
+): Promise<{ parted: boolean; items: AddedItem[] }> {
+  const { householdId, itemId, titles } = input;
+  const items = await addShoppingItems({ householdId, titles }, requestId);
+  try {
+    await removeShoppingItem({ householdId, itemId }, requestId);
+    return { parted: true, items };
+  } catch (error) {
+    if (!isStaleError(error)) throw error;
+    return { parted: false, items };
+  }
 }

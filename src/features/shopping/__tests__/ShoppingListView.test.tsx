@@ -11,7 +11,7 @@ import {
   addShoppingItem, buyConsumableSupply, buyShoppingItem, createShoppingRequestId, getShoppingList, removeShoppingItem, returnShoppingItem,
   type BoughtItem, type ShoppingItem, type ShoppingList, type ShoppingSupply,
 } from '../shopping';
-import { addShoppingItems, getStaples } from '../staples';
+import { addShoppingItems, getStaples, splitShoppingItem } from '../staples';
 
 // Real Reusables components; only the Supabase API boundary is replaced.
 jest.setTimeout(30_000);
@@ -25,7 +25,7 @@ jest.mock('../shopping', () => ({
   buyConsumableSupply: jest.fn(), returnShoppingItem: jest.fn(), removeShoppingItem: jest.fn(), createShoppingRequestId: jest.fn(),
 }));
 // The names the household often buys have their own test (StaplesCard.test.tsx); here there are none to see.
-jest.mock('../staples', () => ({ ...jest.requireActual('../staples'), getStaples: jest.fn(), addShoppingItems: jest.fn() }));
+jest.mock('../staples', () => ({ ...jest.requireActual('../staples'), getStaples: jest.fn(), addShoppingItems: jest.fn(), splitShoppingItem: jest.fn() }));
 jest.mock('@/features/fridge/fridge', () => ({ ...jest.requireActual('@/features/fridge/fridge'), addFridgeItem: jest.fn() }));
 jest.mock('@/features/fridge/waste', () => ({ ...jest.requireActual('@/features/fridge/waste'), getWaste: jest.fn() }));
 
@@ -1110,4 +1110,104 @@ test('S24-S what is typed while several are being written stays; one name may be
   await fireEvent.press(addButton());
   expect(fieldError()).toBe('살 것은 60자까지 적을 수 있어요.');
   expect(addShoppingItem).not.toHaveBeenCalled();
+});
+
+describe('S24-T a line kept as one that holds several names', () => {
+  const joined: ShoppingItem = { id: 'joined', title: '우유 건전지 치즈 간장', created_by: 'mom-account' };
+  const open = '4개로 나누기: 우유 건전지 치즈 간장';
+  const question = () => screen.queryByLabelText('우유 건전지 치즈 간장 나누기');
+  const waiting = () => (controls('살 것') ?? []).filter((name) => name.startsWith('[')).map((name) => name.slice(4).split(' 샀어요')[0]);
+  /** As the server and the two commands do it; `first`: what someone else did to the line meanwhile. */
+  const parts = (first?: () => void) => async ({ itemId, titles }: { itemId: string; titles: string[] }) => {
+    first?.();
+    const items = titles.map((title) => {
+      const there = server.items.find((line) => line.title === title);
+      if (there) return { id: there.id, title, outcome: 'LISTED' as const };
+      server.items.push({ id: `s${++lines}`, title, created_by: 'me-account' });
+      return { id: `s${lines}`, title, outcome: 'ADDED' as const };
+    });
+    const parted = server.items.some((line) => line.id === itemId);
+    server.items = server.items.filter((line) => line.id !== itemId);
+    return { parted, items };
+  };
+  beforeEach(() => {
+    jest.mocked(splitShoppingItem).mockImplementation(parts());
+    server = list({ items: [joined, milk, { id: 'kimchi', title: '배추 김치', created_by: 'me-account' }] });
+  });
+
+  test('is asked about under the line, and becomes a line for each', async () => {
+    await show(view());
+    // Only this line has the button: neither one name nor a pair that may be one thing.
+    await waitFor(() => expect(controls('살 것')).toEqual([
+      '[ ] 우유 건전지 치즈 간장 샀어요, 적은 사람: 엄마', '목록에서 지우기: 우유 건전지 치즈 간장', open,
+      ...rows.milk, '[ ] 배추 김치 샀어요, 적은 사람: 나', '목록에서 지우기: 배추 김치',
+    ]));
+    expect(within(chip(open)).getByText('4개로 나누기')).toBeTruthy();
+
+    // Nothing is parted before the answer.
+    await fireEvent.press(chip(open));
+    expect(within(within(question()!).getByLabelText('나눠 적을 것')).getAllByLabelText(/./).map((node) => node.props.accessibilityLabel)).toEqual(['우유', '건전지', '치즈', '간장']);
+    expect(screen.queryByRole('button', { name: open })).toBeNull();
+    await fireEvent.press(chip('우유 건전지 치즈 간장 나누기 취소'));
+    expect(question()).toBeNull();
+    expect(splitShoppingItem).not.toHaveBeenCalled();
+
+    // A failure is said under the line, which stays as it was; pressed again it is the same request.
+    await fireEvent.press(chip(open));
+    jest.mocked(splitShoppingItem).mockRejectedValueOnce(offline());
+    await fireEvent.press(chip('4개로 나누기'));
+    // The first button of the question is called by its own words.
+    await waitFor(() => expect(controls('살 것')!.slice(0, 5)).toEqual([
+      '[ ] 우유 건전지 치즈 간장 샀어요, 적은 사람: 엄마', '목록에서 지우기: 우유 건전지 치즈 간장', undefined, '우유 건전지 치즈 간장 나누기 취소', `! ${offlineText}`]));
+
+    holdReads();
+    await fireEvent.press(chip('4개로 나누기'));
+    // Shown at once, before the list is read again. What waited already is not there twice.
+    await waitFor(() => expect(waiting()).toEqual(['우유', '배추 김치', '건전지', '치즈', '간장']));
+    expect(box('건전지 샀어요, 적은 사람: 나')).toBeTruthy();
+    const sent = [{ householdId: 'home', itemId: 'joined', titles: ['우유', '건전지', '치즈', '간장'] }, 'request-1'];
+    expect(mocked(splitShoppingItem).mock.calls).toEqual([sent, sent]);
+    expect(said()).toEqual(['4개로 나눴어요: 우유, 건전지 외 2개. 이미 있던 1개는 그대로예요.']);
+    expect(alerts()).toEqual([]);
+    expect(question()).toBeNull();
+    await releaseReads();
+    expect(getShoppingList).toHaveBeenCalledTimes(2);
+    expect(waiting()).toEqual(['우유', '배추 김치', '건전지', '치즈', '간장']);
+  });
+
+  test('says so when someone else bought it first, and everything waits while it is parted', async () => {
+    jest.mocked(splitShoppingItem).mockImplementation(parts(() => {
+      server.items = server.items.filter((line) => line.id !== 'joined');
+      server.bought.unshift({ id: 'joined', title: joined.title, consumable_id: null, bought_by: 'dad-account', bought_at: hoursAgo(0) });
+    }));
+    server.items.push({ id: 'pair', title: '두부, 콩나물', created_by: 'me-account' });
+    await show(view());
+    await fireEvent.press(await screen.findByRole('button', { name: open }));
+    // Asked under the line that was pressed, not under the other.
+    expect(question()).toBeTruthy();
+    expect(screen.queryByLabelText('두부, 콩나물 나누기')).toBeNull();
+    const release = pause(splitShoppingItem);
+    await fireEvent.press(chip('4개로 나누기'));
+    for (const control of [...senders(), chip('4개로 나누기'), chip('우유 건전지 치즈 간장 나누기 취소'), chip('2개로 나누기: 두부, 콩나물')]) expect(control).toBeDisabled();
+    await release();
+    await waitFor(() => expect(controls('산 것')).toEqual(['[x] 우유 건전지 치즈 간장 샀어요, 산 사람: 아빠 · 오늘']));
+    expect(waiting()).toEqual(['우유', '배추 김치', '두부, 콩나물', '건전지', '치즈', '간장']);
+    expect(said()).toEqual(['원래 줄은 그사이 다른 가족이 샀거나 지웠으니 목록을 확인해 주세요: 우유 건전지 치즈 간장. 살 것에 3개를 적었어요: 건전지, 치즈 외 1개. 이미 있던 1개는 그대로예요.']);
+  });
+
+  test('is not asked by itself when the line comes back, and the button takes back what was said', async () => {
+    await show(view());
+    await fireEvent.press(await screen.findByRole('button', { name: open }));
+    await fireEvent.press(box('우유 건전지 치즈 간장 샀어요, 적은 사람: 엄마'));
+    await waitFor(() => expect(controls('산 것')).toEqual([`[x] ${labels.mine(joined.title)}`]));
+    // What was bought is parted in the fridge.
+    expect(screen.queryByRole('button', { name: open })).toBeNull();
+    await fireEvent.press(box(labels.mine(joined.title), true));
+    await waitFor(() => expect(waiting()).toContain(joined.title));
+    expect(question()).toBeNull();
+    expect(said()).toEqual([`다시 살 것으로 옮겼어요: ${joined.title}`]);
+    await fireEvent.press(chip(open));
+    expect(question()).toBeTruthy();
+    expect(said()).toEqual([]);
+  });
 });
