@@ -181,22 +181,51 @@ test('what is put in shows although another place was being looked at; a date th
   expect(rows()).toEqual(['요구르트', '우유', '만두', '쌀', '두부']);
 });
 
+test('S24-R a round mark at the end of a row is what it was eaten by, and thrown away by past its date; the screen says what they mean', async () => {
+  server = [yogurt, milk];
+  const view1 = await render(view());
+  await shown(2);
+  const marksOf = (title: string) => within(button(`다 먹었어요: ${title}`).parent!).getAllByRole('button')
+    .map((node) => [node.props.accessibilityLabel, within(node).getByText(/./, { includeHiddenElements: true }).props.children]);
+  expect(marksOf('요구르트')).toEqual([['다 먹었어요: 요구르트', '✓'], ['버렸어요: 요구르트', '🗑️']]);
+  expect(marksOf('우유')).toEqual([['다 먹었어요: 우유', '✓']]);
+  expect(screen.getByText('소비기한이 가까운 것부터 보여요. 줄을 누르면 고치고, 다 먹었으면 ✓, 버렸으면 🗑️를 눌러 주세요.')).toBeTruthy();
+  // They stand beside the row.
+  const pair = button('다 먹었어요: 요구르트').parent!;
+  for (const line of [pair, pair.parent!]) expect(StyleSheet.flatten(line.props.style)).toMatchObject({ flexDirection: 'row' });
+  // The one whose question is open is marked, and the question says which it was.
+  const on = () => ['다 먹었어요: 요구르트', '버렸어요: 요구르트', '다 먹었어요: 우유'].map((name) => button(name).props.accessibilityState.selected);
+  expect(on()).toEqual([false, false, false]);
+  await fireEvent.press(button('버렸어요: 요구르트'));
+  expect(on()).toEqual([false, true, false]);
+  expect(within(screen.getByLabelText('요구르트 버렸어요')).getByText('버렸어요. 장보기에 다시 적을까요?')).toBeTruthy();
+  await fireEvent.press(button('다 먹었어요: 요구르트'));
+  expect(on()).toEqual([true, false, false]);
+  expect(within(screen.getByLabelText('요구르트 다 먹었어요')).getByText('다 먹었어요. 장보기에 다시 적을까요?')).toBeTruthy();
+  await view1.unmount();
+  // With nothing past its date there is no such mark to explain.
+  server = [milk];
+  await render(view());
+  await shown(1);
+  expect(screen.getByText('소비기한이 가까운 것부터 보여요. 줄을 누르면 고치고, 다 먹었으면 ✓를 눌러 주세요.')).toBeTruthy();
+});
+
 test('finishing asks whether to buy it again; either answer takes it out, and it can be left as it was', async () => {
   await render(view());
   await shown();
   await fireEvent.press(button('다 먹었어요: 우유'));
-  expect(screen.getByText('장보기에 다시 적을까요?')).toBeTruthy();
+  expect(screen.getByText('다 먹었어요. 장보기에 다시 적을까요?')).toBeTruthy();
   expect(finishFridgeItem).not.toHaveBeenCalled();
   await fireEvent.press(button('우유 다 먹었어요 취소'));
-  expect(screen.queryByText('장보기에 다시 적을까요?')).toBeNull();
+  expect(screen.queryByText('다 먹었어요. 장보기에 다시 적을까요?')).toBeNull();
   expect(rows()).toContain('우유');
   // Pressing the row's button again closes the question too, and one row is asked about at a time.
   await fireEvent.press(button('다 먹었어요: 우유'));
   await fireEvent.press(button('다 먹었어요: 우유'));
-  expect(screen.queryByText('장보기에 다시 적을까요?')).toBeNull();
+  expect(screen.queryByText('다 먹었어요. 장보기에 다시 적을까요?')).toBeNull();
   await fireEvent.press(button('다 먹었어요: 쌀'));
   await fireEvent.press(button('다 먹었어요: 우유'));
-  expect(screen.getAllByText('장보기에 다시 적을까요?')).toHaveLength(1);
+  expect(screen.getAllByText('다 먹었어요. 장보기에 다시 적을까요?')).toHaveLength(1);
   await fireEvent.press(button('우유 장보기에 적기'));
   await shown(3);
   expect(jest.mocked(finishFridgeItem).mock.calls).toEqual([[{ householdId: 'home', itemId: 'f2', buyAgain: true, thrownAway: false }, 'request-1']]);
@@ -315,7 +344,7 @@ test('a fridge that cannot be read says why and can be asked for again; shown ag
 test('S24-J-A a vegetable comes with a recommended date, which follows the name and can be changed or left out', async () => {
   await render(view());
   await shown();
-  expect(screen.getByText('소비기한이 가까운 것부터 보여요. 누르면 고치거나 지울 수 있어요.')).toBeTruthy();
+  expect(screen.getByText(/^소비기한이 가까운 것부터 보여요\. /)).toBeTruthy();
   const best = (days: number) => screen.queryByText(`권장 날짜는 ${formatDay(addDays(today, days), today)}까지예요. 포장에 적힌 날짜가 있으면 그 날짜로 바꿔 주세요.`);
   await fireEvent.changeText(field(), '시금치');
   expect(best(3)).toBeTruthy();
@@ -331,7 +360,7 @@ test('S24-J-A a vegetable comes with a recommended date, which follows the name 
   expect(jest.mocked(addFridgeItem).mock.calls).toEqual([[{ householdId: 'home', title: '시금치', place: 'FRIDGE', useBy: addDays(today, 3), suggested: true, boughtOn: today }, 'request-1']]);
   expect(said()).toEqual(['냉장고에 넣었어요: 시금치']);
   expect(button(`시금치, 냉장 · 권장 ${formatDay(addDays(today, 3), today)}까지 · D-7`)).toBeTruthy();
-  expect(screen.getByText('소비기한이나 권장 날짜가 가까운 것부터 보여요. 누르면 고치거나 지울 수 있어요.')).toBeTruthy();
+  expect(screen.getByText(/^소비기한이나 권장 날짜가 가까운 것부터 보여요\. /)).toBeTruthy();
 
   // Left out it is offered again; taken again it is the recommended one.
   await fireEvent.changeText(field(), '당근');
@@ -403,7 +432,7 @@ test('S24-K-A what is past its date can be said to be thrown away; a recommended
   expect(['요구르트', '시금치', '우유'].map((title) => !!maybe(`버렸어요: ${title}`))).toEqual([true, true, false]);
 
   await fireEvent.press(button('버렸어요: 요구르트'));
-  expect(within(screen.getByLabelText('요구르트 버렸어요')).getByText('장보기에 다시 적을까요?')).toBeTruthy();
+  expect(within(screen.getByLabelText('요구르트 버렸어요')).getByText('버렸어요. 장보기에 다시 적을까요?')).toBeTruthy();
   expect(finishFridgeItem).not.toHaveBeenCalled();
   // The other answer asks the same under its own name, one at a time; pressed again it closes.
   await fireEvent.press(button('다 먹었어요: 요구르트'));
@@ -411,10 +440,10 @@ test('S24-K-A what is past its date can be said to be thrown away; a recommended
   expect(screen.getByLabelText('요구르트 다 먹었어요')).toBeTruthy();
   await fireEvent.press(button('버렸어요: 요구르트'));
   await fireEvent.press(button('요구르트 버렸어요 취소'));
-  expect(screen.queryByText('장보기에 다시 적을까요?')).toBeNull();
+  expect(screen.queryByText('버렸어요. 장보기에 다시 적을까요?')).toBeNull();
   await fireEvent.press(button('버렸어요: 요구르트'));
   await fireEvent.press(button('버렸어요: 요구르트'));
-  expect(screen.queryByText('장보기에 다시 적을까요?')).toBeNull();
+  expect(screen.queryByText('버렸어요. 장보기에 다시 적을까요?')).toBeNull();
 
   await fireEvent.press(button('버렸어요: 요구르트'));
   await fireEvent.press(button('요구르트 장보기에 적기'));
@@ -544,7 +573,7 @@ test('S24-N food that is not past its date can be said to be thrown away from it
   await fireEvent.press(button('버렸어요: 우유'));
   // Asked in the form, where the button was: closing the form would move the question off the screen.
   const question = () => within(screen.getByLabelText('우유 고치기')).queryByLabelText('우유 버렸어요');
-  expect(within(question()!).getByText('장보기에 다시 적을까요?')).toBeTruthy();
+  expect(within(question()!).getByText('버렸어요. 장보기에 다시 적을까요?')).toBeTruthy();
   expect(maybe('버렸어요: 우유')).toBeNull();
   await fireEvent.press(button('우유 버렸어요 취소'));
   expect(question()).toBeNull();

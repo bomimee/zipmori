@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native';
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
-import { Button, ChipButton, ChoiceGroup, EmptyState, Feedback, ListRow, MultiChoiceGroup, PictureChoiceGroup, PillButton, ToggleRow } from '../components';
+import { Button, ChipButton, ChoiceGroup, EmptyState, Feedback, ListRow, MultiChoiceGroup, PictureChoiceGroup, PillButton, RoundButton, ToggleRow } from '../components';
 import { colors } from '../theme';
 
 test('disabled action cannot be submitted', async () => {
@@ -99,6 +99,29 @@ test('S24-H a list row whose thing is done is crossed out and muted, and still o
   expect(style()).toMatchObject({ textDecorationLine: 'line-through', color: colors.muted });
   await fireEvent.press(screen.getByRole('button', { name: '설거지, 오늘 · 완료' }));
   expect(onPress).toHaveBeenCalledTimes(1);
+});
+test('S24-R a round button is a circle of 48 with one mark, read by its label, and filled while what it opened is open', async () => {
+  const onPress = jest.fn();
+  const view = await render(<RoundButton mark="✓" accessibilityLabel="다 먹었어요: 우유" onPress={onPress} />);
+  const round = () => screen.getByRole('button', { name: '다 먹었어요: 우유' });
+  const mark = () => StyleSheet.flatten(screen.getByText('✓', { includeHiddenElements: true }).props.style);
+  // The same on the web: neither the padding nor the height of the button's classes is left.
+  expect(sizeClasses(round())).toEqual(['h-auto', 'px-0', 'py-0', 'sm:h-auto']);
+  const looks = () => String(round().props.className).split(' ').filter((name) => /^(rounded|bg|border)-/.test(name)).sort();
+  expect(looks()).toEqual(['bg-card', 'border-border', 'rounded-full']);
+  expect(StyleSheet.flatten(round().props.style)).toMatchObject({ width: 48, height: 48, minWidth: 48, minHeight: 48, borderRadius: 24, paddingHorizontal: 0, backgroundColor: colors.surface });
+  expect(screen.queryByText('✓')).toBeNull();
+  expect([mark().color, round().props.accessibilityState]).toEqual([colors.primary, { selected: false, disabled: false }]);
+  await fireEvent.press(round());
+  expect(onPress).toHaveBeenCalledTimes(1);
+  await view.rerender(<RoundButton mark="✓" accessibilityLabel="다 먹었어요: 우유" selected onPress={onPress} />);
+  expect(StyleSheet.flatten(round().props.style)).toMatchObject({ backgroundColor: colors.soft, borderColor: colors.primary });
+  expect(looks()).toEqual(['bg-secondary', 'border-primary', 'rounded-full']);
+  expect(round().props.accessibilityState).toEqual({ selected: true, disabled: false });
+  await view.rerender(<RoundButton mark="✓" accessibilityLabel="다 먹었어요: 우유" disabled onPress={onPress} />);
+  await fireEvent.press(round());
+  expect(onPress).toHaveBeenCalledTimes(1);
+  expect(StyleSheet.flatten(round().props.style)).toMatchObject({ opacity: 0.45 });
 });
 test('S23-D a stacked chip is narrow: the picture above its word, 48 or more each way, and the plain chip stays as it was', async () => {
   const onThank = jest.fn();

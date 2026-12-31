@@ -49,6 +49,19 @@ export function ChipButton({ emoji, label, note = '', accessibilityLabel, onPres
     </View>
   </ReusableButton>;
 }
+/**
+ * S24-R: one mark in a circle at the end of a row, for what is done to the rows of a list again and again. The label says
+ * to a screen reader what it does; for the eye the screen says once what the mark means. `selected`: what it opened is open.
+ */
+export function RoundButton({ mark, accessibilityLabel, selected = false, disabled = false, onPress }: {
+  mark: string; accessibilityLabel: string; selected?: boolean; disabled?: boolean; onPress: () => void;
+}) {
+  // The classes as in ChipButton: on the web those of the button would beat the shape and colors of the style.
+  return <ReusableButton variant="outline" className={`h-auto rounded-full px-0 py-0 sm:h-auto ${selected ? 'border-primary bg-secondary' : 'bg-card'}`} accessibilityRole="button" accessibilityLabel={accessibilityLabel} {...a11yState({ selected, disabled })}
+    disabled={disabled} onPress={onPress} style={[styles.choice, styles.outlineButton, styles.round, selected && styles.roundOn, disabled && { opacity: 0.45 }]}>
+    <Text accessible={false} importantForAccessibility="no" accessibilityElementsHidden aria-hidden style={styles.roundMark}>{mark}</Text>
+  </ReusableButton>;
+}
 /** S22-I: a pressable picture tile with its name and short badges, two to a row (e.g. the places inside a place). */
 export function TileButton({ emoji, title, badges = [], accessibilityLabel, onPress }: {
   emoji: string; title: string; badges?: string[]; accessibilityLabel?: string; onPress: () => void;
@@ -274,4 +287,7 @@ const styles = StyleSheet.create({
   // 48: the touch size of every button (the design's 44px chips are drawn at 48, DECISIONS '디자인 방향').
   // S21-O: one-letter choices ('월', '나') were 45~47px wide on the web; the touch area is 48 both ways.
   choice: { minHeight: 48, minWidth: 48, paddingHorizontal: 16, borderRadius: 24 },
+  round: { width: 48, height: 48, paddingHorizontal: 0, paddingVertical: 0 },
+  roundOn: { backgroundColor: colors.soft, borderColor: colors.primary },
+  roundMark: { fontSize: 20, lineHeight: 26, fontWeight: '700', color: colors.primary },
 });
