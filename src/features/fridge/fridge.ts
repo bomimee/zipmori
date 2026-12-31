@@ -2,7 +2,7 @@ import { randomUUID } from 'expo-crypto';
 import { brief, checkTitle, shoppingListLimit } from '@/features/shopping/shopping';
 import { supabase } from '@/lib/supabase';
 import { addDays, addMonths, daysBetween, dDay, formatDay, householdToday, isCalendarDate } from '@/shared/dates';
-import { commonErrorMessage, errorCode, errorText } from '@/shared/errors';
+import { commonErrorMessage, errorCode, errorText, isStaleError } from '@/shared/errors';
 import type { DayPreset } from '@/shared/ui/DateField';
 import { keepsFor, suggestDay, type Suggestion } from './foodGuide';
 
@@ -310,6 +310,25 @@ export async function updateFridgeItem(
   if (errorCode(error) === 'PGRST202') ({ data, error } = await send(input.suggested && input.useBy !== input.recommended ? { p_use_by: null } : {}));
   if (error) throw error;
   return parseFridgeReceipt(data);
+}
+
+/**
+ * S24-S: a kept item that is several things becomes them: the others are put in and the item is then the first of them,
+ * so nothing is lost when it stops on the way. Sent again with the same request it does each of the two once.
+ * `parted` is false when someone else changed or took out the item meanwhile: it is then as they left it.
+ */
+export async function splitFridgeItem(
+  input: { householdId: string; item: Pick<FridgeItem, 'id' | 'version' | 'use_by' | 'suggested'>; foods: readonly FridgeFood[] }, requestId: string,
+): Promise<{ parted: boolean; first: FridgeItem | null; others: (FridgeItem | null)[] }> {
+  const { householdId, item: { id, version, use_by, suggested }, foods: [food, ...rest] } = input;
+  const others = (await putFridgeItems({ householdId, foods: rest }, requestId)).map((answer) => answer.item);
+  try {
+    const first = await updateFridgeItem({ householdId, itemId: id, version, recommended: suggested ? use_by : null, ...food }, requestId);
+    return { parted: true, first, others };
+  } catch (error) {
+    if (!isStaleError(error)) throw error;
+    return { parted: false, first: null, others };
+  }
 }
 
 /**

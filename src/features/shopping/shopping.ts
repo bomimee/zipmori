@@ -130,12 +130,16 @@ export const brief = (title: string) => {
   const letters = [...title];
   return letters.length > briefLength ? `${letters.slice(0, briefLength).join('')}…` : title;
 };
-/** The second line of the home row, e.g. "살 것 4개 · 정수기 필터, 우유 외 2개": the first two, long names cut short. */
+/** Several names in a line, e.g. "정수기 필터, 우유 외 2개": the first two, long ones cut short. */
+export function briefList(titles: readonly string[]) {
+  const more = titles.length - 2;
+  return `${titles.slice(0, 2).map(brief).join(', ')}${more > 0 ? ` 외 ${more}개` : ''}`;
+}
+/** The second line of the home row, e.g. "살 것 4개 · 정수기 필터, 우유 외 2개". */
 export function shoppingRowDetail(list: Pick<ShoppingList, 'supplies' | 'items'>) {
   const titles = [...list.supplies, ...list.items].map((entry) => entry.title);
   if (!titles.length) return '살 것이 없어요. 필요한 것을 적어 두세요';
-  const more = titles.length - 2;
-  return `살 것 ${titles.length}개 · ${titles.slice(0, 2).map(brief).join(', ')}${more > 0 ? ` 외 ${more}개` : ''}`;
+  return `살 것 ${titles.length}개 · ${briefList(titles)}`;
 }
 
 /**
