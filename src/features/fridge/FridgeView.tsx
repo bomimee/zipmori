@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { shoppingTitleLimit } from '@/features/shopping/shopping';
 import { householdToday } from '@/shared/dates';
 import { FIELD, useRowCommands } from '@/shared/rowCommands';
-import { Body, Button, Card, ChipButton, Emoji, EmptyState, Heading, ListRow, PillButton, StatusMessage } from '@/shared/ui/components';
+import { Body, Button, Card, Emoji, EmptyState, Heading, ListRow, PillButton, RoundButton, StatusMessage } from '@/shared/ui/components';
 import { QuickAddField } from '@/shared/ui/QuickAddField';
 import { colors } from '@/shared/ui/theme';
 import {
@@ -28,6 +28,7 @@ const goneWords = { FINISH: '다 먹었어요', DISCARD: '버렸어요' };
  * the rest and what has no date are apart, and what is past a date can be said to be thrown away. S24-K-B: a vegetable
  * or fruit is asked when it was bought, today unless said otherwise, and one that went in without a date can be given the
  * day later. S24-N: what is thrown away is remembered, also when it was not past its date yet, to be looked back on.
+ * S24-R: a round mark at the end of a row says that it was eaten or thrown away; what was pressed is said in the question.
  */
 export function FridgeView({ householdId, refreshSignal = 0, onReadReceipt, onReview, onCook }: {
   householdId: string; refreshSignal?: number;
@@ -100,6 +101,7 @@ export function FridgeView({ householdId, refreshSignal = 0, onReadReceipt, onRe
   const places = fridgePlaces.map((place) => ({ ...place, count: items?.filter((item) => item.place === place.value).length ?? 0 })).filter((place) => place.count);
   const looking = places.length > 1 && places.some((place) => place.value === shown) ? shown : null;
   const rows = items?.filter((item) => looking === null || item.place === looking) ?? [];
+  const marks = rows.some(isOver) ? '다 먹었으면 ✓, 버렸으면 🗑️를 눌러 주세요.' : '다 먹었으면 ✓를 눌러 주세요.';
   const groups = fridgeGroups.map((group) => ({ ...group, rows: rows.filter((item) => groupOf(item) === group.value) })).filter((group) => group.rows.length);
   // Above the list: what a command did, and a failure whose row is no longer shown.
   const above = said && said.at !== FIELD && !rows.some((item) => item.id === said.at) ? said : null;
@@ -124,7 +126,7 @@ export function FridgeView({ householdId, refreshSignal = 0, onReadReceipt, onRe
     <Card>
       <Heading>{items.length ? `냉장고에 있는 것 ${items.length}개` : '냉장고에 있는 것'}</Heading>
       {items.length ? <>
-        <Body>{`${items.some((item) => item.suggested) ? '소비기한이나 권장 날짜가' : '소비기한이'} 가까운 것부터 보여요. 누르면 고치거나 지울 수 있어요.`}</Body>
+        <Body>{`${items.some((item) => item.suggested) ? '소비기한이나 권장 날짜가' : '소비기한이'} 가까운 것부터 보여요. 줄을 누르면 고치고, ${marks}`}</Body>
         {!!onCook && <Button variant="outline" label="🍳 있는 것으로 해먹을 요리 보기" accessibilityLabel="있는 것으로 해먹을 요리 보기" disabled={busy} onPress={onCook} />}
         {places.length > 1 && <View style={styles.chips}>
           <PillButton label="전체" accessibilityLabel="전체 칸 보기" selected={looking === null} onPress={() => setShown(null)} />
@@ -143,10 +145,10 @@ export function FridgeView({ householdId, refreshSignal = 0, onReadReceipt, onRe
               const open = panel?.id === item.id ? panel.kind : null;
               const over = isOver(item);
               const mark = badgeText(item);
-              const gone = (kind: Gone, emoji: string) => <ChipButton stacked={!over} emoji={emoji} label={goneWords[kind]}
-                accessibilityLabel={`${goneWords[kind]}: ${item.title}`} disabled={busy} onPress={() => toggle(item, kind)} />;
+              const gone = (kind: Gone, mark: string) => <RoundButton mark={mark} accessibilityLabel={`${goneWords[kind]}: ${item.title}`}
+                selected={open === kind} disabled={busy} onPress={() => toggle(item, kind)} />;
               const question = (kind: Gone, onCancel: () => void) => <View role="group" accessibilityLabel={`${item.title} ${goneWords[kind]}`} style={styles.panel}>
-                <Text style={styles.question}>장보기에 다시 적을까요?</Text>
+                <Text style={styles.question}>{`${goneWords[kind]}. 장보기에 다시 적을까요?`}</Text>
                 <Body>어느 쪽이든 냉장고에서 빠져요.</Body>
                 <View style={styles.chips}>
                   <Button label="장보기에 적기" accessibilityLabel={`${item.title} 장보기에 적기`} disabled={busy} onPress={() => finish(item, true, kind === 'DISCARD')} />
@@ -154,15 +156,17 @@ export function FridgeView({ householdId, refreshSignal = 0, onReadReceipt, onRe
                   <Button variant="outline" label="취소" accessibilityLabel={`${item.title} ${goneWords[kind]} 취소`} disabled={busy} onPress={onCancel} />
                 </View>
               </View>;
-              return <View key={item.id} style={[styles.entry, over && styles.entryOver]}>
+              return <View key={item.id} style={styles.entry}>
                 <View style={styles.line}>
                   <View style={styles.grow}>
                     <ListRow title={item.title} detail={fridgeDetail(item, today)} badge={mark ? { text: mark, tone: group.value === 'PAST' ? 'danger' : 'warn' } : undefined}
                       leading={<FoodPicture title={item.title} place={item.place} />} disabled={busy} onPress={() => toggle(item, 'EDIT')} />
                   </View>
-                  {!over && gone('FINISH', '🍽️')}
+                  <View style={styles.marks}>
+                    {gone('FINISH', '✓')}
+                    {over && gone('DISCARD', '🗑️')}
+                  </View>
                 </View>
-                {over && <View style={styles.chips}>{gone('FINISH', '🍽️')}{gone('DISCARD', '🗑️')}</View>}
                 {open !== null && open !== 'EDIT' && question(open, () => setPanel(null))}
                 {open === 'EDIT' && <FridgeForm label={`${item.title} 고치기`} initial={draftOf(item)} suggest={keptSuggestion(item)} saveLabel="저장" busy={busy}
                   onSave={(food) => save(item, food)} onCancel={() => setPanel(null)}>
@@ -188,12 +192,11 @@ const styles = StyleSheet.create({
   error: { color: colors.danger },
   list: { gap: 8 },
   entry: { gap: 8 },
-  // Its buttons are under the row, so they are kept from the next one.
-  entryOver: { marginBottom: 8 },
   group: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 },
   groupTitle: { flexShrink: 1, fontSize: 16, fontWeight: '700', color: colors.text },
   line: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   grow: { flex: 1 },
+  marks: { flexDirection: 'row', gap: 4 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   panel: { gap: 8, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.background },
   question: { fontSize: 16, fontWeight: '600', color: colors.text },
