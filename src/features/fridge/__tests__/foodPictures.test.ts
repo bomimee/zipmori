@@ -27,3 +27,15 @@ test('S24-P only what looks like lettuce is shown as lettuce, and a name that sa
   for (const { value } of fridgePlaces) for (const title of ['엄마가 부탁한 그것', '우유 거품기', '???', '']) expect([title, say(foodPicture(title, value))]).toEqual([title, placeEmoji(value)]);
   expect(fridgePlaces.map(({ emoji }) => emoji)).toEqual(['🧊', '❄️', '🥫']);
 });
+
+test('S24-Q a thing to buy that is no food has its own look where there is one, and else a bag, never another thing', () => {
+  const toBuy = (title: string) => say(foodPicture(title));
+  const said: Record<string, string> = {
+    '우유 2개': '🥛', '시금치 한 단': 'spinach', '두루마리휴지 30롤': '🧻', '물티슈': '🧻', '주방세제': '🧴', '비누': '🧼', '칫솔': '🪥', 'AA 건전지 4개': '🔋', 'LED 전구': '💡', '수세미': '🧽', '고양이 사료': '🐾',
+    '정수기 필터': '🛍️', '우유 거품기': '🛍️', '쓰레기봉투 20L': '🛍️', '엄마가 부탁한 그것': '🛍️', '???': '🛍️', '': '🛍️',
+  };
+  for (const [title, picture] of Object.entries(said)) expect([title, toBuy(title)]).toEqual([title, picture]);
+  // Food looks the same on the list and in the fridge; what is no food has no look of its own there.
+  expect(foodWords.filter((word) => toBuy(word) !== inFridge(word))).toEqual([]);
+  expect(inFridge('건전지')).toBe('🧊');
+});

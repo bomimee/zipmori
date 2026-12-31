@@ -3,7 +3,7 @@ import { Card as ReusableCard } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Text as ReusableText } from '@/components/ui/text';
-import { useState, type ComponentProps, type ReactNode } from 'react';
+import { useState, type ComponentProps, type ReactElement, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { a11yState } from './a11y';
@@ -34,16 +34,16 @@ export function Emoji({ children, size = 22 }: { children: string; size?: number
  * S22-I: a small pressable picture and name, such as a place in a trail or an item kept in a place. 48 high like every
  * button; the label may say more than the chip shows. S23-D `stacked`: the picture above a short word, so the chip is
  * narrow enough to sit beside a row on a phone. S23-I `note`: a few words after the name that stay when a long name
- * is cut short (who has the item).
+ * is cut short (who has the item). S24-Q: in place of an emoji it takes a picture that is hidden from screen readers.
  */
 export function ChipButton({ emoji, label, note = '', accessibilityLabel, onPress, disabled = false, stacked = false }: {
-  emoji: string; label: string; note?: string; accessibilityLabel?: string; onPress: () => void; disabled?: boolean; stacked?: boolean;
+  emoji: string | ReactElement; label: string; note?: string; accessibilityLabel?: string; onPress: () => void; disabled?: boolean; stacked?: boolean;
 }) {
   // As in ListRow, on the web the size classes (h-10, px-4, py-2) would otherwise beat the height and padding of the style.
   return <ReusableButton variant="outline" className={stacked ? 'h-auto px-2 py-1.5 sm:h-auto' : undefined} accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? (note ? `${label}, ${note}` : label)} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
     style={[styles.choice, styles.outlineButton, styles.chip, stacked && styles.chipStacked, disabled && { opacity: 0.45 }]}>
     <View style={stacked ? styles.chipStack : styles.chipContent}>
-      <Emoji size={stacked ? 20 : 16}>{emoji}</Emoji>
+      {typeof emoji === 'string' ? <Emoji size={stacked ? 20 : 16}>{emoji}</Emoji> : emoji}
       <ReusableText numberOfLines={1} style={stacked ? styles.chipStackText : styles.chipText}>{label}</ReusableText>
       {!!note && <ReusableText numberOfLines={1} style={styles.chipNote}>{`· ${note}`}</ReusableText>}
     </View>

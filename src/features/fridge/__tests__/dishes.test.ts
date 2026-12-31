@@ -1,4 +1,5 @@
 import { dishes, dishesFor, ingredientsOf, recipeSearchUrl } from '../dishes';
+import { foodPicture } from '../foodPictures';
 import type { FridgeItem } from '../fridge';
 
 const food = (title: string, days: number | null = null, rest: Partial<FridgeItem> = {}): FridgeItem => ({
@@ -34,6 +35,20 @@ test('every dish of the table is made of ingredients of the table, once each', (
     // Each is known by the very name it is shown and written on the shopping list with.
     for (const one of all) expect([name, one, ingredientsOf(one).includes(one)]).toEqual([name, one, true]);
   }
+});
+
+test('S24-Q every dish and every ingredient has a picture of its own, not the bag of a thing that is not known', () => {
+  const look = (title: string) => Object.values(foodPicture(title))[0];
+  const all = new Set(dishes.flatMap(({ needs, better, look: food }) => [...needs.flatMap((need) => need.split('/')), ...better, food]));
+  expect(all.size).toBeGreaterThan(50);
+  expect([...all].filter((name) => look(name) === '🛍️')).toEqual([]);
+  const said: Record<string, string> = {
+    시금치된장국: 'spinach', 콩나물국: 'sprouts', 김치찌개: 'kimchi', 된장찌개: '🍲', 부대찌개: 'ham', 떡국: 'ricecake', 만둣국: '🥟', 달걀말이: '🥚', 두부조림: 'tofu', 오징어볶음: '🦑', 가지볶음: '🍆', 오이무침: '🥒',
+    카레라이스: '🍛', 김밥: 'gimbap', 비빔밥: 'bibimbap', '참치 비빔밥': 'bibimbap', 잔치국수: '🍜', '크림 스파게티': '🍝', '햄치즈 샌드위치': '🥪', '달걀 샌드위치': '🥪', '달걀 토스트': '🍞',
+    '닭가슴살 샐러드': '🥗', '토마토 샐러드': '🥗', 감자샐러드: '🥔', '과일 요구르트': 'yogurt',
+  };
+  const pictures = new Map(dishes.map((dish) => [dish.name, look(dish.look)]));
+  for (const [name, picture] of Object.entries(said)) expect([name, pictures.get(name)]).toEqual([name, picture]);
 });
 
 test('a dish can be made when all it needs is there, or any of what would do; with one thing missing it is nearly there', () => {

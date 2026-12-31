@@ -1,4 +1,4 @@
-import { AppState, Linking } from 'react-native';
+import { AppState, Linking, StyleSheet } from 'react-native';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { addShoppingItem, createShoppingRequestId } from '@/features/shopping/shopping';
@@ -47,6 +47,21 @@ test('what can be made now is first, what uses up food to eat first in front; wh
   expect(screen.getByText(/^밥과 양념/)).toBeTruthy();
   // All three are shown, so there is no more to ask for.
   expect(screen.queryByRole('button', { name: new RegExp(`^${NOW} .*더 보기$`) })).toBeNull();
+});
+
+test('S24-Q a dish has the picture of what it is mostly made of, and an ingredient to buy its own; both are said in words alone', async () => {
+  await show();
+  await waitFor(() => expect(rows(NOW)).toHaveLength(3));
+  const drawn = (name: string | RegExp) => within(button(name)).queryAllByTestId(/^food-/, { includeHiddenElements: true }).map((node) => node.props.testID);
+  expect([/^시금치된장국, /, /^시금치나물, /, /^김치볶음밥, /, /^비빔밥, /].map(drawn)).toEqual([['food-spinach'], ['food-spinach'], ['food-kimchi'], ['food-bibimbap']]);
+  await fireEvent.press(button(/^비빔밥, /));
+  const egg = button('살 것에 적기: 달걀');
+  expect(within(egg).getByText('🥚', { includeHiddenElements: true })).toBeTruthy();
+  expect(within(egg).queryByText('🥚')).toBeNull();
+  expect(drawn('살 것에 적기: 무')).toEqual(['food-radish']);
+  // Beside the words of a chip it is the smaller one.
+  expect(StyleSheet.flatten(within(button('살 것에 적기: 무')).getByTestId('food-radish', { includeHiddenElements: true }).props.style)).toMatchObject({ width: 20 });
+  expect(screen.queryByText('🛒', { includeHiddenElements: true })).toBeNull();
 });
 
 test('six of each part are shown, and the rest when asked', async () => {

@@ -229,24 +229,45 @@ function Drawing({ name }: { name: FoodDrawing }) {
     case 'soySauce': return <Bottle color="#5A3A2A" cap="#C23B2B" />;
     case 'ketchup': return <Bottle color="#D8402F" cap={white} />;
     case 'mayonnaise': return <Bottle color="#F6E3A4" cap="#D8402F" />;
+    case 'gimbap': return <G>
+      <Circle cx={16} cy={16} r={13.4} fill="#33443A" {...line} />
+      <Circle cx={16} cy={16} r={10.6} fill={white} />
+      <Rect x={10} y={10.4} width={5.6} height={5.6} rx={1.2} fill={honey} {...line} strokeWidth={1} />
+      <Rect x={16.6} y={10.4} width={5.6} height={5.6} rx={1.2} fill="#E9874A" {...line} strokeWidth={1} />
+      <Circle cx={12.8} cy={19.6} r={2.9} fill={deep} {...line} strokeWidth={1} />
+      <Rect x={16.6} y={17} width={5.6} height={5} rx={1.2} fill="#F2A3AE" {...line} strokeWidth={1} />
+    </G>;
+    case 'bibimbap': return <G>
+      <Circle cx={16} cy={16} r={13.4} fill={brown} {...line} />
+      <Circle cx={16} cy={16} r={11} fill={white} />
+      <Path d="M16 16 L16 5 A11 11 0 0 1 26.5 12.6 Z" fill={green} />
+      <Path d="M16 16 L26.5 12.6 A11 11 0 0 1 22.5 24.9 Z" fill="#E9874A" />
+      <Path d="M16 16 L22.5 24.9 A11 11 0 0 1 9.5 24.9 Z" fill="#9A6A4A" />
+      <Path d="M16 16 L9.5 24.9 A11 11 0 0 1 5.5 12.6 Z" fill="#F6E3A4" />
+      <Path d="M16 16 L5.5 12.6 A11 11 0 0 1 16 5 Z" fill="#D9502F" />
+      <Circle cx={16} cy={16} r={5.6} fill={white} {...line} strokeWidth={1.1} />
+      <Circle cx={16} cy={16} r={2.9} fill={honey} />
+    </G>;
   }
 }
 
 /**
  * S24-P: the picture of a food before its name, by what the name says it is; with a name that says nothing known, that
- * of the place it is in. Decoration: the row says the name and the place in words.
+ * of the place it is in. S24-Q: without a place it is that of a thing to buy or to cook with. `small` goes in a chip.
+ * Decoration: the row says the name and the place in words.
  */
-export function FoodPicture({ title, place }: { title: string; place: FridgePlace }) {
+export function FoodPicture({ title, place, small = false }: { title: string; place?: FridgePlace; small?: boolean }) {
   const picture = foodPicture(title, place);
-  return <View style={styles.frame} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden>
-    {'emoji' in picture ? <Emoji size={22}>{picture.emoji}</Emoji>
+  const size = small ? 20 : 26;
+  return <View style={small ? styles.small : styles.frame} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden>
+    {/* The size in the style too, and there not as a class: on the web a button would make the drawing in it 16 wide. */}
+    {'emoji' in picture ? <Emoji size={small ? 16 : 22}>{picture.emoji}</Emoji>
       : <Svg testID={`food-${picture.drawing}`} width={size} height={size} style={{ width: size, height: size }} viewBox="0 0 32 32"><Drawing name={picture.drawing} /></Svg>}
   </View>;
 }
 
-/** In the style too, and there not as a class: on the web a button would make the drawing in it 16 wide. */
-const size = 26;
 const styles = StyleSheet.create({
   // One width for both kinds, so the names of a list start at one line.
   frame: { width: 30, height: 28, alignItems: 'center', justifyContent: 'center' },
+  small: { width: 22, height: 20, alignItems: 'center', justifyContent: 'center' },
 });
