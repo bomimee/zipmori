@@ -1,6 +1,6 @@
 import { addDays, householdToday } from '@/shared/dates';
 import { emptyDraft } from '../fridge';
-import { foodsOf, severalLimit, splitNames } from '../severalThings';
+import { foodsOf, namesKept, severalLimit, splitNames } from '../severalThings';
 
 const several = (written: string, names: string) => expect([written, splitNames(written)]).toEqual([written, names.split('|')]);
 const one = (...written: string[]) => expect(written.map((line) => [line, splitNames(line)])).toEqual(written.map((line) => [line, []]));
@@ -59,6 +59,17 @@ test('S24-S an unknown name is one more thing only among more known ones', () =>
 test('S24-S two known words may be one thing: it is only asked', () => {
   several('딸기 우유', '딸기|우유');
   several('김치 만두', '김치|만두');
+});
+
+test('S24-T a line kept as one is offered to be parted, but not a pair that may well be one thing', () => {
+  const kept = (title: string) => namesKept(title).join('|');
+  expect(['우유 건전지 치즈 간장', '우유 치즈', '빵 우유 치즈', '커피 우유 빵', '우유 녹차', '계란 두부', '김치 2포기 우유 치즈'].map(kept))
+    .toEqual(['우유|건전지|치즈|간장', '우유|치즈', '빵|우유|치즈', '커피|우유|빵', '우유|녹차', '계란|두부', '김치 2포기|우유|치즈']);
+  expect(['배추 김치', ' 딸기  우유 1L ', '마늘 식빵', '감자 만두 2봉', '치즈 피자', '새우 라면', '옥수수 차', '사과 식초', '우유'].map(kept)).toEqual(Array(9).fill(''));
+  // The same letters however the phone wrote them.
+  expect(kept('배추 김치'.normalize('NFD'))).toBe('');
+  // More than a blank parts them: they are two for sure.
+  expect(['빵, 우유', '빵이랑 우유', '두부,김치'].map(kept)).toEqual(['빵|우유', '빵|우유', '두부|김치']);
 });
 
 test('S24-S each goes where its name says or where it was put before, with its own recommended date', () => {
