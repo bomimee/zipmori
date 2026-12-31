@@ -54,10 +54,10 @@ for (const [table, known] of [[emojis, pictures], [goods, ofGoods]] as const) {
 for (const [drawing, words] of Object.entries(drawings)) for (const word of words.split(' ')) pictures.set(word, { drawing: drawing as FoodDrawing });
 
 /**
- * The picture of what the name says it is. With a name that says nothing known it is that of the place it is in; a thing
- * in no place is one to buy, which need not be food, and is a bag then.
+ * The picture of what the name says it is, also of what is no food, which someone may keep there (S24-S). With a name that
+ * says nothing known it is that of the place it is in; a thing in no place is one to buy, and is a bag then.
  */
 export function foodPicture(title: string, place?: FridgePlace): FoodPictureOf {
   const word = mainWord(title) ?? '';
-  return byEnding(pictures, word) ?? (place ? { emoji: placeEmoji(place) } : byEnding(ofGoods, word) ?? { emoji: bag });
+  return byEnding(pictures, word) ?? byEnding(ofGoods, word) ?? { emoji: place ? placeEmoji(place) : bag };
 }

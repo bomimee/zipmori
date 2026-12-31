@@ -85,7 +85,7 @@ test('what was written is said by its names, long ones cut short, with how many 
   expect(writtenNotice(written(['우유', '휴지']))).toBe('살 것에 2개를 적었어요: 우유, 휴지');
   expect(writtenNotice(written(['우유', '아주 긴 이름의 두루마리 휴지', '쌀', '두부']))).toBe('살 것에 4개를 적었어요: 우유, 아주 긴 이름의 두… 외 2개');
   expect(writtenNotice(written(['우유'], 2))).toBe('살 것에 적었어요: 우유. 이미 있던 2개는 그대로예요.');
-  expect(writtenNotice(written([], 2))).toBe('고른 것이 모두 이미 살 것에 있어요.');
+  expect(writtenNotice(written([], 2))).toBe('모두 이미 살 것에 있어요.');
 });
 
 test('a refusal is put into words', () => {

@@ -5,6 +5,8 @@ import { coupangSearchUrl } from '@/features/consumables/consumables';
 import { addFridgeItem, draftSuggestion, fridgeErrorMessage, undatedText, type FridgeDraft, type FridgeFood } from '@/features/fridge/fridge';
 import { FoodPicture } from '@/features/fridge/FoodPicture';
 import { FridgeForm } from '@/features/fridge/FridgeForm';
+import { SplitQuestion } from '@/features/fridge/SplitQuestion';
+import { severalLimit, splitNames } from '@/features/fridge/severalThings';
 import { countToPutAway, placeFor, usePutPlaces } from '@/features/fridge/putPlaces';
 import { useTimesThrown } from '@/features/fridge/useWaste';
 import { wasteHint } from '@/features/fridge/waste';
@@ -17,7 +19,7 @@ import { QuickAddField } from '@/shared/ui/QuickAddField';
 import { colors } from '@/shared/ui/theme';
 import {
   addShoppingItem, boughtDetail, boughtListLimit, buyConsumableSupply, buyShoppingItem, checkShoppingTitle, createShoppingRequestId,
-  itemDetail, removeShoppingItem, returnShoppingItem, shoppingErrorMessage, shoppingTitleLimit,
+  itemDetail, removeShoppingItem, returnShoppingItem, shoppingErrorMessage,
   supplyDetail, supplyLink, supplySearchWords, waitingCount, withAdded, withBought, withRemoved, withReturned, withStored,
   type BoughtItem, type ShoppingItem, type ShoppingList, type ShoppingSupply,
 } from './shopping';
@@ -39,7 +41,7 @@ const STAPLES = 'staples';
  * writes down what else is needed, and whoever bought a thing checks it. What was bought stays for a week and can be
  * put back. One command runs at a time; what it did shows at once and the list is then read again, so what the
  * others did meanwhile shows too. S24-N: a line says so when the household threw that food away again and again lately.
- * S24-Q: each line has the picture of what it is.
+ * S24-Q: each line has the picture of what it is. S24-S: several things written in one go are asked about and written together.
  */
 export function ShoppingListView({ householdId, refreshSignal = 0, onOpenConsumable, onPutAway, onReadReceipt, onStored }: {
   householdId: string; refreshSignal?: number;
@@ -71,7 +73,7 @@ export function ShoppingListView({ householdId, refreshSignal = 0, onOpenConsuma
     // What was said about the last line is not about the one being typed.
     hush(FIELD);
   };
-  const add = () => void run(async () => {
+  const addOne = () => void run(async () => {
     const checked = checkShoppingTitle(draft);
     if (checked.error !== undefined) {
       say(FIELD, { error: checked.error });
@@ -89,11 +91,11 @@ export function ShoppingListView({ householdId, refreshSignal = 0, onOpenConsuma
       };
     });
   });
-  // S24-M: the names chosen from what the household often buys. One that waits on the list already is passed over.
-  const writeStaples = (titles: string[], written: () => void) => void run(async () => {
-    const done = await settle(STAPLES, change, async () => {
+  // Several names in one step, `at` saying where they were asked for. One that waits on the list already is passed over.
+  const writeAll = (at: string, titles: string[], written: () => void) => void run(async () => {
+    const done = await settle(at, change, async () => {
       const input = { householdId, titles };
-      const items = await addShoppingItems(input, request('staples', input));
+      const items = await addShoppingItems(input, request(at, input));
       const added = items.filter((item) => item.outcome === 'ADDED');
       return {
         notice: writtenNotice(items),
@@ -102,6 +104,12 @@ export function ShoppingListView({ householdId, refreshSignal = 0, onOpenConsuma
     });
     if (done) written();
   });
+  // S24-M: the names chosen from what the household often buys.
+  const writeStaples = (titles: string[], written: () => void) => writeAll(STAPLES, titles, written);
+  // S24-S: the names written in one go. They are not written as one unseen: which it is, is asked under the line.
+  const several = splitNames(draft);
+  const addAll = () => writeAll(FIELD, several, () => setDraft((current) => (current === draft ? '' : current)));
+  const add = () => (several.length ? say(FIELD, { error: '아래에서 나눠 적을지 골라 주세요.' }) : addOne());
   const buy = (item: ShoppingItem) => act(rowOf.item(item), async () => {
     const input = { householdId, itemId: item.id };
     await buyShoppingItem(input, request('buy', input));
@@ -178,8 +186,10 @@ export function ShoppingListView({ householdId, refreshSignal = 0, onOpenConsuma
   const waiting = waitingCount(list);
   const toPutAway = kept ? countToPutAway(list, kept) : 0;
   return <>
-    <QuickAddField label="살 것 적기" placeholder="예: 우유, 건전지" value={draft} onChangeText={edit} onAdd={add} addLabel="살 것 목록에 추가"
-      error={said?.at === FIELD ? said.error : undefined} notice={said?.at === FIELD ? said.notice : undefined} busy={busy} maxLength={shoppingTitleLimit} />
+    <QuickAddField label="살 것 적기" placeholder="예: 우유 건전지 치즈" value={draft} onChangeText={edit} onAdd={add} addLabel="살 것 목록에 추가"
+      error={said?.at === FIELD ? said.error : undefined} notice={said?.at === FIELD ? said.notice : undefined} busy={busy} maxLength={severalLimit} />
+    {several.length > 0 && <SplitQuestion label="여러 가지 나눠 적기" things={several.map((title) => ({ title }))} busy={busy}
+      split={{ label: `${several.length}개로 나눠 적기`, onPress: addAll }} other={{ label: '하나로 적기', onPress: addOne }} />}
     <StaplesCard householdId={householdId} list={list} refreshSignal={refreshSignal} busy={busy} onWrite={writeStaples} />
     {answered}
     <Card>

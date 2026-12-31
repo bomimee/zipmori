@@ -77,7 +77,10 @@ const frozen = /냉동|얼린/;
 const dried = /건조|말린|마른|통조림|.캔$|^건(?=버섯|표고|고추|포도|미역|새우|과일)/;
 const changed = /손질|다진|썬|썰은|자른|커팅|컷팅|슬라이스|채썬|절인|절단|데친|삶은|볶은|구운|찐|튀긴|익힌|조각|토막|깐 ?(?=양파|감자|고구마|생강)/;
 /** What stands after a name without changing what it is: how much, from where, for what. */
-const qualifier = /^(?:\D?(?:개|봉|봉지|단|팩|통|망|판|모|병|캔|박스|상자|묶음|포기|송이|마리|근|줄|세트|입|구|매|장|포|포대|자루|롤|겹|알|톨|쪽|뿌리|손|조각|토막)|인분|한|두|세|네|다섯|열|반|대|중|소|특|상|왕|미니|대용량|소용량|리터|그램|킬로|유기농|무농약|친환경|저지방|무지방|저염|제로|캡형|리필|햇|흙|국산|수입|[a-z]{1,3}|.+(?:용|산))$/;
+const units = '개|봉|봉지|단|팩|통|망|판|모|병|캔|박스|상자|묶음|포기|송이|마리|근|줄|세트|입|구|매|장|포|포대|자루|롤|겹|알|톨|쪽|뿌리|손|조각|토막';
+const qualifier = new RegExp(`^(?:\\D?(?:${units})|인분|한|두|세|네|다섯|열|반|대|중|소|특|상|왕|미니|대용량|소용량|리터|그램|킬로|유기농|무농약|친환경|저지방|무지방|저염|제로|캡형|리필|햇|흙|국산|수입|[a-z]{1,3}|.+(?:용|산))$`);
+/** Of those, what says how much: it is about the name before it, and the others about the one after it. */
+const amount = new RegExp(`^(?:[한두세네반몇]?(?:${units})|인분|한|두|세|네|반|하나|둘|셋|넷|다섯|여섯|일곱|여덟|아홉|열|몇|조금|리터|그램|킬로|kg|g|ml|l|ea|a{2,3})$`);
 
 /** The words of a name, without numbers, signs and what is in brackets: "친환경 시금치(국내산) 200g" is 친환경, 시금치, g. */
 const wordsOf = (title: string) => title.normalize('NFC').toLowerCase().replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').split(/[^가-힣a-z]+/).filter(Boolean);
@@ -93,6 +96,16 @@ export function byEnding<T>(known: ReadonlyMap<string, T>, word: string): T | un
 /** The last word that is not about amount or origin, which is the thing itself: "우유 거품기" is not milk. */
 const headOf = (words: readonly string[]) => [...words].reverse().find((word) => guide.has(word) || !qualifier.test(word));
 export const mainWord = (title: string): string | undefined => headOf(wordsOf(title));
+
+/** Whether `word` as it is is a name the app knows (방울토마토 is not, though it is known to be 토마토). */
+export const isKnownName = (word: string) => guide.has(word);
+/** S24-S: what one written word is: a thing the app knows, how much of one, something said of one, or null when it is not known. */
+export function kindOfWord(word: string): 'THING' | 'AMOUNT' | 'ABOUT' | null {
+  const words = wordsOf(word);
+  if (words.some((part) => byEnding(guide, part))) return 'THING';
+  if (/^\d/.test(word) || words.every((part) => amount.test(part))) return 'AMOUNT';
+  return words.every((part) => qualifier.test(part)) ? 'ABOUT' : null;
+}
 
 /** The name without how much, from where and for what: "친환경 시금치 200g" and "시금치" are one thing. */
 export function foodName(title: string): string {

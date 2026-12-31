@@ -1,25 +1,37 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { shoppingTitleLimit } from '@/features/shopping/shopping';
-import { householdToday } from '@/shared/dates';
+import { useAuth } from '@/features/auth/AuthProvider';
+import { briefList } from '@/features/shopping/shopping';
+import { formatDay, householdToday } from '@/shared/dates';
 import { FIELD, useRowCommands } from '@/shared/rowCommands';
 import { Body, Button, Card, Emoji, EmptyState, Heading, ListRow, PillButton, RoundButton, StatusMessage } from '@/shared/ui/components';
 import { QuickAddField } from '@/shared/ui/QuickAddField';
 import { colors } from '@/shared/ui/theme';
 import {
   addFridgeItem, badgeText, changeDraft, checkFridgeDraft, createFridgeRequestId, draftOf, draftSuggestion, emptyDraft, finishFridgeItem, fridgeDetail,
-  fridgeErrorMessage, fridgeGroups, fridgePlaces, groupOf, isOver, keptSuggestion, lacksDay, undatedText, updateFridgeItem, withEdited, withFinished, withPut, type FridgeDraft, type FridgeFood, type FridgeItem, type FridgePlace,
+  fridgeErrorMessage, fridgeGroups, fridgePlaces, groupOf, isOver, keptSuggestion, lacksDay, putFridgeItems, splitFridgeItem, undatedText, updateFridgeItem, withEdited, withFinished, withPut,
+  type FridgeDraft, type FridgeFood, type FridgeItem, type FridgePlace,
 } from './fridge';
 import { keepsFor } from './foodGuide';
 import { FoodPicture } from './FoodPicture';
 import { FridgeFields, FridgeForm } from './FridgeForm';
+import { usePutPlaces } from './putPlaces';
+import { SplitQuestion } from './SplitQuestion';
+import { foodsOf, severalLimit, splitNames } from './severalThings';
 import { useFridge } from './useFridge';
 
 /** What is open under a row: the form to correct it, or the question whether to buy it again, eaten or thrown away. */
 type Gone = keyof typeof goneWords;
-/** `discarding` (S24-N): in the form it is asked in the place of the button pressed there, as closing the form would move it off the screen. */
-type Panel = { id: string; kind: 'EDIT' | Gone; discarding?: boolean };
+/**
+ * `asking`: what is asked in the form, in the place of the button pressed there, as closing the form would move it off the
+ * screen: whether it was thrown away (S24-N), or is several things (S24-S).
+ */
+type Panel = { id: string; kind: 'EDIT' | Gone; asking?: 'DISCARD' | 'SPLIT' };
 const goneWords = { FINISH: '다 먹었어요', DISCARD: '버렸어요' };
+const undatedOf = (foods: readonly FridgeFood[], items: readonly (FridgeItem | null)[]) => foods.map((food, index) => undatedText(food, items[index])).find(Boolean) ?? '';
+/** The person's own date, which goes on each of several things. */
+const sharedDay = ([{ useBy, suggested }]: readonly FridgeFood[]) =>
+  (useBy && !suggested ? `소비기한은 모두 ${formatDay(useBy, householdToday())}까지로 넣어요. 다르면 넣은 뒤에 줄을 눌러 고쳐 주세요.` : undefined);
 
 /**
  * S24-B: what food the household has and where, the soonest use-by date first. A name is enough to put something in;
@@ -29,6 +41,8 @@ const goneWords = { FINISH: '다 먹었어요', DISCARD: '버렸어요' };
  * or fruit is asked when it was bought, today unless said otherwise, and one that went in without a date can be given the
  * day later. S24-N: what is thrown away is remembered, also when it was not past its date yet, to be looked back on.
  * S24-R: a round mark at the end of a row says that it was eaten or thrown away; what was pressed is said in the question.
+ * S24-S: several things written in one go are asked about and go in together, each with its place; what went in as one
+ * can be parted from its form.
  */
 export function FridgeView({ householdId, refreshSignal = 0, onReadReceipt, onReview, onCook }: {
   householdId: string; refreshSignal?: number;
@@ -43,6 +57,8 @@ export function FridgeView({ householdId, refreshSignal = 0, onReadReceipt, onRe
   const { asked, busy, run, said, say, hush, request, settle } = useRowCommands(refreshSignal, fridgeErrorMessage, createFridgeRequestId);
   const state = useFridge(householdId, refreshSignal + asked);
   const { change } = state;
+  const { session } = useAuth();
+  const { kept } = usePutPlaces(session?.user.id, householdId, refreshSignal);
   const [draft, setDraft] = useState(emptyDraft());
   const [dateError, setDateError] = useState<string>();
   const [shown, setShown] = useState<FridgePlace | null>(null);
@@ -54,7 +70,21 @@ export function FridgeView({ householdId, refreshSignal = 0, onReadReceipt, onRe
     setDateError(undefined);
     hush(FIELD);
   };
-  const add = () => void run(async () => {
+  /** What `names` are in the fridge, written or kept as `from`. */
+  const partsOf = (names: string[], from: FridgeDraft) => (names.length ? foodsOf(names, from, kept ?? new Map()) : []);
+  const several = partsOf(splitNames(draft.title), draft);
+  const addAll = () => void run(async () => {
+    const written = draft.title;
+    await settle(FIELD, change, async () => {
+      const input = { householdId, foods: several };
+      const put = (await putFridgeItems(input, request('several', input))).map((answer) => answer.item);
+      setDraft((current) => (current.title === written ? emptyDraft(current.place) : current));
+      setShown((current) => (several.some((food) => food.place !== current) ? null : current));
+      return { notice: `냉장고에 ${several.length}개를 넣었어요: ${briefList(several.map((food) => food.title))}${undatedOf(several, put)}`,
+        change: (items) => put.reduce(withPut, items) };
+    });
+  });
+  const addOne = () => void run(async () => {
     const checked = checkFridgeDraft(draft);
     if (checked.errors) {
       if (checked.errors.title) say(FIELD, { error: checked.errors.title });
@@ -72,6 +102,21 @@ export function FridgeView({ householdId, refreshSignal = 0, onReadReceipt, onRe
       setShown((current) => (current === food.place ? current : null));
       return { notice: `냉장고에 넣었어요: ${food.title}${undatedText(food, item)}`, change: (items) => withPut(items, item) };
     });
+  });
+  // Several things are not written as one unseen: which it is, is asked under the line.
+  const add = () => (several.length ? say(FIELD, { error: '아래에서 나눠 적을지 골라 주세요.' }) : addOne());
+  const split = (item: FridgeItem, foods: FridgeFood[]) => void run(async () => {
+    const done = await settle(item.id, change, async () => {
+      const input = { householdId, item, foods };
+      const { parted, first, others } = await splitFridgeItem(input, request('split', input));
+      const names = briefList(foods.map((food) => food.title));
+      return {
+        notice: parted ? `${foods.length}개로 나눴어요: ${names}${undatedOf(foods, [first, ...others])}`
+          : `나머지 ${others.length}개는 넣었어요. 원래 것은 그사이 다른 가족이 고치거나 뺐으니 목록을 확인해 주세요: ${item.title}`,
+        change: (items: FridgeItem[]) => others.reduce(withPut, withEdited(items, first)),
+      };
+    });
+    if (done) setPanel(null);
   });
   const save = (item: FridgeItem, food: FridgeFood) => void run(async () => {
     const saved = await settle(item.id, change, async () => {
@@ -116,11 +161,13 @@ export function FridgeView({ householdId, refreshSignal = 0, onReadReceipt, onRe
     <Button variant="outline" label="냉장고 다시 불러오기" onPress={state.retry} />
   </>;
   return <>
-    <QuickAddField label="냉장고에 넣을 것 적기" placeholder="예: 두부, 김치" value={draft.title} onChangeText={(title) => edit({ title })} onAdd={add}
+    <QuickAddField label="냉장고에 넣을 것 적기" placeholder="예: 두부 김치 우유" value={draft.title} onChangeText={(title) => edit({ title })} onAdd={add}
       addLabel="냉장고에 넣기" error={said?.at === FIELD ? said.error : undefined} notice={said?.at === FIELD ? said.notice : undefined} busy={busy}
-      maxLength={shoppingTitleLimit} />
+      maxLength={severalLimit} />
+    {several.length > 0 && <SplitQuestion label="여러 가지 나눠 적기" things={several} note={sharedDay(several)} busy={busy}
+      split={{ label: `${several.length}개로 나눠 적기`, onPress: addAll }} other={{ label: '하나로 적기', onPress: addOne }} />}
     {/* Asked once there is something to put in, so the list stays near the top and the next thing starts without a date. */}
-    {!!draft.title.trim() && <FridgeFields draft={draft} onChange={edit} suggestion={draftSuggestion(draft)} error={dateError} disabled={busy} />}
+    {!!draft.title.trim() && !several.length && <FridgeFields draft={draft} onChange={edit} suggestion={draftSuggestion(draft)} error={dateError} disabled={busy} />}
     {!!onReadReceipt && !draft.title.trim() && <Button variant="outline" label="🧾 영수증으로 채우기" accessibilityLabel="영수증으로 채우기" disabled={busy} onPress={onReadReceipt} />}
     {answered}
     <Card>
@@ -145,6 +192,7 @@ export function FridgeView({ householdId, refreshSignal = 0, onReadReceipt, onRe
               const open = panel?.id === item.id ? panel.kind : null;
               const over = isOver(item);
               const mark = badgeText(item);
+              const parts = open === 'EDIT' ? partsOf(splitNames(item.title), draftOf(item)) : [];
               const gone = (kind: Gone, mark: string) => <RoundButton mark={mark} accessibilityLabel={`${goneWords[kind]}: ${item.title}`}
                 selected={open === kind} disabled={busy} onPress={() => toggle(item, kind)} />;
               const question = (kind: Gone, onCancel: () => void) => <View role="group" accessibilityLabel={`${item.title} ${goneWords[kind]}`} style={styles.panel}>
@@ -170,10 +218,16 @@ export function FridgeView({ householdId, refreshSignal = 0, onReadReceipt, onRe
                 {open !== null && open !== 'EDIT' && question(open, () => setPanel(null))}
                 {open === 'EDIT' && <FridgeForm label={`${item.title} 고치기`} initial={draftOf(item)} suggest={keptSuggestion(item)} saveLabel="저장" busy={busy}
                   onSave={(food) => save(item, food)} onCancel={() => setPanel(null)}>
+                  {parts.length > 0 && (panel?.asking === 'SPLIT'
+                    ? <SplitQuestion label={`${item.title} 나누기`} things={parts} note={sharedDay(parts)} busy={busy}
+                      split={{ label: `${parts.length}개로 나누기`, onPress: () => split(item, parts) }}
+                      other={{ label: '취소', accessibilityLabel: `${item.title} 나누기 취소`, onPress: () => setPanel({ id: item.id, kind: 'EDIT' }) }} />
+                    : <Button variant="outline" label={`✂️ ${parts.length}개로 나누기`} accessibilityLabel={`${parts.length}개로 나누기: ${item.title}`} disabled={busy}
+                      onPress={() => { hush(); setPanel({ id: item.id, kind: 'EDIT', asking: 'SPLIT' }); }} />)}
                   {/* Past its date the row itself offers it. */}
-                  {!over && (panel?.discarding ? question('DISCARD', () => setPanel({ id: item.id, kind: 'EDIT' }))
+                  {!over && (panel?.asking === 'DISCARD' ? question('DISCARD', () => setPanel({ id: item.id, kind: 'EDIT' }))
                     : <Button variant="outline" label="🗑️ 버렸어요" accessibilityLabel={`버렸어요: ${item.title}`} disabled={busy}
-                      onPress={() => { hush(); setPanel({ id: item.id, kind: 'EDIT', discarding: true }); }} />)}
+                      onPress={() => { hush(); setPanel({ id: item.id, kind: 'EDIT', asking: 'DISCARD' }); }} />)}
                   {/* Written down by mistake: it was neither eaten nor thrown away. */}
                   <Button variant="outline" label="냉장고에서 지우기" accessibilityLabel={`${item.title} 냉장고에서 지우기`} disabled={busy} onPress={() => finish(item, false, false)} />
                 </FridgeForm>}

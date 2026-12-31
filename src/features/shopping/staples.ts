@@ -1,6 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import { errorCode, errorText } from '@/shared/errors';
-import { brief, shoppingErrorMessage, type ShoppingList } from './shopping';
+import { briefList, shoppingErrorMessage, type ShoppingList } from './shopping';
 
 /*
  * S24-M: what the household often buys. The names are kept apart from what it has to buy now; the chosen ones are written
@@ -40,13 +40,12 @@ export function offeredStaples(staples: readonly Staple[], list: Pick<ShoppingLi
   }).slice(0, offerLimit);
 }
 
-/** What writing the chosen names did, e.g. "살 것에 3개를 적었어요: 우유, 휴지 외 1개". */
+/** What writing several names did, e.g. "살 것에 3개를 적었어요: 우유, 휴지 외 1개". */
 export function writtenNotice(items: readonly AddedItem[]): string {
   const added = items.filter((item) => item.outcome === 'ADDED').map((item) => item.title);
-  if (!added.length) return '고른 것이 모두 이미 살 것에 있어요.';
-  const more = added.length - 2;
+  if (!added.length) return '모두 이미 살 것에 있어요.';
   const waiting = items.length - added.length;
-  return `${added.length === 1 ? `살 것에 적었어요: ${added[0]}` : `살 것에 ${added.length}개를 적었어요: ${added.slice(0, 2).map(brief).join(', ')}${more > 0 ? ` 외 ${more}개` : ''}`}${
+  return `${added.length === 1 ? `살 것에 적었어요: ${added[0]}` : `살 것에 ${added.length}개를 적었어요: ${briefList(added)}`}${
     waiting ? `. 이미 있던 ${waiting}개는 그대로예요.` : ''}`;
 }
 

@@ -3,7 +3,7 @@ import { addDays, formatDay, householdToday } from '@/shared/dates';
 import {
   addFridgeItem, badgeText, boughtChoices, changeDraft, checkFridgeDraft, countsText, draftOf, draftSuggestion, emptyDraft, finishFridgeItem, foodDays,
   fridgeCounts, fridgeDetail, fridgeErrorMessage, fridgeRowDetail, getFridge, groupOf, isOver, keptSuggestion, lacksDay, notKnown, parseFridge,
-  parseFridgeReceipt, putFridgeItems, undatedText, untilText, updateFridgeItem, withEdited, withFinished, withPut, type FridgeItem,
+  parseFridgeReceipt, putFridgeItems, splitFridgeItem, undatedText, untilText, updateFridgeItem, withEdited, withFinished, withPut, type FridgeItem,
 } from '../fridge';
 
 jest.mock('@/lib/supabase', () => ({ supabase: { rpc: jest.fn() } }));
@@ -371,5 +371,36 @@ test('S24-N what was thrown away is said to the server; one before migration 52 
   expect(rpc()).toHaveBeenCalledTimes(1);
   rpc().mockReset().mockResolvedValue(answer(null, missing));
   await expect(finishFridgeItem({ ...thrown, thrownAway: false }, 'request-1')).rejects.toBe(missing);
+  expect(rpc()).toHaveBeenCalledTimes(1);
+});
+
+test('S24-S what went in as one is parted: the others go in first, then it is the first of them; both under the one request', async () => {
+  const foods = ['우유', '치즈', '간장'].map((title) => ({ title, place: 'FRIDGE' as const, useBy: null, suggested: false, boughtOn: null }));
+  const input = { householdId: 'home', item: { id: 'f3', version: 2, use_by: '2027-01-05', suggested: true }, foods };
+  const put = (id: string, title: string) => ({ outcome: 'PUT', id, title, place: 'FRIDGE', use_by: null, version: 1 });
+  const both = answer({ items: [put('f8', '치즈'), put('f9', '간장')] });
+  rpc().mockReset().mockResolvedValueOnce(both).mockResolvedValueOnce(answer({ ...put('f3', '우유'), version: 3 }));
+  await expect(splitFridgeItem(input, 'request-1')).resolves.toMatchObject({ parted: true, first: { id: 'f3', title: '우유', version: 3 }, others: [{ id: 'f8', title: '치즈' }, { id: 'f9', title: '간장' }] });
+  const sent = (title: string) => ({ shopping_item_id: null, title, place: 'FRIDGE', use_by: null, suggested: false, bought_on: null });
+  const calls = [
+    ['add_fridge_items', { p_request_id: 'request-1', p_household_id: 'home', p_items: [sent('치즈'), sent('간장')] }],
+    ['update_fridge_item', { p_request_id: 'request-1', p_household_id: 'home', p_item_id: 'f3', p_expected_version: 2, p_title: '우유', p_place: 'FRIDGE', p_use_by: null, p_suggested: false, p_bought_on: null }],
+  ];
+  expect(rpc().mock.calls).toEqual(calls);
+
+  // Cut off between the two: sent again it is the same, so the server puts nothing in twice.
+  rpc().mockReset().mockResolvedValueOnce(both).mockResolvedValueOnce(answer(null, new TypeError('Network request failed')));
+  await expect(splitFridgeItem(input, 'request-1')).rejects.toThrow('Network');
+  expect(rpc().mock.calls).toEqual(calls);
+
+  // Changed or taken out by someone else meanwhile: it is left as they have it.
+  for (const code of ['PT409', 'PT404']) {
+    rpc().mockReset().mockResolvedValueOnce(both).mockResolvedValueOnce(answer(null, { code, message: 'FRIDGE_ITEM_CHANGED' }));
+    await expect(splitFridgeItem(input, 'request-1')).resolves.toMatchObject({ parted: false, first: null, others: [{ id: 'f8' }, { id: 'f9' }] });
+  }
+  // No room for the others: it stays one.
+  const full = { code: 'PT409', message: 'FRIDGE_FULL' };
+  rpc().mockReset().mockResolvedValueOnce(answer(null, full));
+  await expect(splitFridgeItem(input, 'request-1')).rejects.toBe(full);
   expect(rpc()).toHaveBeenCalledTimes(1);
 });

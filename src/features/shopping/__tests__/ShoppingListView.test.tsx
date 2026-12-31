@@ -11,7 +11,7 @@ import {
   addShoppingItem, buyConsumableSupply, buyShoppingItem, createShoppingRequestId, getShoppingList, removeShoppingItem, returnShoppingItem,
   type BoughtItem, type ShoppingItem, type ShoppingList, type ShoppingSupply,
 } from '../shopping';
-import { getStaples } from '../staples';
+import { addShoppingItems, getStaples } from '../staples';
 
 // Real Reusables components; only the Supabase API boundary is replaced.
 jest.setTimeout(30_000);
@@ -25,7 +25,7 @@ jest.mock('../shopping', () => ({
   buyConsumableSupply: jest.fn(), returnShoppingItem: jest.fn(), removeShoppingItem: jest.fn(), createShoppingRequestId: jest.fn(),
 }));
 // The names the household often buys have their own test (StaplesCard.test.tsx); here there are none to see.
-jest.mock('../staples', () => ({ ...jest.requireActual('../staples'), getStaples: jest.fn() }));
+jest.mock('../staples', () => ({ ...jest.requireActual('../staples'), getStaples: jest.fn(), addShoppingItems: jest.fn() }));
 jest.mock('@/features/fridge/fridge', () => ({ ...jest.requireActual('@/features/fridge/fridge'), addFridgeItem: jest.fn() }));
 jest.mock('@/features/fridge/waste', () => ({ ...jest.requireActual('@/features/fridge/waste'), getWaste: jest.fn() }));
 
@@ -203,8 +203,9 @@ test('the list shows what waits (the due consumables first, then the written lin
   expect(getShoppingList).toHaveBeenCalledTimes(1);
   expect(getShoppingList).toHaveBeenCalledWith('home');
 
-  expect(field().props.placeholder).toBe('예: 우유, 건전지');
-  expect(field().props.maxLength).toBe(60);
+  expect(field().props.placeholder).toBe('예: 우유 건전지 치즈');
+  // Room for several names (S24-S).
+  expect(field().props.maxLength).toBe(200);
   expect(addButton()).toBeDisabled();
   expect(header('살 것 4개')).toBeTruthy();
   expect(screen.getByText('교체일이 다가온 소모품은 자동으로 올라와요. 산 사람이 눌러서 표시해 주세요.')).toBeTruthy();
@@ -1050,4 +1051,63 @@ test('S24-N a line says that the food was thrown away again and again lately; a 
   await screen.rerender(wrap(view({ refreshSignal: 1 })));
   await waitFor(() => expect(box(labels.milk)).toBeTruthy());
   expect(alerts()).toEqual([]);
+});
+
+test('S24-S several things written in one go are asked about, and written in one step or as one', async () => {
+  jest.mocked(addShoppingItems).mockImplementation(async ({ titles }) => titles.map((title) => {
+    const waiting = server.items.find((line) => line.title === title);
+    if (waiting) return { id: waiting.id, title, outcome: 'LISTED' };
+    server.items.push({ id: `s${++lines}`, title, created_by: 'me-account' });
+    return { id: `s${lines}`, title, outcome: 'ADDED' };
+  }));
+  server = list({ items: [milk] });
+  await show(view());
+  const question = () => screen.queryByLabelText('여러 가지 나눠 적기');
+  const written = () => (controls('살 것') ?? []).filter((name) => name.startsWith('[')).map((name) => name.slice(4).split(' 샀어요')[0]);
+  await fireEvent.changeText(field(), '우유 건전지 치즈 간장');
+  // Things to buy have no place yet.
+  expect(within(within(question()!).getByLabelText('나눠 적을 것')).getAllByLabelText(/./).map((node) => node.props.accessibilityLabel)).toEqual(['우유', '건전지', '치즈', '간장']);
+
+  // The add button and the done key do not write them as one unseen.
+  await fireEvent.press(addButton());
+  expect(fieldError()).toBe('아래에서 나눠 적을지 골라 주세요.');
+  await fireEvent(field(), 'submitEditing');
+  expect(addShoppingItem).not.toHaveBeenCalled();
+  expect(addShoppingItems).not.toHaveBeenCalled();
+
+  jest.mocked(addShoppingItems).mockRejectedValueOnce(offline());
+  await fireEvent.press(chip('4개로 나눠 적기'));
+  await waitFor(() => expect(fieldError()).toBe(offlineText));
+  expect(field().props.value).toBe('우유 건전지 치즈 간장');
+  await fireEvent.press(chip('4개로 나눠 적기'));
+  await waitFor(() => expect(written()).toEqual(['우유', '건전지', '치즈', '간장']));
+  const sent = [{ householdId: 'home', titles: ['우유', '건전지', '치즈', '간장'] }, 'request-1'];
+  expect(mocked(addShoppingItems).mock.calls).toEqual([sent, sent]);
+  // Said under the line it was written in. What waited already is not written twice.
+  expect(underField()).toEqual(['살 것에 3개를 적었어요: 건전지, 치즈 외 1개. 이미 있던 1개는 그대로예요.']);
+  expect(field().props.value).toBe('');
+  expect(question()).toBeNull();
+
+  await fireEvent.changeText(field(), '딸기 우유');
+  await fireEvent.press(chip('하나로 적기'));
+  await waitFor(() => expect(written()).toContain('딸기 우유'));
+  expect(mocked(addShoppingItem).mock.calls).toEqual([[{ householdId: 'home', title: '딸기 우유' }, 'request-2']]);
+  expect(underField()).toEqual(['살 것에 적었어요: 딸기 우유']);
+  expect(question()).toBeNull();
+});
+
+test('S24-S what is typed while several are being written stays; one name may be as long as before', async () => {
+  jest.mocked(addShoppingItems).mockImplementation(async ({ titles }) => titles.map((title, index) => ({ id: `n${index}`, title, outcome: 'ADDED' })));
+  await show(view());
+  const release = pause(addShoppingItems);
+  await fireEvent.changeText(field(), '치즈 간장');
+  await fireEvent.press(chip('2개로 나눠 적기'));
+  await fireEvent.changeText(field(), '치즈 간장 두');
+  await release();
+  await waitFor(() => expect(underField()).toEqual(['살 것에 2개를 적었어요: 치즈, 간장']));
+  expect(field().props.value).toBe('치즈 간장 두');
+  await fireEvent.changeText(field(), '가'.repeat(61));
+  await fireEvent.press(addButton());
+  expect(fieldError()).toBe('살 것은 60자까지 적을 수 있어요.');
+  expect(addShoppingItem).not.toHaveBeenCalled();
 });
